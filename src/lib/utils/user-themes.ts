@@ -1,4 +1,4 @@
-import { appConfigDir } from "@tauri-apps/api/path";
+import { appDataDir } from "@tauri-apps/api/path";
 import { invoke } from "@tauri-apps/api/core";
 import { type ThemeInfo, registerUserThemes } from "$lib/utils/themes";
 
@@ -24,8 +24,11 @@ function themeLabelFromFilename(filename: string): string {
 
 export async function loadUserThemes(): Promise<ThemeInfo[]> {
   try {
-    const configDir = await appConfigDir();
-    const themesPath = `${configDir}/${THEMES_DIR}`;
+    // All persisted state lives in the app data dir (same base dir as
+    // tauri-plugin-store's settings.json/window-state.json), so user-created
+    // theme CSS lives there too.
+    const dataDir = await appDataDir();
+    const themesPath = `${dataDir}/${THEMES_DIR}`;
 
     let entries: FileInfo[];
     try {

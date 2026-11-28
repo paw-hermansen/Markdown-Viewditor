@@ -9,12 +9,12 @@
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const { mockInvoke, mockAppConfigDir } = vi.hoisted(() => ({
+const { mockInvoke, mockAppDataDir } = vi.hoisted(() => ({
   mockInvoke: vi.fn(),
-  mockAppConfigDir: vi.fn(),
+  mockAppDataDir: vi.fn(),
 }));
 
-vi.mock("@tauri-apps/api/path", () => ({ appConfigDir: mockAppConfigDir }));
+vi.mock("@tauri-apps/api/path", () => ({ appDataDir: mockAppDataDir }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mockInvoke }));
 
 import { loadUserThemes } from "../user-themes";
@@ -22,7 +22,7 @@ import { getThemeById, registerUserThemes } from "$lib/utils/themes";
 
 function fileEntry(name: string) {
   return {
-    path: `/config/themes/${name}`,
+    path: `/data/themes/${name}`,
     name,
     is_dir: false,
     size: 100,
@@ -33,7 +33,7 @@ describe("loadUserThemes", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     registerUserThemes([]);
-    mockAppConfigDir.mockResolvedValue("/config");
+    mockAppDataDir.mockResolvedValue("/data");
   });
 
   it("returns no themes when the themes directory does not exist", async () => {
@@ -43,7 +43,7 @@ describe("loadUserThemes", () => {
 
     expect(themes).toEqual([]);
     expect(mockInvoke).toHaveBeenCalledWith("list_files", {
-      dir: "/config/themes",
+      dir: "/data/themes",
     });
   });
 

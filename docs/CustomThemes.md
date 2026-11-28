@@ -6,11 +6,11 @@ A custom theme is a CSS file that styles code highlighting and rendered markdown
 
 Place `.css` files in the themes directory:
 
-| Platform | Path                                                                                |
-| -------- | ----------------------------------------------------------------------------------- |
-| Linux    | `~/.config/com.github.paw-hermansen.markdown-viewditor/themes/`                     |
-| macOS    | `~/Library/Application Support/com.github.paw-hermansen.markdown-viewditor/themes/` |
-| Windows  | `%APPDATA%\com.github.paw-hermansen.markdown-viewditor\themes\`                     |
+| Platform | Path                                                                               |
+| -------- | ---------------------------------------------------------------------------------- |
+| Linux    | `~/.local/share/io.github.paw-hermansen.markdown-viewditor/themes/`                |
+| macOS    | `~/Library/Application Support/io.github.paw-hermansen.markdown-viewditor/themes/` |
+| Windows  | `%APPDATA%\io.github.paw-hermansen.markdown-viewditor\themes\`                     |
 
 Theme files are detected on startup and appear in the theme drop-down. A restart is required after adding or removing files.
 

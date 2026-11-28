@@ -10,7 +10,8 @@
  * start fails the same way until the cache is deleted.
  *
  * Only cache directories are removed — app settings (settings.json),
- * window state (window-state.json) and the plugin stores are kept.
+ * window state (window-state.json), the plugin stores and the custom
+ * themes/ directory are kept.
  *
  * Usage: npm run clean:webview-cache
  */
@@ -18,27 +19,33 @@ import { existsSync, rmSync } from "node:fs";
 import { homedir, platform } from "node:os";
 import { join } from "node:path";
 
-const ID = "com.github.paw-hermansen.markdown-viewditor";
+const ID = "io.github.paw-hermansen.markdown-viewditor";
+// Releases up to 1.7.x used the legacy identifier; their caches may still be
+// around (or this script may run before the app had a chance to migrate).
+const LEGACY_ID = "com.github.paw-hermansen.markdown-viewditor";
 
 function cacheDirs() {
-  switch (platform()) {
-    case "linux": {
-      // WebKitGTK website data directory (see tauri.conf.json identifier).
-      const base =
-        process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
-      return [join(base, ID, "WebKitCache"), join(base, ID, "CacheStorage")];
+  const dirsFor = (id) => {
+    switch (platform()) {
+      case "linux": {
+        // WebKitGTK website data directory (see tauri.conf.json identifier).
+        const base =
+          process.env.XDG_DATA_HOME || join(homedir(), ".local", "share");
+        return [join(base, id, "WebKitCache"), join(base, id, "CacheStorage")];
+      }
+      case "darwin":
+        // WKWebView website data directory.
+        return [join(homedir(), "Library", "WebKit", id)];
+      case "win32": {
+        // WebView2 user data folder (browser cache subdirectory).
+        const base = process.env.LOCALAPPDATA || "";
+        return [join(base, id, "EBWebView")];
+      }
+      default:
+        return [];
     }
-    case "darwin":
-      // WKWebView website data directory.
-      return [join(homedir(), "Library", "WebKit", ID)];
-    case "win32": {
-      // WebView2 user data folder (browser cache subdirectory).
-      const base = process.env.LOCALAPPDATA || "";
-      return [join(base, ID, "EBWebView")];
-    }
-    default:
-      return [];
-  }
+  };
+  return [...dirsFor(ID), ...dirsFor(LEGACY_ID)];
 }
 
 const dirs = cacheDirs();

@@ -14,11 +14,11 @@ For end-user documentation and guides, see the [docs](../docs/) folder.
    and `custom_themes/theme-kaleidoscope.css` to the themes folder if
    you want them included in Markdown Viewditor:
 
-| Platform | Path                                                                                |
-| -------- | ----------------------------------------------------------------------------------- |
-| Linux    | `~/.config/com.github.paw-hermansen.markdown-viewditor/themes/`                     |
-| macOS    | `~/Library/Application Support/com.github.paw-hermansen.markdown-viewditor/themes/` |
-| Windows  | `%APPDATA%\com.github.paw-hermansen.markdown-viewditor\themes\`                     |
+| Platform | Path                                                                               |
+| -------- | ---------------------------------------------------------------------------------- |
+| Linux    | `~/.local/share/io.github.paw-hermansen.markdown-viewditor/themes/`                |
+| macOS    | `~/Library/Application Support/io.github.paw-hermansen.markdown-viewditor/themes/` |
+| Windows  | `%APPDATA%\io.github.paw-hermansen.markdown-viewditor\themes\`                     |
 
 2. Open a markdown file, for example `Rendering-All.md`, in the Markdown Viewditor
 3. The two custom themes should now be available to select from the

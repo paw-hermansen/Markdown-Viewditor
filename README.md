@@ -268,11 +268,11 @@ HTML, PDF, ODT and DOCX as vector SVG.
 See [Custom Themes documentation](docs/CustomThemes.md) for full reference, and example themes in [testing/custom_themes/](./testing/custom_themes/).
 To make a new custom theme available in the app, copy a custom theme `.css` file to the themes directory:
 
-| Platform | Path                                                                                |
-| -------- | ----------------------------------------------------------------------------------- |
-| Linux    | `~/.config/com.github.paw-hermansen.markdown-viewditor/themes/`                     |
-| macOS    | `~/Library/Application Support/com.github.paw-hermansen.markdown-viewditor/themes/` |
-| Windows  | `%APPDATA%\com.github.paw-hermansen.markdown-viewditor\themes\`                     |
+| Platform | Path                                                                               |
+| -------- | ---------------------------------------------------------------------------------- |
+| Linux    | `~/.local/share/io.github.paw-hermansen.markdown-viewditor/themes/`                |
+| macOS    | `~/Library/Application Support/io.github.paw-hermansen.markdown-viewditor/themes/` |
+| Windows  | `%APPDATA%\io.github.paw-hermansen.markdown-viewditor\themes\`                     |
 
 Theme type (dark/light) is auto-detected from the CSS content.
 

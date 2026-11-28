@@ -3,7 +3,7 @@
   "productName": "MarkdownViewditor",
   "mainBinaryName": "MarkdownViewditor",
   "version": "1.7.1",
-  "identifier": "com.github.paw-hermansen.markdown-viewditor",
+  "identifier": "io.github.paw-hermansen.markdown-viewditor",
   "build": {
     "devUrl": "http://localhost:5173",
     "frontendDist": "../build",

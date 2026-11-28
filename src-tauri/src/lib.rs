@@ -1,5 +1,6 @@
 mod commands;
 mod error;
+mod migrate;
 mod protocol;
 mod state;
 
@@ -151,6 +152,12 @@ pub fn run() {
             is_updater_enabled
         ])
         .setup(|app| {
+            // Temporary one-time migration of 1.7.x state off the legacy
+            // identifier folders (see src/migrate.rs — deleting that module
+            // and this call removes the migration entirely). Must run before
+            // any store file is opened below.
+            migrate::migrate(app);
+
             // Restore window state before frontend loads
             if let Ok(store) =
                 tauri_plugin_store::StoreBuilder::new(app.handle(), "window-state.json").build()

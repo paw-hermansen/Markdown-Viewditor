@@ -121,6 +121,95 @@ async function renderList(
   return `${ordered ? "#enum" : "#list"}(\n  ${args.join(",\n  ")},\n)`;
 }
 
+/** Render one `#table(...)` from a table body (rows of `th`/`td` cells). */
+async function renderTable(
+  body: Token[],
+  ctx: TypstBuildContext,
+): Promise<string> {
+  interface Cell {
+    content: string;
+    align: "start" | "center" | "end" | null;
+  }
+  const rows: Array<{ header: boolean; cells: Cell[] }> = [];
+  let inHeader = false;
+
+  for (let i = 0; i < body.length; i++) {
+    const token = body[i];
+    switch (token.type) {
+      case "thead_open":
+        inHeader = true;
+        break;
+      case "thead_close":
+        inHeader = false;
+        break;
+      case "tr_open": {
+        const closeIdx = findClosing(body, i, "tr_close");
+        const row: Cell[] = [];
+        for (let j = i + 1; j < (closeIdx >= 0 ? closeIdx : body.length); j++) {
+          const cell = body[j];
+          if (cell.type !== "th_open" && cell.type !== "td_open") continue;
+          const next = body[j + 1];
+          const content =
+            next?.type === "inline" && next.children
+              ? await renderInline(next.children, ctx)
+              : "";
+          row.push({ content, align: cellAlign(cell) });
+        }
+        if (row.length > 0) rows.push({ header: inHeader, cells: row });
+        i = closeIdx >= 0 ? closeIdx : body.length;
+        break;
+      }
+      default:
+        break;
+    }
+  }
+
+  const colCount = rows.reduce((n, row) => Math.max(n, row.cells.length), 1);
+  // Markdown aligns whole columns (the delimiter row decides for every
+  // row), so one `align` array drives the Typst table.
+  const aligns: Array<"start" | "center" | "end" | null> =
+    rows.find((row) => row.header)?.cells.map((cell) => cell.align) ?? [];
+  const alignSpec = Array.from(
+    { length: colCount },
+    (_, c) => aligns[c] ?? null,
+  );
+  const hasAlign = alignSpec.some((a) => a !== null);
+
+  const cellRow = (cells: Cell[], pad: string): string => {
+    const padded = [...cells];
+    while (padded.length < colCount) padded.push({ content: "", align: null });
+    return padded
+      .map((cell) => (cell.content ? `[${cell.content}]` : "[]"))
+      .join(`,\n${pad}`);
+  };
+
+  const args: string[] = [`columns: ${colCount}`];
+  if (hasAlign) {
+    const list = alignSpec.map((a) => a ?? "start").join(", ");
+    args.push(colCount === 1 ? `align: ${list}` : `align: (${list})`);
+  }
+  for (const row of rows) {
+    if (row.header) {
+      args.push(`table.header(\n    ${cellRow(row.cells, "    ")},\n  )`);
+    } else {
+      args.push(cellRow(row.cells, "  "));
+    }
+  }
+  return `#table(\n  ${args.join(",\n  ")},\n)`;
+}
+
+/** Per-cell alignment from markdown-it's `style="text-align: …"` attr. */
+function cellAlign(token: Token): "start" | "center" | "end" | null {
+  const style = token.attrGet("style") ?? "";
+  const match = /text-align:\s*(left|center|right)/i.exec(style);
+  if (!match) return null;
+  return match[1].toLowerCase() === "center"
+    ? "center"
+    : match[1].toLowerCase() === "right"
+      ? "end"
+      : "start";
+}
+
 export async function renderTokens(
   tokens: Token[],
   ctx: TypstBuildContext,
@@ -264,6 +353,21 @@ export async function renderTokens(
           flow: false,
         });
         i++;
+        break;
+      }
+
+      // ── Table ──
+      case "table_open": {
+        const closeIdx = findClosing(tokens, i, "table_close");
+        if (closeIdx >= 0) {
+          blocks.push({
+            text: await renderTable(tokens.slice(i + 1, closeIdx), ctx),
+            flow: false,
+          });
+          i = closeIdx + 1;
+        } else {
+          i++;
+        }
         break;
       }
 

@@ -246,6 +246,38 @@ describe("renderInline — footnotes", () => {
   });
 });
 
+describe("renderTokens — tables", () => {
+  it("maps tables with a repeating header row", async () => {
+    expect(await render("| A | B |\n| - | - |\n| 1 | 2 |")).toBe(
+      '#table(\n  columns: 2,\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
+    );
+  });
+
+  it("maps column alignment from the delimiter row", async () => {
+    expect(await render("| A | B |\n| :-: | --: |\n| 1 | 2 |")).toBe(
+      '#table(\n  columns: 2,\n  align: (center, end),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
+    );
+  });
+
+  it("uses a scalar align for single-column tables", async () => {
+    expect(await render("| A |\n| :-: |\n| 1 |")).toBe(
+      '#table(\n  columns: 1,\n  align: center,\n  table.header(\n    [#"A"],\n  ),\n  [#"1"],\n)',
+    );
+  });
+
+  it("pads ragged rows to the column count", async () => {
+    expect(await render("| A | B |\n| - | - |\n| 1 |")).toBe(
+      '#table(\n  columns: 2,\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [],\n)',
+    );
+  });
+
+  it("renders styled cell content", async () => {
+    expect(await render("| A |\n| - |\n| *x* |")).toBe(
+      '#table(\n  columns: 1,\n  table.header(\n    [#"A"],\n  ),\n  [#emph[#"x"]],\n)',
+    );
+  });
+});
+
 describe("renderTokens — mixed document", () => {
   it("joins blocks with blank lines", async () => {
     expect(await render("# T\n\npara\n\n- a")).toBe(

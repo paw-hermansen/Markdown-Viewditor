@@ -13,6 +13,7 @@ use commands::file::{
 };
 use commands::print::{create_pdf, macos_major_version, print_webview};
 use commands::svg::rasterize_svg;
+use commands::typst_export::compile_typst_pdf;
 use commands::window::{
     flush_window_state, force_close_window, save_window_state, save_window_state_debounced,
 };
@@ -149,6 +150,7 @@ pub fn run() {
             print_webview,
             macos_major_version,
             rasterize_svg,
+            compile_typst_pdf,
             is_updater_enabled
         ])
         .setup(|app| {

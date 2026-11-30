@@ -56,7 +56,7 @@ vi.mock("../math-labels", () => ({
 }));
 
 vi.mock("$lib/export/svg-fonts", () => ({
-  bakeSvgFontSizes: vi.fn((svg: string) => {
+  bakeSvgTextStyles: vi.fn((svg: string) => {
     order.push("bake");
     return svg;
   }),

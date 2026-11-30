@@ -18,7 +18,9 @@ import type Token from "markdown-it/lib/token.mjs";
 import { extractDirectiveStateMap } from "$lib/extensions/directives";
 import { githubSlugify } from "$lib/utils/markdown-it-setup";
 import type { InvokeImpl } from "../assets";
+import type { Frontmatter } from "$lib/types";
 import { renderTokens } from "./blocks";
+import { renderFrontmatterCard, type CardStyle } from "./card";
 import { createBuildContext, type TypstBuildContext } from "./context";
 import { plainText } from "./inline";
 import { HLJS_COLORS } from "../highlight";
@@ -57,6 +59,12 @@ export interface GenerateOptions {
   markdown?: string;
   /** Document file path (Vega-Lite local image-href resolution). */
   baseFile?: string | null;
+  /** Frontmatter for the optional card. */
+  frontmatter?: Frontmatter | null;
+  /** Include the frontmatter/skill card (the export dialog toggle). */
+  includeFrontmatterCard?: boolean;
+  /** Card chrome colors (from the theme sample). */
+  card?: CardStyle;
 }
 
 /** Assign each heading a unique label (`<slug>`, `<slug-1>`, …). */
@@ -139,7 +147,14 @@ export async function generateTypst(
   assignHeadingLabels(tokens, ctx);
   await preRenderFootnotes(tokens, ctx);
   const body = await renderTokens(tokens, ctx);
-  const main = opts.preamble ? `${opts.preamble}\n\n${body}` : body;
+  const parts: string[] = [];
+  if (opts.preamble) parts.push(opts.preamble);
+  if (opts.frontmatter && opts.includeFrontmatterCard !== false) {
+    const card = renderFrontmatterCard(opts.frontmatter, opts.card);
+    if (card) parts.push(card);
+  }
+  parts.push(body);
+  const main = parts.join("\n\n");
 
   const assets: TypstAsset[] = [
     ...[...ctx.images.values()].map((img) => ({

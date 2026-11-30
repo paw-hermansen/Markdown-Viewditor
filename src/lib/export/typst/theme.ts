@@ -38,6 +38,11 @@ export interface ThemeSample {
   hljsColors: Record<string, string>;
   quoteFill: string;
   hrStroke: string;
+  /** Frontmatter/skill card chrome (probe .frontmatter-card / .skill-badge). */
+  cardFill: string;
+  cardStroke: string;
+  cardBadgeFill: string;
+  cardBadgeInk: string;
 }
 
 /** Browser-default heading scale (em factors × the 16px body default). */
@@ -57,6 +62,10 @@ export const DEFAULT_THEME: ThemeSample = {
   hljsColors: { ...HLJS_COLORS },
   quoteFill: "#000000",
   hrStroke: "#808080",
+  cardFill: "rgba(0, 0, 0, 0)",
+  cardStroke: "#808080",
+  cardBadgeFill: "#000000",
+  cardBadgeInk: "#ffffff",
 };
 
 const PROBE_HTML = [
@@ -70,6 +79,7 @@ const PROBE_HTML = [
   '<a href="#"></a>',
   "<blockquote><p></p></blockquote>",
   "<code></code>",
+  '<div class="frontmatter-card"><div class="skill-badge"></div></div>',
   `<pre><code class="hljs">${Object.keys(HLJS_COLORS)
     .map((cls) => `<span class="${cls}"></span>`)
     .join("")}</code></pre>`,
@@ -83,7 +93,7 @@ function num(px: string | undefined, fallback: number): number {
 
 function color(
   cs: CSSStyleDeclaration | null,
-  prop: "color" | "backgroundColor" | "borderTopColor",
+  prop: "color" | "backgroundColor" | "borderTopColor" | "borderLeftColor",
   fallback: string,
 ): string {
   const value =
@@ -91,7 +101,9 @@ function color(
       ? cs?.color
       : prop === "backgroundColor"
         ? cs?.backgroundColor
-        : cs?.borderTopColor;
+        : prop === "borderTopColor"
+          ? cs?.borderTopColor
+          : cs?.borderLeftColor;
   return value && !isTransparent(value) ? value : fallback;
 }
 
@@ -165,6 +177,21 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
       hljsColors,
       quoteFill: color(q("blockquote p"), "color", DEFAULT_THEME.textFill),
       hrStroke: color(q("hr"), "borderTopColor", DEFAULT_THEME.hrStroke),
+      cardFill:
+        q("div.frontmatter-card")?.backgroundColor ?? DEFAULT_THEME.cardFill,
+      cardStroke: color(
+        q("div.frontmatter-card"),
+        "borderLeftColor",
+        DEFAULT_THEME.cardStroke,
+      ),
+      cardBadgeFill:
+        (q(".skill-badge")?.backgroundColor ?? "") ||
+        DEFAULT_THEME.cardBadgeFill,
+      cardBadgeInk: color(
+        q(".skill-badge"),
+        "color",
+        DEFAULT_THEME.cardBadgeInk,
+      ),
     };
   } finally {
     probe.remove();

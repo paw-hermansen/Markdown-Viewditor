@@ -66,6 +66,18 @@ describe("sampleTheme", () => {
     expect(sample.hljsColors["hljs-string"]).toBe("rgb(201, 209, 217)");
   });
 
+  it("samples the frontmatter card chrome through the probe", () => {
+    const viewer = mountViewer(
+      "#viewer-content .frontmatter-card { background-color: rgb(22, 27, 34); border-left-color: rgb(48, 54, 61); }\n" +
+        "#viewer-content .skill-badge { background-color: rgb(31, 111, 235); color: rgb(255, 255, 255); }",
+    );
+    const sample = sampleTheme(viewer);
+    expect(sample.cardFill).toBe("rgb(22, 27, 34)");
+    expect(sample.cardBadgeFill).toBe("rgb(31, 111, 235)");
+    expect(sample.cardBadgeInk).toBe("rgb(255, 255, 255)");
+    expect(sample.cardStroke).toBe("rgb(48, 54, 61)");
+  });
+
   it("removes the probe afterwards", () => {
     const viewer = mountViewer("");
     sampleTheme(viewer);

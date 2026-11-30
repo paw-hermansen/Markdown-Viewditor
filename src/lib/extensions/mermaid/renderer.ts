@@ -36,7 +36,7 @@ export interface AppThemeInfo {
  * labels, because WebKit's CSS `zoom` handling mis-scales
  * `<foreignObject>` content (see prepareMermaidForPrint).
  */
-type RenderVariant = "viewer" | "print" | "export";
+type RenderVariant = "viewer" | "print" | "export" | "typst";
 
 let mermaidModule: MermaidModule | null = null;
 let initialized = false;
@@ -269,39 +269,30 @@ async function ensureInitialized(
 ): Promise<void> {
   const key = `${variant}:${theme.type}:${theme.themeId}:${renderWidth}`;
   if (initialized && lastInitKey === key) return;
-  const config: MermaidConfig =
-    variant === "export"
-      ? {
-          // Standalone-SVG safe: labels are converted from HTML to
-          // <text>/<tspan> (fo-labels.ts) and fonts are a concrete stack
-          // (not `inherit`).
-          startOnLoad: false,
-          theme: "default",
-          securityLevel: "strict",
-          fontFamily: EXPORT_FONT_FAMILY,
-          htmlLabels: true,
-          // KaTeX labels must survive the conversion as rendered output:
-          // `forceLegacyMathML` makes Mermaid emit KaTeX HTML (which
-          // html2canvas can capture) instead of bare MathML.
-          ...({ forceLegacyMathML: true } as MermaidConfig),
-          suppressErrorRendering: true,
-          themeVariables: { fontSize: MERMAID_FONT_SIZE },
-          gantt: { useWidth: renderWidth },
-        }
-      : {
-          startOnLoad: false,
-          theme: theme.type as MermaidConfig["theme"],
-          securityLevel: "strict",
-          fontFamily: "inherit",
-          htmlLabels: true,
-          ...({ forceLegacyMathML: true } as MermaidConfig),
-          suppressErrorRendering: true,
-          themeVariables: {
-            fontSize: MERMAID_FONT_SIZE,
-            ...getViewerThemeOverrides(theme.type).themeVariables,
-          },
-          gantt: { useWidth: renderWidth },
-        };
+  // Two axes: the *export family* (export, typst) renders standalone SVGs
+  // — concrete font stack, labels converted from HTML to `<text>`
+  // (fo-labels.ts); *theme-awareness* (everything but the neutral export)
+  // follows the app theme, so dark themes get dark diagrams. The typeset
+  // PDF is theme-capable, so it sits in both camps (plan §5.5).
+  const standalone = variant === "export" || variant === "typst";
+  const themeAware = variant !== "export";
+  const config: MermaidConfig = {
+    startOnLoad: false,
+    theme: themeAware ? (theme.type as MermaidConfig["theme"]) : "default",
+    securityLevel: "strict",
+    fontFamily: standalone ? EXPORT_FONT_FAMILY : "inherit",
+    htmlLabels: true,
+    // KaTeX labels must survive the conversion as rendered output:
+    // `forceLegacyMathML` makes Mermaid emit KaTeX HTML (which
+    // html2canvas can capture) instead of bare MathML.
+    ...({ forceLegacyMathML: true } as MermaidConfig),
+    suppressErrorRendering: true,
+    themeVariables: {
+      fontSize: MERMAID_FONT_SIZE,
+      ...(themeAware ? getViewerThemeOverrides(theme.type).themeVariables : {}),
+    },
+    gantt: { useWidth: renderWidth },
+  };
   await mod.default.initialize(config);
   initialized = true;
   lastInitKey = key;
@@ -677,6 +668,34 @@ export async function renderMermaidSvgForPrint(
 }
 
 /**
+ * Render a Mermaid diagram for the typeset PDF export (plan §5.5).
+ *
+ * Same pipeline as {@link renderMermaidSvgForExport} — label conversion
+ * via `convertForeignObjectLabels` (the *only* label pass; it must see
+ * live KaTeX and captures it into `<image>` itself), then
+ * `materializeSvgPaint`/`materializeSvgFonts`, per-call id namespacing,
+ * explicit width/height — but **theme-aware** like the print variant
+ * (`getAppTheme()`): dark themes get dark diagrams on the dark page fill
+ * instead of the neutral light export look. Label math ink follows the
+ * diagram theme (`labelInk: "theme"`). Consumers with partial CSS support
+ * (usvg/resvg — the Typst SVG renderer) get fully materialized paint and
+ * fonts.
+ */
+export async function renderMermaidSvgForTypst(
+  content: string,
+  options: Record<string, unknown> = {},
+): Promise<string> {
+  return renderMermaidSvgForVariant(content, options, {
+    theme: getAppTheme(),
+    variant: "typst",
+    renderIdPrefix: "mmd-typst-",
+    namespacePrefix: "mmd-typst-",
+    materializeFonts: true,
+    materializePaint: true,
+  });
+}
+
+/**
  * The shared pipeline behind {@link renderMermaidSvgForExport} and
  * {@link renderMermaidSvgForPrint}: cache-fill for one diagram plus the
  * per-call tail (paint flattening for export, id namespacing, explicit
@@ -705,7 +724,7 @@ async function renderMermaidSvgForVariant(
   options: Record<string, unknown>,
   cfg: {
     theme: AppThemeInfo;
-    variant: "export" | "print";
+    variant: "export" | "print" | "typst";
     /** Prefix of this render's Mermaid render id (`mmd-export-` / `mmd-print-`). */
     renderIdPrefix: string;
     /** Prefix of the per-call id namespace (`mmd-exp-` / `mmd-print-`). */
@@ -735,7 +754,10 @@ async function renderMermaidSvgForVariant(
         labelPass: "convert",
         // Export bakes label math in the *theme's* ink (its diagrams are
         // always light-themed); print stays in the viewer's theme and ink.
-        labelInk: cfg.variant === "export" ? "theme" : "viewer",
+        labelInk:
+          cfg.variant === "export" || cfg.variant === "typst"
+            ? "theme"
+            : "viewer",
       });
       svgCache.set(key, raw);
     } catch (err) {

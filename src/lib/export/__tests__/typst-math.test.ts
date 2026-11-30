@@ -15,7 +15,13 @@ import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "../typst/geometry";
 // Mock the rasterizer so tests don't need a DOM/canvas (odt.test.ts
 // pattern). Default geometry: 32×16 logical px.
 const { mockRenderMathToPng } = vi.hoisted(() => ({
-  mockRenderMathToPng: vi.fn(async (_opts: Record<string, unknown>) => ({
+  mockRenderMathToPng: vi.fn<
+    (opts: Record<string, unknown>) => Promise<{
+      png: Uint8Array;
+      widthPx: number;
+      heightPx: number;
+    }>
+  >(async () => ({
     png: new Uint8Array([1, 2, 3]),
     widthPx: 32,
     heightPx: 16,

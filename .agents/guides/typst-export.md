@@ -1,0 +1,157 @@
+# Typeset PDF Export (Typst)
+
+Engine contract for the "PDF (typeset)" exporter: an in-process Typst compile of
+generated `.typ` source. This guide pins the rules that make the output match
+the viewer. Each one exists because it broke once; the regression tests cited
+under each rule are the enforcement — read them before "simplifying" the
+generators.
+
+## Pipeline
+
+```
+exporters/typst-pdf.ts          save dialog → invoke("compile_typst_pdf", { main, files, save_path })
+  └─ export/typst/generate.ts   markdown-it token walk → .typ source (blocks.ts, inline.ts, …)
+       ├─ math.ts               KaTeX → PNG images (theme ink, viewer size)
+       ├─ diagrams.ts           Mermaid/SMILES/Vega-Lite → SVG (variant chain) or PNG
+       └─ theme.ts              probe-based theme sample → #set rules
+src-tauri/commands/typst_export.rs   font book (OnceLock) → font passes → typst::compile → typst-pdf
+```
+
+Pinned crates: `typst`, `typst-pdf`, `typst-assets` at `=0.15.1` (they must
+match each other exactly). No bytes cross the IPC boundary in either direction:
+source + virtual assets go in, the PDF is written Rust-side to `save_path`.
+
+Module map: `generate.ts` (entry, options, context), `blocks.ts` (block
+tokens), `inline.ts` (inlines, CSS color → Typst color), `math.ts`,
+`diagrams.ts`, `theme.ts` (probe + preamble), `card.ts` (frontmatter card),
+`highlight.ts` (hljs → `#text` spans), `error.ts` (viewer-style error blocks),
+`esc.ts` (string literals), `context.ts` (defaults), `geometry.ts`,
+`svg-normalize.ts` (usvg ink traps).
+
+## Contracts
+
+### 1. All user text is emitted as `#"…"` string literals
+
+Typst markup mangles text: `--`/`---` become en/em dashes, `...` becomes an
+ellipsis, and `//` or `/*` start comments inside code-mode expressions. The
+generator therefore never writes user content into markup — everything goes
+through `esc.ts` as `#"…"` string literals (with `\"` and `\\` escaping), in
+code mode. Whitespace inside literals is preserved verbatim, which the layout
+relies on for code blocks. Pinned by the Rust test
+`string_literals_preserve_internal_whitespace` and the TS escaping tests in
+`typst.test.ts`.
+
+### 2. Equation numbering is a browser CSS counter — reset per capture
+
+KaTeX's auto-numbering (`\tag`, `align`) is implemented as the body-scoped CSS
+counter `katexEqnNo` (`mmlEqnNo` for the MathML path). Numbering state leaks
+across captures unless the capture root carries
+`counter-reset: katexEqnNo mmlEqnNo` — one capture per equation group, reset on
+each. The leqno/fleqn directives are layout options, not numbering state; both
+are honored (flush-left equations, left tags) per the viewer.
+
+### 3. Text fidelity = browser-oracle baking + compile-side book pass
+
+Two layers, both load-bearing (the C4 label-size/serif bug session produced
+them):
+
+- **Bake (browser side)** — `svg-fonts.ts#bakeSvgTextStyles` rewrites SVG text
+  with browser-computed `font-size`/`font-family`. SVG attributes alone are
+  unreliable: class CSS overrides duplicated attributes (Mermaid emits flat
+  `0.75em` attributes that class CSS replaces with an `em` chain), and `em`/
+  `ex` sizes resolve against an inherited chain that Typst cannot see. Compute
+  what the browser actually renders and bake the resolved px size in.
+- **Resolve (compile side)** — `resolve_svg_fonts` (SVG text) and
+  `resolve_typst_fonts` (document text) rewrite every font list against the
+  real `FontBook`. Typst matches family names _literally_: a CSS generic
+  (`sans-serif`) selects the default **serif** face, and a missing family does
+  the same. Generic names and unknown names must therefore never reach the
+  compiler. `resolve_typst_fonts` is string-literal-aware — code block contents
+  are literals and are never rewritten.
+
+Body/code fonts resolve from the **viewer's own computed stacks** (§12.1
+decision: system-book route, no bundling): the theme probe samples the
+computed `font-family` of the probe's `p`/`pre code`, `GenericResolver` maps
+CSS generics to the concrete faces the browser uses (canvas probe), and the
+compile-side pass guarantees the names exist. Output is byte-stable _per
+machine_; cross-machine wrapping may differ (font metrics) — accepted, the
+fidelity bar is "looks like the app on this machine". DejaVu Sans Mono
+(embedded in `typst-assets`) is the code floor. Pinned by
+`svg_label_fonts_never_fall_back_to_serif`, `body_font_never_falls_back_to_serif`,
+`resolves_typst_font_lists_against_the_book`.
+
+### 4. Diagram text sizes must equal the viewer's
+
+Mermaid (and the other diagram families) render through the shared variant
+chain (`renderMermaidSvgForTypst`, `bakeTextStyles` cfg) — same geometry as the
+viewer, theme-aware paint. Math inside diagram labels is KaTeX PNG at the same
+`targetFontSize` rule as body math. The measurement path is
+`captureElementToPng`-free on purpose: the PNG fallback valve is
+`rasterizeSvg` (usvg/resvg), because WebKitGTK cannot rasterize data-URI SVGs
+in `<img>` reliably (`svg-rasterize.ts`). A failed diagram renders as a
+viewer-style red error block (`typst/error.ts`), never a silent hole.
+
+### 5. Math = PNG images sized to the viewer
+
+Inline and block math are KaTeX renders rasterized to PNG with the theme's ink
+(color math for dark themes), `targetFontSize = bodyTextSizePx` so formulas sit
+at the size the viewer shows them, `trimToInk: false` (trimmed ink shifts
+baselines), and `layoutWidthPx: 718` for block-math line breaking. A PNG LRU is
+keyed by all render options (source, size, ink, theme). Math fonts are KaTeX's
+(the viewer uses the same), so glyph shapes match; body-font differences around
+them are expected.
+
+### 6. Determinism
+
+Compile timestamps are pinned to the epoch; fonts are resolved from the same
+book per machine. Repeated exports on one machine are byte-identical
+(`deterministic_across_compiles`). Cross-machine byte identity is not a goal
+(§3 above). Pinned Typst version is part of the contract — bumping it changes
+layout and needs a re-run of the visual test pass.
+
+### 7. Theme sampling is probe-based
+
+`theme.ts` mounts a hidden probe with the viewer's styles and reads computed
+values (page/text fills, code colors, hljs token colors, frontmatter card
+chrome, body/code font stacks). Printer Friendly is a regular theme — there is
+no `body.print-friendly` special case (the export-print guide's old claim is
+stale). Prose is always dark ink on the light Printer Friendly page, same as
+the ODT/DOCX printer-friendly contract.
+
+## SVG ink traps (`svg-normalize.ts`)
+
+Raw Mermaid SVG relies on browser leniency that usvg does not share:
+
+- `fill=""` / `stroke=""` — the browser treats these as "no paint"; usvg
+  errors or mis-paints. Strip the attribute.
+- `hsl(…, NaN%)` — Mermaid emits NaN saturation for inherited grays; convert to
+  a valid color.
+- `em`/`ex` font sizes — normalize to px against the resolved parent size
+  (§3 bake normally prevents these from reaching here; this is the belt).
+
+## Typst version pin & upgrade checklist
+
+Crumbs pin `=0.15.1` (typst, typst-pdf, typst-assets together). rustc ≥ 1.92
+is required. Before any bump:
+
+1. Re-run the Rust contract tests in `typst_export.rs` (string literals,
+   determinism, font-book resolution, serif-fallback guards).
+2. Re-run the visual pass in `testing/TEST-PLAN.md` §S7 typeset rows against
+   `testing/MathChemMermaid-All.md` — sizes and wraps can move.
+3. Check the changelog for SVG text font selection (the serif-literal bug),
+   `raw`/comment lexing, and PDF/A or metadata changes.
+
+## Known quirks
+
+- `pdftotext` reports "Suspects object is wrong type" on Typst PDFs — a
+  structural heuristic in poppler, harmless; all viewers open fine.
+- Variable fonts: Typst warns "not currently supported" — relevant only if
+  bundling fonts is ever revisited (deferred §12.1 fallback: statics only).
+
+## Phase 2 (planned)
+
+This exporter is the migration step: it sits beside the old webview-print PDF
+exporter for one release, then replaces it (`pdf.ts`, `print.rs`, `pdf-mode.ts`,
+`math-fit.ts`, `smiles/print-knockout.ts`, the `app.css` print sections and the
+print-fidelity half of `export-print.md` retire). The Print button becomes
+"generate PDF + open in the default viewer" (cache dir + `dunce::canonicalize`).

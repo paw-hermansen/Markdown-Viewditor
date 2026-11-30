@@ -20,6 +20,7 @@ import type { InvokeImpl } from "../assets";
 import { renderTokens } from "./blocks";
 import { createBuildContext, type TypstBuildContext } from "./context";
 import { plainText } from "./inline";
+import { mathTargetFontSizePx } from "./math";
 
 export interface TypstAsset {
   name: string;
@@ -42,6 +43,8 @@ export interface GenerateOptions {
   warnings?: string[];
   /** Theme `#set`/`#show` preamble (theme.ts `buildPreamble`). */
   preamble?: string;
+  /** Math ink and body size (from the theme sample). */
+  math?: { color?: string; bodyTextSizePx?: number };
 }
 
 /** Assign each heading a unique label (`<slug>`, `<slug-1>`, …). */
@@ -105,6 +108,8 @@ export async function generateTypst(
   const ctx = createBuildContext({
     invokeImpl: opts.invokeImpl,
     warnings: opts.warnings ?? [],
+    mathColor: opts.math?.color ?? "#000000",
+    mathTargetFontSizePx: mathTargetFontSizePx(opts.math?.bodyTextSizePx ?? 16),
   });
   assignHeadingLabels(tokens, ctx);
   await preRenderFootnotes(tokens, ctx);

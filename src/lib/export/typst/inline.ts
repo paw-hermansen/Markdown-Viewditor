@@ -25,6 +25,7 @@ import { fitFrameToPage } from "../dimensions";
 import type { TypstBuildContext } from "./context";
 import { stringLiteral, textLiteral } from "./esc";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
+import { renderMathInline } from "./math";
 
 /** Concatenated plain text of an inline run (alt text, heading slugs). */
 export function plainText(children: Token[]): string {
@@ -356,6 +357,12 @@ async function renderRuns(
       case "footnote_ref":
       case "footnote_inline": {
         parts.push(await footnoteMarkup(child, ctx));
+        i++;
+        break;
+      }
+
+      case "math_inline": {
+        parts.push(await renderMathInline(child.content, ctx));
         i++;
         break;
       }

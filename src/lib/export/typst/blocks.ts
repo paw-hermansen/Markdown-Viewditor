@@ -16,6 +16,7 @@ import { findClosing } from "../token-walker";
 import type { TypstBuildContext } from "./context";
 import { stringLiteral, textLiteral } from "./esc";
 import { renderInline } from "./inline";
+import { renderMathBlock } from "./math";
 
 interface Block {
   text: string;
@@ -330,6 +331,16 @@ export async function renderTokens(
           flow: true,
         });
         i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
+        break;
+      }
+
+      // ── Math (rendered to PNG — see typst/math.ts) ──
+      case "math_block": {
+        blocks.push({
+          text: await renderMathBlock(token.content, ctx),
+          flow: false,
+        });
+        i++;
         break;
       }
 

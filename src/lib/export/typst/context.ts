@@ -11,6 +11,7 @@
 import type Token from "markdown-it/lib/token.mjs";
 import type { InvokeImpl } from "../assets";
 import type { ResolvedImage } from "../images";
+import { mathTargetFontSizePx } from "./math";
 
 export interface TypstBuildContext {
   /** Non-fatal export warnings (unresolvable images, degraded links, …). */
@@ -32,6 +33,12 @@ export interface TypstBuildContext {
   footnoteLabels: Map<string, string>;
   /** Footnote IDs already emitted with their body (later refs reuse). */
   usedFootnotes: Set<string>;
+  /** Ink color for math rasters (theme text ink; `#000000` = neutral). */
+  mathColor: string;
+  /** KaTeX base size (px) matching the body text (raster targetFontSize). */
+  mathTargetFontSizePx: number;
+  /** Raster cache key → asset name, so repeated formulas share one image. */
+  mathNames: Map<string, string>;
 }
 
 export function createBuildContext(
@@ -47,6 +54,9 @@ export function createBuildContext(
     footnoteBodies: new Map(),
     footnoteLabels: new Map(),
     usedFootnotes: new Set(),
+    mathColor: "#000000",
+    mathTargetFontSizePx: mathTargetFontSizePx(16),
+    mathNames: new Map(),
     ...partial,
   };
 }

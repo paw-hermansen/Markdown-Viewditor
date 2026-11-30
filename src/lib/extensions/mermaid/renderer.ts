@@ -14,6 +14,7 @@ import { VIEWER_CONTENT_MAX_WIDTH_PX } from "$lib/constants/layout";
 import { MERMAID_FONT_SIZE } from "./styles";
 import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
+import { bakeSvgFontSizes } from "$lib/export/svg-fonts";
 import { materializeSvgPaint } from "./svg-paint";
 import { pinLabelMathPaint } from "./label-paint";
 import { convertForeignObjectLabels } from "./fo-labels";
@@ -692,6 +693,7 @@ export async function renderMermaidSvgForTypst(
     namespacePrefix: "mmd-typst-",
     materializeFonts: true,
     materializePaint: true,
+    bakeFontSizes: true,
   });
 }
 
@@ -737,6 +739,13 @@ async function renderMermaidSvgForVariant(
      * (LibreOffice svgio, usvg/resvg) still paint the diagram correctly.
      */
     materializePaint: boolean;
+    /**
+     * Export only: bake the browser-computed font sizes into the text
+     * elements before paint materialization (the class CSS in the SVG's
+     * `<style>` overrides Mermaid's duplicated em attributes in browsers
+     * but not in usvg — see svg-fonts.ts). The typeset PDF sets this.
+     */
+    bakeFontSizes?: boolean;
   },
 ): Promise<string> {
   const renderWidth = diagramRenderWidth(options);
@@ -767,10 +776,14 @@ async function renderMermaidSvgForVariant(
     }
   }
 
+  // Font baking must see the un-flattened `<style>` (its class rules are
+  // the cascade browsers render); everything after is attribute-only.
+  const baked = cfg.bakeFontSizes ? bakeSvgFontSizes(raw) : raw;
+
   // Paint flattening (export only) must see the un-namespaced ids the
   // `<style>` selectors reference; the `url(#…)` values it writes are
   // rewritten by the namespacing pass like any other attribute.
-  const painted = cfg.materializePaint ? materializeSvgPaint(raw) : raw;
+  const painted = cfg.materializePaint ? materializeSvgPaint(baked) : baked;
   const svg = normalizeSvgForNaturalSize(
     namespaceSvgIds(painted, `${cfg.namespacePrefix}${nextWrapperId++}`),
   );

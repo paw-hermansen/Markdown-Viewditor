@@ -13,9 +13,12 @@
  *   diagram ink (`url(#…)` refs, `none`, and valid colors are kept).
  * - **Text units**: `font-size` in `em`/`ex` (C4 sublabels `0.75em`,
  *   journey titles `4ex`) — browsers resolve against the live cascade;
- *   usvg mis-scales them (labels render far too small). Resolved here to
- *   absolute px against the nearest ancestor's resolved size (root base:
- *   its own px font-size, else 16px).
+ *   usvg mis-scales them (labels render far too small). The primary fix is
+ *   `svg-fonts.ts` `bakeSvgFontSizes` (browser-computed px, applied in
+ *   the Mermaid variant chain while the SVG's `<style>` is still live);
+ *   the manual em/ex resolution here is the fallback for SVGs that reach
+ *   embed un-baked (vega/smiles) and non-browser environments. It is a
+ *   best-effort compounding approximation — the bake is the oracle.
  */
 import type { TypstBuildContext } from "./context";
 

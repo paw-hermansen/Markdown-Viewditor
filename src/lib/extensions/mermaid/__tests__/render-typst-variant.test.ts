@@ -55,6 +55,13 @@ vi.mock("../math-labels", () => ({
   }),
 }));
 
+vi.mock("$lib/export/svg-fonts", () => ({
+  bakeSvgFontSizes: vi.fn((svg: string) => {
+    order.push("bake");
+    return svg;
+  }),
+}));
+
 vi.mock("../fo-labels", () => ({
   convertForeignObjectLabels: vi.fn(async (svg: string, options?: unknown) => {
     order.push("convert");
@@ -84,10 +91,13 @@ describe("renderMermaidSvgForTypst", () => {
     setAppTheme("dark");
   });
 
-  it("runs the shared chain: normalize → clamp → pin → convert (the only label pass)", async () => {
+  it("runs the shared chain: normalize → clamp → pin → convert → bake font sizes", async () => {
     await renderMermaidSvgForTypst("graph LR; A-->B");
 
-    expect(order).toEqual(["normalize", "clamp", "pin", "convert"]);
+    // The font bake runs last, while the SVG's <style> cascade is still
+    // live (svg-fonts.ts) — it is what keeps C4 sublabels at the browser's
+    // 10.5px instead of the compounded attribute chain.
+    expect(order).toEqual(["normalize", "clamp", "pin", "convert", "bake"]);
   });
 
   it("renders in the app theme — dark themes get dark diagrams", async () => {

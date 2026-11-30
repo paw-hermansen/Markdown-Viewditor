@@ -75,7 +75,7 @@ export function isDiagramLanguage(language: string): boolean {
   );
 }
 
-function fenceAttrs(
+export function fenceAttrs(
   language: string,
   schema: FenceOptionSchema,
 ): Record<string, unknown> {

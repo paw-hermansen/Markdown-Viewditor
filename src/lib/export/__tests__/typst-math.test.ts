@@ -1,14 +1,12 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import MarkdownIt from "markdown-it";
 import katex from "katex";
 import vscodeKatex from "@vscode/markdown-it-katex";
 import mathBracketsPlugin from "$lib/utils/math-brackets";
 import { generateTypst } from "../typst/generate";
-import {
-  KATEX_EM_FACTOR,
-  clearMathCache,
-  mathTargetFontSizePx,
-} from "../typst/math";
+import { clearMathCache, mathTargetFontSizePx } from "../typst/math";
+import { registerExtensionSchema } from "$lib/extensions/registry";
+import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
 import { inlineMathShiftPx } from "../dimensions";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "../typst/geometry";
 
@@ -39,6 +37,12 @@ const md = new MarkdownIt({ html: true })
   .use(vscodeKatex, { katex, enableBareBlocks: true, enableFencedBlocks: true })
   .use(mathBracketsPlugin);
 
+beforeAll(() => {
+  // Directive parsing needs the extension schema registered (production
+  // gets this from registerBuiltinExtensions at startup).
+  registerExtensionSchema("math", KATEX_OPTIONS_SCHEMA);
+});
+
 beforeEach(() => {
   clearMathCache();
   mockRenderMathToPng.mockClear();
@@ -54,14 +58,19 @@ describe("math rasterization contract", () => {
     await generateTypst(md.parse("$x^2$", {}), {
       math: { color: "rgb(201, 209, 217)", bodyTextSizePx: 15 },
     });
-    expect(mockRenderMathToPng).toHaveBeenCalledWith({
-      tex: "x^2",
-      displayMode: false,
-      resolution: 2,
-      targetFontSize: 15 / KATEX_EM_FACTOR,
-      trimToInk: false,
-      color: "rgb(201, 209, 217)",
-    });
+    expect(mockRenderMathToPng).toHaveBeenCalledWith(
+      expect.objectContaining({
+        tex: "x^2",
+        displayMode: false,
+        resolution: 2,
+        targetFontSize: 15,
+        trimToInk: false,
+        color: "rgb(201, 209, 217)",
+      }),
+    );
+    const [opts] = mockRenderMathToPng.mock.calls[0];
+    expect(opts.fontsize).toBeUndefined();
+    expect(opts.leqno).toBeFalsy();
   });
 
   it("targets display math at the page content width (tag right-margin)", async () => {
@@ -80,8 +89,47 @@ describe("math rasterization contract", () => {
     expect(opts).not.toHaveProperty("layoutWidthPx");
   });
 
-  it("sizes the KaTeX base so raster math matches the body text", () => {
-    expect(mathTargetFontSizePx(12.1)).toBeCloseTo(10);
+  it("passes fontsize/leqno/fleqn from fence attributes", async () => {
+    await generateTypst(
+      md.parse("```math {fontsize=2.0 leqno fleqn}\nx\n```", {}),
+    );
+    expect(mockRenderMathToPng).toHaveBeenCalledWith(
+      expect.objectContaining({ fontsize: 2, leqno: true, fleqn: true }),
+    );
+  });
+
+  it("passes math directives at the formula's source line", async () => {
+    const src = "<!-- math: leqno fontsize=1.3 -->\n\n$$x$$";
+    await generateTypst(md.parse(src, {}), { markdown: src });
+    expect(mockRenderMathToPng).toHaveBeenCalledWith(
+      expect.objectContaining({
+        leqno: true,
+        fontsize: 1.3,
+        displayMode: true,
+      }),
+    );
+  });
+
+  it("fence attributes override the active directive", async () => {
+    const src = "<!-- math: fontsize=1.5 -->\n\n```math {fontsize=2.0}\nx\n```";
+    await generateTypst(md.parse(src, {}), { markdown: src });
+    expect(mockRenderMathToPng).toHaveBeenCalledWith(
+      expect.objectContaining({ fontsize: 2 }),
+    );
+  });
+
+  it("caches per math option set (leqno changes the bitmap)", async () => {
+    await generateTypst(md.parse("$$x$$", {}));
+    const src = "<!-- math: leqno -->\n\n$$x$$";
+    await generateTypst(md.parse(src, {}), { markdown: src });
+    expect(mockRenderMathToPng).toHaveBeenCalledTimes(2);
+  });
+
+  it("targets the viewer's math size (KaTeX's 1.21em does the rest)", () => {
+    // Viewer parity: the displayed KaTeX base is 1.21 × targetFontSize,
+    // and the viewer's is 1.21 × body — so the target IS the body size.
+    expect(mathTargetFontSizePx(16)).toBe(16);
+    expect(mathTargetFontSizePx(15)).toBe(15);
   });
 });
 

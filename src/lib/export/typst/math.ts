@@ -23,21 +23,57 @@
  * - Repeated formulas cost one capture: a small LRU keyed by the formula
  *   and every option that affects the bitmap.
  */
+import { mergeOptions } from "$lib/extensions/directive-merge";
+import { lookupDirectiveState } from "$lib/extensions/directives";
+import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
 import { fitFrameToPage, inlineMathShiftPx } from "../dimensions";
 import { renderMathToPng } from "../math-render";
 import type { TypstBuildContext } from "./context";
 import { stringLiteral } from "./esc";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
 
-/** KaTeX renders its base at 1.21em — the raster target divides by it. */
-export const KATEX_EM_FACTOR = 1.21;
-
 /** Supersample multiplier for math bitmaps (sharpness only). */
 export const MATH_RASTER_RESOLUTION = 2;
 
-/** The KaTeX base size that matches a body text size (px). */
+/**
+ * Resolve the math render options for one formula — the same merge the
+ * ODT exporter's `buildMathRenderOpts` does: HTML-comment directive state
+ * at the formula's source line, overridden by explicit fence attributes
+ * (` ```math {fontsize=2.0 leqno} `).
+ */
+export function resolveMathOptions(
+  ctx: TypstBuildContext,
+  sourceLine: number,
+  fenceOpts: Record<string, unknown> = {},
+): MathRenderOptions {
+  const dirState = lookupDirectiveState(ctx.mathDirectiveStateMap, sourceLine);
+  const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
+  const opts: MathRenderOptions = {};
+  if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
+  if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
+  if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0) {
+    opts.fontsize = merged.fontsize;
+  }
+  return opts;
+}
+
+/** Directive/fence math options (KaTeX render options — plan §5.4). */
+export interface MathRenderOptions {
+  fontsize?: number;
+  leqno?: boolean;
+  fleqn?: boolean;
+}
+
+/**
+ * The KaTeX base size for a body text size (px). Viewer parity: KaTeX
+ * renders at 1.21em of its host, and the viewer's math sits at
+ * `1.21 × body` — so the raster target is the body size itself and the
+ * displayed base lands identical to the screen. (The ODT/DOCX exporters
+ * use their own neutral-document calibration — `bodyPt × 4/3 ÷ 1.21` in
+ * docx/dimensions docs — unchanged there.)
+ */
 export function mathTargetFontSizePx(bodyTextSizePx: number): number {
-  return bodyTextSizePx / KATEX_EM_FACTOR;
+  return bodyTextSizePx;
 }
 
 interface MathRaster {
@@ -57,6 +93,7 @@ export function clearMathCache(): void {
 function rasterKey(
   tex: string,
   displayMode: boolean,
+  opts: MathRenderOptions,
   ctx: TypstBuildContext,
 ): string {
   return JSON.stringify([
@@ -65,15 +102,19 @@ function rasterKey(
     MATH_RASTER_RESOLUTION,
     ctx.mathTargetFontSizePx,
     ctx.mathColor,
+    opts.fontsize ?? null,
+    opts.leqno ?? null,
+    opts.fleqn ?? null,
   ]);
 }
 
 async function rasterizeMath(
   tex: string,
   displayMode: boolean,
+  opts: MathRenderOptions,
   ctx: TypstBuildContext,
 ): Promise<MathRaster> {
-  const key = rasterKey(tex, displayMode, ctx);
+  const key = rasterKey(tex, displayMode, opts, ctx);
   const hit = rasterCache.get(key);
   if (hit) {
     // Refresh LRU position.
@@ -88,6 +129,9 @@ async function rasterizeMath(
     targetFontSize: ctx.mathTargetFontSizePx,
     trimToInk: false,
     color: ctx.mathColor,
+    fontsize: opts.fontsize,
+    leqno: opts.leqno,
+    fleqn: opts.fleqn,
     ...(displayMode ? { layoutWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX } : {}),
   });
   if (rasterCache.size >= CACHE_LIMIT) {
@@ -100,10 +144,11 @@ async function rasterizeMath(
 async function embedMath(
   tex: string,
   displayMode: boolean,
+  opts: MathRenderOptions,
   ctx: TypstBuildContext,
 ): Promise<MathRaster & { name: string }> {
-  const key = rasterKey(tex, displayMode, ctx);
-  const raster = await rasterizeMath(tex, displayMode, ctx);
+  const key = rasterKey(tex, displayMode, opts, ctx);
+  const raster = await rasterizeMath(tex, displayMode, opts, ctx);
   const existing = ctx.mathNames.get(key);
   if (existing) return { ...raster, name: existing };
   const name = `math${ctx.imageCounter.n++}.png`;
@@ -129,9 +174,10 @@ function imageCall(
 export async function renderMathInline(
   tex: string,
   ctx: TypstBuildContext,
+  opts: MathRenderOptions = {},
 ): Promise<string> {
   const source = tex.trimEnd();
-  const { name, widthPx, heightPx } = await embedMath(source, false, ctx);
+  const { name, widthPx, heightPx } = await embedMath(source, false, opts, ctx);
   const baseline = pxToPt(inlineMathShiftPx(heightPx));
   return `#box(baseline: ${baseline.toFixed(2)}pt, ${imageCall(name, source, widthPx, heightPx)})`;
 }
@@ -140,9 +186,10 @@ export async function renderMathInline(
 export async function renderMathBlock(
   tex: string,
   ctx: TypstBuildContext,
+  opts: MathRenderOptions = {},
 ): Promise<string> {
   const source = tex.trimEnd();
-  const { name, widthPx, heightPx } = await embedMath(source, true, ctx);
+  const { name, widthPx, heightPx } = await embedMath(source, true, opts, ctx);
   const frame = fitFrameToPage(TYPST_PAGE_CONTENT_WIDTH_PX, widthPx, heightPx);
   return `#align(center, ${imageCall(name, source, frame.frameWidthPx)})`;
 }

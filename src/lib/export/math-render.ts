@@ -848,6 +848,13 @@ function ensureHost(layoutWidth: number): HTMLElement | null {
   // doesn't include leading that html2canvas then clips.
   host.style.fontSize = "16px";
   host.style.lineHeight = "normal";
+  // KaTeX numbers align/eqnarray rows with the CSS counter `katexEqnNo`
+  // (katex.css resets it on `body`), which made raster numbering inherit
+  // every formula the live document had already painted — two exports of
+  // the same formula gave different numbers. Reset the counter on the
+  // capture host so each captured formula numbers standalone (the body
+  // reset's semantics for a single numbered environment).
+  host.style.setProperty("counter-reset", "katexEqnNo mmlEqnNo");
   // Force pure-black text so the rasterized formula isn't tinted by
   // the app theme's --text-primary (dark-gray in light mode).
   host.style.color = "#000";

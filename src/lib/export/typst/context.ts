@@ -45,6 +45,7 @@ export interface TypstBuildContext {
   codeBlockFill: string;
   hljsColors: Record<string, string>;
   /** HTML-comment directive state maps (line-indexed), pre-scanned. */
+  mathDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   mermaidDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   smilesDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   vegaLiteDirectiveStateMap: Array<[number, Record<string, unknown>]>;
@@ -71,6 +72,7 @@ export function createBuildContext(
     codeBlockColor: "#000000",
     codeBlockFill: "rgba(0, 0, 0, 0)",
     hljsColors: { ...HLJS_COLORS },
+    mathDirectiveStateMap: [],
     mermaidDirectiveStateMap: [],
     smilesDirectiveStateMap: [],
     vegaLiteDirectiveStateMap: [],

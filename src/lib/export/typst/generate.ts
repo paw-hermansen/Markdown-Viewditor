@@ -15,7 +15,10 @@
  * `#set` preamble and document metadata land with their commits.
  */
 import type Token from "markdown-it/lib/token.mjs";
-import { extractDirectiveStateMap } from "$lib/extensions/directives";
+import {
+  extractDirectiveStateMap,
+  extractMathDirectiveStateMap,
+} from "$lib/extensions/directives";
 import { githubSlugify } from "$lib/utils/markdown-it-setup";
 import type { InvokeImpl } from "../assets";
 import type { Frontmatter } from "$lib/types";
@@ -138,6 +141,9 @@ export async function generateTypst(
     codeBlockFill: opts.code?.fill ?? "rgba(0, 0, 0, 0)",
     hljsColors: opts.code?.hljsColors ?? { ...HLJS_COLORS },
     filePath: opts.baseFile ?? null,
+    mathDirectiveStateMap: opts.markdown
+      ? extractMathDirectiveStateMap(opts.markdown)
+      : [],
     mermaidDirectiveStateMap: opts.markdown
       ? extractDirectiveStateMap(opts.markdown, "mermaid")
       : [],

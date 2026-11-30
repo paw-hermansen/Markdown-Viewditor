@@ -16,9 +16,14 @@ import { findClosing } from "../token-walker";
 import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import { renderInline } from "./inline";
-import { renderDiagramFence } from "./diagrams";
+import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
+import { fenceAttrs, renderDiagramFence } from "./diagrams";
 import { renderCodeBlock } from "./highlight";
-import { renderMathBlock } from "./math";
+import {
+  renderMathBlock,
+  resolveMathOptions,
+  type MathRenderOptions,
+} from "./math";
 
 interface Block {
   text: string;
@@ -125,6 +130,19 @@ async function renderList(
 }
 
 /** Render one `#table(...)` from a table body (rows of `th`/`td` cells). */
+/** Math options for a formula: fence `{…}` attrs + directive state. */
+function mathOpts(
+  ctx: TypstBuildContext,
+  sourceLine: number,
+  language: string,
+): MathRenderOptions {
+  return resolveMathOptions(
+    ctx,
+    sourceLine,
+    language ? fenceAttrs(language, KATEX_OPTIONS_SCHEMA) : {},
+  );
+}
+
 async function renderTable(
   body: Token[],
   ctx: TypstBuildContext,
@@ -154,7 +172,7 @@ async function renderTable(
           const next = body[j + 1];
           const content =
             next?.type === "inline" && next.children
-              ? await renderInline(next.children, ctx)
+              ? await renderInline(next.children, ctx, next.map?.[0] ?? 0)
               : "";
           row.push({ content, align: cellAlign(cell) });
         }
@@ -233,7 +251,7 @@ export async function renderTokens(
         const next = tokens[i + 1];
         const content =
           next?.type === "inline" && next.children
-            ? await renderInline(next.children, ctx)
+            ? await renderInline(next.children, ctx, next.map?.[0] ?? 0)
             : "";
         const closeIdx = findClosing(tokens, i, "heading_close");
         const label = ctx.headingLabels.get(token);
@@ -251,7 +269,7 @@ export async function renderTokens(
         const next = tokens[i + 1];
         const content =
           next?.type === "inline" && next.children
-            ? await renderInline(next.children, ctx)
+            ? await renderInline(next.children, ctx, next.map?.[0] ?? 0)
             : "";
         const closeIdx = findClosing(tokens, i, "paragraph_close");
         blocks.push({ text: content, flow: token.hidden === true });
@@ -339,7 +357,11 @@ export async function renderTokens(
       // ── Math (rendered to PNG — see typst/math.ts) ──
       case "math_block": {
         blocks.push({
-          text: await renderMathBlock(token.content, ctx),
+          text: await renderMathBlock(
+            token.content,
+            ctx,
+            mathOpts(ctx, token.map?.[0] ?? 0, ""),
+          ),
           flow: false,
         });
         i++;
@@ -357,7 +379,11 @@ export async function renderTokens(
         // ODT exporter does.
         if (fenceLang === "math") {
           blocks.push({
-            text: await renderMathBlock(token.content, ctx),
+            text: await renderMathBlock(
+              token.content,
+              ctx,
+              mathOpts(ctx, sourceLine, language),
+            ),
             flow: false,
           });
           i++;

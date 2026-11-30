@@ -25,7 +25,7 @@ import { fitFrameToPage } from "../dimensions";
 import type { TypstBuildContext } from "./context";
 import { stringLiteral, textLiteral } from "./esc";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
-import { renderMathInline } from "./math";
+import { renderMathInline, resolveMathOptions } from "./math";
 
 /** Concatenated plain text of an inline run (alt text, heading slugs). */
 export function plainText(children: Token[]): string {
@@ -302,8 +302,9 @@ async function svgMarkup(
 export async function renderInline(
   children: Token[],
   ctx: TypstBuildContext,
+  sourceLine = 0,
 ): Promise<string> {
-  return (await renderRuns(children, 0, null, ctx)).text;
+  return (await renderRuns(children, 0, null, ctx, sourceLine)).text;
 }
 
 async function renderRuns(
@@ -311,6 +312,7 @@ async function renderRuns(
   start: number,
   stop: Stop | null,
   ctx: TypstBuildContext,
+  sourceLine: number,
 ): Promise<{ text: string; next: number }> {
   const parts: string[] = [];
   let i = start;
@@ -373,7 +375,13 @@ async function renderRuns(
       }
 
       case "math_inline": {
-        parts.push(await renderMathInline(child.content, ctx));
+        parts.push(
+          await renderMathInline(
+            child.content,
+            ctx,
+            resolveMathOptions(ctx, sourceLine),
+          ),
+        );
         i++;
         break;
       }
@@ -424,6 +432,7 @@ async function renderRuns(
             i + 1,
             { closes: style.closes },
             ctx,
+            sourceLine,
           );
           const body =
             style.closes.length === 1 && style.closes[0] === "</span>"
@@ -449,6 +458,7 @@ async function renderRuns(
             i + 1,
             { closes: style.closes },
             ctx,
+            sourceLine,
           );
           parts.push(style.wrap(inner.text));
           i = inner.next + 1;
@@ -461,6 +471,7 @@ async function renderRuns(
             i + 1,
             { closes: ["link_close"] },
             ctx,
+            sourceLine,
           );
           parts.push(linkMarkup(href, inner.text, ctx));
           i = inner.next + 1;

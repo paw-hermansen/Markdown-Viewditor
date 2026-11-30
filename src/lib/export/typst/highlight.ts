@@ -21,8 +21,14 @@ import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import { cssColorToTypst, isTransparent } from "./inline";
 
-/** Monospace stack for code blocks — bundled, so always resolved. */
-const CODE_FONT = "DejaVu Sans Mono";
+/** Fallback code stack — DejaVu Sans Mono is embedded in the Typst world. */
+const CODE_FONT_FALLBACK = ["DejaVu Sans Mono"];
+
+/** Format a font stack as a Typst font list `("A", "B")`. */
+function fontList(names: string[]): string {
+  const list = names.length > 0 ? names : CODE_FONT_FALLBACK;
+  return `(${list.map((name) => JSON.stringify(name)).join(", ")})`;
+}
 
 export function renderCodeBlock(
   code: string,
@@ -60,7 +66,7 @@ export function renderCodeBlock(
     : cssColorToTypst(ctx.codeBlockColor);
   return (
     `#block(${fill ? `fill: ${fill}, ` : ""}inset: 8pt, radius: 4pt, width: 100%)[\n` +
-    `  #text(font: "${CODE_FONT}", size: 0.9em${ink ? `, fill: ${ink}` : ""})[\n` +
+    `  #text(font: ${fontList(ctx.codeFont)}, size: 0.9em${ink ? `, fill: ${ink}` : ""})[\n` +
     `    ${body}\n` +
     `  ]\n` +
     `]`

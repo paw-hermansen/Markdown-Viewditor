@@ -218,7 +218,11 @@ export async function renderDiagramFence(
       ctx.warnings.push(
         `Mermaid rendering failed (${err instanceof Error ? err.message : String(err)}); rendered as an error block.`,
       );
-      return renderErrorBlock(content, "Mermaid rendering failed");
+      return renderErrorBlock(
+        content,
+        "Mermaid rendering failed",
+        ctx.codeFont,
+      );
     }
   }
 
@@ -261,7 +265,11 @@ export async function renderDiagramFence(
       ctx.warnings.push(
         `SMILES rendering failed (${message}); rendered as an error block.`,
       );
-      return renderErrorBlock(content, `SMILES rendering failed: ${message}`);
+      return renderErrorBlock(
+        content,
+        `SMILES rendering failed: ${message}`,
+        ctx.codeFont,
+      );
     }
   }
 
@@ -318,6 +326,7 @@ export async function renderDiagramFence(
       return renderErrorBlock(
         content,
         `Vega-Lite rendering failed: ${message}`,
+        ctx.codeFont,
       );
     }
   }

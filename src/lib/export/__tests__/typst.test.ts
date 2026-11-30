@@ -113,7 +113,7 @@ describe("renderTokens — code", () => {
   it("maps fenced code to a styled highlight block", async () => {
     expect(await render("```rs\nfn main() {}\n```")).toBe(
       "#block(inset: 8pt, radius: 4pt, width: 100%)[\n" +
-        '  #text(font: "DejaVu Sans Mono", size: 0.9em, fill: rgb("#000000"))[\n' +
+        '  #text(font: ("DejaVu Sans Mono"), size: 0.9em, fill: rgb("#000000"))[\n' +
         '    #"fn main() {}"\n' +
         "  ]\n" +
         "]",

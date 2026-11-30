@@ -78,6 +78,28 @@ describe("sampleTheme", () => {
     expect(sample.cardStroke).toBe("rgb(48, 54, 61)");
   });
 
+  it("samples the viewer's body/code font stacks", () => {
+    const viewer = mountViewer(
+      "#viewer-content p { font-family: Cantarell, sans-serif; }\n" +
+        '#viewer-content pre code { font-family: "DejaVu Sans Mono", monospace; }',
+    );
+    const sample = sampleTheme(viewer);
+    expect(sample.bodyFont).toContain("Cantarell");
+    expect(sample.codeFont).toContain("DejaVu Sans Mono");
+  });
+
+  it("emits a generic-free body font list in the text set rule", () => {
+    const sample: ThemeSample = {
+      ...DEFAULT_THEME,
+      bodyFont: '"Inter", sans-serif',
+    };
+    const preamble = buildPreamble(sample);
+    // Generics must never reach Typst (they match literally → serif
+    // fallback); concrete names are kept as a font list.
+    expect(preamble).toContain('#set text(font: ("Inter"), size:');
+    expect(preamble).not.toContain("sans-serif");
+  });
+
   it("removes the probe afterwards", () => {
     const viewer = mountViewer("");
     sampleTheme(viewer);

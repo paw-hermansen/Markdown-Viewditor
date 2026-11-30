@@ -19,6 +19,7 @@
  * deliberately not emitted here — bundled-font choice is plan §12.1.
  */
 import { HLJS_COLORS } from "../highlight";
+import { GenericResolver, resolveFontFamily } from "../svg-fonts";
 import { cssColorToTypst, isTransparent } from "./inline";
 import { pxToPt } from "./geometry";
 
@@ -38,6 +39,13 @@ export interface ThemeSample {
   hljsColors: Record<string, string>;
   quoteFill: string;
   hrStroke: string;
+  /**
+   * Body/code font stacks as the viewer resolves them (CSS generics
+   * replaced by concrete faces, comma-joined). Empty = unresolvable;
+   * the Rust compile-side book pass guarantees the final lists.
+   */
+  bodyFont: string;
+  codeFont: string;
   /** Frontmatter/skill card chrome (probe .frontmatter-card / .skill-badge). */
   cardFill: string;
   cardStroke: string;
@@ -62,6 +70,8 @@ export const DEFAULT_THEME: ThemeSample = {
   hljsColors: { ...HLJS_COLORS },
   quoteFill: "#000000",
   hrStroke: "#808080",
+  bodyFont: "",
+  codeFont: "",
   cardFill: "rgba(0, 0, 0, 0)",
   cardStroke: "#808080",
   cardBadgeFill: "#000000",
@@ -144,6 +154,17 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
       headingFills.push(color(cs, "color", DEFAULT_THEME.textFill));
     }
 
+    // Body/code fonts: the viewer's own stacks, with CSS generics
+    // resolved to the concrete faces the browser renders with (the
+    // compile-side book pass then guarantees they exist — a generic or
+    // missing name falls back to *serif* in Typst).
+    const generics = new GenericResolver();
+    const fontStack = (selector: string): string => {
+      const cs = q(selector);
+      const list = cs?.fontFamily ?? "";
+      return resolveFontFamily(list, generics) ?? list;
+    };
+
     // One probe span per hljs token class; querySelector cannot match
     // class names containing dots (hljs-title.function_), so match on the
     // class attribute.
@@ -160,6 +181,8 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
     }
 
     return {
+      bodyFont: fontStack("p"),
+      codeFont: fontStack("pre code"),
       pageFill,
       textFill: color(q("p"), "color", DEFAULT_THEME.textFill),
       textSizePx: num(q("p")?.fontSize, DEFAULT_THEME.textSizePx),
@@ -198,6 +221,21 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
   }
 }
 
+/** A CSS font stack → a Typst font list `("A", "B")`, or "" when empty. */
+function fontList(stack: string): string {
+  const names = stack
+    .split(",")
+    .map((part) => part.trim().replace(/^["']|["']$/g, ""))
+    .filter(
+      (name) => name !== "" && !GENERIC_FAMILY_RE.test(name.toLowerCase()),
+    );
+  if (names.length === 0) return "";
+  return `(${names.map((name) => JSON.stringify(name)).join(", ")})`;
+}
+
+const GENERIC_FAMILY_RE =
+  /^(sans-serif|serif|monospace|system-ui|ui-|fantasy|cursive)/;
+
 /** CSS color → a Typst `rgb(…)` call, or null to skip the rule. */
 function fill(css: string): string | null {
   return isTransparent(css) ? null : cssColorToTypst(css);
@@ -211,8 +249,9 @@ export function buildPreamble(sample: ThemeSample): string {
   rules.push(`#set page(paper: "a4", margin: 10mm, fill: ${pageFill})`);
 
   const textFill = fill(sample.textFill);
+  const bodyFont = fontList(sample.bodyFont);
   rules.push(
-    `#set text(size: ${pxToPt(sample.textSizePx).toFixed(2)}pt${
+    `#set text(${bodyFont ? `font: ${bodyFont}, ` : ""}size: ${pxToPt(sample.textSizePx).toFixed(2)}pt${
       textFill ? `, fill: ${textFill}` : ""
     })`,
   );

@@ -99,7 +99,7 @@ describe("mermaid fences", () => {
     // The viewer's .mermaid-error look: red source in a red frame with the
     // message beneath — not a plain code block.
     expect(doc.main).toContain("#block(stroke: 1pt + rgb(204, 0, 0)");
-    expect(doc.main).toContain('font: "DejaVu Sans Mono"');
+    expect(doc.main).toContain('font: ("DejaVu Sans Mono")');
     expect(doc.main).toContain('#"graph LR"');
     expect(doc.main).toContain('#"Mermaid rendering failed"');
     expect(doc.main).not.toContain("block: true");
@@ -190,6 +190,6 @@ describe("non-diagram fences", () => {
   it("still emit highlighted code blocks", async () => {
     const doc = await generateTypst(md.parse("```python\nprint(1)\n```", {}));
     expect(doc.main).toContain('#"print(1)"');
-    expect(doc.main).toContain('font: "DejaVu Sans Mono"');
+    expect(doc.main).toContain('font: ("DejaVu Sans Mono")');
   });
 });

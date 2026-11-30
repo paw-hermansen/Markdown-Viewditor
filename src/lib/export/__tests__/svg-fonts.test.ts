@@ -10,7 +10,7 @@ afterEach(() => {
 function stubMeasure(widthFor: (font: string) => number): void {
   const ctx = {
     font: "",
-    measureText: (text: string) => ({
+    measureText: () => ({
       width: widthFor(ctx.font),
     }),
   };

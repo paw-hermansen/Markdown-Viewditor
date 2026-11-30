@@ -45,7 +45,7 @@ describe("renderCodeBlock", () => {
       renderCodeBlock('<span class="hljs-keyword">fn</span> main', "rs", ctx),
     ).toBe(
       '#block(fill: rgb("#161b22"), inset: 8pt, radius: 4pt, width: 100%)[\n' +
-        '  #text(font: "DejaVu Sans Mono", size: 0.9em, fill: rgb("#c9d1d9"))[\n' +
+        '  #text(font: ("DejaVu Sans Mono"), size: 0.9em, fill: rgb("#c9d1d9"))[\n' +
         '    #text(fill: rgb("#ff7b72"))[#"fn"]#" main"\n' +
         "  ]\n" +
         "]",

@@ -20,7 +20,6 @@
  *   embed un-baked (vega/smiles) and non-browser environments. It is a
  *   best-effort compounding approximation — the bake is the oracle.
  */
-import type { TypstBuildContext } from "./context";
 
 /** A paint value usvg cannot reproduce — needs the ink substitution. */
 function paintIsBroken(value: string): boolean {

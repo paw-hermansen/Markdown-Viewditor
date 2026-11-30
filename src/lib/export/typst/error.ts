@@ -12,16 +12,19 @@ import { textLiteral } from "./esc";
 
 const ERROR_INK = "rgb(204, 0, 0)";
 const ERROR_FILL = "rgb(204, 0, 0, 5%)";
-const CODE_FONT = "DejaVu Sans Mono";
 
-export function renderErrorBlock(source: string, message: string): string {
+export function renderErrorBlock(
+  source: string,
+  message: string,
+  codeFont: string[] = ["DejaVu Sans Mono"],
+): string {
   const lines = source.replace(/\n+$/, "").split("\n");
   const body = lines
     .map((line) => textLiteral(line))
     .join("\n    #linebreak()\n    ");
   return (
     `#block(stroke: 1pt + ${ERROR_INK}, fill: ${ERROR_FILL}, radius: 4pt, inset: 8pt, width: 100%)[\n` +
-    `  #text(fill: ${ERROR_INK}, size: 0.9em, font: "${CODE_FONT}")[\n` +
+    `  #text(fill: ${ERROR_INK}, size: 0.9em, font: (${codeFont.map((f) => JSON.stringify(f)).join(", ")}))[\n` +
     `    ${body}\n` +
     `  ]\n` +
     `  #linebreak()\n` +

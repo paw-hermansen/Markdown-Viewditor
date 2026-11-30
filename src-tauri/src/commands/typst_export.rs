@@ -333,6 +333,128 @@ fn resolve_svg_fonts(svg: &str, book: &typst::text::FontBook) -> String {
     out
 }
 
+
+/// Rewrite every `font:` list in generated Typst source against the
+/// compile font book. Typst's document text engine, like its SVG text,
+/// falls back to the *default serif* when a named family is missing and
+/// matches CSS generics literally — so the viewer-resolved body/code
+/// stacks must be pruned/resolved to families the book actually has.
+///
+/// Only `font:` occurrences outside string literals are rewritten: code
+/// block contents are string literals (quotes are `\"`-escaped there), so
+/// user code samples containing `font: (…)` are never touched.
+fn resolve_typst_fonts(main: &str, book: &typst::text::FontBook) -> String {
+    let mut replacements: Vec<(usize, usize, String)> = Vec::new();
+    let mut in_string = false;
+    let bytes = main.as_bytes();
+    let mut i = 0;
+    while i < bytes.len() {
+        let c = bytes[i];
+        if in_string {
+            if c == b'\\' {
+                i += 2;
+                continue;
+            }
+            if c == b'"' {
+                in_string = false;
+            }
+            i += 1;
+            continue;
+        }
+        if c == b'"' {
+            in_string = true;
+            i += 1;
+            continue;
+        }
+        if main[i..].starts_with("font:") {
+            let value_start = i + "font:".len();
+            let mut j = value_start;
+            while j < bytes.len() && bytes[j].is_ascii_whitespace() {
+                j += 1;
+            }
+            let (value_end, names) = parse_font_value(main, j);
+            if value_end > j && !names.is_empty() {
+                let joined = names.join(", ");
+                let resolved = resolve_family_list(&joined, book);
+                if !resolved.is_empty() {
+                    let quoted: Vec<String> = resolved
+                        .split(", ")
+                        .map(|name| format!("\"{}\"", name.replace('"', "\\\"")))
+                        .collect();
+                    let replacement = format!("font: ({})", quoted.join(", "));
+                    replacements.push((i, value_end, replacement));
+                    i = value_end;
+                    continue;
+                }
+            }
+        }
+        i += 1;
+    }
+
+    if replacements.is_empty() {
+        return main.to_string();
+    }
+    let mut out = String::with_capacity(main.len());
+    let mut last = 0;
+    for (start, end, replacement) in replacements {
+        out.push_str(&main[last..start]);
+        out.push_str(&replacement);
+        last = end;
+    }
+    out.push_str(&main[last..]);
+    out
+}
+
+/// Parse a `font:` value at `start`: either `("A", "B")` or `"A"`.
+/// Returns the end offset and the family names.
+fn parse_font_value(main: &str, start: usize) -> (usize, Vec<String>) {
+    let bytes = main.as_bytes();
+    if start >= bytes.len() {
+        return (start, Vec::new());
+    }
+    let mut names = Vec::new();
+    if bytes[start] == b'(' {
+        let mut i = start + 1;
+        while i < bytes.len() && bytes[i] != b')' {
+            if bytes[i] == b'"' {
+                let (end, name) = parse_quoted(main, i);
+                names.push(name);
+                i = end;
+            } else {
+                i += 1;
+            }
+        }
+        return ((i + 1).min(bytes.len()), names);
+    }
+    if bytes[start] == b'"' {
+        let (end, name) = parse_quoted(main, start);
+        return (end, vec![name]);
+    }
+    (start, Vec::new())
+}
+
+/// Parse a Typst string literal starting at the opening quote; returns the
+/// offset after the closing quote and the unescaped value.
+fn parse_quoted(main: &str, start: usize) -> (usize, String) {
+    let bytes = main.as_bytes();
+    let mut i = start + 1;
+    let mut value = String::new();
+    while i < bytes.len() {
+        match bytes[i] {
+            b'\\' if i + 1 < bytes.len() => {
+                value.push(bytes[i + 1] as char);
+                i += 2;
+            }
+            b'"' => return (i + 1, value),
+            _ => {
+                value.push(main[i..].chars().next().unwrap());
+                i += main[i..].chars().next().unwrap().len_utf8();
+            }
+        }
+    }
+    (i, value)
+}
+
 /// Compile `main` (with optional virtual asset `files`) to PDF bytes plus any
 /// non-fatal Typst warnings. Pure — no filesystem or IPC. Deterministic for
 /// identical inputs (fixed timestamps; fonts resolved once per process).
@@ -340,6 +462,12 @@ pub fn compile_typst_to_bytes(
     main: &str,
     files: &[(String, Vec<u8>)],
 ) -> Result<(Vec<u8>, Vec<String>), AppError> {
+    // Document text and SVG text must both name families the book has:
+    // missing names and CSS generics fall back to the default *serif* in
+    // Typst (§5.5 / font-resolution contract). Prune and resolve first.
+    let main = resolve_typst_fonts(main, &font_runtime().book);
+    let main = main.as_str();
+
     // SVG text must name families the book actually has (§5.5): resolve
     // CSS generics and unknown names against the real font book first.
     let book = &font_runtime().book;
@@ -508,7 +636,7 @@ mod tests {
     fn generated_typst_output_compiles() {
         let main = r##"#set document(title: "Doc", author: "Ann")
 #set page(paper: "a4", margin: 10mm, fill: rgb("#0d1117"))
-#set text(size: 12.00pt, fill: rgb("#c9d1d9"))
+#set text(font: ("DejaVu Sans", "DejaVu Sans Mono"), size: 12.00pt, fill: rgb("#c9d1d9"))
 #show link: set text(fill: rgb("#58a6ff"))
 #show heading.where(level: 1): set text(size: 22.50pt, fill: rgb("#f0f6fc"))
 #show heading.where(level: 2): set text(size: 18.00pt, fill: rgb("#f0f6fc"))
@@ -578,7 +706,7 @@ mod tests {
 #align(center, block(breakable: false, image("image0.svg", width: 430.87pt, height: 215.43pt, alt: "mermaid diagram")))
 
 #block(inset: 8pt, radius: 4pt, width: 100%)[
-  #text(font: "DejaVu Sans Mono", size: 0.9em, fill: rgb("#000000"))[
+  #text(font: ("DejaVu Sans Mono"), size: 0.9em, fill: rgb("#000000"))[
     #"fn"#text(fill: rgb("#ff7b72"))[#" main"]#"()"
     #linebreak()
     #"  x = 1"
@@ -671,6 +799,47 @@ mod tests {
                 "sans request rendered serif for {family:?}: {fonts:?}"
             );
         }
+    }
+
+
+    #[test]
+    fn resolves_typst_font_lists_against_the_book() {
+        let book = &font_runtime().book;
+
+        // Generics and unknown families never survive into the source.
+        let out = resolve_typst_fonts("#set text(font: (\"NoSuch Font\", \"sans-serif\"), size: 10pt)", book);
+        assert!(!out.contains("sans-serif"), "{out}");
+        assert!(!out.contains("NoSuch Font"), "{out}");
+        assert!(out.contains("font: ("), "{out}");
+        assert!(out.contains("size: 10pt"), "{out}");
+
+        // String literals (code blocks, body text) are never rewritten.
+        let raw = "#raw(\"font: (\\\"X\\\")\")\n\"font: (\\\"Y\\\")\"";
+        assert_eq!(resolve_typst_fonts(raw, book), raw);
+    }
+
+    /// Body text asking for a missing family + a generic must render in a
+    /// usable font — never the default serif fallback.
+    #[test]
+    fn body_font_never_falls_back_to_serif() {
+        let (pdf, _) = compile_typst_to_bytes(
+            "#set text(font: (\"NoSuch Font\", \"sans-serif\"), size: 11pt)\nHello",
+            &[],
+        )
+        .unwrap();
+        let doc = lopdf::Document::load_mem(&pdf).unwrap();
+        let mut fonts = vec![];
+        for obj in doc.objects.values() {
+            if let Ok(dict) = obj.as_dict() {
+                if let Ok(lopdf::Object::Name(n)) = dict.get(b"BaseFont") {
+                    fonts.push(String::from_utf8_lossy(n).to_string());
+                }
+            }
+        }
+        assert!(
+            fonts.iter().all(|f| !f.contains("LibertinusSerif")),
+            "sans request rendered serif: {fonts:?}"
+        );
     }
 
     #[tokio::test]

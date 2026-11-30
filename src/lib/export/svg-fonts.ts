@@ -146,7 +146,7 @@ const GENERIC_ALIAS: Record<string, string> = {
 };
 
 /** Resolves generic families to the concrete font the browser renders. */
-class GenericResolver {
+export class GenericResolver {
   private cache = new Map<string, string | null>();
   private ctx: CanvasRenderingContext2D | null = null;
 
@@ -185,7 +185,7 @@ class GenericResolver {
 const QUOTED_FAMILY = /^"(.*)"$/;
 
 /** Rewrite generic families in a CSS font list to concrete names. */
-function resolveFontFamily(
+export function resolveFontFamily(
   list: string,
   generics: GenericResolver,
 ): string | null {

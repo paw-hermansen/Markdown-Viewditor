@@ -1,0 +1,219 @@
+/**
+ * Theme sampling for the Typst preamble.
+ *
+ * Colors and sizes are read from the *live viewer* (the "resolve from the
+ * live viewer" philosophy of `resolvePageBackground` in the print
+ * exporter): a hidden probe element with a minimal template of every
+ * styled element is mounted inside `#viewer-content`, sampled in one
+ * pass, and removed. The probe exists because documents that lack
+ * blockquotes/tables/code would otherwise sample `null` — the template
+ * guarantees every theme rule has a target, whatever the document
+ * contains. "Printer Friendly" needs no special case: it is a regular
+ * viewer theme, so the probe resolves it like any other.
+ *
+ * `buildPreamble` turns the sample into Typst `#set`/`#show` rules: the
+ * page setup (`paper: "a4", margin: 10mm`, fill = the theme background —
+ * full-bleed including the margin ring) plus text/link/heading/code/
+ * quote/hr colors. Rules for transparent or untranslatable colors are
+ * omitted (a wrong color is worse than the default). Font selection is
+ * deliberately not emitted here — bundled-font choice is plan §12.1.
+ */
+import { cssColorToTypst } from "./inline";
+import { pxToPt } from "./geometry";
+
+export interface ThemeSample {
+  /** Page fill = the theme background (viewer content → body → white). */
+  pageFill: string;
+  textFill: string;
+  textSizePx: number;
+  linkFill: string;
+  headingSizesPx: number[];
+  headingFills: string[];
+  codeInlineColor: string;
+  codeInlineFill: string;
+  codeBlockColor: string;
+  codeBlockFill: string;
+  quoteFill: string;
+  hrStroke: string;
+}
+
+/** Browser-default heading scale (em factors × the 16px body default). */
+const DEFAULT_HEADING_PX = [32, 24, 18.72, 16, 13.28, 10.56];
+
+export const DEFAULT_THEME: ThemeSample = {
+  pageFill: "#ffffff",
+  textFill: "#000000",
+  textSizePx: 16,
+  linkFill: "#0000ee",
+  headingSizesPx: DEFAULT_HEADING_PX,
+  headingFills: Array(6).fill("#000000"),
+  codeInlineColor: "#000000",
+  codeInlineFill: "rgba(0, 0, 0, 0)",
+  codeBlockColor: "#000000",
+  codeBlockFill: "rgba(0, 0, 0, 0)",
+  quoteFill: "#000000",
+  hrStroke: "#808080",
+};
+
+const PROBE_HTML = [
+  "<h1></h1>",
+  "<h2></h2>",
+  "<h3></h3>",
+  "<h4></h4>",
+  "<h5></h5>",
+  "<h6></h6>",
+  "<p></p>",
+  '<a href="#"></a>',
+  "<blockquote><p></p></blockquote>",
+  "<code></code>",
+  '<pre><code class="hljs"></code></pre>',
+  "<hr>",
+].join("");
+
+function isTransparent(color: string): boolean {
+  return (
+    !color ||
+    color === "transparent" ||
+    /^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)$/.test(color.replace(/\s+/g, ""))
+  );
+}
+
+function num(px: string | undefined, fallback: number): number {
+  const n = px ? parseFloat(px) : NaN;
+  return Number.isFinite(n) ? n : fallback;
+}
+
+function color(
+  cs: CSSStyleDeclaration | null,
+  prop: "color" | "backgroundColor" | "borderTopColor",
+  fallback: string,
+): string {
+  const value =
+    prop === "color"
+      ? cs?.color
+      : prop === "backgroundColor"
+        ? cs?.backgroundColor
+        : cs?.borderTopColor;
+  return value && !isTransparent(value) ? value : fallback;
+}
+
+/** Sample the active theme through a one-pass hidden probe. */
+export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
+  const mount = viewerContent ?? document.body;
+  const probe = document.createElement("div");
+  probe.style.cssText =
+    "position:absolute;visibility:hidden;pointer-events:none;width:0;height:0;overflow:hidden";
+  probe.innerHTML = PROBE_HTML;
+  mount.appendChild(probe);
+
+  try {
+    const q = (selector: string): CSSStyleDeclaration | null => {
+      const el = probe.querySelector(selector);
+      return el ? window.getComputedStyle(el) : null;
+    };
+
+    // Page fill: the viewer content's painted background, falling back to
+    // the app shell's body background (what the user sees around the
+    // column), then white — the resolvePageBackground() contract.
+    const contentCs = viewerContent
+      ? window.getComputedStyle(viewerContent)
+      : null;
+    const bodyCs = window.getComputedStyle(document.body);
+    const pageFill =
+      (contentCs &&
+        !isTransparent(contentCs.backgroundColor) &&
+        contentCs.backgroundColor) ||
+      (!isTransparent(bodyCs.backgroundColor) && bodyCs.backgroundColor) ||
+      DEFAULT_THEME.pageFill;
+
+    const headingSizesPx: number[] = [];
+    const headingFills: string[] = [];
+    for (let level = 1; level <= 6; level++) {
+      const cs = q(`h${level}`);
+      headingSizesPx.push(num(cs?.fontSize, DEFAULT_HEADING_PX[level - 1]));
+      headingFills.push(color(cs, "color", DEFAULT_THEME.textFill));
+    }
+
+    return {
+      pageFill,
+      textFill: color(q("p"), "color", DEFAULT_THEME.textFill),
+      textSizePx: num(q("p")?.fontSize, DEFAULT_THEME.textSizePx),
+      linkFill: color(q("a"), "color", DEFAULT_THEME.linkFill),
+      headingSizesPx,
+      headingFills,
+      codeInlineColor: color(q("code"), "color", DEFAULT_THEME.textFill),
+      codeInlineFill:
+        (q("code")?.backgroundColor ?? "") || DEFAULT_THEME.codeInlineFill,
+      codeBlockColor: color(q("pre code"), "color", DEFAULT_THEME.textFill),
+      codeBlockFill:
+        (q("pre")?.backgroundColor ?? "") ||
+        (q("pre code")?.backgroundColor ?? "") ||
+        DEFAULT_THEME.codeBlockFill,
+      quoteFill: color(q("blockquote p"), "color", DEFAULT_THEME.textFill),
+      hrStroke: color(q("hr"), "borderTopColor", DEFAULT_THEME.hrStroke),
+    };
+  } finally {
+    probe.remove();
+  }
+}
+
+/** CSS color → a Typst `rgb(…)` call, or null to skip the rule. */
+function fill(css: string): string | null {
+  return isTransparent(css) ? null : cssColorToTypst(css);
+}
+
+/** Compose the Typst `#set`/`#show` preamble for a sampled theme. */
+export function buildPreamble(sample: ThemeSample): string {
+  const rules: string[] = [];
+
+  const pageFill = fill(sample.pageFill) ?? "rgb(255, 255, 255)";
+  rules.push(`#set page(paper: "a4", margin: 10mm, fill: ${pageFill})`);
+
+  const textFill = fill(sample.textFill);
+  rules.push(
+    `#set text(size: ${pxToPt(sample.textSizePx).toFixed(2)}pt${
+      textFill ? `, fill: ${textFill}` : ""
+    })`,
+  );
+
+  const linkFill = fill(sample.linkFill);
+  if (linkFill) rules.push(`#show link: set text(fill: ${linkFill})`);
+
+  for (let level = 1; level <= 6; level++) {
+    const headingFill = fill(sample.headingFills[level - 1]);
+    rules.push(
+      `#show heading.where(level: ${level}): set text(size: ${pxToPt(
+        sample.headingSizesPx[level - 1],
+      ).toFixed(2)}pt${headingFill ? `, fill: ${headingFill}` : ""})`,
+    );
+  }
+
+  const inlineColor = fill(sample.codeInlineColor);
+  if (inlineColor)
+    rules.push(`#show raw.where(block: false): set text(fill: ${inlineColor})`);
+  const inlineFill = fill(sample.codeInlineFill);
+  if (inlineFill) {
+    rules.push(
+      `#show raw.where(block: false): it => box(fill: ${inlineFill}, inset: (x: 2pt, y: 0pt), radius: 2pt, it)`,
+    );
+  }
+
+  const blockColor = fill(sample.codeBlockColor);
+  if (blockColor)
+    rules.push(`#show raw.where(block: true): set text(fill: ${blockColor})`);
+  const blockFill = fill(sample.codeBlockFill);
+  if (blockFill) {
+    rules.push(
+      `#show raw.where(block: true): it => block(width: 100%, fill: ${blockFill}, inset: 8pt, radius: 4pt, it)`,
+    );
+  }
+
+  const quoteFill = fill(sample.quoteFill);
+  if (quoteFill)
+    rules.push(`#show quote.where(block: true): set text(fill: ${quoteFill})`);
+
+  const hrStroke = fill(sample.hrStroke);
+  if (hrStroke) rules.push(`#show line: set stroke(${hrStroke})`);
+
+  return rules.join("\n");
+}

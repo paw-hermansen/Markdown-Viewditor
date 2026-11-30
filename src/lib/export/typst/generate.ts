@@ -40,6 +40,8 @@ export interface GenerateOptions {
   invokeImpl?: InvokeImpl;
   /** Reuse an existing warning sink (the exporter's `ExportResult`). */
   warnings?: string[];
+  /** Theme `#set`/`#show` preamble (theme.ts `buildPreamble`). */
+  preamble?: string;
 }
 
 /** Assign each heading a unique label (`<slug>`, `<slug-1>`, …). */
@@ -106,7 +108,8 @@ export async function generateTypst(
   });
   assignHeadingLabels(tokens, ctx);
   await preRenderFootnotes(tokens, ctx);
-  const main = await renderTokens(tokens, ctx);
+  const body = await renderTokens(tokens, ctx);
+  const main = opts.preamble ? `${opts.preamble}\n\n${body}` : body;
 
   const assets: TypstAsset[] = [
     ...[...ctx.images.values()].map((img) => ({

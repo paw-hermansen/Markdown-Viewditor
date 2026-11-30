@@ -93,11 +93,29 @@ describe("mermaid fences", () => {
     expect(doc.main).not.toContain("100%");
   });
 
-  it("falls back to source code with a warning when rendering fails", async () => {
+  it("renders the styled error block when rendering fails", async () => {
     mocks.renderMermaidSvgForTypst.mockRejectedValue(new Error("boom"));
     const doc = await generateTypst(md.parse("```mermaid\ngraph LR\n```", {}));
+    // The viewer's .mermaid-error look: red source in a red frame with the
+    // message beneath — not a plain code block.
+    expect(doc.main).toContain("#block(stroke: 1pt + rgb(204, 0, 0)");
+    expect(doc.main).toContain('font: "DejaVu Sans Mono"');
     expect(doc.main).toContain('#"graph LR"');
-    expect(doc.warnings.join("\n")).toContain("exported as source code");
+    expect(doc.main).toContain('#"Mermaid rendering failed"');
+    expect(doc.main).not.toContain("block: true");
+    expect(doc.warnings.join("\n")).toContain("rendered as an error block");
+  });
+
+  it("includes the failure message for SMILES and Vega-Lite error blocks", async () => {
+    mocks.renderVegaLiteSvgForTypst.mockRejectedValue(new Error("bad spec"));
+    const doc = await generateTypst(md.parse("```vega-lite\n{}\n```", {}));
+    expect(doc.main).toContain('#"Vega-Lite rendering failed: bad spec"');
+  });
+
+  it("escapes source text inside the error block", async () => {
+    mocks.renderMermaidSvgForTypst.mockRejectedValue(new Error("x"));
+    const doc = await generateTypst(md.parse('```mermaid\nA["q"]\n```', {}));
+    expect(doc.main).toContain('#"A[\\"q\\"]"');
   });
 });
 

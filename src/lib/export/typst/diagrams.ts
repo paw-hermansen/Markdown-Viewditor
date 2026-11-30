@@ -16,8 +16,10 @@
  * Sizing is the shared exporter frame math (`../dimensions.ts`) bound to
  * the page content width — never `width: 100%` — emitted as
  * `#align(…, block(breakable: false, image(…)))` so a diagram is never
- * split across pages. Render failures degrade to the fence's source code
- * (the caller falls back) with a warning, exactly like ODT.
+ * split across pages. Render failures render the viewer's styled error
+ * block (red source in a red-bordered frame + message — the
+ * `.mermaid-error` look) with a warning; `null` is reserved for
+ * non-diagram languages (the caller then emits a code block).
  *
  * PNG fallback valve: an SVG outside the "Typst-safe profile" (plan §5.6 —
  * `foreignObject`, external references) is rasterized with `rasterizeSvg`
@@ -58,6 +60,7 @@ import {
 } from "../dimensions";
 import { sniffSvgDimensions } from "../images";
 import type { TypstBuildContext } from "./context";
+import { renderErrorBlock } from "./error";
 import { stringLiteral } from "./esc";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
 
@@ -209,9 +212,9 @@ export async function renderDiagramFence(
       );
     } catch (err) {
       ctx.warnings.push(
-        `Mermaid rendering failed (${err instanceof Error ? err.message : String(err)}); exported as source code.`,
+        `Mermaid rendering failed (${err instanceof Error ? err.message : String(err)}); rendered as an error block.`,
       );
-      return null;
+      return renderErrorBlock(content, "Mermaid rendering failed");
     }
   }
 
@@ -250,10 +253,11 @@ export async function renderDiagramFence(
         "SMILES structure",
       );
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
       ctx.warnings.push(
-        `SMILES rendering failed (${err instanceof Error ? err.message : String(err)}); exported as source code.`,
+        `SMILES rendering failed (${message}); rendered as an error block.`,
       );
-      return null;
+      return renderErrorBlock(content, `SMILES rendering failed: ${message}`);
     }
   }
 
@@ -303,10 +307,14 @@ export async function renderDiagramFence(
         "Vega-Lite chart",
       );
     } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
       ctx.warnings.push(
-        `Vega-Lite rendering failed (${err instanceof Error ? err.message : String(err)}); exported as source code.`,
+        `Vega-Lite rendering failed (${message}); rendered as an error block.`,
       );
-      return null;
+      return renderErrorBlock(
+        content,
+        `Vega-Lite rendering failed: ${message}`,
+      );
     }
   }
 

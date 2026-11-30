@@ -11,6 +11,12 @@ vi.mock("$lib/stores/file.svelte", () => ({
   fileState: { currentFile: null },
 }));
 
+// Deterministic code highlighting: every span is plain text.
+vi.mock("../highlight", () => ({
+  HLJS_COLORS: { "hljs-keyword": "#d73a49" },
+  hljsToSpans: (code: string) => [{ text: code, color: null }],
+}));
+
 // Same base plugin set as the ODT/DOCX harnesses (odt-harness.ts), so the
 // token shapes match the production render pipeline.
 const md = new MarkdownIt({ html: true }).use(footnote).use(taskLists);
@@ -104,14 +110,20 @@ describe("renderTokens — lists", () => {
 });
 
 describe("renderTokens — code", () => {
-  it("maps fenced code with its language", async () => {
+  it("maps fenced code to a styled highlight block", async () => {
     expect(await render("```rs\nfn main() {}\n```")).toBe(
-      `#raw("fn main() {}\n", block: true, lang: "rs")`,
+      "#block(inset: 8pt, radius: 4pt, width: 100%)[\n" +
+        '  #text(font: "DejaVu Sans Mono", size: 0.9em, fill: rgb("#000000"))[\n' +
+        '    #"fn main() {}"\n' +
+        "  ]\n" +
+        "]",
     );
   });
 
-  it("maps indented code blocks without a language", async () => {
-    expect(await render("    x = 1\n")).toBe(`#raw("x = 1\n", block: true)`);
+  it("preserves indentation in indented code blocks", async () => {
+    // (The outer 4-space indent is markdown syntax and stripped by the
+    // parser — *inner* indentation is what string literals must preserve.)
+    expect(await render("```py\nif x:\n    y\n```")).toContain('#"    y"');
   });
 });
 

@@ -329,6 +329,20 @@ mod tests {
         );
     }
 
+
+    /// The generator emits code tokens as string literals — that is only
+    /// safe because Typst string content preserves whitespace exactly
+    /// (markup mode would collapse it). Pinned here so a Typst upgrade that
+    /// changed this would be caught.
+    #[test]
+    fn string_literals_preserve_internal_whitespace() {
+        let (two_spaces, _) = compile_typst_to_bytes("[#\"a  b\"]", &[]).unwrap();
+        let (one_space, _) = compile_typst_to_bytes("[#\"a b\"]", &[]).unwrap();
+        assert_ne!(two_spaces, one_space, "spaces must survive string literals");
+        let (tab, _) = compile_typst_to_bytes("[#\"a\\tb\"]", &[]).unwrap();
+        assert_ne!(tab, one_space, "tabs must survive string literals");
+    }
+
     #[tokio::test]
     async fn command_writes_pdf_to_save_path() {
         let dir = tempfile::tempdir().unwrap();

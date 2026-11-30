@@ -21,6 +21,7 @@ import type { InvokeImpl } from "../assets";
 import { renderTokens } from "./blocks";
 import { createBuildContext, type TypstBuildContext } from "./context";
 import { plainText } from "./inline";
+import { HLJS_COLORS } from "../highlight";
 import { mathTargetFontSizePx } from "./math";
 
 export interface TypstAsset {
@@ -46,6 +47,12 @@ export interface GenerateOptions {
   preamble?: string;
   /** Math ink and body size (from the theme sample). */
   math?: { color?: string; bodyTextSizePx?: number };
+  /** Code block ink/fill and per-token colors (from the theme sample). */
+  code?: {
+    color?: string;
+    fill?: string;
+    hljsColors?: Record<string, string>;
+  };
   /** Markdown source — scanned for HTML-comment directive state maps. */
   markdown?: string;
   /** Document file path (Vega-Lite local image-href resolution). */
@@ -115,6 +122,9 @@ export async function generateTypst(
     warnings: opts.warnings ?? [],
     mathColor: opts.math?.color ?? "#000000",
     mathTargetFontSizePx: mathTargetFontSizePx(opts.math?.bodyTextSizePx ?? 16),
+    codeBlockColor: opts.code?.color ?? "#000000",
+    codeBlockFill: opts.code?.fill ?? "rgba(0, 0, 0, 0)",
+    hljsColors: opts.code?.hljsColors ?? { ...HLJS_COLORS },
     filePath: opts.baseFile ?? null,
     mermaidDirectiveStateMap: opts.markdown
       ? extractDirectiveStateMap(opts.markdown, "mermaid")

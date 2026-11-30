@@ -1,10 +1,10 @@
 /**
- * highlight.js → plain spans, shared by the document exporters (ODT, DOCX).
- *
- * Lifted out of `odt/highlight.ts` (EXPORT-PLAN 8.1). The color table is the
- * hardcoded printer-friendly palette — theme-independent by contract (see
- * .agents/guides/export-print.md). ODF-specific span XML stays in
- * `odt/highlight.ts`.
+ * highlight.js → plain spans, shared by the document exporters (ODT, DOCX)
+ * and the typeset PDF. The default color table is the hardcoded
+ * printer-friendly palette — theme-independent by contract for the neutral
+ * exporters (see .agents/guides/export-print.md); the typeset PDF passes
+ * its own map sampled from the theme's `.hljs-*` rules. ODF-specific span
+ * XML stays in `odt/highlight.ts`.
  */
 import hljs from "highlight.js";
 import { decodeHtmlEntities } from "$lib/utils/escape";
@@ -52,7 +52,11 @@ export interface HljsSpan {
   color: string | null;
 }
 
-export function hljsToSpans(code: string, language: string): HljsSpan[] {
+export function hljsToSpans(
+  code: string,
+  language: string,
+  colorMap: Record<string, string> = HLJS_COLORS,
+): HljsSpan[] {
   let result: { value: string };
   try {
     result = language
@@ -72,9 +76,7 @@ export function hljsToSpans(code: string, language: string): HljsSpan[] {
       spans.push({
         text: decodeHtmlEntities(m[2]),
         color:
-          stack.length > 0
-            ? (HLJS_COLORS[stack[stack.length - 1]] ?? null)
-            : null,
+          stack.length > 0 ? (colorMap[stack[stack.length - 1]] ?? null) : null,
       });
     } else if (m[0] === "</span>") {
       stack.pop();

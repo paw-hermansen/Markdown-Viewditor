@@ -124,6 +124,15 @@ const NAMED_COLORS: Record<string, string> = {
   orange: "#ffa500",
 };
 
+/** True for CSS colors that paint nothing (rule omission is then safer). */
+export function isTransparent(color: string): boolean {
+  return (
+    !color ||
+    color === "transparent" ||
+    /^rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)$/.test(color.replace(/\s+/g, ""))
+  );
+}
+
 /** Translate a CSS color to a Typst `rgb(…)` call, or null to ignore it. */
 export function cssColorToTypst(value: string): string | null {
   const v = value.trim().toLowerCase();

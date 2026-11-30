@@ -54,6 +54,18 @@ describe("sampleTheme", () => {
     expect(sample.hrStroke).toBe("rgb(48, 54, 61)");
   });
 
+  it("samples the .hljs token palette through probe spans", () => {
+    const viewer = mountViewer(
+      "#viewer-content { color: rgb(201, 209, 217); }\n" +
+        "#viewer-content code.hljs .hljs-keyword { color: rgb(255, 123, 114); }",
+    );
+    const sample = sampleTheme(viewer);
+    expect(sample.hljsColors["hljs-keyword"]).toBe("rgb(255, 123, 114)");
+    // Unstyled classes inherit the theme ink — exactly what the viewer
+    // does with unstyled .hljs spans (fidelity over palette defaults).
+    expect(sample.hljsColors["hljs-string"]).toBe("rgb(201, 209, 217)");
+  });
+
   it("removes the probe afterwards", () => {
     const viewer = mountViewer("");
     sampleTheme(viewer);

@@ -45,6 +45,10 @@ vi.mock("$lib/export/svg-rasterize", () => ({
 vi.mock("$lib/stores/file.svelte", () => ({
   fileState: { currentFile: null },
 }));
+vi.mock("../highlight", () => ({
+  HLJS_COLORS: { "hljs-keyword": "#d73a49" },
+  hljsToSpans: (code: string) => [{ text: code, color: null }],
+}));
 
 const md = new MarkdownIt({ html: true });
 
@@ -92,7 +96,7 @@ describe("mermaid fences", () => {
   it("falls back to source code with a warning when rendering fails", async () => {
     mocks.renderMermaidSvgForTypst.mockRejectedValue(new Error("boom"));
     const doc = await generateTypst(md.parse("```mermaid\ngraph LR\n```", {}));
-    expect(doc.main).toBe(`#raw("graph LR\n", block: true, lang: "mermaid")`);
+    expect(doc.main).toContain('#"graph LR"');
     expect(doc.warnings.join("\n")).toContain("exported as source code");
   });
 });
@@ -165,8 +169,9 @@ describe("PNG fallback valve", () => {
 });
 
 describe("non-diagram fences", () => {
-  it("still emit raw code blocks", async () => {
+  it("still emit highlighted code blocks", async () => {
     const doc = await generateTypst(md.parse("```python\nprint(1)\n```", {}));
-    expect(doc.main).toBe(`#raw("print(1)\n", block: true, lang: "python")`);
+    expect(doc.main).toContain('#"print(1)"');
+    expect(doc.main).toContain('font: "DejaVu Sans Mono"');
   });
 });

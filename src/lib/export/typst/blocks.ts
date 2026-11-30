@@ -14,9 +14,10 @@
 import type Token from "markdown-it/lib/token.mjs";
 import { findClosing } from "../token-walker";
 import type { TypstBuildContext } from "./context";
-import { stringLiteral, textLiteral } from "./esc";
+import { textLiteral } from "./esc";
 import { renderInline } from "./inline";
 import { renderDiagramFence } from "./diagrams";
+import { renderCodeBlock } from "./highlight";
 import { renderMathBlock } from "./math";
 
 interface Block {
@@ -379,10 +380,7 @@ export async function renderTokens(
         }
 
         blocks.push({
-          text:
-            `#raw(${stringLiteral(token.content)}, block: true` +
-            (fenceLang ? `, lang: ${stringLiteral(fenceLang)}` : "") +
-            ")",
+          text: renderCodeBlock(token.content, fenceLang, ctx),
           flow: false,
         });
         i++;
@@ -391,7 +389,7 @@ export async function renderTokens(
 
       case "code_block": {
         blocks.push({
-          text: `#raw(${stringLiteral(token.content)}, block: true)`,
+          text: renderCodeBlock(token.content, "", ctx),
           flow: false,
         });
         i++;

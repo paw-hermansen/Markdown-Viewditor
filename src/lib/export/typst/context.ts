@@ -11,6 +11,7 @@
 import type Token from "markdown-it/lib/token.mjs";
 import type { InvokeImpl } from "../assets";
 import type { ResolvedImage } from "../images";
+import { HLJS_COLORS } from "../highlight";
 import { mathTargetFontSizePx } from "./math";
 
 export interface TypstBuildContext {
@@ -39,6 +40,10 @@ export interface TypstBuildContext {
   mathTargetFontSizePx: number;
   /** Raster cache key → asset name, so repeated formulas share one image. */
   mathNames: Map<string, string>;
+  /** Code block ink/fill (theme), and per-token `.hljs-*` colors. */
+  codeBlockColor: string;
+  codeBlockFill: string;
+  hljsColors: Record<string, string>;
   /** HTML-comment directive state maps (line-indexed), pre-scanned. */
   mermaidDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   smilesDirectiveStateMap: Array<[number, Record<string, unknown>]>;
@@ -63,6 +68,9 @@ export function createBuildContext(
     mathColor: "#000000",
     mathTargetFontSizePx: mathTargetFontSizePx(16),
     mathNames: new Map(),
+    codeBlockColor: "#000000",
+    codeBlockFill: "rgba(0, 0, 0, 0)",
+    hljsColors: { ...HLJS_COLORS },
     mermaidDirectiveStateMap: [],
     smilesDirectiveStateMap: [],
     vegaLiteDirectiveStateMap: [],

@@ -18,7 +18,8 @@
  * omitted (a wrong color is worse than the default). Font selection is
  * deliberately not emitted here — bundled-font choice is plan §12.1.
  */
-import { cssColorToTypst } from "./inline";
+import { HLJS_COLORS } from "../highlight";
+import { cssColorToTypst, isTransparent } from "./inline";
 import { pxToPt } from "./geometry";
 
 export interface ThemeSample {
@@ -33,6 +34,8 @@ export interface ThemeSample {
   codeInlineFill: string;
   codeBlockColor: string;
   codeBlockFill: string;
+  /** Per-token syntax colors sampled from the theme's `.hljs-*` rules. */
+  hljsColors: Record<string, string>;
   quoteFill: string;
   hrStroke: string;
 }
@@ -51,6 +54,7 @@ export const DEFAULT_THEME: ThemeSample = {
   codeInlineFill: "rgba(0, 0, 0, 0)",
   codeBlockColor: "#000000",
   codeBlockFill: "rgba(0, 0, 0, 0)",
+  hljsColors: { ...HLJS_COLORS },
   quoteFill: "#000000",
   hrStroke: "#808080",
 };
@@ -66,17 +70,11 @@ const PROBE_HTML = [
   '<a href="#"></a>',
   "<blockquote><p></p></blockquote>",
   "<code></code>",
-  '<pre><code class="hljs"></code></pre>',
+  `<pre><code class="hljs">${Object.keys(HLJS_COLORS)
+    .map((cls) => `<span class="${cls}"></span>`)
+    .join("")}</code></pre>`,
   "<hr>",
 ].join("");
-
-function isTransparent(color: string): boolean {
-  return (
-    !color ||
-    color === "transparent" ||
-    /^rgba\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)$/.test(color.replace(/\s+/g, ""))
-  );
-}
 
 function num(px: string | undefined, fallback: number): number {
   const n = px ? parseFloat(px) : NaN;
@@ -134,6 +132,21 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
       headingFills.push(color(cs, "color", DEFAULT_THEME.textFill));
     }
 
+    // One probe span per hljs token class; querySelector cannot match
+    // class names containing dots (hljs-title.function_), so match on the
+    // class attribute.
+    const hljsColors: Record<string, string> = { ...HLJS_COLORS };
+    for (const span of probe.querySelectorAll("pre code.hljs span[class]")) {
+      const cls = span.getAttribute("class");
+      if (cls && cls in HLJS_COLORS) {
+        hljsColors[cls] = color(
+          window.getComputedStyle(span),
+          "color",
+          HLJS_COLORS[cls],
+        );
+      }
+    }
+
     return {
       pageFill,
       textFill: color(q("p"), "color", DEFAULT_THEME.textFill),
@@ -149,6 +162,7 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
         (q("pre")?.backgroundColor ?? "") ||
         (q("pre code")?.backgroundColor ?? "") ||
         DEFAULT_THEME.codeBlockFill,
+      hljsColors,
       quoteFill: color(q("blockquote p"), "color", DEFAULT_THEME.textFill),
       hrStroke: color(q("hr"), "borderTopColor", DEFAULT_THEME.hrStroke),
     };

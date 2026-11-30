@@ -1,0 +1,262 @@
+/**
+ * Block token → Typst markup.
+ *
+ * Minimal mapping in this commit: headings, paragraphs, horizontal rules,
+ * blockquotes, nested bullet/ordered/task lists, and code fences. Tables,
+ * math/diagram fences, and inline styling land in later commits; anything
+ * not yet mapped degrades to its inner content (or is skipped for pure
+ * structural markers) rather than breaking compilation.
+ *
+ * Block joining is flow-aware: `markdown-it` marks tight-list paragraphs
+ * with `hidden: true`, and those must attach to their neighbors with a
+ * single newline (no parbreak) or tight lists come out loosely spaced.
+ */
+import type Token from "markdown-it/lib/token.mjs";
+import { findClosing } from "../token-walker";
+import { stringLiteral, textLiteral } from "./esc";
+import { renderInline } from "./inline";
+
+interface Block {
+  text: string;
+  /** Tight-list flow content: attaches to neighbors with `\n`, not `\n\n`. */
+  flow: boolean;
+}
+
+function joinBlocks(blocks: Block[]): string {
+  let out = "";
+  let prevFlow = false;
+  for (const block of blocks) {
+    if (!block.text) continue;
+    if (out) out += block.flow || prevFlow ? "\n" : "\n\n";
+    out += block.text;
+    prevFlow = block.flow;
+  }
+  return out;
+}
+
+/** Indent every non-empty line (cosmetic — inside `[...]`/brackets). */
+function indent(text: string, prefix: string): string {
+  return text
+    .split("\n")
+    .map((line) => (line ? prefix + line : line))
+    .join("\n");
+}
+
+/**
+ * The task-list checkbox `markdown-it-task-lists` injects as inline HTML at
+ * the start of the item's first inline run. Returns the glyph prefix (the
+ * same `☐`/`☑` the ODT exporter uses) and the tokens with the checkbox
+ * removed (so the later inline-HTML mapping can never resurrect it).
+ */
+function stripTaskCheckbox(tokens: Token[]): {
+  prefix: string;
+  tokens: Token[];
+} {
+  for (const token of tokens) {
+    const children = token.children;
+    const first = children?.[0];
+    if (
+      token.type === "inline" &&
+      children &&
+      first?.type === "html_inline" &&
+      first.content.includes("task-list-item-checkbox")
+    ) {
+      const prefix = first.content.includes("checked") ? "\u2611 " : "\u2610 ";
+      // The plugin leaves `[ ]`'s trailing space on the next text token;
+      // consume one leading space so the glyph prefix doesn't double it.
+      // (Tokens are the export's own parse — mutations stay local to it.)
+      const rest = children.slice(1);
+      const next = rest[0];
+      if (next?.type === "text" && next.content.startsWith(" ")) {
+        next.content = next.content.slice(1);
+        if (!next.content) rest.shift();
+      }
+      token.children = rest;
+      return { prefix, tokens };
+    }
+  }
+  return { prefix: "", tokens };
+}
+
+async function renderListItemContent(tokens: Token[]): Promise<string> {
+  const { prefix, tokens: inner } = stripTaskCheckbox(tokens);
+  const content = await renderTokens(inner);
+  return prefix ? textLiteral(prefix) + content : content;
+}
+
+/** Render one `#list(...)`/`#enum(...)` call from a list body. */
+async function renderList(
+  body: Token[],
+  ordered: boolean,
+  start: number,
+): Promise<string> {
+  const tight = !body.some((t) => t.type === "paragraph_open" && !t.hidden);
+  const items: string[] = [];
+  let i = 0;
+  while (i < body.length) {
+    const token = body[i];
+    if (token.type === "list_item_open") {
+      const closeIdx = findClosing(body, i, "list_item_close");
+      const inner = body.slice(i + 1, closeIdx >= 0 ? closeIdx : body.length);
+      items.push((await renderListItemContent(inner)) || "");
+      i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
+    } else {
+      i++;
+    }
+  }
+
+  const args: string[] = [];
+  if (ordered && start !== 1) args.push(`start: ${start}`);
+  args.push(`tight: ${tight}`);
+  for (const item of items) {
+    args.push(
+      item.includes("\n") ? `[\n${indent(item, "    ")}\n  ]` : `[${item}]`,
+    );
+  }
+  return `${ordered ? "#enum" : "#list"}(\n  ${args.join(",\n  ")},\n)`;
+}
+
+export async function renderTokens(tokens: Token[]): Promise<string> {
+  const blocks: Block[] = [];
+  let i = 0;
+
+  while (i < tokens.length) {
+    const token = tokens[i];
+
+    switch (token.type) {
+      // ── Headings ──
+      case "heading_open": {
+        const level = Math.min(
+          6,
+          Math.max(1, parseInt(token.tag.replace("h", ""), 10) || 1),
+        );
+        const next = tokens[i + 1];
+        const content =
+          next?.type === "inline" && next.children
+            ? await renderInline(next.children)
+            : "";
+        const closeIdx = findClosing(tokens, i, "heading_close");
+        blocks.push({
+          text: `${"=".repeat(level)} ${content}`.trimEnd(),
+          flow: false,
+        });
+        i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
+        break;
+      }
+
+      // ── Paragraph (hidden = tight-list flow) ──
+      case "paragraph_open": {
+        const next = tokens[i + 1];
+        const content =
+          next?.type === "inline" && next.children
+            ? await renderInline(next.children)
+            : "";
+        const closeIdx = findClosing(tokens, i, "paragraph_close");
+        blocks.push({ text: content, flow: token.hidden === true });
+        i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
+        break;
+      }
+
+      // ── Horizontal rule ──
+      case "hr":
+        blocks.push({ text: "#line(length: 100%)", flow: false });
+        i++;
+        break;
+
+      // ── Blockquote ──
+      case "blockquote_open": {
+        const closeIdx = findClosing(tokens, i, "blockquote_close");
+        if (closeIdx >= 0) {
+          const inner = await renderTokens(tokens.slice(i + 1, closeIdx));
+          blocks.push({
+            text: `#quote(block: true)[\n${indent(inner, "  ")}\n]`,
+            flow: false,
+          });
+          i = closeIdx + 1;
+        } else {
+          i++;
+        }
+        break;
+      }
+
+      // ── Lists ──
+      case "bullet_list_open": {
+        const closeIdx = findClosing(tokens, i, "bullet_list_close");
+        if (closeIdx >= 0) {
+          blocks.push({
+            text: await renderList(tokens.slice(i + 1, closeIdx), false, 1),
+            flow: false,
+          });
+          i = closeIdx + 1;
+        } else {
+          i++;
+        }
+        break;
+      }
+
+      case "ordered_list_open": {
+        const closeIdx = findClosing(tokens, i, "ordered_list_close");
+        if (closeIdx >= 0) {
+          const start = parseInt(token.attrGet("start") ?? "1", 10) || 1;
+          blocks.push({
+            text: await renderList(tokens.slice(i + 1, closeIdx), true, start),
+            flow: false,
+          });
+          i = closeIdx + 1;
+        } else {
+          i++;
+        }
+        break;
+      }
+
+      // ── List item outside a handled list (defensive fallback) ──
+      case "list_item_open": {
+        const closeIdx = findClosing(tokens, i, "list_item_close");
+        const inner = tokens.slice(
+          i + 1,
+          closeIdx >= 0 ? closeIdx : tokens.length,
+        );
+        blocks.push({
+          text: (await renderListItemContent(inner)) || "",
+          flow: true,
+        });
+        i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
+        break;
+      }
+
+      // ── Code ──
+      case "fence": {
+        const lang = token.info.trim().split(/\s+/)[0] ?? "";
+        blocks.push({
+          text:
+            `#raw(${stringLiteral(token.content)}, block: true` +
+            (lang ? `, lang: ${stringLiteral(lang)}` : "") +
+            ")",
+          flow: false,
+        });
+        i++;
+        break;
+      }
+
+      case "code_block": {
+        blocks.push({
+          text: `#raw(${stringLiteral(token.content)}, block: true)`,
+          flow: false,
+        });
+        i++;
+        break;
+      }
+
+      // ── Block HTML: parity mapping lands with the inline-HTML commit ──
+      case "html_block":
+        i++;
+        break;
+
+      default:
+        i++;
+        break;
+    }
+  }
+
+  return joinBlocks(blocks);
+}

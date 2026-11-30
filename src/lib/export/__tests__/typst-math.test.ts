@@ -103,6 +103,13 @@ describe("math markup", () => {
     );
   });
 
+  it("routes ```math fences through the display math embed", async () => {
+    const doc = await generateTypst(md.parse("```math\nx^2\n```", {}));
+    expect(doc.main).toBe(
+      '#align(center, image("math0.png", width: 24.00pt, alt: "x^2"))',
+    );
+  });
+
   it("clamps display math wider than the page content width", async () => {
     mockRenderMathToPng.mockImplementation(async () => ({
       png: new Uint8Array([1]),

@@ -90,8 +90,10 @@ export function validateSpecInlineOnly(spec: unknown): void {
 }
 
 export interface VegaRenderContext {
-  /** `export` renders the neutral-document look (light theme, concrete font). */
-  variant?: "viewer" | "export";
+  /** `export` renders the neutral-document look (light theme, concrete font);
+   * `typst` keeps the viewer's theme (the typeset PDF is theme-capable) but
+   * uses the same concrete export font. */
+  variant?: "viewer" | "export" | "typst";
   /** Document file for local image-href resolution (may be null). */
   baseFile?: string | null;
 }
@@ -158,6 +160,10 @@ export async function renderVegaLiteSpec(
   const { vl, vega, expressionInterpreter } = await ensureVegaLoaded();
   const variant = context.variant ?? "viewer";
   const pinned = options.theme === "light" || options.theme === "dark";
+  // Export family (export, typst) = concrete font stack; only the neutral
+  // export forces the light look — `typst` stays theme-aware with the
+  // viewer's theme resolution and DOM tokens (plan §5.5).
+  const exportFamily = variant === "export" || variant === "typst";
   const theme =
     variant === "export"
       ? options.theme === "auto"
@@ -166,8 +172,8 @@ export async function renderVegaLiteSpec(
       : resolveThemeChoice(options.theme);
   const warnings: string[] = [];
   const config = buildVegaConfig(theme, {
-    font: variant === "export" ? EXPORT_FONT_STACK : undefined,
-    useDomTokens: variant === "viewer" && !pinned,
+    font: exportFamily ? EXPORT_FONT_STACK : undefined,
+    useDomTokens: variant !== "export" && !pinned,
     paintBackground: pinned,
   });
   const compiled = vl.compile(spec as never, { config });

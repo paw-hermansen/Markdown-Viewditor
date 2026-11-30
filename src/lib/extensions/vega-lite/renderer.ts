@@ -293,6 +293,20 @@ export async function renderVegaLiteSvgForExport(
   });
 }
 
+/** Typeset-PDF variant: the viewer's theme + the concrete export font
+ * (plan §5.5 — the typeset PDF is theme-capable, so `theme=auto` resolves
+ * to the active viewer theme instead of the neutral light look). */
+export async function renderVegaLiteSvgForTypst(
+  content: string,
+  options: VegaLiteRenderOptions,
+  baseFile: string | null = null,
+): Promise<VegaSvgResult> {
+  return renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
+    variant: "typst",
+    baseFile,
+  });
+}
+
 export function clearVegaLiteCache(): void {
   svgCache.clear();
 }

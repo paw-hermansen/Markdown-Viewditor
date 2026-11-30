@@ -15,6 +15,7 @@
  * `#set` preamble and document metadata land with their commits.
  */
 import type Token from "markdown-it/lib/token.mjs";
+import { extractDirectiveStateMap } from "$lib/extensions/directives";
 import { githubSlugify } from "$lib/utils/markdown-it-setup";
 import type { InvokeImpl } from "../assets";
 import { renderTokens } from "./blocks";
@@ -45,6 +46,10 @@ export interface GenerateOptions {
   preamble?: string;
   /** Math ink and body size (from the theme sample). */
   math?: { color?: string; bodyTextSizePx?: number };
+  /** Markdown source — scanned for HTML-comment directive state maps. */
+  markdown?: string;
+  /** Document file path (Vega-Lite local image-href resolution). */
+  baseFile?: string | null;
 }
 
 /** Assign each heading a unique label (`<slug>`, `<slug-1>`, …). */
@@ -110,6 +115,16 @@ export async function generateTypst(
     warnings: opts.warnings ?? [],
     mathColor: opts.math?.color ?? "#000000",
     mathTargetFontSizePx: mathTargetFontSizePx(opts.math?.bodyTextSizePx ?? 16),
+    filePath: opts.baseFile ?? null,
+    mermaidDirectiveStateMap: opts.markdown
+      ? extractDirectiveStateMap(opts.markdown, "mermaid")
+      : [],
+    smilesDirectiveStateMap: opts.markdown
+      ? extractDirectiveStateMap(opts.markdown, "smiles")
+      : [],
+    vegaLiteDirectiveStateMap: opts.markdown
+      ? extractDirectiveStateMap(opts.markdown, "vega-lite")
+      : [],
   });
   assignHeadingLabels(tokens, ctx);
   await preRenderFootnotes(tokens, ctx);

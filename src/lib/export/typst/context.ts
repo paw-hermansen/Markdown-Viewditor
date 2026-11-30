@@ -39,6 +39,12 @@ export interface TypstBuildContext {
   mathTargetFontSizePx: number;
   /** Raster cache key → asset name, so repeated formulas share one image. */
   mathNames: Map<string, string>;
+  /** HTML-comment directive state maps (line-indexed), pre-scanned. */
+  mermaidDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  smilesDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  vegaLiteDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  /** Document file path (Vega-Lite local image-href resolution). */
+  filePath: string | null;
 }
 
 export function createBuildContext(
@@ -57,6 +63,10 @@ export function createBuildContext(
     mathColor: "#000000",
     mathTargetFontSizePx: mathTargetFontSizePx(16),
     mathNames: new Map(),
+    mermaidDirectiveStateMap: [],
+    smilesDirectiveStateMap: [],
+    vegaLiteDirectiveStateMap: [],
+    filePath: null,
     ...partial,
   };
 }

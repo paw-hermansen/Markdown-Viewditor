@@ -16,6 +16,7 @@ import { findClosing } from "../token-walker";
 import type { TypstBuildContext } from "./context";
 import { stringLiteral, textLiteral } from "./esc";
 import { renderInline } from "./inline";
+import { renderDiagramFence } from "./diagrams";
 import { renderMathBlock } from "./math";
 
 interface Block {
@@ -344,13 +345,43 @@ export async function renderTokens(
         break;
       }
 
-      // ── Code ──
+      // ── Code / math / diagram fences ──
       case "fence": {
-        const lang = token.info.trim().split(/\s+/)[0] ?? "";
+        const language = token.info.trim();
+        const fenceLang = language.split(/\s+/)[0].toLowerCase();
+        const sourceLine = token.map?.[0] ?? 0;
+
+        // ```math fences stay fence tokens (the katex plugin overrides
+        // only the HTML renderer) — route them to math rendering, like the
+        // ODT exporter does.
+        if (fenceLang === "math") {
+          blocks.push({
+            text: await renderMathBlock(token.content, ctx),
+            flow: false,
+          });
+          i++;
+          break;
+        }
+
+        // Diagram languages render to SVG (PNG via the fallback valve);
+        // on render failure the hook warns and returns null — the fence's
+        // source is exported as code below (the ODT contract).
+        const diagram = await renderDiagramFence(
+          language,
+          token.content,
+          sourceLine,
+          ctx,
+        );
+        if (diagram) {
+          blocks.push({ text: diagram, flow: false });
+          i++;
+          break;
+        }
+
         blocks.push({
           text:
             `#raw(${stringLiteral(token.content)}, block: true` +
-            (lang ? `, lang: ${stringLiteral(lang)}` : "") +
+            (fenceLang ? `, lang: ${stringLiteral(fenceLang)}` : "") +
             ")",
           flow: false,
         });

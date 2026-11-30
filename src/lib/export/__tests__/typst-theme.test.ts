@@ -132,12 +132,12 @@ describe("buildPreamble", () => {
     expect(preamble).toContain(
       "#show heading.where(level: 1): set text(size: 22.50pt, fill: rgb(240, 246, 252))",
     );
-    expect(preamble).toContain("fill: rgb(110, 118, 129, 0.4)");
+    expect(preamble).toContain("fill: rgb(110, 118, 129, 40%)");
     expect(preamble).toContain("#show raw.where(block: true): it => block(");
     expect(preamble).toContain(
       "#show quote.where(block: true): set text(fill: rgb(139, 148, 158))",
     );
-    expect(preamble).toContain("#show line: set stroke(rgb(48, 54, 61))");
+    expect(preamble).toContain("#set line(stroke: rgb(48, 54, 61))");
   });
 
   it("omits rules for transparent colors", () => {

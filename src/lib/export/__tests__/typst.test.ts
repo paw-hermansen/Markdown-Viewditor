@@ -167,7 +167,7 @@ describe("cssColorToTypst", () => {
     expect(cssColorToTypst("#abc")).toBe('rgb("#abc")');
     expect(cssColorToTypst("#aabbccdd")).toBe('rgb("#aabbccdd")');
     expect(cssColorToTypst("rgb(1, 2, 3)")).toBe("rgb(1, 2, 3)");
-    expect(cssColorToTypst("rgba(1, 2, 3, 0.5)")).toBe("rgb(1, 2, 3, 0.5)");
+    expect(cssColorToTypst("rgba(1, 2, 3, 0.5)")).toBe("rgb(1, 2, 3, 50%)");
     expect(cssColorToTypst("red")).toBe('rgb("#ff0000")');
     expect(cssColorToTypst("transparent")).toBe("rgb(0, 0, 0, 0)");
   });

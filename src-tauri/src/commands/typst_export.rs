@@ -242,6 +242,15 @@ pub async fn compile_typst_pdf(
 mod tests {
     use super::*;
 
+    /// A real 1×1 PNG for asset embedding.
+    const TINY_PNG: &[u8] = &[
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
+        0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
+        0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78,
+        0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92,
+        0xef, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+    ];
+
     /// Mirrors the preamble the frontend generator emits (§5.3): A4 sheet,
     /// 10 mm margins.
     const A4_PREAMBLE: &str = "#set page(paper: \"a4\", margin: 10mm)\n";
@@ -329,6 +338,106 @@ mod tests {
         );
     }
 
+
+
+    /// End-to-end syntax net for the *generator's* output: a representative
+    /// document built the way `src/lib/export/typst/` builds it (every
+    /// preamble rule and emission shape). The generator's own tests pin the
+    /// strings; this pins that those strings are valid Typst — the class of
+    /// bug `#show line: set stroke(…)` (a non-element in a set rule) taught.
+    #[test]
+    fn generated_typst_output_compiles() {
+        let main = r##"#set document(title: "Doc", author: "Ann")
+#set page(paper: "a4", margin: 10mm, fill: rgb("#0d1117"))
+#set text(size: 12.00pt, fill: rgb("#c9d1d9"))
+#show link: set text(fill: rgb("#58a6ff"))
+#show heading.where(level: 1): set text(size: 22.50pt, fill: rgb("#f0f6fc"))
+#show heading.where(level: 2): set text(size: 18.00pt, fill: rgb("#f0f6fc"))
+#show heading.where(level: 3): set text(size: 15.00pt, fill: rgb("#f0f6fc"))
+#show heading.where(level: 4): set text(size: 12.75pt, fill: rgb("#f0f6fc"))
+#show heading.where(level: 5): set text(size: 11.25pt, fill: rgb("#f0f6fc"))
+#show heading.where(level: 6): set text(size: 9.75pt, fill: rgb("#f0f6fc"))
+#show raw.where(block: false): set text(fill: rgb("#ff7b72"))
+#show raw.where(block: false): it => box(fill: rgb(110, 118, 129, 40%), inset: (x: 2pt, y: 0pt), radius: 2pt, it)
+#show raw.where(block: true): set text(fill: rgb("#c9d1d9"))
+#show raw.where(block: true): it => block(width: 100%, fill: rgb("#161b22"), inset: 8pt, radius: 4pt, it)
+#show quote.where(block: true): set text(fill: rgb("#8b949e"))
+#set line(stroke: rgb("#30363d"))
+
+#block(fill: rgb("#161b22"), stroke: 1pt + rgb("#30363d"), radius: 6pt, inset: (x: 12pt, y: 8pt), width: 100%)[
+  #box(fill: rgb("#1f6feb"), radius: 3pt, inset: (x: 4pt, y: 1pt))[#text(size: 0.7em, weight: "bold", fill: rgb("#ffffff"))[#"SKILL"]]
+  #text(size: 1.25em, weight: "semibold")[#"My Skill"]
+  #"Does things"
+  #table(
+    columns: 2,
+    [#strong[#"version"]], [#"2"],
+  )
+]
+
+= #"Title" <title>
+
+#"Hello " #emph[#"world"] #" " #strong[#"!"] #" and " #link("https://example.com")[#"x"] #" and " #link(<title>)[#"y"] #" and " #raw("code") #" and " #box(stroke: 0.5pt, radius: 2pt, inset: (x: 3pt, y: 1pt), baseline: 2pt)[#"Ctrl"] #" and " #super[#"2"]#sub[#"3"]
+
+#quote(block: true)[
+  #"quoted"
+]
+
+#list(
+  tight: true,
+  [#"a"],
+  [
+    #"parent"
+    #list(
+      tight: true,
+      [#"child"],
+    )
+  ],
+  [#"☐ "#"task"],
+)
+
+#enum(
+  start: 5,
+  tight: true,
+  [#"five"],
+)
+
+#table(
+  columns: 2,
+  align: (center, end),
+  table.header(
+    [#"A"],
+    [#"B"],
+  ),
+  [#"1"],
+  [],
+)
+
+#box(baseline: 2.25pt, image("math0.png", width: 24.00pt, height: 12.00pt, alt: "x^2"))
+
+#align(center, image("math0.png", width: 24.00pt, alt: "E"))
+
+#align(center, block(breakable: false, image("image0.svg", width: 430.87pt, height: 215.43pt, alt: "mermaid diagram")))
+
+#block(inset: 8pt, radius: 4pt, width: 100%)[
+  #text(font: "DejaVu Sans Mono", size: 0.9em, fill: rgb("#000000"))[
+    #"fn"#text(fill: rgb("#ff7b72"))[#" main"]#"()"
+    #linebreak()
+    #"  x = 1"
+  ]
+]
+
+#"text"#footnote[#"note"] <fn-1>#" again"#footnote(<fn-1>)
+
+#line(length: 100%)"##;
+
+        let svg = "<svg width=\"10\" height=\"10\" viewBox=\"0 0 10 10\"><rect width=\"10\" height=\"10\"/></svg>";
+        let files = vec![
+            ("image0.svg".to_string(), svg.as_bytes().to_vec()),
+            ("math0.png".to_string(), TINY_PNG.to_vec()),
+        ];
+        let (pdf, _warnings) = compile_typst_to_bytes(main, &files).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+    }
 
     /// The generator emits code tokens as string literals — that is only
     /// safe because Typst string content preserves whitespace exactly

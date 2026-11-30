@@ -144,8 +144,10 @@ export function cssColorToTypst(value: string): string | null {
     );
   if (rgba) {
     const [, r, g, b, a] = rgba;
+    // Typst's rgb() alpha accepts an integer or a ratio — never a float
+    // ("expected integer or ratio, found float").
     return a !== undefined
-      ? `rgb(${r}, ${g}, ${b}, ${a})`
+      ? `rgb(${r}, ${g}, ${b}, ${Math.round(parseFloat(a) * 1000) / 10}%)`
       : `rgb(${r}, ${g}, ${b})`;
   }
   if (v === "transparent") return "rgb(0, 0, 0, 0)";

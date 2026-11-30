@@ -254,7 +254,10 @@ export function buildPreamble(sample: ThemeSample): string {
     rules.push(`#show quote.where(block: true): set text(fill: ${quoteFill})`);
 
   const hrStroke = fill(sample.hrStroke);
-  if (hrStroke) rules.push(`#show line: set stroke(${hrStroke})`);
+  // NB: `stroke` is a value constructor, not an element — it cannot appear
+  // in a set rule ("only element functions can be used in set rules").
+  // Set the stroke on the `line` element instead (the hr emission).
+  if (hrStroke) rules.push(`#set line(stroke: ${hrStroke})`);
 
   return rules.join("\n");
 }

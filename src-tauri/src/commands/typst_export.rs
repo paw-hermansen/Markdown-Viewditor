@@ -190,6 +190,149 @@ fn validate_virtual_name(name: &str) -> Result<(), AppError> {
     }
 }
 
+
+/* ───────────────────── SVG font-family resolution ──────────────────── */
+
+/// Concrete stand-ins probed per generic family, most-likely first. These
+/// are common system faces; the book scan below is the fallback.
+const GENERIC_CANDIDATES: &[(&str, &[&str])] = &[
+    ("sans", &["Arial", "Helvetica", "Liberation Sans", "Nimbus Sans", "DejaVu Sans", "Noto Sans", "Cantarell", "Segoe UI", "Roboto", "Inter", "Verdana", "Tahoma", "Trebuchet MS", "Ubuntu", "Fira Sans", "FreeSans", "Open Sans"]),
+    ("serif", &["Times New Roman", "Liberation Serif", "Nimbus Roman", "DejaVu Serif", "Noto Serif", "Georgia", "FreeSerif"]),
+    ("mono", &["Consolas", "Liberation Mono", "Nimbus Mono PS", "DejaVu Sans Mono", "Courier New", "Ubuntu Mono", "Menlo"]),
+];
+
+fn generic_kind(name: &str) -> Option<&'static str> {
+    match name {
+        "sans-serif" | "system-ui" | "ui-sans-serif" | "fantasy" | "cursive" => Some("sans"),
+        "serif" | "ui-serif" => Some("serif"),
+        "monospace" | "ui-monospace" => Some("mono"),
+        _ => None,
+    }
+}
+
+/// The book's canonical spelling of a family (case-insensitive), if any.
+fn find_family(book: &typst::text::FontBook, name: &str) -> Option<String> {
+    let lower = name.to_lowercase();
+    book.families()
+        .map(|(family, _)| family)
+        .find(|family| family.to_lowercase() == lower)
+        .map(str::to_owned)
+}
+
+/// Resolve one generic family to a concrete family in the book.
+fn resolve_generic(kind: &str, book: &typst::text::FontBook) -> Option<String> {
+    let candidates = GENERIC_CANDIDATES
+        .iter()
+        .find(|(k, _)| *k == kind)
+        .map(|(_, list)| *list)?;
+    for candidate in candidates {
+        if let Some(found) = find_family(book, candidate) {
+            return Some(found);
+        }
+    }
+    // Last resort: any family whose name carries the generic's flavor.
+    // ("serif" must not match the sans families that also spell "sans".)
+    let needle = match kind {
+        "sans" => "sans",
+        "serif" => "serif",
+        _ => "mono",
+    };
+    book.families()
+        .map(|(family, _)| family)
+        .find(|family| {
+            let lower = family.to_lowercase();
+            lower.contains(needle)
+                && (kind != "serif" || !lower.contains("sans"))
+                && (kind != "sans" || !lower.contains("mono"))
+        })
+        .map(str::to_owned)
+}
+
+/// Rewrite one CSS font-family list: generics become concrete book
+/// families, families the book does not have are dropped (a missing name
+/// falls back to the default *serif* in Typst's SVG text — worse than a
+/// substituted sans), and quoting is normalized away (unquoted
+/// multi-word names parse fine in the SVG font-family attribute).
+fn resolve_family_list(list: &str, book: &typst::text::FontBook) -> String {
+    let unescape = |raw: &str| raw.replace("&quot;", "\"").replace("&apos;", "'");
+    let mut out: Vec<String> = Vec::new();
+    let push = |name: String, out: &mut Vec<String>| {
+        if !out.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
+            out.push(name);
+        }
+    };
+    for raw in unescape(list).split(',') {
+        let name = raw.trim().trim_matches('"').trim_matches('\'').trim();
+        if name.is_empty() {
+            continue;
+        }
+        if let Some(kind) = generic_kind(&name.to_lowercase()) {
+            if let Some(resolved) = resolve_generic(kind, book) {
+                push(resolved, &mut out);
+            }
+        } else if find_family(book, name).is_some() {
+            push(name.to_string(), &mut out);
+        }
+    }
+    out.join(", ")
+}
+
+/// Process one attribute-style value (`font-family="…"` or a style
+/// fragment); returns None when nothing changed.
+fn resolve_family_value(value: &str, book: &typst::text::FontBook) -> Option<String> {
+    let resolved = resolve_family_list(value, book);
+    (!resolved.is_empty()).then_some(resolved)
+}
+
+/// Rewrite every `font-family` in an SVG — as a presentation attribute and
+/// inside `style="…"` declarations — against the compile font book. Text
+/// whose families all resolve to nothing keeps its original value.
+fn resolve_svg_fonts(svg: &str, book: &typst::text::FontBook) -> String {
+    let mut out = String::with_capacity(svg.len());
+    let mut rest = svg;
+    'scan: while let Some(start) = rest.find("font-family") {
+        let (head, tail) = rest.split_at(start);
+        let after = &tail["font-family".len()..];
+        let attr_form = after.starts_with('=');
+        let decl_form = after.starts_with(':');
+        if !attr_form && !decl_form {
+            // Not a declaration (e.g. a longer attribute name) — copy on.
+            out.push_str(head);
+            out.push_str("font-family");
+            rest = after;
+            continue 'scan;
+        }
+        out.push_str(head);
+        if attr_form {
+            // Presentation attribute: font-family="…"
+            let stripped = &after[1..];
+            let quoted = stripped.starts_with('"');
+            let stripped = if quoted { &stripped[1..] } else { stripped };
+            let end = stripped.find('"').unwrap_or(stripped.len());
+            let value = &stripped[..end];
+            match resolve_family_value(value, book) {
+                Some(resolved) => out.push_str(&format!("font-family=\"{resolved}\"")),
+                None => out.push_str(&tail[..(tail.len() - stripped.len() + end + 1)]),
+            }
+            rest = &stripped[end + 1..];
+        } else {
+            // Declaration inside a style attribute: font-family:…;|""
+            let value_area = &after[1..];
+            let end = value_area
+                .find([';', '"'])
+                .unwrap_or(value_area.len());
+            let value = &value_area[..end];
+            match resolve_family_value(value, book) {
+                Some(resolved) => out.push_str(&format!("font-family:{resolved}")),
+                None => out.push_str(&tail[..(tail.len() - value_area.len() + end)]),
+            }
+            rest = &value_area[end..];
+        }
+    }
+    out.push_str(rest);
+    out
+}
+
 /// Compile `main` (with optional virtual asset `files`) to PDF bytes plus any
 /// non-fatal Typst warnings. Pure — no filesystem or IPC. Deterministic for
 /// identical inputs (fixed timestamps; fonts resolved once per process).
@@ -197,7 +340,23 @@ pub fn compile_typst_to_bytes(
     main: &str,
     files: &[(String, Vec<u8>)],
 ) -> Result<(Vec<u8>, Vec<String>), AppError> {
-    let world = TypstWorld::new(main, files)?;
+    // SVG text must name families the book actually has (§5.5): resolve
+    // CSS generics and unknown names against the real font book first.
+    let book = &font_runtime().book;
+    let files: Vec<(String, Vec<u8>)> = files
+        .iter()
+        .map(|(name, bytes)| {
+            if name.ends_with(".svg") {
+                if let Ok(svg) = std::str::from_utf8(bytes) {
+                    let resolved = resolve_svg_fonts(svg, book);
+                    return (name.clone(), resolved.into_bytes());
+                }
+            }
+            (name.clone(), bytes.clone())
+        })
+        .collect();
+
+    let world = TypstWorld::new(main, &files)?;
 
     let warned = typst::compile(&world);
     let warnings: Vec<String> = warned
@@ -450,6 +609,68 @@ mod tests {
         assert_ne!(two_spaces, one_space, "spaces must survive string literals");
         let (tab, _) = compile_typst_to_bytes("[#\"a\\tb\"]", &[]).unwrap();
         assert_ne!(tab, one_space, "tabs must survive string literals");
+    }
+
+
+
+    #[test]
+    fn resolves_svg_font_families_against_the_book() {
+        let book = &font_runtime().book;
+
+        // Generics become a concrete book family (never a generic, which
+        // Typst's SVG font selection matches literally → serif fallback).
+        let sans = resolve_family_list("sans-serif", book);
+        assert!(!sans.is_empty(), "a sans family must resolve");
+        assert!(!sans.contains("serif"), "must not resolve to a serif: {sans}");
+        assert_ne!(sans, "sans-serif");
+
+        // Unknown concrete families are dropped; known ones kept in order.
+        let mixed = resolve_family_list("\"NoSuchFont Xyz\", DejaVu Sans Mono", book);
+        assert_eq!(mixed, "DejaVu Sans Mono");
+
+        // The user's exact label list resolves to a usable sans chain.
+        let c4 = resolve_family_list("\"Open Sans\", sans-serif", book);
+        assert!(!c4.is_empty());
+        assert!(!c4.contains("sans-serif"));
+    }
+
+    #[test]
+    fn rewrites_font_family_attributes_and_style_declarations() {
+        let book = &font_runtime().book;
+        let svg = "<svg><text font-family=\"&quot;Open Sans&quot;, sans-serif\">a</text>\
+                   <text style=\"fill:#fff;font-family:sans-serif\" font-size=\"1px\">b</text></svg>";
+        let out = resolve_svg_fonts(svg, book);
+        assert!(!out.contains("sans-serif"), "no generic may survive: {out}");
+        assert!(out.contains("font-family="));
+        assert!(out.contains("font-family:"));
+    }
+
+    /// The reported bug end-to-end: labels asking for "Open Sans",
+    /// sans-serif must come out as a sans font in the PDF, never the
+    /// default serif fallback (which renders visibly smaller).
+    #[test]
+    fn svg_label_fonts_never_fall_back_to_serif() {
+        for family in ["\"Open Sans\", sans-serif", "sans-serif"] {
+            let svg = format!(
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"400\" height=\"40\" viewBox=\"0 0 400 40\"><text x=\"10\" y=\"25\" font-family=\"{}\" font-size=\"18\">Hx</text></svg>",
+                family.replace('"', "&quot;")
+            );
+            let files = vec![("t.svg".to_string(), svg.into_bytes())];
+            let (pdf, _) = compile_typst_to_bytes("#image(\"t.svg\", width: 400pt)", &files).unwrap();
+            let doc = lopdf::Document::load_mem(&pdf).unwrap();
+            let mut fonts = vec![];
+            for obj in doc.objects.values() {
+                if let Ok(dict) = obj.as_dict() {
+                    if let Ok(lopdf::Object::Name(n)) = dict.get(b"BaseFont") {
+                        fonts.push(String::from_utf8_lossy(n).to_string());
+                    }
+                }
+            }
+            assert!(
+                fonts.iter().all(|f| !f.contains("LibertinusSerif")),
+                "sans request rendered serif for {family:?}: {fonts:?}"
+            );
+        }
     }
 
     #[tokio::test]

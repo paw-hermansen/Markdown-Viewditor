@@ -23,7 +23,11 @@
  *
  * Everything runs in the export's webview — the browser is the oracle by
  * construction. Elements the environment cannot resolve (jsdom: keyword
- * font sizes, no canvas) are left to `svg-normalize.ts`'s fallbacks.
+ * font sizes, no canvas) are left to `svg-normalize.ts`'s fallbacks, and
+ * the Rust compile step resolves any surviving generic/unknown family
+ * against the real font book (typst_export.rs `resolve_svg_fonts`) as the
+ * hard guarantee — a generic that reaches Typst's SVG font selection
+ * falls back to the default *serif* font.
  */
 export function bakeSvgTextStyles(svgXml: string): string {
   if (typeof document === "undefined") return svgXml;

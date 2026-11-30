@@ -13,6 +13,7 @@
  */
 import type Token from "markdown-it/lib/token.mjs";
 import { findClosing } from "../token-walker";
+import type { TypstBuildContext } from "./context";
 import { stringLiteral, textLiteral } from "./esc";
 import { renderInline } from "./inline";
 
@@ -78,9 +79,12 @@ function stripTaskCheckbox(tokens: Token[]): {
   return { prefix: "", tokens };
 }
 
-async function renderListItemContent(tokens: Token[]): Promise<string> {
+async function renderListItemContent(
+  tokens: Token[],
+  ctx: TypstBuildContext,
+): Promise<string> {
   const { prefix, tokens: inner } = stripTaskCheckbox(tokens);
-  const content = await renderTokens(inner);
+  const content = await renderTokens(inner, ctx);
   return prefix ? textLiteral(prefix) + content : content;
 }
 
@@ -89,6 +93,7 @@ async function renderList(
   body: Token[],
   ordered: boolean,
   start: number,
+  ctx: TypstBuildContext,
 ): Promise<string> {
   const tight = !body.some((t) => t.type === "paragraph_open" && !t.hidden);
   const items: string[] = [];
@@ -98,7 +103,7 @@ async function renderList(
     if (token.type === "list_item_open") {
       const closeIdx = findClosing(body, i, "list_item_close");
       const inner = body.slice(i + 1, closeIdx >= 0 ? closeIdx : body.length);
-      items.push((await renderListItemContent(inner)) || "");
+      items.push((await renderListItemContent(inner, ctx)) || "");
       i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
     } else {
       i++;
@@ -116,7 +121,10 @@ async function renderList(
   return `${ordered ? "#enum" : "#list"}(\n  ${args.join(",\n  ")},\n)`;
 }
 
-export async function renderTokens(tokens: Token[]): Promise<string> {
+export async function renderTokens(
+  tokens: Token[],
+  ctx: TypstBuildContext,
+): Promise<string> {
   const blocks: Block[] = [];
   let i = 0;
 
@@ -133,11 +141,13 @@ export async function renderTokens(tokens: Token[]): Promise<string> {
         const next = tokens[i + 1];
         const content =
           next?.type === "inline" && next.children
-            ? await renderInline(next.children)
+            ? await renderInline(next.children, ctx)
             : "";
         const closeIdx = findClosing(tokens, i, "heading_close");
+        const label = ctx.headingLabels.get(token);
+        const labelled = label ? `${content} <${label}>` : content;
         blocks.push({
-          text: `${"=".repeat(level)} ${content}`.trimEnd(),
+          text: `${"=".repeat(level)} ${labelled}`.trimEnd(),
           flow: false,
         });
         i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
@@ -149,7 +159,7 @@ export async function renderTokens(tokens: Token[]): Promise<string> {
         const next = tokens[i + 1];
         const content =
           next?.type === "inline" && next.children
-            ? await renderInline(next.children)
+            ? await renderInline(next.children, ctx)
             : "";
         const closeIdx = findClosing(tokens, i, "paragraph_close");
         blocks.push({ text: content, flow: token.hidden === true });
@@ -167,7 +177,7 @@ export async function renderTokens(tokens: Token[]): Promise<string> {
       case "blockquote_open": {
         const closeIdx = findClosing(tokens, i, "blockquote_close");
         if (closeIdx >= 0) {
-          const inner = await renderTokens(tokens.slice(i + 1, closeIdx));
+          const inner = await renderTokens(tokens.slice(i + 1, closeIdx), ctx);
           blocks.push({
             text: `#quote(block: true)[\n${indent(inner, "  ")}\n]`,
             flow: false,
@@ -184,7 +194,12 @@ export async function renderTokens(tokens: Token[]): Promise<string> {
         const closeIdx = findClosing(tokens, i, "bullet_list_close");
         if (closeIdx >= 0) {
           blocks.push({
-            text: await renderList(tokens.slice(i + 1, closeIdx), false, 1),
+            text: await renderList(
+              tokens.slice(i + 1, closeIdx),
+              false,
+              1,
+              ctx,
+            ),
             flow: false,
           });
           i = closeIdx + 1;
@@ -199,7 +214,12 @@ export async function renderTokens(tokens: Token[]): Promise<string> {
         if (closeIdx >= 0) {
           const start = parseInt(token.attrGet("start") ?? "1", 10) || 1;
           blocks.push({
-            text: await renderList(tokens.slice(i + 1, closeIdx), true, start),
+            text: await renderList(
+              tokens.slice(i + 1, closeIdx),
+              true,
+              start,
+              ctx,
+            ),
             flow: false,
           });
           i = closeIdx + 1;
@@ -217,7 +237,7 @@ export async function renderTokens(tokens: Token[]): Promise<string> {
           closeIdx >= 0 ? closeIdx : tokens.length,
         );
         blocks.push({
-          text: (await renderListItemContent(inner)) || "",
+          text: (await renderListItemContent(inner, ctx)) || "",
           flow: true,
         });
         i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
@@ -244,6 +264,13 @@ export async function renderTokens(tokens: Token[]): Promise<string> {
           flow: false,
         });
         i++;
+        break;
+      }
+
+      // ── Footnote bodies are pre-rendered (generate.ts) ──
+      case "footnote_block_open": {
+        const closeIdx = findClosing(tokens, i, "footnote_block_close");
+        i = closeIdx >= 0 ? closeIdx + 1 : tokens.length;
         break;
       }
 

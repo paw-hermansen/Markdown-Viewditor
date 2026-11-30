@@ -1,9 +1,15 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import MarkdownIt from "markdown-it";
 import footnote from "markdown-it-footnote";
 import taskLists from "markdown-it-task-lists";
 import { generateTypst } from "../typst/generate";
 import { escapeStringLiteral, stringLiteral, textLiteral } from "../typst/esc";
+import { cssColorToTypst } from "../typst/inline";
+
+// images.ts reads fileState for relative image paths — neutral here.
+vi.mock("$lib/stores/file.svelte", () => ({
+  fileState: { currentFile: null },
+}));
 
 // Same base plugin set as the ODT/DOCX harnesses (odt-harness.ts), so the
 // token shapes match the production render pipeline.
@@ -12,6 +18,10 @@ const md = new MarkdownIt({ html: true }).use(footnote).use(taskLists);
 async function render(src: string): Promise<string> {
   return (await generateTypst(md.parse(src, {}))).main;
 }
+
+/** A real 1×1 PNG (69 bytes) for image-embedding tests. */
+const PNG_DATA_URI =
+  "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC";
 
 describe("esc", () => {
   it("escapes only backslashes and quotes", () => {
@@ -27,10 +37,12 @@ describe("esc", () => {
 });
 
 describe("renderTokens — blocks", () => {
-  it("maps headings 1-6 with string-literal content", async () => {
-    expect(await render("# Title")).toBe('= #"Title"');
-    expect(await render('### Deep "quote"')).toBe('=== #"Deep \\"quote\\""');
-    expect(await render("###### Six")).toBe('====== #"Six"');
+  it("maps headings 1-6 with string-literal content and slug labels", async () => {
+    expect(await render("# Title")).toBe('= #"Title" <title>');
+    expect(await render('### Deep "quote"')).toBe(
+      '=== #"Deep \\"quote\\"" <deep-quote>',
+    );
+    expect(await render("###### Six")).toBe('====== #"Six" <six>');
   });
 
   it("keeps comment and smart-punctuation syntax inert in text", async () => {
@@ -103,10 +115,141 @@ describe("renderTokens — code", () => {
   });
 });
 
+describe("renderInline — styles", () => {
+  it("maps emphasis and strong", async () => {
+    expect(await render("*em* **strong**")).toBe(
+      '#emph[#"em"]#" "#strong[#"strong"]',
+    );
+  });
+
+  it("maps the inline-HTML parity set", async () => {
+    expect(await render("x<sup>2</sup><sub>3</sub> <mark>m</mark>")).toBe(
+      '#"x"#super[#"2"]#sub[#"3"]#" "#highlight[#"m"]',
+    );
+    expect(await render("<b>x</b> <i>y</i> <u>z</u> <del>w</del>")).toBe(
+      '#strong[#"x"]#" "#emph[#"y"]#" "#underline[#"z"]#" "#strike[#"w"]',
+    );
+    expect(await render("a<br>b")).toBe('#"a"#linebreak()\n#"b"');
+    expect(await render("<kbd>Ctrl</kbd>")).toBe(
+      '#box(stroke: 0.5pt, radius: 2pt, inset: (x: 3pt, y: 1pt), baseline: 2pt)[#"Ctrl"]',
+    );
+  });
+
+  it("maps span styles for recognized CSS only", async () => {
+    expect(await render('<span style="color: #ff0000">red</span>')).toBe(
+      '#text(fill: rgb("#ff0000"))[#"red"]',
+    );
+    expect(
+      await render(
+        '<span style="font-weight: bold; text-decoration: underline">x</span>',
+      ),
+    ).toBe('#strong[#underline[#"x"]]');
+    expect(await render('<span style="font-family: Comic">x</span>')).toBe(
+      '#"x"',
+    );
+  });
+});
+
+describe("cssColorToTypst", () => {
+  it("maps hex, rgb(), rgba(), named colors", () => {
+    expect(cssColorToTypst("#abc")).toBe('rgb("#abc")');
+    expect(cssColorToTypst("#aabbccdd")).toBe('rgb("#aabbccdd")');
+    expect(cssColorToTypst("rgb(1, 2, 3)")).toBe("rgb(1, 2, 3)");
+    expect(cssColorToTypst("rgba(1, 2, 3, 0.5)")).toBe("rgb(1, 2, 3, 0.5)");
+    expect(cssColorToTypst("red")).toBe('rgb("#ff0000")');
+    expect(cssColorToTypst("transparent")).toBe("rgb(0, 0, 0, 0)");
+  });
+
+  it("rejects colors it cannot translate", () => {
+    expect(cssColorToTypst("hsl(1, 2%, 3%)")).toBeNull();
+    expect(cssColorToTypst("rgb(1%, 2%, 3%)")).toBeNull();
+    expect(cssColorToTypst("var(--x)")).toBeNull();
+  });
+});
+
+describe("renderInline — links", () => {
+  it("maps absolute URLs to #link", async () => {
+    expect(await render("[site](https://example.com)")).toBe(
+      '#link("https://example.com")[#"site"]',
+    );
+    expect(await render("[m](mailto:a@b.c)")).toBe(
+      '#link("mailto:a@b.c")[#"m"]',
+    );
+  });
+
+  it("maps #fragment links to heading labels when the slug exists", async () => {
+    expect(await render("# Sec\n\n[go](#sec)")).toBe(
+      '= #"Sec" <sec>\n\n#link(<sec>)[#"go"]',
+    );
+    expect(await render("# One\n\n# One\n\n[x](#one)")).toContain(
+      "#link(<one>)[",
+    );
+    expect(await render("# One\n\n# One\n\n[x](#one-1)")).toContain(
+      "#link(<one-1>)[",
+    );
+  });
+
+  it("degrades unusable link targets to underlined text with a warning", async () => {
+    for (const [src, warning] of [
+      ["[x](#nope)", "matches no heading"],
+      ["[x]()", "is empty"],
+      ["[x](other.md)", "not an absolute link URL"],
+    ] as const) {
+      const doc = await generateTypst(md.parse(src, {}));
+      expect(doc.main).toBe('#underline[#"x"]');
+      expect(doc.warnings.join("\n")).toContain(warning);
+    }
+  });
+});
+
+describe("renderInline — images", () => {
+  it("embeds data-URI images as assets at their measured size", async () => {
+    const doc = await generateTypst(md.parse(`![alt](${PNG_DATA_URI})`, {}));
+    expect(doc.main).toBe('#image("image0.png", width: 0.75pt, alt: "alt")');
+    expect(doc.assets).toHaveLength(1);
+    expect(doc.assets[0].name).toBe("image0.png");
+    expect(doc.assets[0].bytes.length).toBe(69);
+  });
+
+  it("keeps alt text when an image cannot be resolved", async () => {
+    const doc = await generateTypst(
+      md.parse("![oops](https://x.invalid/a.png)", {}),
+    );
+    expect(doc.main).toBe('#"oops"');
+    expect(doc.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("embeds inline <svg> elements as SVG assets", async () => {
+    const doc = await generateTypst(
+      md.parse(
+        'x <svg width="10" height="10"><rect width="1" height="1"/></svg>',
+        {},
+      ),
+    );
+    expect(doc.main).toBe('#"x "#image("image0.svg", width: 7.50pt)');
+    expect(doc.assets[0].name).toBe("image0.svg");
+    expect(new TextDecoder().decode(doc.assets[0].bytes)).toContain("<svg");
+  });
+});
+
+describe("renderInline — footnotes", () => {
+  it("emits the body once and label references after", async () => {
+    expect(await render("text[^1] and again[^1]\n\n[^1]: The note.")).toBe(
+      '#"text"#footnote[#"The note."] <fn-1>#" and again"#footnote(<fn-1>)',
+    );
+  });
+
+  it("labels multiple footnotes distinctly", async () => {
+    const out = await render("a[^x] b[^y]\n\n[^x]: One.\n\n[^y]: Two.");
+    expect(out).toContain('#footnote[#"One."] <fn-1>');
+    expect(out).toContain('#footnote[#"Two."] <fn-2>');
+  });
+});
+
 describe("renderTokens — mixed document", () => {
   it("joins blocks with blank lines", async () => {
     expect(await render("# T\n\npara\n\n- a")).toBe(
-      '= #"T"\n\n#"para"\n\n#list(\n  tight: true,\n  [#"a"],\n)',
+      '= #"T" <t>\n\n#"para"\n\n#list(\n  tight: true,\n  [#"a"],\n)',
     );
   });
 });

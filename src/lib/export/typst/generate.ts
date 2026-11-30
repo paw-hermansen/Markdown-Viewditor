@@ -1,19 +1,121 @@
 /**
  * Typst source generation — orchestration.
  *
- * Minimal in this commit: the block walk (`blocks.ts`). The theme `#set`
- * preamble (page size/margins/fill, text colors), document metadata, and
- * the asset manifest land with the theme/math/diagram commits; this returns
- * the document body only.
+ * Two pre-passes feed the block walk (`blocks.ts`):
+ * - **Heading labels**: every heading gets a Typst label derived from its
+ *   GitHub-style slug (`githubSlugify`, the viewer's anchor ids), so
+ *   internal `#fragment` links can become `#link(<label>)` references.
+ * - **Footnote bodies**: `markdown-it-footnote` collects all footnotes in a
+ *   trailing `footnote_block` and repeats references by ID; Typst wants the
+ *   body once (`#footnote[…] <fn-N>`) and label pointers after
+ *   (`#footnote(<fn-N>)`). (Same pre-render pass shape as `odt/render.ts`.)
+ *
+ * Returns the document body plus the embedded image/SVG assets (virtual
+ * name → bytes) that the Rust compile command loads as `files`. The theme
+ * `#set` preamble and document metadata land with their commits.
  */
 import type Token from "markdown-it/lib/token.mjs";
+import { githubSlugify } from "$lib/utils/markdown-it-setup";
+import type { InvokeImpl } from "../assets";
 import { renderTokens } from "./blocks";
+import { createBuildContext, type TypstBuildContext } from "./context";
+import { plainText } from "./inline";
+
+export interface TypstAsset {
+  name: string;
+  bytes: Uint8Array;
+}
 
 export interface TypstDocument {
   /** The Typst source for the document body. */
   main: string;
+  /** Embedded images/SVGs, loaded by the Rust command as `files`. */
+  assets: TypstAsset[];
+  /** Non-fatal export warnings (unresolvable images, degraded links, …). */
+  warnings: string[];
 }
 
-export async function generateTypst(tokens: Token[]): Promise<TypstDocument> {
-  return { main: await renderTokens(tokens) };
+export interface GenerateOptions {
+  /** Tauri `invoke` for reading local images (absent in tests). */
+  invokeImpl?: InvokeImpl;
+  /** Reuse an existing warning sink (the exporter's `ExportResult`). */
+  warnings?: string[];
 }
+
+/** Assign each heading a unique label (`<slug>`, `<slug-1>`, …). */
+function assignHeadingLabels(tokens: Token[], ctx: TypstBuildContext): void {
+  const counts = new Map<string, number>();
+  for (let i = 0; i < tokens.length; i++) {
+    const token = tokens[i];
+    if (token.type !== "heading_open") continue;
+    const inline = tokens[i + 1];
+    const slug = githubSlugify(
+      plainText(inline?.type === "inline" ? (inline.children ?? []) : []),
+    );
+    if (!slug) continue;
+    const seen = counts.get(slug) ?? 0;
+    counts.set(slug, seen + 1);
+    // Labels must start with a letter; mirror markdown-it-anchor's
+    // uniqueSlugStartIndex: 1 for duplicates.
+    const base = seen === 0 ? slug : `${slug}-${seen}`;
+    const label = /^[a-z]/.test(base) ? base : `h-${base}`;
+    ctx.headingLabels.set(token, label);
+    // The first heading keeps the bare slug target (markdown-it-anchor
+    // semantics); later duplicates are targeted by their `-N` slug.
+    ctx.knownSlugs.set(base, label);
+  }
+}
+
+/**
+ * Pre-render footnote bodies and assign their labels. The trailing
+ * `footnote_block` is skipped by the block walk (its content lives in
+ * `footnoteBodies` instead). The markdown-it stream is one flat token
+ * array (open/close spans), so a linear scan finds every footnote.
+ */
+async function preRenderFootnotes(
+  tokens: Token[],
+  ctx: TypstBuildContext,
+): Promise<void> {
+  let n = 0;
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type !== "footnote_open") continue;
+    const id = String(tokens[i].meta?.id ?? tokens[i].meta?.label ?? "0");
+    const body: Token[] = [];
+    for (
+      let j = i + 1;
+      j < tokens.length && tokens[j].type !== "footnote_close";
+      j++
+    ) {
+      if (tokens[j].type !== "footnote_anchor") body.push(tokens[j]);
+    }
+    if (!ctx.footnoteLabels.has(id)) {
+      n += 1;
+      ctx.footnoteLabels.set(id, `fn-${n}`);
+    }
+    ctx.footnoteBodies.set(id, await renderTokens(body, ctx));
+  }
+}
+
+export async function generateTypst(
+  tokens: Token[],
+  opts: GenerateOptions = {},
+): Promise<TypstDocument> {
+  const ctx = createBuildContext({
+    invokeImpl: opts.invokeImpl,
+    warnings: opts.warnings ?? [],
+  });
+  assignHeadingLabels(tokens, ctx);
+  await preRenderFootnotes(tokens, ctx);
+  const main = await renderTokens(tokens, ctx);
+
+  const assets: TypstAsset[] = [
+    ...[...ctx.images.values()].map((img) => ({
+      name: img.name,
+      bytes: img.data,
+    })),
+    ...[...ctx.assets.entries()].map(([name, bytes]) => ({ name, bytes })),
+  ];
+  return { main, assets, warnings: ctx.warnings };
+}
+
+export type { TypstBuildContext };

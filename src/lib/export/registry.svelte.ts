@@ -47,8 +47,8 @@ export async function runExporter(
 }
 
 /**
- * Load and register the built-in exporters (HTML, HTML Bundle, PDF, ODT,
- * DOCX). Idempotent and concurrency-safe: the first call starts the
+ * Load and register the built-in exporters (HTML, HTML Bundle, PDF,
+ * PDF (typeset), ODT, DOCX). Idempotent and concurrency-safe: the first call starts the
  * dynamic imports and later calls await the same load. The export entry
  * points (toolbar dropdown, CommandPalette, `handleExport`) call this on
  * first use, so the export pipeline — jszip, KaTeX export math, the
@@ -67,6 +67,8 @@ export function ensureExporters(): Promise<void> {
       registerExporter(htmlBundleExporter);
       const { pdfExporter } = await import("./exporters/pdf");
       registerExporter(pdfExporter);
+      const { typstPdfExporter } = await import("./exporters/typst-pdf");
+      registerExporter(typstPdfExporter);
       const { odtExporter } = await import("./exporters/odt");
       registerExporter(odtExporter);
       const { docxExporter } = await import("./exporters/docx");

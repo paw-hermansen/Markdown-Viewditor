@@ -24,6 +24,7 @@ import { renderFrontmatterCard, type CardStyle } from "./card";
 import { createBuildContext, type TypstBuildContext } from "./context";
 import { plainText } from "./inline";
 import { HLJS_COLORS } from "../highlight";
+import { stringLiteral } from "./esc";
 import { mathTargetFontSizePx } from "./math";
 
 export interface TypstAsset {
@@ -65,6 +66,9 @@ export interface GenerateOptions {
   includeFrontmatterCard?: boolean;
   /** Card chrome colors (from the theme sample). */
   card?: CardStyle;
+  /** Document metadata for `#set document(…)` (PDF properties). */
+  title?: string;
+  author?: string;
 }
 
 /** Assign each heading a unique label (`<slug>`, `<slug-1>`, …). */
@@ -148,6 +152,10 @@ export async function generateTypst(
   await preRenderFootnotes(tokens, ctx);
   const body = await renderTokens(tokens, ctx);
   const parts: string[] = [];
+  const meta: string[] = [];
+  if (opts.title) meta.push(`title: ${stringLiteral(opts.title)}`);
+  if (opts.author) meta.push(`author: ${stringLiteral(opts.author)}`);
+  if (meta.length > 0) parts.push(`#set document(${meta.join(", ")})`);
   if (opts.preamble) parts.push(opts.preamble);
   if (opts.frontmatter && opts.includeFrontmatterCard !== false) {
     const card = renderFrontmatterCard(opts.frontmatter, opts.card);

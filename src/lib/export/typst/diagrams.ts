@@ -61,6 +61,7 @@ import {
 import { sniffSvgDimensions } from "../images";
 import type { TypstBuildContext } from "./context";
 import { renderErrorBlock } from "./error";
+import { normalizeSvgForUsvg } from "./svg-normalize";
 import { stringLiteral } from "./esc";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
 
@@ -126,6 +127,9 @@ async function embedSvgDiagram(
   align: unknown,
   label: string,
 ): Promise<string> {
+  // usvg/resvg semantics fix-up (black-ink and em/ex sizing traps) —
+  // ctx.mathColor is the theme text ink, what browsers painted from.
+  svgXml = normalizeSvgForUsvg(svgXml, ctx.mathColor);
   let name: string | null = null;
   const widthPx = frame.frameWidthPx;
   const heightPx = frame.frameHeightPx;

@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import MarkdownIt from "markdown-it";
 import footnote from "markdown-it-footnote";
 import taskLists from "markdown-it-task-lists";
+import mark from "markdown-it-mark";
 import { generateTypst } from "../typst/generate";
 import { escapeStringLiteral, stringLiteral, textLiteral } from "../typst/esc";
 import { cssColorToTypst } from "../typst/inline";
@@ -19,7 +20,10 @@ vi.mock("../highlight", () => ({
 
 // Same base plugin set as the ODT/DOCX harnesses (odt-harness.ts), so the
 // token shapes match the production render pipeline.
-const md = new MarkdownIt({ html: true }).use(footnote).use(taskLists);
+const md = new MarkdownIt({ html: true })
+  .use(footnote)
+  .use(taskLists)
+  .use(mark);
 
 async function render(src: string): Promise<string> {
   return (await generateTypst(md.parse(src, {}))).main;
@@ -68,12 +72,42 @@ describe("renderTokens — blocks", () => {
   it("maps blockquotes, indenting inner blocks", async () => {
     // (A blank line without `>` ends the quote — `>` keeps it one quote.)
     expect(await render("> one\n>\n> two")).toBe(
-      '#quote(block: true)[\n  #"one"\n\n  #"two"\n]',
+      '#block(stroke: (left: 3.00pt + rgb("#808080")), )[\n  #quote(block: true)[\n    #"one"\n\n    #"two"\n  ]\n]',
     );
     // Two separate quotes stay separate blocks.
     expect(await render("> one\n\n> two")).toBe(
-      '#quote(block: true)[\n  #"one"\n]\n\n#quote(block: true)[\n  #"two"\n]',
+      '#block(stroke: (left: 3.00pt + rgb("#808080")), )[\n  #quote(block: true)[\n    #"one"\n  ]\n]\n\n#block(stroke: (left: 3.00pt + rgb("#808080")), )[\n  #quote(block: true)[\n    #"two"\n  ]\n]',
     );
+  });
+
+  it("draws the quote rule from the theme sample", async () => {
+    const out = await generateTypst(md.parse("> one", {}), {
+      quoteBar: { fill: "#123456", widthPx: 8 },
+    });
+    expect(out.main).toContain('stroke: (left: 6.00pt + rgb("#123456"))');
+  });
+});
+
+describe("renderTokens — marks", () => {
+  it("maps ==highlight== to a themed highlight", async () => {
+    expect(await render("==hi==")).toBe(
+      '#highlight(fill: rgb("#ffff00"))[#text(fill: rgb("#000000"))[#"hi"]]',
+    );
+  });
+
+  it("maps <mark> to the same wrapper", async () => {
+    expect(await render("<mark>hi</mark>")).toBe(
+      '#highlight(fill: rgb("#ffff00"))[#text(fill: rgb("#000000"))[#"hi"]]',
+    );
+  });
+
+  it("keeps the mark's own ink in dark themes", async () => {
+    // The mark must not inherit the theme text ink (white-on-yellow bug).
+    const out = await generateTypst(md.parse("==hi==", {}), {
+      mark: { fill: "rgb(255, 255, 0)", ink: "rgb(0, 0, 0)" },
+    });
+    expect(out.main).toContain("#highlight(fill: rgb(255, 255, 0))");
+    expect(out.main).toContain("#text(fill: rgb(0, 0, 0))");
   });
 });
 
@@ -136,7 +170,7 @@ describe("renderInline — styles", () => {
 
   it("maps the inline-HTML parity set", async () => {
     expect(await render("x<sup>2</sup><sub>3</sub> <mark>m</mark>")).toBe(
-      '#"x"#super[#"2"]#sub[#"3"]#" "#highlight[#"m"]',
+      '#"x"#super[#"2"]#sub[#"3"]#" "#highlight(fill: rgb("#ffff00"))[#text(fill: rgb("#000000"))[#"m"]]',
     );
     expect(await render("<b>x</b> <i>y</i> <u>z</u> <del>w</del>")).toBe(
       '#strong[#"x"]#" "#emph[#"y"]#" "#underline[#"z"]#" "#strike[#"w"]',

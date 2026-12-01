@@ -44,6 +44,11 @@ export interface TypstBuildContext {
   tableStroke: string;
   tableStrokeWidthPx: number;
   tableHeaderFill: string;
+  /** `<mark>` ink/fill and the blockquote left rule (theme). */
+  markFill: string;
+  markInk: string;
+  quoteBarFill: string;
+  quoteBarWidthPx: number;
   /** Code block ink/fill (theme), per-token `.hljs-*` colors, and font. */
   codeFont: string[];
   codeBlockColor: string;
@@ -77,6 +82,10 @@ export function createBuildContext(
     tableStroke: "#808080",
     tableStrokeWidthPx: 1,
     tableHeaderFill: "rgba(0, 0, 0, 0)",
+    markFill: "#ffff00",
+    markInk: "#000000",
+    quoteBarFill: "#808080",
+    quoteBarWidthPx: 4,
     codeFont: ["DejaVu Sans Mono"],
     codeBlockColor: "#000000",
     codeBlockFill: "rgba(0, 0, 0, 0)",

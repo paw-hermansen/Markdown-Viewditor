@@ -333,6 +333,57 @@ fn resolve_family_value(value: &str, book: &typst::text::FontBook) -> Option<Str
 /// Rewrite every `font-family` in an SVG — as a presentation attribute and
 /// inside `style="…"` declarations — against the compile font book. Text
 /// whose families all resolve to nothing keeps its original value.
+/// True when the book has a true italic/oblique face for `family`.
+fn has_italic_face(book: &typst::text::FontBook, family: &str) -> bool {
+    // The book keys families by lowercased name (select_family's lookup).
+    let key = family.to_lowercase();
+    book.select_family(&key).any(|idx| {
+        matches!(
+            book.info(idx).map(|info| info.variant.style),
+            Some(typst::text::FontStyle::Italic | typst::text::FontStyle::Oblique)
+        )
+    })
+}
+
+/// Expand the `__italic__` sentinel used by the preamble's `#show emph`
+/// rule. Typst degrades *style* within a family before crossing the font
+/// list — a list led by a family without an italic face renders emphasis
+/// **upright** (the "italic never renders" bug) — so italic runs may only
+/// name families that have a real italic/oblique face. Candidates are the
+/// document's own stacks first (a body family with a real italic is the
+/// closest match to the viewer's synthesized oblique), then the shared
+/// sans preference list. If nothing qualifies, the plain names survive
+/// (upright is better than nothing).
+fn expand_italic_fonts(names: &[String], book: &typst::text::FontBook) -> Vec<String> {
+    let plain: Vec<String> = names
+        .iter()
+        .filter(|n| !n.eq_ignore_ascii_case("__italic__"))
+        .cloned()
+        .collect();
+    let mut candidates = plain.clone();
+    if let Some((_, sans)) = GENERIC_CANDIDATES.iter().find(|(kind, _)| *kind == "sans") {
+        candidates.extend(sans.iter().map(|name| name.to_string()));
+    }
+    let mut out: Vec<String> = Vec::new();
+    for candidate in candidates {
+        let Some(canonical) = find_family(book, &candidate) else {
+            continue;
+        };
+        if has_italic_face(book, &canonical)
+            && !out.iter().any(|n| n.eq_ignore_ascii_case(&canonical))
+        {
+            out.push(canonical);
+        }
+        if out.len() >= 3 {
+            break;
+        }
+    }
+    if out.is_empty() {
+        return plain;
+    }
+    out
+}
+
 fn resolve_svg_fonts(svg: &str, book: &typst::text::FontBook) -> String {
     let mut out = String::with_capacity(svg.len());
     let mut rest = svg;
@@ -420,11 +471,21 @@ fn resolve_typst_fonts(main: &str, book: &typst::text::FontBook) -> String {
             }
             let (value_end, names) = parse_font_value(main, j);
             if value_end > j && !names.is_empty() {
-                let joined = names.join(", ");
-                let resolved = resolve_family_list(&joined, book);
+                let resolved: Vec<String> = if names
+                    .iter()
+                    .any(|n| n.eq_ignore_ascii_case("__italic__"))
+                {
+                    expand_italic_fonts(&names, book)
+                } else {
+                    resolve_family_list(&names.join(", "), book)
+                        .split(", ")
+                        .filter(|part| !part.is_empty())
+                        .map(|part| part.to_string())
+                        .collect()
+                };
                 if !resolved.is_empty() {
                     let quoted: Vec<String> = resolved
-                        .split(", ")
+                        .iter()
                         .map(|name| format!("\"{}\"", name.replace('"', "\\\"")))
                         .collect();
                     let replacement = format!("font: ({})", quoted.join(", "));
@@ -634,6 +695,55 @@ mod tests {
         boxes
     }
 
+    /// `#emph` must embed a *true italic/oblique face*: Typst degrades
+    /// style within the first family before crossing the font list, so a
+    /// list led by an italic-less family (Cantarell) renders emphasis
+    /// upright. The `__italic__` sentinel expansion exists for this.
+    #[test]
+    fn emph_renders_with_an_italic_face() {
+        let main = format!(
+            "{A4_PREAMBLE}#show emph: it => text(style: \"italic\", font: (\"__italic__\", \"Cantarell\"))[it.body]\nHello #emph[world]"
+        );
+        let (pdf, _) = compile_typst_to_bytes(&main, &[]).unwrap();
+        let doc = lopdf::Document::load_mem(&pdf).unwrap();
+        let mut fonts = vec![];
+        for obj in doc.objects.values() {
+            if let Ok(dict) = obj.as_dict() {
+                if let Ok(lopdf::Object::Name(n)) = dict.get(b"BaseFont") {
+                    fonts.push(String::from_utf8_lossy(n).to_string());
+                }
+            }
+        }
+        assert!(
+            fonts.iter().any(|f| f.contains("Italic") || f.contains("Oblique")),
+            "emphasis did not embed an italic face: {fonts:?}"
+        );
+        // The italic face must come from the expanded list, never from the
+        // default-font serif fallback path.
+        assert!(
+            !fonts
+                .iter()
+                .any(|f| f.contains("LibertinusSerif") && (f.contains("Italic") || f.contains("Oblique"))),
+            "emphasis fell back to the default serif italic: {fonts:?}"
+        );
+    }
+
+    #[test]
+    fn italic_font_expansion_only_names_italic_families() {
+        let book = &font_runtime().book;
+        let expanded = expand_italic_fonts(
+            &["__italic__".to_string(), "Cantarell".to_string()],
+            book,
+        );
+        assert!(!expanded.is_empty(), "sans preference list found no italic face");
+        for family in &expanded {
+            assert!(has_italic_face(book, family), "{family} has no italic face");
+        }
+        // No sentinel, no italic-less families survive.
+        assert!(expanded.iter().all(|f| f != "Cantarell" || has_italic_face(book, "Cantarell")));
+        assert!(expanded.iter().all(|f| f != "__italic__"));
+    }
+
     #[test]
     fn compiles_fixture_to_a4_pdf() {
         let main = format!("{A4_PREAMBLE}= Title\n\nHello, world.\n");
@@ -760,6 +870,7 @@ mod tests {
 #show raw.where(block: true): it => block(width: 100%, fill: rgb("#161b22"), inset: 8pt, radius: 4pt, it)
 #show quote.where(block: true): set text(fill: rgb("#8b949e"))
 #set line(stroke: rgb("#30363d"))
+#show emph: it => text(style: "italic", font: ("__italic__", "DejaVu Sans"))[it.body]
 
 #block(fill: rgb("#161b22"), stroke: 1pt + rgb("#30363d"), radius: 6pt, inset: (x: 12pt, y: 8pt), width: 100%)[
   #box(fill: rgb("#1f6feb"), radius: 3pt, inset: (x: 4pt, y: 1pt))[#text(size: 0.7em, weight: "bold", fill: rgb("#ffffff"))[#"SKILL"]]
@@ -773,10 +884,12 @@ mod tests {
 
 = #"Title" <title>
 
-#"Hello " #emph[#"world"] #" " #strong[#"!"] #" and " #link("https://example.com")[#"x"] #" and " #link(<title>)[#"y"] #" and " #raw("code") #" and " #box(stroke: 0.5pt, radius: 2pt, inset: (x: 3pt, y: 1pt), baseline: 2pt)[#"Ctrl"] #" and " #super[#"2"]#sub[#"3"]
+"Hello " #emph[#"world"] #" " #highlight(fill: rgb("#ffff00"))[#text(fill: rgb("#000000"))[#"m"]] #" " #strong[#"!"] #" and " #link("https://example.com")[#"x"] #" and " #link(<title>)[#"y"] #" and " #raw("code") #" and " #box(stroke: 0.5pt, radius: 2pt, inset: (x: 3pt, y: 1pt), baseline: 2pt)[#"Ctrl"] #" and " #super[#"2"]#sub[#"3"]
 
-#quote(block: true)[
-  #"quoted"
+#block(stroke: (left: 3.00pt + rgb("#30363d")), )[
+  #quote(block: true)[
+    #"quoted"
+  ]
 ]
 
 #list(

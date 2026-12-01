@@ -59,6 +59,9 @@ export interface GenerateOptions {
     strokeWidthPx?: number;
     headerFill?: string;
   };
+  /** `<mark>` ink/fill and the blockquote left rule (theme sample). */
+  mark?: { fill?: string; ink?: string };
+  quoteBar?: { fill?: string; widthPx?: number };
   /** Code block ink/fill, per-token colors, and font stack (theme sample). */
   code?: {
     color?: string;
@@ -147,6 +150,10 @@ export async function generateTypst(
     tableStroke: opts.table?.stroke ?? "#808080",
     tableStrokeWidthPx: opts.table?.strokeWidthPx ?? 1,
     tableHeaderFill: opts.table?.headerFill ?? "rgba(0, 0, 0, 0)",
+    markFill: opts.mark?.fill ?? "#ffff00",
+    markInk: opts.mark?.ink ?? "#000000",
+    quoteBarFill: opts.quoteBar?.fill ?? "#808080",
+    quoteBarWidthPx: opts.quoteBar?.widthPx ?? 4,
     codeFont: opts.code?.font ?? ["DejaVu Sans Mono"],
     codeBlockColor: opts.code?.color ?? "#000000",
     codeBlockFill: opts.code?.fill ?? "rgba(0, 0, 0, 0)",

@@ -54,6 +54,11 @@ export async function exportTypstPdf(
       strokeWidthPx: sample.tableStrokeWidthPx,
       headerFill: sample.tableHeaderFill,
     },
+    mark: { fill: sample.markFill, ink: sample.markInk },
+    quoteBar: {
+      fill: sample.quoteBarFill,
+      widthPx: sample.quoteBarWidthPx,
+    },
     markdown: ctx.markdown,
     baseFile: fileState.currentFile,
     frontmatter: ctx.frontmatter,

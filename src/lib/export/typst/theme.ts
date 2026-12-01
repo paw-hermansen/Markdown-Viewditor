@@ -43,6 +43,12 @@ export interface ThemeSample {
   tableStroke: string;
   tableStrokeWidthPx: number;
   tableHeaderFill: string;
+  /** `<mark>` ink/fill (probe mark) — the mark carries its own colors. */
+  markFill: string;
+  markInk: string;
+  /** Blockquote left rule (probe blockquote border-left). */
+  quoteBarFill: string;
+  quoteBarWidthPx: number;
   /**
    * Body/code font stacks as the viewer resolves them (CSS generics
    * replaced by concrete faces, comma-joined). Empty = unresolvable;
@@ -77,6 +83,10 @@ export const DEFAULT_THEME: ThemeSample = {
   tableStroke: "#808080",
   tableStrokeWidthPx: 1,
   tableHeaderFill: "rgba(0, 0, 0, 0)",
+  markFill: "#ffff00",
+  markInk: "#000000",
+  quoteBarFill: "#808080",
+  quoteBarWidthPx: 4,
   bodyFont: "",
   codeFont: "",
   cardFill: "rgba(0, 0, 0, 0)",
@@ -96,6 +106,7 @@ const PROBE_HTML = [
   '<a href="#"></a>',
   "<blockquote><p></p></blockquote>",
   "<table><tr><th></th><td></td></tr></table>",
+  "<mark></mark>",
   "<code></code>",
   '<div class="frontmatter-card"><div class="skill-badge"></div></div>',
   `<pre><code class="hljs">${Object.keys(HLJS_COLORS)
@@ -219,6 +230,17 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
       ),
       tableHeaderFill:
         q("table th")?.backgroundColor ?? DEFAULT_THEME.tableHeaderFill,
+      markFill: q("mark")?.backgroundColor ?? DEFAULT_THEME.markFill,
+      markInk: color(q("mark"), "color", DEFAULT_THEME.markInk),
+      quoteBarFill: color(
+        q("blockquote"),
+        "borderLeftColor",
+        DEFAULT_THEME.quoteBarFill,
+      ),
+      quoteBarWidthPx: num(
+        q("blockquote")?.borderLeftWidth,
+        DEFAULT_THEME.quoteBarWidthPx,
+      ),
       cardFill:
         q("div.frontmatter-card")?.backgroundColor ?? DEFAULT_THEME.cardFill,
       cardStroke: color(
@@ -311,6 +333,19 @@ export function buildPreamble(sample: ThemeSample): string {
       `#show raw.where(block: true): it => block(width: 100%, fill: ${blockFill}, inset: 8pt, radius: 4pt, it)`,
     );
   }
+
+  // `#emph` with a font list whose first family lacks an italic face
+  // renders *upright* (Typst degrades style within a family before
+  // crossing the list). Route emphasis through an italic-only font list:
+  // the Rust book pass expands `__italic__` to families with true
+  // italic/oblique faces (body families first), the body names trailing
+  // as candidates.
+  const emphNames = fontNames(sample.bodyFont);
+  rules.push(
+    `#show emph: it => text(style: "italic", font: ("__italic__"${emphNames
+      .map((name) => `, ${JSON.stringify(name)}`)
+      .join("")}))[it.body]`,
+  );
 
   const quoteFill = fill(sample.quoteFill);
   if (quoteFill)

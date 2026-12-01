@@ -324,8 +324,18 @@ export async function renderTokens(
         const closeIdx = findClosing(tokens, i, "blockquote_close");
         if (closeIdx >= 0) {
           const inner = await renderTokens(tokens.slice(i + 1, closeIdx), ctx);
+          // The app draws a thick left rule (border-left); Typst's `#quote`
+          // only pads. The rule rides on a wrapping block; the quote's own
+          // 1em padding separates the text from it. Text ink follows the
+          // theme's `#show quote` rule (buildPreamble).
+          const bar = isTransparent(ctx.quoteBarFill)
+            ? null
+            : cssColorToTypst(ctx.quoteBarFill);
+          const stroke = bar
+            ? `stroke: (left: ${pxToPt(ctx.quoteBarWidthPx).toFixed(2)}pt + ${bar}), `
+            : "";
           blocks.push({
-            text: `#quote(block: true)[\n${indent(inner, "  ")}\n]`,
+            text: `#block(${stroke})[\n  #quote(block: true)[\n${indent(inner, "    ")}\n  ]\n]`,
             flow: false,
           });
           i = closeIdx + 1;

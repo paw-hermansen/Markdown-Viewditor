@@ -47,11 +47,25 @@ interface Stop {
 const kbdWrap = (inner: string): string =>
   `#box(stroke: 0.5pt, radius: 2pt, inset: (x: 3pt, y: 1pt), baseline: 2pt)[${inner}]`;
 
+/**
+ * `<mark>`/`==…==` — the mark carries its *own* ink: in dark themes the
+ * theme text ink is white, which would render white-on-yellow (the
+ * "mark text is white" bug). Colors come from the theme probe's `<mark>`.
+ */
+const markWrap = (inner: string, ctx: TypstBuildContext): string => {
+  const fillC = isTransparent(ctx.markFill)
+    ? null
+    : cssColorToTypst(ctx.markFill);
+  const inkC = isTransparent(ctx.markInk) ? null : cssColorToTypst(ctx.markInk);
+  const body = inkC ? `#text(fill: ${inkC})[${inner}]` : inner;
+  return fillC ? `#highlight(fill: ${fillC})[${body}]` : `#highlight[${body}]`;
+};
+
 /** HTML tag pairs mapped to Typst wrappers (matched case-insensitively). */
 const HTML_STYLES: Array<{
   opens: string[];
   closes: string[];
-  wrap: (inner: string) => string;
+  wrap: (inner: string, ctx: TypstBuildContext) => string;
 }> = [
   { opens: ["sub"], closes: ["</sub>"], wrap: (x) => `#sub[${x}]` },
   { opens: ["sup"], closes: ["</sup>"], wrap: (x) => `#super[${x}]` },
@@ -65,7 +79,7 @@ const HTML_STYLES: Array<{
     closes: ["</del>", "</s>", "</strike>"],
     wrap: (x) => `#strike[${x}]`,
   },
-  { opens: ["mark"], closes: ["</mark>"], wrap: (x) => `#highlight[${x}]` },
+  { opens: ["mark"], closes: ["</mark>"], wrap: markWrap },
   { opens: ["kbd"], closes: ["</kbd>"], wrap: kbdWrap },
   {
     opens: ["b", "strong"],
@@ -83,9 +97,10 @@ const HTML_STYLES: Array<{
 const TOKEN_STYLES: Array<{
   opens: string[];
   closes: string[];
-  wrap: (inner: string) => string;
+  wrap: (inner: string, ctx: TypstBuildContext) => string;
 }> = [
   { opens: ["em_open"], closes: ["em_close"], wrap: (x) => `#emph[${x}]` },
+  { opens: ["mark_open"], closes: ["mark_close"], wrap: markWrap },
   {
     opens: ["strong_open"],
     closes: ["strong_close"],
@@ -437,7 +452,7 @@ async function renderRuns(
           const body =
             style.closes.length === 1 && style.closes[0] === "</span>"
               ? spanStyleWrap(raw, inner.text)
-              : style.wrap(inner.text);
+              : style.wrap(inner.text, ctx);
           parts.push(body);
           i = inner.next + 1;
           break;
@@ -460,7 +475,7 @@ async function renderRuns(
             ctx,
             sourceLine,
           );
-          parts.push(style.wrap(inner.text));
+          parts.push(style.wrap(inner.text, ctx));
           i = inner.next + 1;
           break;
         }

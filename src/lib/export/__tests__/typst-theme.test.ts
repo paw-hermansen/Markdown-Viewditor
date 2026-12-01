@@ -107,6 +107,22 @@ describe("sampleTheme", () => {
     expect(sample.codeFont).toContain("DejaVu Sans Mono");
   });
 
+  it("samples heading rules and emits show-rule lines", () => {
+    const viewer = mountViewer(
+      "#viewer-content h1 { border-bottom: 2px solid rgb(4, 5, 6); }",
+    );
+    const sample = sampleTheme(viewer);
+    expect(sample.headingBorders[0]).toEqual({
+      color: "rgb(4, 5, 6)",
+      widthPx: 2,
+    });
+    const preamble = buildPreamble(sample);
+    expect(preamble).toContain(
+      "#show heading.where(level: 1): it => [#it#v(0.35em)#line(",
+    );
+    expect(preamble).toContain("stroke: 1.50pt + rgb(4, 5, 6)");
+  });
+
   it("emits the emph show rule with an interpolated body", () => {
     // `[it.body]` in the trailing call block renders the literal text
     // "it.body" (that block is markup) — the body must be `#it.body`.

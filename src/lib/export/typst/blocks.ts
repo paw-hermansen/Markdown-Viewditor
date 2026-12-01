@@ -535,6 +535,20 @@ export async function renderTokens(
             blocks.push({ text: textLiteral(`▶ ${label}`), flow: false });
           }
         }
+        // The details body: full markdown when a re-parser supplied the
+        // tokens (headings keep labels so in-body anchors resolve),
+        // plain text otherwise.
+        const bodyTokens = ctx.detailsBodies.get(token);
+        const body = /<\/summary>([\s\S]*?)<\/details>/i.exec(html)?.[1];
+        if (bodyTokens) {
+          const rendered = await renderTokens(bodyTokens, ctx);
+          if (rendered) blocks.push({ text: rendered, flow: false });
+        } else if (body && body.replace(/<[^>]+>/g, "").trim()) {
+          blocks.push({
+            text: textLiteral(body.replace(/<[^>]+>/g, "").trim()),
+            flow: false,
+          });
+        }
         for (const m of html.matchAll(/<img\s[^>]*>/gi)) {
           blocks.push({
             text: await imageMarkup(

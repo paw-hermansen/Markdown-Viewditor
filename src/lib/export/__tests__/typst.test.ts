@@ -138,7 +138,7 @@ describe("renderTokens — lists", () => {
 
   it("maps task lists to checkbox glyphs", async () => {
     expect(await render("- [ ] todo\n- [x] done")).toBe(
-      '#list(\n  tight: true,\n  [#"☐ "#"todo"],\n  [#"☑ "#"done"],\n)',
+      '#list(\n  tight: true,\n  [#text(font: ("__checkmarks__"))[#"☐ "]#"todo"],\n  [#text(font: ("__checkmarks__"))[#"☑ "]#"done"],\n)',
     );
   });
 
@@ -146,7 +146,7 @@ describe("renderTokens — lists", () => {
     // Parents must not steal nested checkboxes (the Deeply Nested List
     // regression: rows 1-2 showed boxes, the real task rows lost theirs).
     expect(await render("- Level 1\n  - [ ] Level 2\n- [x] Level 3")).toBe(
-      '#list(\n  tight: true,\n  [\n    #"Level 1"\n    #list(\n      tight: true,\n      [#"☐ "#"Level 2"],\n    )\n  ],\n  [#"☑ "#"Level 3"],\n)',
+      '#list(\n  tight: true,\n  [\n    #"Level 1"\n    #list(\n      tight: true,\n      [#text(font: ("__checkmarks__"))[#"☐ "]#"Level 2"],\n    )\n  ],\n  [#text(font: ("__checkmarks__"))[#"☑ "]#"Level 3"],\n)',
     );
   });
 });
@@ -303,6 +303,30 @@ describe("renderInline — images", () => {
     );
     expect(out).toContain('#"▶ Click to expand"');
     expect(out).toContain('#"hidden body"');
+  });
+
+  it("renders a swallowed details body from the html block", async () => {
+    // No blank line: the body is part of the html block (type 6) and
+    // must still render.
+    const out = await render(
+      "<details>\n<summary>Click to expand</summary>\nHidden content inside details/summary.\n</details>",
+    );
+    expect(out).toContain('#"Hidden content inside details/summary."');
+  });
+
+  it("keeps headings in re-parsed details bodies labelled for anchors", async () => {
+    const doc = await generateTypst(
+      md.parse(
+        "<details>\n<summary>Open</summary>\n### Hidden heading\nbody\n</details>\n\n[go](#hidden-heading)",
+        {},
+      ),
+      { parseBlocks: (source) => md.parse(source, {}) },
+    );
+    // The heading inside the html block keeps its label...
+    expect(doc.main).toContain('=== #"Hidden heading" <hidden-heading>');
+    // ...and the later anchor link targets it instead of degrading.
+    expect(doc.main).toContain("#link(<hidden-heading>)");
+    expect(doc.warnings.join("\n")).not.toContain("matches no heading");
   });
 
   it("embeds inline <svg> elements as SVG assets", async () => {

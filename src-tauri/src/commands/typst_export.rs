@@ -997,7 +997,8 @@ mod tests {
 #show raw.where(block: true): it => block(width: 100%, fill: rgb("#161b22"), inset: 8pt, radius: 4pt, it)
 #show quote.where(block: true): set text(fill: rgb("#8b949e"))
 #set line(stroke: rgb("#30363d"))
-#show emph: it => text(style: "italic", font: ("__italic__", "DejaVu Sans"))[it.body]
+#show heading.where(level: 1): it => [#it#v(0.35em)#line(length: 100%, stroke: 0.75pt + rgb("#30363d"))]
+#show emph: it => text(style: "italic", font: ("__italic__", "DejaVu Sans"))[#it.body]
 
 #block(fill: rgb("#161b22"), stroke: 1pt + rgb("#30363d"), radius: 6pt, inset: (x: 12pt, y: 8pt), width: 100%)[
   #box(fill: rgb("#1f6feb"), radius: 3pt, inset: (x: 4pt, y: 1pt))[#text(size: 0.7em, weight: "bold", fill: rgb("#ffffff"))[#"SKILL"]]

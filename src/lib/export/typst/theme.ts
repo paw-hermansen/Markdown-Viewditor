@@ -31,6 +31,8 @@ export interface ThemeSample {
   linkFill: string;
   headingSizesPx: number[];
   headingFills: string[];
+  /** Per-level bottom rule (GitHub themes rule h1/h2); null = none. */
+  headingBorders: Array<{ color: string; widthPx: number } | null>;
   codeInlineColor: string;
   codeInlineFill: string;
   codeBlockColor: string;
@@ -73,6 +75,7 @@ export const DEFAULT_THEME: ThemeSample = {
   linkFill: "#0000ee",
   headingSizesPx: DEFAULT_HEADING_PX,
   headingFills: Array(6).fill("#000000"),
+  headingBorders: Array(6).fill(null),
   codeInlineColor: "#000000",
   codeInlineFill: "rgba(0, 0, 0, 0)",
   codeBlockColor: "#000000",
@@ -176,10 +179,20 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
 
     const headingSizesPx: number[] = [];
     const headingFills: string[] = [];
+    const headingBorders: ThemeSample["headingBorders"] = [];
     for (let level = 1; level <= 6; level++) {
       const cs = q(`h${level}`);
       headingSizesPx.push(num(cs?.fontSize, DEFAULT_HEADING_PX[level - 1]));
       headingFills.push(color(cs, "color", DEFAULT_THEME.textFill));
+      const widthPx = num(cs?.borderBottomWidth, 0);
+      headingBorders.push(
+        widthPx > 0
+          ? {
+              color: cs?.borderBottomColor ?? DEFAULT_THEME.hrStroke,
+              widthPx,
+            }
+          : null,
+      );
     }
 
     // Body/code fonts: the viewer's own stacks, with CSS generics
@@ -219,6 +232,7 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
       linkFill: color(q("a"), "color", DEFAULT_THEME.linkFill),
       headingSizesPx,
       headingFills,
+      headingBorders,
       codeInlineColor: color(q("code"), "color", DEFAULT_THEME.textFill),
       codeInlineFill:
         (q("code")?.backgroundColor ?? "") || DEFAULT_THEME.codeInlineFill,
@@ -360,6 +374,21 @@ export function buildPreamble(sample: ThemeSample): string {
       .map((name) => `, ${JSON.stringify(name)}`)
       .join("")}))[#it.body]`,
   );
+
+  // Theme heading rules (GitHub themes rule h1/h2): the heading's show
+  // appends the rule below its content. Trailing call blocks are markup —
+  // every expression needs `#` (the `[it.body]` lesson).
+  for (let level = 1; level <= 6; level++) {
+    const border = sample.headingBorders[level - 1];
+    if (!border) continue;
+    const stroke = fill(border.color);
+    if (!stroke) continue;
+    rules.push(
+      `#show heading.where(level: ${level}): it => [#it#v(0.35em)#line(length: 100%, stroke: ${pxToPt(
+        border.widthPx,
+      ).toFixed(2)}pt + ${stroke})]`,
+    );
+  }
 
   const quoteFill = fill(sample.quoteFill);
   if (quoteFill)

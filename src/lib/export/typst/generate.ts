@@ -82,11 +82,19 @@ export interface GenerateOptions {
   /** Document metadata for `#set document(…)` (PDF properties). */
   title?: string;
   author?: string;
+  /**
+   * Re-parser for markdown found inside raw html blocks (`<details>`
+   * bodies). The exporter supplies the app's parser so bodies keep their
+   * headings (labels registered) and anchors resolve.
+   */
+  parseBlocks?: (markdown: string) => Token[];
 }
 
 /** Assign each heading a unique label (`<slug>`, `<slug-1>`, …). */
 function assignHeadingLabels(tokens: Token[], ctx: TypstBuildContext): void {
-  const counts = new Map<string, number>();
+  // Counts live in the context: details bodies register labels too and
+  // must not collide with the main document's slugs.
+  const counts = ctx.headingSlugCounts;
   for (let i = 0; i < tokens.length; i++) {
     const token = tokens[i];
     if (token.type !== "heading_open") continue;
@@ -105,6 +113,31 @@ function assignHeadingLabels(tokens: Token[], ctx: TypstBuildContext): void {
     // The first heading keeps the bare slug target (markdown-it-anchor
     // semantics); later duplicates are targeted by their `-N` slug.
     ctx.knownSlugs.set(base, label);
+  }
+}
+
+/**
+ * `<details>` html blocks swallow their body (a type-6 html block ends
+ * only at a blank line), so the markdown inside — including headings that
+ * anchors target — arrives as raw text. Re-parse each body with the
+ * caller's parser and register its heading labels here, before any link
+ * resolves against `knownSlugs`. Without `parseBlocks` (tests) the body
+ * degrades to plain text at render time.
+ */
+function preParseDetailsBodies(tokens: Token[], ctx: TypstBuildContext): void {
+  if (!ctx.parseBlocks) return;
+  for (const token of tokens) {
+    if (token.type !== "html_block") continue;
+    const body = /<\/summary>([\s\S]*?)<\/details>/i.exec(token.content)?.[1];
+    if (!body || !body.trim()) continue;
+    let bodyTokens: Token[];
+    try {
+      bodyTokens = ctx.parseBlocks(body);
+    } catch {
+      continue;
+    }
+    assignHeadingLabels(bodyTokens, ctx);
+    ctx.detailsBodies.set(token, bodyTokens);
   }
 }
 
@@ -158,6 +191,7 @@ export async function generateTypst(
     codeBlockColor: opts.code?.color ?? "#000000",
     codeBlockFill: opts.code?.fill ?? "rgba(0, 0, 0, 0)",
     hljsColors: opts.code?.hljsColors ?? { ...HLJS_COLORS },
+    parseBlocks: opts.parseBlocks ?? null,
     filePath: opts.baseFile ?? null,
     mathDirectiveStateMap: opts.markdown
       ? extractMathDirectiveStateMap(opts.markdown)
@@ -173,6 +207,7 @@ export async function generateTypst(
       : [],
   });
   assignHeadingLabels(tokens, ctx);
+  preParseDetailsBodies(tokens, ctx);
   await preRenderFootnotes(tokens, ctx);
   const body = await renderTokens(tokens, ctx);
   const parts: string[] = [];

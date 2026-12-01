@@ -24,8 +24,14 @@ export interface TypstBuildContext {
   imageCounter: { n: number };
   /** Tauri `invoke` for reading local images; absent in tests. */
   invokeImpl?: InvokeImpl;
+  /** Markdown re-parser for html-block bodies (optional; tests supply one). */
+  parseBlocks: ((markdown: string) => Token[]) | null;
   /** Typst label per heading token (`Map` keys keep token identity). */
   headingLabels: Map<Token, string>;
+  /** Slug-dedup counts shared across the main doc and details bodies. */
+  headingSlugCounts: Map<string, number>;
+  /** `<details>` html_block token → re-parsed body tokens. */
+  detailsBodies: Map<Token, Token[]>;
   /** Heading slug → Typst label, for `#fragment` link targets. */
   knownSlugs: Map<string, string>;
   /** Footnote body markup by footnote ID (pre-rendered). */
@@ -71,7 +77,10 @@ export function createBuildContext(
     assets: new Map(),
     images: new Map(),
     imageCounter: { n: 0 },
+    parseBlocks: null,
     headingLabels: new Map(),
+    headingSlugCounts: new Map(),
+    detailsBodies: new Map(),
     knownSlugs: new Map(),
     footnoteBodies: new Map(),
     footnoteLabels: new Map(),

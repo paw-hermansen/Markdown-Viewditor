@@ -20,6 +20,7 @@ import type {
   ExportResult,
   OptionGroup,
 } from "../types";
+import { initMarkdownIt } from "$lib/utils/markdown-it-setup";
 import { generateTypst } from "../typst/generate";
 import { buildPreamble, fontNames, sampleTheme } from "../typst/theme";
 
@@ -38,6 +39,9 @@ export async function exportTypstPdf(
   const author = ctx.frontmatter?.author
     ? formatValue(ctx.frontmatter.author)
     : undefined;
+  // The app's parser, for markdown inside raw html blocks (<details>
+  // bodies) — headings there must keep their labels for anchor links.
+  const parser = await initMarkdownIt();
   const doc = await generateTypst(ctx.tokens, {
     invokeImpl,
     warnings,
@@ -59,6 +63,7 @@ export async function exportTypstPdf(
       fill: sample.quoteBarFill,
       widthPx: sample.quoteBarWidthPx,
     },
+    parseBlocks: (source) => parser.parse(source, {}),
     markdown: ctx.markdown,
     baseFile: fileState.currentFile,
     frontmatter: ctx.frontmatter,

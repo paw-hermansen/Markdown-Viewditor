@@ -24,6 +24,26 @@ describe("hljsToSpans colorMap parameterization", () => {
     ]);
   });
 
+  it("resolves multi-class spans by their selector-shaped key", () => {
+    // highlight.js emits `class="hljs-title function_"`; palettes key the
+    // compound selector. Raw-attribute matching lost these colors.
+    expect(
+      hljsToSpans('<span class="hljs-title function_">greet</span>', "js", {
+        "hljs-title.function_": "#6f42c1",
+      }),
+    ).toEqual([{ text: "greet", color: "#6f42c1" }]);
+  });
+
+  it("inherits the parent span's color when the inner span has no rule", () => {
+    expect(
+      hljsToSpans(
+        '<span class="hljs-meta"><span class="hljs-unknown">x</span></span>',
+        "js",
+        { "hljs-meta": "#005cc5" },
+      ),
+    ).toEqual([{ text: "x", color: "#005cc5" }]);
+  });
+
   it("defaults to the printer-friendly palette (ODT/DOCX contract)", () => {
     expect(hljsToSpans(HIGHLIGHTED, "rs")).toEqual([
       { text: "fn", color: HLJS_COLORS["hljs-keyword"] },

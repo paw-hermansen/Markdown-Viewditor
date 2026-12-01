@@ -52,6 +52,29 @@ export interface HljsSpan {
   color: string | null;
 }
 
+/**
+ * Resolve one span's color the way CSS would. Map keys are selector-shaped:
+ * highlight.js emits multi-class attributes (`class="hljs-title function_"`)
+ * while palettes key compound selectors (`"hljs-title.function_"`) — matching
+ * the raw attribute made every compound token colorless (the "function names
+ * lost their color" bug). Match the joined classes first (most specific),
+ * then single classes; spans with no own rule inherit their parent's color.
+ */
+function lookupColor(
+  colorMap: Record<string, string>,
+  stack: string[],
+): string | null {
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const classes = stack[i].trim().split(/\s+/).filter(Boolean);
+    const joined = classes.join(".");
+    if (joined in colorMap) return colorMap[joined];
+    for (const cls of classes) {
+      if (cls in colorMap) return colorMap[cls];
+    }
+  }
+  return null;
+}
+
 export function hljsToSpans(
   code: string,
   language: string,
@@ -75,8 +98,7 @@ export function hljsToSpans(
     if (m[2] !== undefined) {
       spans.push({
         text: decodeHtmlEntities(m[2]),
-        color:
-          stack.length > 0 ? (colorMap[stack[stack.length - 1]] ?? null) : null,
+        color: lookupColor(colorMap, stack),
       });
     } else if (m[0] === "</span>") {
       stack.pop();

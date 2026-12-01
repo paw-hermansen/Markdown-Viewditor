@@ -109,8 +109,17 @@ const PROBE_HTML = [
   "<mark></mark>",
   "<code></code>",
   '<div class="frontmatter-card"><div class="skill-badge"></div></div>',
+  // Compound palette keys are CSS *selectors* (`.hljs-title.function_` =
+  // two classes): the probe must carry the classes space-separated or the
+  // rule cannot match (the sampled value was the inherited ink). The map
+  // key rides along in a data attribute; descendant-selector keys
+  // (`meta .hljs-string`) can't be sampled standalone — palette default.
   `<pre><code class="hljs">${Object.keys(HLJS_COLORS)
-    .map((cls) => `<span class="${cls}"></span>`)
+    .filter((cls) => !cls.includes(" "))
+    .map(
+      (cls) =>
+        `<span class="${cls.replace(/\./g, " ")}" data-hljs-key="${cls}"></span>`,
+    )
     .join("")}</code></pre>`,
   "<hr>",
 ].join("");
@@ -188,8 +197,10 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
     // class names containing dots (hljs-title.function_), so match on the
     // class attribute.
     const hljsColors: Record<string, string> = { ...HLJS_COLORS };
-    for (const span of probe.querySelectorAll("pre code.hljs span[class]")) {
-      const cls = span.getAttribute("class");
+    for (const span of probe.querySelectorAll(
+      "pre code.hljs span[data-hljs-key]",
+    )) {
+      const cls = span.getAttribute("data-hljs-key");
       if (cls && cls in HLJS_COLORS) {
         hljsColors[cls] = color(
           window.getComputedStyle(span),

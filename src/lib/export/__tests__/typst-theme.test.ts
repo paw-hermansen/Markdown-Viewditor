@@ -89,6 +89,14 @@ describe("sampleTheme", () => {
     expect(sample.tableHeaderFill).toBe("rgb(9, 8, 7)");
   });
 
+  it("samples compound hljs classes through real CSS selectors", () => {
+    const viewer = mountViewer(
+      "#viewer-content .hljs-title.function_ { color: rgb(1, 2, 3); }",
+    );
+    const sample = sampleTheme(viewer);
+    expect(sample.hljsColors["hljs-title.function_"]).toBe("rgb(1, 2, 3)");
+  });
+
   it("samples the viewer's body/code font stacks", () => {
     const viewer = mountViewer(
       "#viewer-content p { font-family: Cantarell, sans-serif; }\n" +

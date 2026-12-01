@@ -62,35 +62,57 @@ function indent(text: string, prefix: string): string {
  * the start of the item's first inline run. Returns the glyph prefix (the
  * same `☐`/`☑` the ODT exporter uses) and the tokens with the checkbox
  * removed (so the later inline-HTML mapping can never resurrect it).
+ *
+ * Scope is one list item only: the walk stops at the item's own first
+ * inline and at any nested list. Scanning deeper *stole* nested items'
+ * checkboxes — parent rows showed `☐`/`☑` they never had while the real
+ * task rows lost theirs.
  */
 function stripTaskCheckbox(tokens: Token[]): {
   prefix: string;
   tokens: Token[];
 } {
   for (const token of tokens) {
-    const children = token.children;
-    const first = children?.[0];
+    // A nested list starts here — its items' checkboxes are their own
+    // (deeper scanning stole them: parent rows showed `☐`/`☑` they never
+    // had while the real task rows lost theirs).
     if (
-      token.type === "inline" &&
-      children &&
-      first?.type === "html_inline" &&
-      first.content.includes("task-list-item-checkbox")
+      token.type === "bullet_list_open" ||
+      token.type === "ordered_list_open"
     ) {
-      const prefix = first.content.includes("checked") ? "\u2611 " : "\u2610 ";
-      // The plugin leaves `[ ]`'s trailing space on the next text token;
-      // consume one leading space so the glyph prefix doesn't double it.
-      // (Tokens are the export's own parse — mutations stay local to it.)
-      const rest = children.slice(1);
-      const next = rest[0];
-      if (next?.type === "text" && next.content.startsWith(" ")) {
-        next.content = next.content.slice(1);
-        if (!next.content) rest.shift();
-      }
-      token.children = rest;
-      return { prefix, tokens };
+      break;
+    }
+    if (token.type === "inline") {
+      // The checkbox can only sit at the item's own first inline.
+      return { prefix: stripOwnCheckbox(token), tokens };
     }
   }
   return { prefix: "", tokens };
+}
+
+/** Strip the checkbox `html_inline` from one inline token; "" = none. */
+function stripOwnCheckbox(token: Token): string {
+  const children = token.children;
+  const first = children?.[0];
+  if (
+    children &&
+    first?.type === "html_inline" &&
+    first.content.includes("task-list-item-checkbox")
+  ) {
+    const prefix = first.content.includes("checked") ? "\u2611 " : "\u2610 ";
+    // The plugin leaves `[ ]`'s trailing space on the next text token;
+    // consume one leading space so the glyph prefix doesn't double it.
+    // (Tokens are the export's own parse — mutations stay local to it.)
+    const rest = children.slice(1);
+    const next = rest[0];
+    if (next?.type === "text" && next.content.startsWith(" ")) {
+      next.content = next.content.slice(1);
+      if (!next.content) rest.shift();
+    }
+    token.children = rest;
+    return prefix;
+  }
+  return "";
 }
 
 async function renderListItemContent(

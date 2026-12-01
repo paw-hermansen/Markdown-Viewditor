@@ -141,6 +141,14 @@ describe("renderTokens — lists", () => {
       '#list(\n  tight: true,\n  [#"☐ "#"todo"],\n  [#"☑ "#"done"],\n)',
     );
   });
+
+  it("keeps nested task checkboxes on their own rows", async () => {
+    // Parents must not steal nested checkboxes (the Deeply Nested List
+    // regression: rows 1-2 showed boxes, the real task rows lost theirs).
+    expect(await render("- Level 1\n  - [ ] Level 2\n- [x] Level 3")).toBe(
+      '#list(\n  tight: true,\n  [\n    #"Level 1"\n    #list(\n      tight: true,\n      [#"☐ "#"Level 2"],\n    )\n  ],\n  [#"☑ "#"Level 3"],\n)',
+    );
+  });
 });
 
 describe("renderTokens — code", () => {

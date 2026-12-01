@@ -10,8 +10,8 @@
  */
 import { textLiteral } from "./esc";
 
-const ERROR_INK = "rgb(204, 0, 0)";
-const ERROR_FILL = "rgb(204, 0, 0, 5%)";
+export const ERROR_INK = "rgb(204, 0, 0)";
+export const ERROR_FILL = "rgb(204, 0, 0, 5%)";
 
 export function renderErrorBlock(
   source: string,

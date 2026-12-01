@@ -16,8 +16,11 @@ import { findClosing } from "../token-walker";
 import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import {
+  attrFromTag,
   cssColorToTypst,
+  imageMarkup,
   isTransparent,
+  numericAttrFromTag,
   plainText,
   renderInline,
 } from "./inline";
@@ -512,10 +515,36 @@ export async function renderTokens(
         break;
       }
 
-      // ── Block HTML: parity mapping lands with the inline-HTML commit ──
-      case "html_block":
+      // ── Block HTML: the inline-HTML parity set as flow content ──
+      case "html_block": {
+        const html = token.content;
+        // `<summary>` renders as the details label — the body between
+        // `<details>` and `</details>` is markdown and flows after it, so
+        // the static export shows details "open" (the decision: summary +
+        // content beats hiding document content). `<img>` tags render as
+        // images. Everything else (comments, bare tags) is skipped.
+        const summary = /<summary[^>]*>([\s\S]*?)<\/summary>/i.exec(html);
+        if (summary) {
+          const label = summary[1].replace(/<[^>]+>/g, "").trim();
+          if (label) {
+            blocks.push({ text: textLiteral(`▶ ${label}`), flow: false });
+          }
+        }
+        for (const m of html.matchAll(/<img\s[^>]*>/gi)) {
+          blocks.push({
+            text: await imageMarkup(
+              ctx,
+              attrFromTag(m[0], "src") ?? "",
+              attrFromTag(m[0], "alt") ?? "",
+              numericAttrFromTag(m[0], "width"),
+              numericAttrFromTag(m[0], "height"),
+            ),
+            flow: false,
+          });
+        }
         i++;
         break;
+      }
 
       default:
         i++;

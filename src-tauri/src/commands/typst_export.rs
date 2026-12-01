@@ -744,6 +744,48 @@ mod tests {
         assert!(expanded.iter().all(|f| f != "__italic__"));
     }
 
+    /// Adjacent boxed images must lay out *inline* (same baseline, side by
+    /// side). Bare `#image` block-izes in Typst flow — the "two squares not
+    /// on one line" and "linebreaks around the inline SVG" regressions.
+    #[test]
+    fn boxed_images_lay_out_inline() {
+        let png: Vec<u8> = TINY_PNG.to_vec();
+        let main = format!(
+            "{A4_PREAMBLE}text #box(image(\"a.png\", width: 18.00pt)) #box(image(\"b.png\", width: 18.00pt)) tail"
+        );
+        let (pdf, _) = compile_typst_to_bytes(
+            &main,
+            &[("a.png".to_string(), png.clone()), ("b.png".to_string(), png)],
+        )
+        .unwrap();
+        let mut doc = lopdf::Document::load_mem(&pdf).unwrap();
+        let mut draws: Vec<(f64, f64)> = Vec::new();
+        for obj in doc.objects.values_mut() {
+            if let lopdf::Object::Stream(stream) = obj {
+                let _ = stream.decompress();
+                if let Ok(text) = std::str::from_utf8(&stream.content) {
+                    for line in text.lines() {
+                        let line = line.trim();
+                        if !line.ends_with("Do") {
+                            continue;
+                        }
+                        let nums: Vec<f64> = line
+                            .split_whitespace()
+                            .filter_map(|w| w.parse::<f64>().ok())
+                            .collect();
+                        if nums.len() >= 5 {
+                            draws.push((nums[4], nums[5]));
+                        }
+                    }
+                }
+            }
+        }
+        assert_eq!(draws.len(), 2, "expected two image draws: {draws:?}");
+        let [(x1, y1), (x2, y2)] = draws[..] else { unreachable!() };
+        assert!((y1 - y2).abs() < 1.0, "stacked, not inline: {draws:?}");
+        assert!(x2 > x1, "not side by side: {draws:?}");
+    }
+
     #[test]
     fn compiles_fixture_to_a4_pdf() {
         let main = format!("{A4_PREAMBLE}= Title\n\nHello, world.\n");

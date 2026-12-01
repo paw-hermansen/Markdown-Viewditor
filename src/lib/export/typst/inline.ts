@@ -24,6 +24,7 @@ import type { InvokeImpl } from "../assets";
 import { fitFrameToPage } from "../dimensions";
 import type { TypstBuildContext } from "./context";
 import { stringLiteral, textLiteral } from "./esc";
+import { ERROR_FILL, ERROR_INK } from "./error";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
 import { renderMathInline, resolveMathOptions } from "./math";
 
@@ -255,18 +256,32 @@ function imageCall(
   altText: string,
 ): string {
   const alt = altText ? `, alt: ${stringLiteral(altText)}` : "";
+  let inner: string;
   if (dims.widthPx <= 0 || dims.heightPx <= 0) {
-    return `#image(${stringLiteral(name)}${alt})`;
+    inner = `image(${stringLiteral(name)}${alt})`;
+  } else {
+    const frame = fitFrameToPage(
+      TYPST_PAGE_CONTENT_WIDTH_PX,
+      dims.widthPx,
+      dims.heightPx,
+    );
+    inner = `image(${stringLiteral(name)}, width: ${pxToPt(frame.frameWidthPx).toFixed(2)}pt${alt})`;
   }
-  const frame = fitFrameToPage(
-    TYPST_PAGE_CONTENT_WIDTH_PX,
-    dims.widthPx,
-    dims.heightPx,
-  );
-  return `#image(${stringLiteral(name)}, width: ${pxToPt(frame.frameWidthPx).toFixed(2)}pt${alt})`;
+  // Bare `image` block-izes in Typst flow — every inline image broke its
+  // line (the "linebreaks around the inline SVG" / "squares not on one
+  // line" bugs). `#box` keeps it inline at natural size.
+  return `#box(${inner})`;
 }
 
-async function imageMarkup(
+/** Unresolvable image → the red error frame (other error boxes' look). */
+function missingImageBox(label: string): string {
+  return (
+    `#box(stroke: 1pt + ${ERROR_INK}, fill: ${ERROR_FILL}, radius: 2pt, inset: 4pt)[` +
+    `#text(fill: ${ERROR_INK}, size: 0.9em)[${textLiteral(label)}]]`
+  );
+}
+
+export async function imageMarkup(
   ctx: TypstBuildContext,
   src: string,
   altText: string,
@@ -287,8 +302,9 @@ async function imageMarkup(
     "",
   );
   if (name === src || !ctx.images.has(src)) {
-    // Resolution failed (warning already recorded) — keep the alt text.
-    return textLiteral(altText || src);
+    // Resolution failed (warning already recorded) — keep the alt text
+    // inside the red error frame.
+    return missingImageBox(altText || src);
   }
   return imageCall(
     name,
@@ -532,12 +548,15 @@ function numericAttr(token: Token, name: string): number | undefined {
   return Number.isFinite(n) ? n : undefined;
 }
 
-function attrFromTag(raw: string, name: string): string | undefined {
+export function attrFromTag(raw: string, name: string): string | undefined {
   const match = raw.match(new RegExp(`${name}\\s*=\\s*"([^"]*)"`, "i"));
   return match ? match[1] : undefined;
 }
 
-function numericAttrFromTag(raw: string, name: string): number | undefined {
+export function numericAttrFromTag(
+  raw: string,
+  name: string,
+): number | undefined {
   const value = attrFromTag(raw, name);
   const n = value ? parseFloat(value) : NaN;
   return Number.isFinite(n) ? n : undefined;

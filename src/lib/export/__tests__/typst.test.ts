@@ -259,18 +259,50 @@ describe("renderInline — links", () => {
 describe("renderInline — images", () => {
   it("embeds data-URI images as assets at their measured size", async () => {
     const doc = await generateTypst(md.parse(`![alt](${PNG_DATA_URI})`, {}));
-    expect(doc.main).toBe('#image("image0.png", width: 0.75pt, alt: "alt")');
+    expect(doc.main).toBe(
+      '#box(image("image0.png", width: 0.75pt, alt: "alt"))',
+    );
     expect(doc.assets).toHaveLength(1);
     expect(doc.assets[0].name).toBe("image0.png");
     expect(doc.assets[0].bytes.length).toBe(69);
   });
 
-  it("keeps alt text when an image cannot be resolved", async () => {
+  it("frames unresolvable images in the red error box", async () => {
     const doc = await generateTypst(
       md.parse("![oops](https://x.invalid/a.png)", {}),
     );
-    expect(doc.main).toBe('#"oops"');
+    expect(doc.main).toBe(
+      '#box(stroke: 1pt + rgb(204, 0, 0), fill: rgb(204, 0, 0, 5%), radius: 2pt, inset: 4pt)[#text(fill: rgb(204, 0, 0), size: 0.9em)[#"oops"]]',
+    );
     expect(doc.warnings.length).toBeGreaterThan(0);
+  });
+
+  it("keeps consecutive images on one line (boxed)", async () => {
+    // Bare `#image` block-izes in Typst flow — the squares-on-one-line
+    // and inline-SVG-linebreak regressions.
+    const doc = await generateTypst(
+      md.parse(`![A](${PNG_DATA_URI})\n![B](${PNG_DATA_URI})`, {}),
+    );
+    expect(doc.main).toBe(
+      '#box(image("image0.png", width: 0.75pt, alt: "A")) #box(image("image0.png", width: 0.75pt, alt: "B"))',
+    );
+  });
+
+  it("renders block-level <img> tags as images", async () => {
+    const doc = await generateTypst(
+      md.parse(`<img src="${PNG_DATA_URI}" alt="tag" width="200">`, {}),
+    );
+    expect(doc.main).toBe(
+      '#box(image("image0.png", width: 150.00pt, alt: "tag"))',
+    );
+  });
+
+  it("renders details as summary label + body (open)", async () => {
+    const out = await render(
+      "<details>\n<summary>Click to expand</summary>\n\nhidden body\n\n</details>",
+    );
+    expect(out).toContain('#"▶ Click to expand"');
+    expect(out).toContain('#"hidden body"');
   });
 
   it("embeds inline <svg> elements as SVG assets", async () => {
@@ -280,7 +312,7 @@ describe("renderInline — images", () => {
         {},
       ),
     );
-    expect(doc.main).toBe('#"x "#image("image0.svg", width: 7.50pt)');
+    expect(doc.main).toBe('#"x "#box(image("image0.svg", width: 7.50pt))');
     expect(doc.assets[0].name).toBe("image0.svg");
     expect(new TextDecoder().decode(doc.assets[0].bytes)).toContain("<svg");
   });

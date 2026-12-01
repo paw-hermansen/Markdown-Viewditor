@@ -686,3 +686,30 @@ into the first opening tag of the returned HTML (idempotent — skips if
 order and covers `$$…$$`, `\[…\]`, bare `\begin{}`, and ` ```math `
 fences. If you touch this, the monotonicity test in
 `__tests__/markdown-math.test.ts` must stay green.
+
+## Mermaid Theme Colors (C4 paint, dark scales, sankey blend)
+
+Three diagram families bypass `themeVariables`; their colors are pinned
+by these contracts (all fixed 2026-12 from viewer bug reports):
+
+- **C4 relationships** — Mermaid's C4 renderer hard-codes `#444444` for
+  `Rel()` line strokes and label text (presentation attributes;
+  `themeVariables` cannot reach them) while the arrowhead inherits the
+  theme's `textColor`. `repairC4HardcodedPaint` (renderer.ts,
+  `postProcessSvg`, C4 diagrams only) remaps the hard-coded paint to the
+  theme ink so edges match their heads in both themes and all exports.
+- **Dark scale palettes** — pie/mindmap read `cScale0..11`,
+  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own *dark* theme fills
+  unmapped tokens with near-black values (black mindmap boxes, dark
+  purple pie slices). Dark app themes feed those tokens from the app's
+  categorical palette (`--vega-category-1..8` — the same contract the
+  Vega-Lite charts use, so chart colors match across diagram types),
+  with contrasting label ink and `pieStrokeColor/Outer: none`,
+  `pieOpacity: 1`. Light themes keep Mermaid's defaults (unchanged on
+  purpose).
+- **Sankey links** — sankey ignores `themeVariables` entirely; its
+  gradient links are drawn with `mix-blend-mode: multiply` at 0.5
+  opacity, which crushes them into dark fields on dark backgrounds.
+  Dark themes set `themeCSS: .links .link { mix-blend-mode: normal
+  !important; }` (the renderer writes the blend inline, so `!important`
+  is required).

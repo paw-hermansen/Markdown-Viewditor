@@ -12,6 +12,7 @@ import { withZoomNormalizedLabelMeasurement } from "./fo-measure";
 import { escapeHtml } from "$lib/utils/escape";
 import { VIEWER_CONTENT_MAX_WIDTH_PX } from "$lib/constants/layout";
 import { MERMAID_FONT_SIZE } from "./styles";
+import { readCategoryPalette } from "../vega-lite/theme-config";
 import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
 import { bakeSvgTextStyles } from "$lib/export/svg-fonts";
@@ -292,11 +293,72 @@ async function ensureInitialized(
       fontSize: MERMAID_FONT_SIZE,
       ...(themeAware ? getViewerThemeOverrides(theme.type).themeVariables : {}),
     },
+    // Sankey's gradient links are drawn with `mix-blend-mode: multiply`
+    // at 0.5 opacity: on white that keeps them bright, on a dark
+    // background multiply crushes them into the "large dark fields" look.
+    // The renderer sets the blend inline, so CSS needs `!important`.
+    ...(themeAware && theme.type === "dark"
+      ? {
+          themeCSS: ".links .link { mix-blend-mode: normal !important; }",
+        }
+      : {}),
     gantt: { useWidth: renderWidth },
   };
   await mod.default.initialize(config);
   initialized = true;
   lastInitKey = key;
+}
+
+/**
+ * Mermaid's C4 renderer hard-codes `#444444` for relationship lines and
+ * label text (presentation attributes — themeVariables cannot reach it)
+ * while the arrowhead inherits the theme's `textColor`: in dark themes the
+ * gray edge/label is barely visible against the background while its head
+ * is near-white. Remap the hard-coded paint to the theme's text ink (the
+ * head's own color) so edges match their arrowheads. Scoped to C4
+ * diagrams — elsewhere `#444444` may be legitimate content.
+ */
+export function repairC4HardcodedPaint(svg: string, ink: string): string {
+  return svg.replace(/(fill|stroke)="#444444"/gi, `$1="${ink}"`);
+}
+
+/** Dark ink on light fills, light ink on dark fills (relative luminance). */
+export function contrastInk(color: string): string {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!hex) return "#f0f0f0";
+  const digits =
+    hex[1].length === 3
+      ? hex[1]
+          .split("")
+          .map((d) => d + d)
+          .join("")
+      : hex[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.55 ? "#1a1a1a" : "#f0f0f0";
+}
+
+/**
+ * Scale color tokens for pie/mindmap (and friends) from the app's
+ * categorical palette. Mermaid's own dark palette fills every unmapped
+ * token with near-black `cScale*` values — the "black boxes / dark purple
+ * pie / muddy sankey" look. Label ink contrasts its fill.
+ */
+export function mermaidScaleVariables(cats: string[]): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (let i = 0; i < 12; i++) {
+    const fill = cats[i % cats.length];
+    vars[`cScale${i}`] = fill;
+    vars[`cScaleLabel${i}`] = contrastInk(fill);
+    vars[`pie${i + 1}`] = fill;
+  }
+  vars.git0 = cats[0];
+  vars.gitBranchLabel0 = contrastInk(cats[0]);
+  // Slices separate by the page showing through, not black hairlines.
+  vars.pieStrokeColor = "none";
+  vars.pieOuterStrokeColor = "none";
+  vars.pieOpacity = "1";
+  return vars;
 }
 
 /**
@@ -311,15 +373,24 @@ async function ensureInitialized(
 function getViewerThemeOverrides(theme: AppTheme): {
   themeVariables?: Record<string, string>;
 } {
-  if (theme !== "default") return {};
-  if (typeof document === "undefined") return {};
-  const viewerEl = document.getElementById("viewer-content");
-  if (!viewerEl) return {};
-  const mainBkg = getComputedStyle(viewerEl)
-    .getPropertyValue("--mermaid-main-bkg")
-    .trim();
-  if (!mainBkg) return {};
-  return { themeVariables: { mainBkg } };
+  const vars: Record<string, string> = {};
+  // Dark themes: Mermaid's own dark palette fills every unmapped scale
+  // token with near-black values (black mindmap boxes, dark-purple pie,
+  // muddy sankey). Feed the app's categorical palette instead.
+  if (theme === "dark") {
+    Object.assign(vars, mermaidScaleVariables(readCategoryPalette()));
+  }
+  // Light custom themes can opt in to a Mermaid background override.
+  if (theme === "default" && typeof document !== "undefined") {
+    const viewerEl = document.getElementById("viewer-content");
+    if (viewerEl) {
+      const mainBkg = getComputedStyle(viewerEl)
+        .getPropertyValue("--mermaid-main-bkg")
+        .trim();
+      if (mainBkg) vars.mainBkg = mainBkg;
+    }
+  }
+  return Object.keys(vars).length > 0 ? { themeVariables: vars } : {};
 }
 
 /**
@@ -362,9 +433,18 @@ async function postProcessSvg(
   svg: string,
   labelPass: "rasterize" | "convert",
   labelInk: "theme" | "viewer" = "viewer",
+  c4 = false,
 ): Promise<string> {
+  // C4's hard-coded relationship paint precedes everything else so the
+  // label passes see the theme ink (see repairC4HardcodedPaint).
+  const source = c4
+    ? repairC4HardcodedPaint(
+        svg,
+        themeTextColorFromSvg(svg) ?? EXPORT_LABEL_INK,
+      )
+    : svg;
   const engineProofed = pinLabelMathPaint(
-    clampNegativeStrokeWidths(normalizeSvgTextOffsets(svg)),
+    clampNegativeStrokeWidths(normalizeSvgTextOffsets(source)),
   );
   if (labelPass === "rasterize")
     return rasterizeMermaidLabelMath(engineProofed);
@@ -432,7 +512,10 @@ async function renderDiagramSvg(
     () => mod.default.render(cfg.renderId, cfg.content),
     currentZoom(),
   );
-  return postProcessSvg(svg, cfg.labelPass, cfg.labelInk);
+  const isC4 = /^\s*C4(Context|Container|Component|Dynamic|Deployment)\b/m.test(
+    cfg.content,
+  );
+  return postProcessSvg(svg, cfg.labelPass, cfg.labelInk, isC4);
 }
 
 export function preRenderMermaidBlocks(

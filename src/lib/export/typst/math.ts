@@ -128,6 +128,7 @@ async function rasterizeMath(
     resolution: MATH_RASTER_RESOLUTION,
     targetFontSize: ctx.mathTargetFontSizePx,
     trimToInk: false,
+    matchDomInk: true,
     color: ctx.mathColor,
     fontsize: opts.fontsize,
     leqno: opts.leqno,

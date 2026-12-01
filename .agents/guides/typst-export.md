@@ -96,10 +96,19 @@ viewer-style red error block (`typst/error.ts`), never a silent hole.
 Inline and block math are KaTeX renders rasterized to PNG with the theme's ink
 (color math for dark themes), `targetFontSize = bodyTextSizePx` so formulas sit
 at the size the viewer shows them, `trimToInk: false` (trimmed ink shifts
-baselines), and `layoutWidthPx: 718` for block-math line breaking. A PNG LRU is
-keyed by all render options (source, size, ink, theme). Math fonts are KaTeX's
-(the viewer uses the same), so glyph shapes match; body-font differences around
-them are expected.
+baselines), `matchDomInk: true`, and `layoutWidthPx: 718` for block-math line
+breaking. `matchDomInk` rescales the capture uniformly so its ink matches the
+live `.katex` DOM box — WebKit's real layout is the size oracle (the viewer),
+because `html2canvas-pro` draws text from canvas metrics whose advances drift
+from the DOM layout and inflate KaTeX's tight spans (the typeset PDF's math
+measured ~15%+ over the viewer without it). The ODT/DOCX raster paths leave
+`matchDomInk` **off** on purpose: their size calibration
+(`bodyPt × 4/3 ÷ 1.21`) was tuned against the drifting capture and the two
+errors cancel — flipping it there would shift every formula (retune to
+`bodyPt × 4/3` if it is ever enabled). A PNG LRU is keyed by all render
+options (source, size, ink, theme). Math fonts are KaTeX's (the viewer uses
+the same), so glyph shapes match; body-font differences around them are
+expected.
 
 ### 6. Determinism
 

@@ -13,6 +13,7 @@ import {
   stabilizeSvgForRaster,
   MATH_HOST_WIDTH_PX,
   ensureMathFontsLoaded,
+  computeDomMatchScale,
 } from "../math-render";
 
 // jsdom can't run html2canvas for real (it walks the DOM and tries to
@@ -1788,5 +1789,26 @@ describe("ensureMathFontsLoaded", () => {
       delete (document as unknown as { fonts?: unknown }).fonts;
     }
     expect(calls).toEqual(["KaTeX_Main"]);
+  });
+});
+
+describe("computeDomMatchScale", () => {
+  it("scales the bitmap ink down to the DOM box", () => {
+    // The html2canvas drift case: ink 131.5 css-equivalent (263 bitmap px
+    // at scale 2) against a 107.8 px DOM box -> ~0.82.
+    const scale = computeDomMatchScale(107.8, 263, 2);
+    expect(scale).toBeCloseTo(0.82, 2);
+  });
+
+  it("returns 1 for unmeasurable inputs", () => {
+    expect(computeDomMatchScale(0, 263, 2)).toBe(1);
+    expect(computeDomMatchScale(107.8, 0, 2)).toBe(1);
+    expect(computeDomMatchScale(107.8, 263, 0)).toBe(1);
+    expect(computeDomMatchScale(NaN, 263, 2)).toBe(1);
+  });
+
+  it("clamps pathological scales", () => {
+    expect(computeDomMatchScale(10, 1, 1)).toBe(2);
+    expect(computeDomMatchScale(1, 10, 1)).toBe(0.5);
   });
 });

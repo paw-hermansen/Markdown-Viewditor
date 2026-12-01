@@ -11,10 +11,12 @@
 //!   the `FONT_RUNTIME` pattern in `svg.rs`), and the PDF is written straight
 //!   to `save_path`. Tauri command IPC serializes `Vec<u8>` as JSON number
 //!   arrays (~4× bloat), so neither fonts nor PDF bytes travel through JS.
-//! - **Determinism.** The compile timestamp, `datetime.today()`, and the PDF
-//!   creation timestamp are pinned to a fixed epoch constant, so repeated
-//!   exports of the same document are byte-identical (asserted by the tests —
-//!   this is what makes snapshot testing possible across machines).
+//! - **Determinism with real metadata.** Every clock (`datetime.today()`, the
+//!   PDF creation timestamp) reads one injectable instant: production stamps
+//!   the real generation time so the PDF properties carry a truthful
+//!   Created/Modified date, while tests pin the instant and get byte-identical
+//!   output (`compiles_are_byte_stable`). Determinism is therefore
+//!   "same instant → same bytes", and only the metadata varies in real runs.
 //! - **A4 comes from the markup** — the generator emits the
 //!   `#set page(paper: "a4", margin: 10mm)` preamble; this module just
 //!   guarantees the pipeline reproduces it (asserted via the MediaBox).
@@ -37,8 +39,6 @@ use crate::error::AppError;
 
 /// The entry file's virtual name. Asset files are addressed relative to it
 /// (e.g. `image("dot.png")` resolves to `/{name}` in the same virtual root).
-/// All times (`datetime.today()`, the PDF creation timestamp) are pinned to
-/// 1970-01-01 so repeated compiles of the same document are byte-identical.
 const MAIN_PATH: &str = "/main.typ";
 
 /// Process-wide font runtime (book + fonts), built once: embedded
@@ -86,10 +86,47 @@ struct TypstWorld {
     main: FileId,
     sources: HashMap<FileId, Source>,
     files: HashMap<FileId, Bytes>,
+    /// The document's single clock: Unix seconds for "now" (real in
+    /// production, pinned by tests for byte-stable output).
+    clock: i64,
+}
+
+/// Seconds since the Unix epoch for "now" (0 on clock failure — never
+/// panics; a wrong metadata date beats a failed export).
+fn current_unix_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::SystemTime::UNIX_EPOCH)
+        .map(|d| d.as_secs() as i64)
+        .unwrap_or(0)
+}
+
+/// Unix seconds → naive civil date/time (inverse of Hinnant's
+/// days-from-civil). No time-crate dependency: this is the only calendar
+/// math the export needs.
+fn civil_datetime(unix_secs: i64) -> (i32, u8, u8, u8, u8, u8) {
+    let days = unix_secs.div_euclid(86_400);
+    let secs_of_day = unix_secs.rem_euclid(86_400);
+    let z = days + 719_468;
+    let era = z.div_euclid(146_097);
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = yoe + era * 400 + if month <= 2 { 1 } else { 0 };
+    (
+        year as i32,
+        month as u8,
+        day as u8,
+        (secs_of_day / 3600) as u8,
+        ((secs_of_day % 3600) / 60) as u8,
+        (secs_of_day % 60) as u8,
+    )
 }
 
 impl TypstWorld {
-    fn new(main: &str, files: &[(String, Vec<u8>)]) -> Result<Self, AppError> {
+    fn new(main: &str, files: &[(String, Vec<u8>)], clock: i64) -> Result<Self, AppError> {
         let mut sources = HashMap::new();
         let mut file_map = HashMap::new();
 
@@ -107,6 +144,7 @@ impl TypstWorld {
             main: main_id,
             sources,
             files: file_map,
+            clock,
         })
     }
 }
@@ -146,9 +184,17 @@ impl World for TypstWorld {
         font_runtime().fonts.get(index).cloned()
     }
 
-    fn today(&self, _offset: Option<Duration>) -> Option<Datetime> {
-        // Pinned to the epoch for determinism (see MAIN_PATH docs).
-        Datetime::from_ymd(1970, 1, 1)
+    fn today(&self, offset: Option<Duration>) -> Option<Datetime> {
+        // One injectable instant serves `datetime.today()`, the PDF
+        // timestamp, and test determinism alike.
+        let offset_secs = offset
+            .map(|d| {
+                let [weeks, days, hours, minutes, seconds] = d.decompose();
+                weeks * 604_800 + days * 86_400 + hours * 3_600 + minutes * 60 + seconds
+            })
+            .unwrap_or(0);
+        let (year, month, day, ..) = civil_datetime(self.clock + offset_secs);
+        Datetime::from_ymd(year, month, day)
     }
 }
 
@@ -456,12 +502,26 @@ fn parse_quoted(main: &str, start: usize) -> (usize, String) {
 }
 
 /// Compile `main` (with optional virtual asset `files`) to PDF bytes plus any
-/// non-fatal Typst warnings. Pure — no filesystem or IPC. Deterministic for
-/// identical inputs (fixed timestamps; fonts resolved once per process).
+/// non-fatal Typst warnings. Pure — no filesystem or IPC. Stamps the real
+/// generation time (`compile_typst_to_bytes_at` pins the clock for
+/// byte-stable tests).
 pub fn compile_typst_to_bytes(
     main: &str,
     files: &[(String, Vec<u8>)],
 ) -> Result<(Vec<u8>, Vec<String>), AppError> {
+    compile_typst_to_bytes_at(main, files, None)
+}
+
+/// `compile_typst_to_bytes` with an injectable clock: `unix_secs: None`
+/// stamps the real current time (production); `Some(secs)` pins every clock
+/// (`datetime.today()`, PDF Created/Modified) so repeated compiles are
+/// byte-identical (tests, snapshot tooling).
+pub fn compile_typst_to_bytes_at(
+    main: &str,
+    files: &[(String, Vec<u8>)],
+    unix_secs: Option<i64>,
+) -> Result<(Vec<u8>, Vec<String>), AppError> {
+    let clock = unix_secs.unwrap_or_else(current_unix_secs);
     // Document text and SVG text must both name families the book has:
     // missing names and CSS generics fall back to the default *serif* in
     // Typst (§5.5 / font-resolution contract). Prune and resolve first.
@@ -484,7 +544,7 @@ pub fn compile_typst_to_bytes(
         })
         .collect();
 
-    let world = TypstWorld::new(main, &files)?;
+    let world = TypstWorld::new(main, &files, clock)?;
 
     let warned = typst::compile(&world);
     let warnings: Vec<String> = warned
@@ -496,12 +556,14 @@ pub fn compile_typst_to_bytes(
         .output
         .map_err(|diags| AppError::Encoding(format!("typst compile error: {}", format_diagnostics(&diags))))?;
 
-    // `Smart::Auto` ident/creator derive from the document, and the timestamp
-    // is pinned — repeated exports are byte-identical.
-    let fixed_date = Datetime::from_ymd(1970, 1, 1)
-        .ok_or_else(|| AppError::Encoding("invalid fixed date".into()))?;
+    // `Smart::Auto` ident/creator derive from the document; the timestamp is
+    // the same injectable clock `today()` reads — real generation time in
+    // production (truthful PDF properties), pinned under test.
+    let (year, month, day, hour, minute, second) = civil_datetime(clock);
+    let stamp = Datetime::from_ymd_hms(year, month, day, hour, minute, second)
+        .ok_or_else(|| AppError::Encoding("invalid generation timestamp".into()))?;
     let options = PdfOptions {
-        timestamp: Some(Timestamp::new_utc(fixed_date)),
+        timestamp: Some(Timestamp::new_utc(stamp)),
         ..PdfOptions::default()
     };
 
@@ -593,9 +655,45 @@ mod tests {
     #[test]
     fn compiles_are_byte_stable() {
         let main = format!("{A4_PREAMBLE}Determinism check.");
-        let (first, _) = compile_typst_to_bytes(&main, &[]).unwrap();
-        let (second, _) = compile_typst_to_bytes(&main, &[]).unwrap();
+        let (first, _) = compile_typst_to_bytes_at(&main, &[], Some(1_000_000_000)).unwrap();
+        let (second, _) = compile_typst_to_bytes_at(&main, &[], Some(1_000_000_000)).unwrap();
         assert_eq!(first, second);
+    }
+
+    /// The PDF's Created/Modified metadata carries the generation instant —
+    /// 2001-09-09 01:46:40 UTC for the pinned clock, and the real date for
+    /// the production clock (the "everything says 1970" regression).
+    #[test]
+    fn metadata_records_generation_time() {
+        let main = format!("{A4_PREAMBLE}Stamped.");
+        let mut dates = Vec::new();
+        for clock in [Some(1_000_000_000), None] {
+            let (pdf, _) = compile_typst_to_bytes_at(&main, &[], clock).unwrap();
+            let mut doc = lopdf::Document::load_mem(&pdf).unwrap();
+            let mut raw = pdf.clone();
+            for obj in doc.objects.values_mut() {
+                if let lopdf::Object::Stream(stream) = obj {
+                    let _ = stream.decompress();
+                    raw.extend_from_slice(&stream.content);
+                }
+            }
+            let text = String::from_utf8_lossy(&raw).into_owned();
+            dates.push(text);
+        }
+        // Pinned: the metadata names 2001-09-09 (PDF `D:20010909…` or XMP
+        // `2001-09-09T…`).
+        assert!(
+            dates[0].contains("20010909") || dates[0].contains("2001-09-09"),
+            "pinned clock missing from metadata"
+        );
+        // Production: the metadata names today, never the 1970 epoch.
+        let (year, month, day, ..) = civil_datetime(current_unix_secs());
+        let today = format!("{year:04}-{month:02}-{day:02}");
+        assert!(
+            dates[1].contains(&today) || dates[1].contains(&today.replace('-', "")),
+            "real generation date {today} missing from metadata"
+        );
+        assert!(!dates[1].contains("1970-01-01"), "epoch date leaked into metadata");
     }
 
     #[test]

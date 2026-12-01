@@ -103,11 +103,15 @@ them are expected.
 
 ### 6. Determinism
 
-Compile timestamps are pinned to the epoch; fonts are resolved from the same
-book per machine. Repeated exports on one machine are byte-identical
-(`deterministic_across_compiles`). Cross-machine byte identity is not a goal
-(§3 above). Pinned Typst version is part of the contract — bumping it changes
-layout and needs a re-run of the visual test pass.
+Every clock (`datetime.today()`, the PDF Created/Modified metadata) reads one
+injectable instant: production stamps the real generation time — PDF
+properties carry a truthful date (the epoch-pinned metadata regression) — and
+tests pin the instant (`compile_typst_to_bytes_at`), which makes repeated
+compiles byte-identical (`compiles_are_byte_stable`). Determinism is therefore
+"same instant → same bytes"; fonts resolve from the same book per machine.
+Cross-machine byte identity is not a goal (§3 above). Pinned Typst version is
+part of the contract — bumping it changes layout and needs a re-run of the
+visual test pass.
 
 ### 7. Theme sampling is probe-based
 

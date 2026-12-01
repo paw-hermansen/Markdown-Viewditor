@@ -53,6 +53,12 @@ export interface GenerateOptions {
   preamble?: string;
   /** Math ink and body size (from the theme sample). */
   math?: { color?: string; bodyTextSizePx?: number };
+  /** Table rules + header shading (theme sample). */
+  table?: {
+    stroke?: string;
+    strokeWidthPx?: number;
+    headerFill?: string;
+  };
   /** Code block ink/fill, per-token colors, and font stack (theme sample). */
   code?: {
     color?: string;
@@ -138,6 +144,9 @@ export async function generateTypst(
     warnings: opts.warnings ?? [],
     mathColor: opts.math?.color ?? "#000000",
     mathTargetFontSizePx: mathTargetFontSizePx(opts.math?.bodyTextSizePx ?? 16),
+    tableStroke: opts.table?.stroke ?? "#808080",
+    tableStrokeWidthPx: opts.table?.strokeWidthPx ?? 1,
+    tableHeaderFill: opts.table?.headerFill ?? "rgba(0, 0, 0, 0)",
     codeFont: opts.code?.font ?? ["DejaVu Sans Mono"],
     codeBlockColor: opts.code?.color ?? "#000000",
     codeBlockFill: opts.code?.fill ?? "rgba(0, 0, 0, 0)",

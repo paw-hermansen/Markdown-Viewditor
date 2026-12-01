@@ -725,6 +725,18 @@ mod tests {
 
 
 
+    /// The generator's table shape (fractional tracks + stroke + header
+    /// fill closure) must be valid Typst 0.15 — `table` has no `width`
+    /// parameter, so full width comes from `fr` tracks.
+    #[test]
+    fn table_emission_shape_compiles() {
+        let main = format!(
+            "{A4_PREAMBLE}#table(\n  columns: (5fr, 10fr),\n  stroke: 0.75pt + rgb(\"#808080\"),\n  fill: (x, y) => if y == 0 {{ rgb(\"#f0f0f0\") }},\n  align: (center, end),\n  table.header(\n    [#\"A\"],\n    [#\"B\"],\n  ),\n  [#\"1\"],\n  [#\"2\"],\n)"
+        );
+        let (pdf, warnings) = compile_typst_to_bytes(&main, &[]).unwrap();
+        assert!(pdf.starts_with(b"%PDF"), "{warnings:?}");
+    }
+
     /// End-to-end syntax net for the *generator's* output: a representative
     /// document built the way `src/lib/export/typst/` builds it (every
     /// preamble rule and emission shape). The generator's own tests pin the

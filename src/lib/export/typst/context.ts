@@ -40,6 +40,10 @@ export interface TypstBuildContext {
   mathTargetFontSizePx: number;
   /** Raster cache key → asset name, so repeated formulas share one image. */
   mathNames: Map<string, string>;
+  /** Table rules + header shading (theme). */
+  tableStroke: string;
+  tableStrokeWidthPx: number;
+  tableHeaderFill: string;
   /** Code block ink/fill (theme), per-token `.hljs-*` colors, and font. */
   codeFont: string[];
   codeBlockColor: string;
@@ -70,6 +74,9 @@ export function createBuildContext(
     mathColor: "#000000",
     mathTargetFontSizePx: mathTargetFontSizePx(16),
     mathNames: new Map(),
+    tableStroke: "#808080",
+    tableStrokeWidthPx: 1,
+    tableHeaderFill: "rgba(0, 0, 0, 0)",
     codeFont: ["DejaVu Sans Mono"],
     codeBlockColor: "#000000",
     codeBlockFill: "rgba(0, 0, 0, 0)",

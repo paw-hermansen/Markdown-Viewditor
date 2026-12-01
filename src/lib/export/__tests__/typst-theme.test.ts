@@ -78,6 +78,17 @@ describe("sampleTheme", () => {
     expect(sample.cardStroke).toBe("rgb(48, 54, 61)");
   });
 
+  it("samples the table rules and header shading", () => {
+    const viewer = mountViewer(
+      "#viewer-content table td { border: 2px solid rgb(1, 2, 3); }\n" +
+        "#viewer-content table th { background: rgb(9, 8, 7); }",
+    );
+    const sample = sampleTheme(viewer);
+    expect(sample.tableStroke).toBe("rgb(1, 2, 3)");
+    expect(sample.tableStrokeWidthPx).toBe(2);
+    expect(sample.tableHeaderFill).toBe("rgb(9, 8, 7)");
+  });
+
   it("samples the viewer's body/code font stacks", () => {
     const viewer = mountViewer(
       "#viewer-content p { font-family: Cantarell, sans-serif; }\n" +

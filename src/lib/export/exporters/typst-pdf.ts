@@ -21,7 +21,7 @@ import type {
   OptionGroup,
 } from "../types";
 import { generateTypst } from "../typst/generate";
-import { buildPreamble, sampleTheme } from "../typst/theme";
+import { buildPreamble, fontNames, sampleTheme } from "../typst/theme";
 
 const invokeImpl: InvokeImpl = (cmd, args) => invoke(cmd, args);
 
@@ -47,6 +47,12 @@ export async function exportTypstPdf(
       color: sample.codeBlockColor,
       fill: sample.codeBlockFill,
       hljsColors: sample.hljsColors,
+      font: fontNames(sample.codeFont),
+    },
+    table: {
+      stroke: sample.tableStroke,
+      strokeWidthPx: sample.tableStrokeWidthPx,
+      headerFill: sample.tableHeaderFill,
     },
     markdown: ctx.markdown,
     baseFile: fileState.currentFile,

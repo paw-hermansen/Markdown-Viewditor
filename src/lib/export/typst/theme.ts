@@ -39,6 +39,10 @@ export interface ThemeSample {
   hljsColors: Record<string, string>;
   quoteFill: string;
   hrStroke: string;
+  /** Table rules and header shading (probe table th/td). */
+  tableStroke: string;
+  tableStrokeWidthPx: number;
+  tableHeaderFill: string;
   /**
    * Body/code font stacks as the viewer resolves them (CSS generics
    * replaced by concrete faces, comma-joined). Empty = unresolvable;
@@ -70,6 +74,9 @@ export const DEFAULT_THEME: ThemeSample = {
   hljsColors: { ...HLJS_COLORS },
   quoteFill: "#000000",
   hrStroke: "#808080",
+  tableStroke: "#808080",
+  tableStrokeWidthPx: 1,
+  tableHeaderFill: "rgba(0, 0, 0, 0)",
   bodyFont: "",
   codeFont: "",
   cardFill: "rgba(0, 0, 0, 0)",
@@ -88,6 +95,7 @@ const PROBE_HTML = [
   "<p></p>",
   '<a href="#"></a>',
   "<blockquote><p></p></blockquote>",
+  "<table><tr><th></th><td></td></tr></table>",
   "<code></code>",
   '<div class="frontmatter-card"><div class="skill-badge"></div></div>',
   `<pre><code class="hljs">${Object.keys(HLJS_COLORS)
@@ -200,6 +208,17 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
       hljsColors,
       quoteFill: color(q("blockquote p"), "color", DEFAULT_THEME.textFill),
       hrStroke: color(q("hr"), "borderTopColor", DEFAULT_THEME.hrStroke),
+      tableStroke: color(
+        q("table td"),
+        "borderTopColor",
+        DEFAULT_THEME.tableStroke,
+      ),
+      tableStrokeWidthPx: num(
+        q("table td")?.borderTopWidth,
+        DEFAULT_THEME.tableStrokeWidthPx,
+      ),
+      tableHeaderFill:
+        q("table th")?.backgroundColor ?? DEFAULT_THEME.tableHeaderFill,
       cardFill:
         q("div.frontmatter-card")?.backgroundColor ?? DEFAULT_THEME.cardFill,
       cardStroke: color(
@@ -221,14 +240,19 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
   }
 }
 
-/** A CSS font stack → a Typst font list `("A", "B")`, or "" when empty. */
-function fontList(stack: string): string {
-  const names = stack
+/** Concrete family names of a CSS font stack (generics stripped). */
+export function fontNames(stack: string): string[] {
+  return stack
     .split(",")
     .map((part) => part.trim().replace(/^["']|["']$/g, ""))
     .filter(
       (name) => name !== "" && !GENERIC_FAMILY_RE.test(name.toLowerCase()),
     );
+}
+
+/** A CSS font stack → a Typst font list `("A", "B")`, or "" when empty. */
+function fontList(stack: string): string {
+  const names = fontNames(stack);
   if (names.length === 0) return "";
   return `(${names.map((name) => JSON.stringify(name)).join(", ")})`;
 }

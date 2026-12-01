@@ -15,7 +15,13 @@ import type Token from "markdown-it/lib/token.mjs";
 import { findClosing } from "../token-walker";
 import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
-import { renderInline } from "./inline";
+import {
+  cssColorToTypst,
+  isTransparent,
+  plainText,
+  renderInline,
+} from "./inline";
+import { pxToPt } from "./geometry";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
 import { fenceAttrs, renderDiagramFence } from "./diagrams";
 import { renderCodeBlock } from "./highlight";
@@ -150,6 +156,8 @@ async function renderTable(
   interface Cell {
     content: string;
     align: "start" | "center" | "end" | null;
+    /** Plain-text length — weights the fractional column tracks. */
+    weight: number;
   }
   const rows: Array<{ header: boolean; cells: Cell[] }> = [];
   let inHeader = false;
@@ -174,7 +182,11 @@ async function renderTable(
             next?.type === "inline" && next.children
               ? await renderInline(next.children, ctx, next.map?.[0] ?? 0)
               : "";
-          row.push({ content, align: cellAlign(cell) });
+          row.push({
+            content,
+            align: cellAlign(cell),
+            weight: plainText(next?.children ?? []).length,
+          });
         }
         if (row.length > 0) rows.push({ header: inHeader, cells: row });
         i = closeIdx >= 0 ? closeIdx : body.length;
@@ -198,13 +210,37 @@ async function renderTable(
 
   const cellRow = (cells: Cell[], pad: string): string => {
     const padded = [...cells];
-    while (padded.length < colCount) padded.push({ content: "", align: null });
+    while (padded.length < colCount) {
+      padded.push({ content: "", align: null, weight: 0 });
+    }
     return padded
       .map((cell) => (cell.content ? `[${cell.content}]` : "[]"))
       .join(`,\n${pad}`);
   };
 
-  const args: string[] = [`columns: ${colCount}`];
+  // The app renders tables full-width with content-weighted columns
+  // (CSS auto layout). Typst 0.15 tables have no `width` parameter, so
+  // fractional tracks fill the line and the weights (plain-text length
+  // per column + a padding allowance) approximate the auto layout.
+  const weights = Array.from({ length: colCount }, (_, c) =>
+    Math.max(
+      1,
+      rows.reduce((n, row) => Math.max(n, row.cells[c]?.weight ?? 0), 0) + 4,
+    ),
+  );
+  const tracks = weights.map((w) => `${w}fr`).join(", ");
+  const args: string[] = [`columns: (${tracks}${colCount === 1 ? "," : ""})`];
+  const stroke = cssColorToTypst(ctx.tableStroke);
+  if (stroke && !isTransparent(ctx.tableStroke)) {
+    const width = pxToPt(ctx.tableStrokeWidthPx).toFixed(2);
+    args.push(`stroke: ${width}pt + ${stroke}`);
+  }
+  const headerFill = isTransparent(ctx.tableHeaderFill)
+    ? null
+    : cssColorToTypst(ctx.tableHeaderFill);
+  if (headerFill) {
+    args.push(`fill: (x, y) => if y == 0 { ${headerFill} }`);
+  }
   if (hasAlign) {
     const list = alignSpec.map((a) => a ?? "start").join(", ");
     args.push(colCount === 1 ? `align: ${list}` : `align: (${list})`);

@@ -261,32 +261,55 @@ describe("renderInline — footnotes", () => {
 describe("renderTokens — tables", () => {
   it("maps tables with a repeating header row", async () => {
     expect(await render("| A | B |\n| - | - |\n| 1 | 2 |")).toBe(
-      '#table(\n  columns: 2,\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
+      '#table(\n  columns: (5fr, 5fr),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
+    );
+  });
+
+  it("weights fractional columns by content length", async () => {
+    // Full page width (fractional tracks) with content-weighted columns —
+    // Typst 0.15 has no table `width`; `fr` tracks fill the line.
+    expect(await render("| A | BBBBBB |\n| - | - |\n| 1 | 2 |")).toContain(
+      "columns: (5fr, 10fr)",
     );
   });
 
   it("maps column alignment from the delimiter row", async () => {
     expect(await render("| A | B |\n| :-: | --: |\n| 1 | 2 |")).toBe(
-      '#table(\n  columns: 2,\n  align: (center, end),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
+      '#table(\n  columns: (5fr, 5fr),\n  stroke: 0.75pt + rgb("#808080"),\n  align: (center, end),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
     );
   });
 
   it("uses a scalar align for single-column tables", async () => {
     expect(await render("| A |\n| :-: |\n| 1 |")).toBe(
-      '#table(\n  columns: 1,\n  align: center,\n  table.header(\n    [#"A"],\n  ),\n  [#"1"],\n)',
+      '#table(\n  columns: (5fr,),\n  stroke: 0.75pt + rgb("#808080"),\n  align: center,\n  table.header(\n    [#"A"],\n  ),\n  [#"1"],\n)',
     );
   });
 
   it("pads ragged rows to the column count", async () => {
     expect(await render("| A | B |\n| - | - |\n| 1 |")).toBe(
-      '#table(\n  columns: 2,\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [],\n)',
+      '#table(\n  columns: (5fr, 5fr),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [],\n)',
     );
   });
 
   it("renders styled cell content", async () => {
     expect(await render("| A |\n| - |\n| *x* |")).toBe(
-      '#table(\n  columns: 1,\n  table.header(\n    [#"A"],\n  ),\n  [#emph[#"x"]],\n)',
+      '#table(\n  columns: (5fr,),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n  ),\n  [#emph[#"x"]],\n)',
     );
+  });
+
+  it("shades the header row from the theme sample", async () => {
+    const out = await generateTypst(md.parse("| A |\n| - |\n| 1 |", {}), {
+      table: { headerFill: "#f0f0f0" },
+    });
+    expect(out.main).toContain('fill: (x, y) => if y == 0 { rgb("#f0f0f0") }');
+  });
+
+  it("omits transparent theme chrome", async () => {
+    const out = await generateTypst(md.parse("| A |\n| - |\n| 1 |", {}), {
+      table: { stroke: "rgba(0, 0, 0, 0)", headerFill: "rgba(0, 0, 0, 0)" },
+    });
+    expect(out.main).not.toContain("stroke:");
+    expect(out.main).not.toContain("fill: (x, y)");
   });
 });
 

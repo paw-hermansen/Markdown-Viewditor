@@ -322,6 +322,19 @@ export function repairC4HardcodedPaint(svg: string, ink: string): string {
   return svg.replace(/(fill|stroke)="#444444"/gi, `$1="${ink}"`);
 }
 
+/**
+ * Mermaid's timeline hard-codes `stroke="black"` and `#666` strokes/fills
+ * for its axes, dotted lines and event text — invisible on dark
+ * backgrounds (the "axis and dotted lines nearly black" report). Dark
+ * themes remap them to the theme ink; light themes keep black (the
+ * intended look there).
+ */
+export function repairTimelineHardcodedPaint(svg: string, ink: string): string {
+  return svg
+    .replace(/stroke="black"/gi, `stroke="${ink}"`)
+    .replace(/(fill|stroke)="#666"/gi, `$1="${ink}"`);
+}
+
 /** Dark ink on light fills, light ink on dark fills (relative luminance). */
 export function contrastInk(color: string): string {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
@@ -358,6 +371,10 @@ export function mermaidScaleVariables(cats: string[]): Record<string, string> {
   vars.pieStrokeColor = "none";
   vars.pieOuterStrokeColor = "none";
   vars.pieOpacity = "1";
+  // Mermaid's dark theme derives `tertiaryColor` at 5% lightness
+  // (near-black) — timeline axes/section fills and friends become
+  // invisible against dark backgrounds. A visible dark surface instead.
+  vars.tertiaryColor = "#555b63";
   return vars;
 }
 
@@ -434,15 +451,14 @@ async function postProcessSvg(
   labelPass: "rasterize" | "convert",
   labelInk: "theme" | "viewer" = "viewer",
   c4 = false,
+  darkTimeline = false,
 ): Promise<string> {
-  // C4's hard-coded relationship paint precedes everything else so the
-  // label passes see the theme ink (see repairC4HardcodedPaint).
-  const source = c4
-    ? repairC4HardcodedPaint(
-        svg,
-        themeTextColorFromSvg(svg) ?? EXPORT_LABEL_INK,
-      )
-    : svg;
+  // Hard-coded diagram paint precedes everything else so the label
+  // passes see the theme ink (see repairC4HardcodedPaint /
+  // repairTimelineHardcodedPaint).
+  const ink = themeTextColorFromSvg(svg) ?? EXPORT_LABEL_INK;
+  let source = c4 ? repairC4HardcodedPaint(svg, ink) : svg;
+  if (darkTimeline) source = repairTimelineHardcodedPaint(source, ink);
   const engineProofed = pinLabelMathPaint(
     clampNegativeStrokeWidths(normalizeSvgTextOffsets(source)),
   );
@@ -502,6 +518,8 @@ async function renderDiagramSvg(
     labelPass: "rasterize" | "convert";
     /** Ink for converted label math — see postProcessSvg. */
     labelInk?: "theme" | "viewer";
+    /** Dark (theme-aware) render: dark-paint repairs apply. */
+    darkTheme?: boolean;
   },
 ): Promise<string> {
   await awaitLabelFonts(cfg.content);
@@ -515,7 +533,14 @@ async function renderDiagramSvg(
   const isC4 = /^\s*C4(Context|Container|Component|Dynamic|Deployment)\b/m.test(
     cfg.content,
   );
-  return postProcessSvg(svg, cfg.labelPass, cfg.labelInk, isC4);
+  const isTimeline = /^\s*timeline\b/m.test(cfg.content);
+  return postProcessSvg(
+    svg,
+    cfg.labelPass,
+    cfg.labelInk,
+    isC4,
+    isTimeline && cfg.darkTheme === true,
+  );
 }
 
 export function preRenderMermaidBlocks(
@@ -828,6 +853,8 @@ async function renderMermaidSvgForVariant(
      * before paint materialization. The typeset PDF sets this.
      */
     bakeTextStyles?: boolean;
+    /** Dark (theme-aware) render: dark-paint repairs apply. */
+    darkTheme?: boolean;
   },
 ): Promise<string> {
   const renderWidth = diagramRenderWidth(options);
@@ -849,6 +876,7 @@ async function renderMermaidSvgForVariant(
           cfg.variant === "export" || cfg.variant === "typst"
             ? "theme"
             : "viewer",
+        darkTheme: cfg.variant !== "export" && cfg.theme.type === "dark",
       });
       svgCache.set(key, raw);
     } catch (err) {

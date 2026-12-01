@@ -707,6 +707,12 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   with contrasting label ink and `pieStrokeColor/Outer: none`,
   `pieOpacity: 1`. Light themes keep Mermaid's defaults (unchanged on
   purpose).
+- **Timeline axes and lines** — the timeline renderer hard-codes
+  `stroke="black"` and `#666` strokes/fills (axes, dotted lines, event
+  text) and derives `tertiaryColor` near-black in Mermaid's dark theme.
+  Dark themes run `repairTimelineHardcodedPaint` (postProcessSvg) and
+  map `tertiaryColor` to a visible dark surface; light themes keep
+  black (intended there).
 - **Sankey links** — sankey ignores `themeVariables` entirely; its
   gradient links are drawn with `mix-blend-mode: multiply` at 0.5
   opacity, which crushes them into dark fields on dark backgrounds.

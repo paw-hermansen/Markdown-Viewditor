@@ -3,6 +3,7 @@ import {
   contrastInk,
   mermaidScaleVariables,
   repairC4HardcodedPaint,
+  repairTimelineHardcodedPaint,
 } from "../renderer";
 
 describe("repairC4HardcodedPaint", () => {
@@ -46,5 +47,22 @@ describe("contrastInk", () => {
     expect(contrastInk("#111111")).toBe("#f0f0f0");
     expect(contrastInk("#eee")).toBe("#1a1a1a");
     expect(contrastInk("rgb(1, 2, 3)")).toBe("#f0f0f0");
+  });
+});
+
+describe("repairTimelineHardcodedPaint", () => {
+  it("remaps the hard-coded axis and line paint on dark themes", () => {
+    const svg =
+      '<line stroke="black" stroke-dasharray="5,5"/><line stroke="#666"/><text fill="#666">2020</text>';
+    expect(repairTimelineHardcodedPaint(svg, "#cccccc")).toBe(
+      '<line stroke="#cccccc" stroke-dasharray="5,5"/><line stroke="#cccccc"/><text fill="#cccccc">2020</text>',
+    );
+  });
+});
+
+describe("mermaidScaleVariables (dark surfaces)", () => {
+  it("replaces the near-black tertiary derivation with a visible surface", () => {
+    const vars = mermaidScaleVariables(["#4c78a8"]);
+    expect(vars.tertiaryColor).toBe("#555b63");
   });
 });

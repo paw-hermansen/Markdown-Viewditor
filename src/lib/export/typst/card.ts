@@ -85,7 +85,9 @@ export function renderFrontmatterCard(
 
   const parts = [...header];
   if (rows.length > 0) {
-    parts.push(`#table(\n  columns: 2,\n  ${rows.join(",\n  ")},\n)`);
+    parts.push(
+      `#table(\n  columns: 2,\n  stroke: none,\n  ${rows.join(",\n  ")},\n)`,
+    );
   }
   return `${chrome}[\n  ${parts.join("\n  ")}\n]`;
 }

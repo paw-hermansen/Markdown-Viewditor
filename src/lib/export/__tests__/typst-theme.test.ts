@@ -107,6 +107,14 @@ describe("sampleTheme", () => {
     expect(sample.codeFont).toContain("DejaVu Sans Mono");
   });
 
+  it("emits the emph show rule with an interpolated body", () => {
+    // `[it.body]` in the trailing call block renders the literal text
+    // "it.body" (that block is markup) — the body must be `#it.body`.
+    const preamble = buildPreamble(DEFAULT_THEME);
+    expect(preamble).toContain("[#it.body]");
+    expect(preamble).not.toContain("[it.body]");
+  });
+
   it("emits a generic-free body font list in the text set rule", () => {
     const sample: ThemeSample = {
       ...DEFAULT_THEME,

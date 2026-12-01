@@ -124,7 +124,12 @@ async function renderListItemContent(
 ): Promise<string> {
   const { prefix, tokens: inner } = stripTaskCheckbox(tokens);
   const content = await renderTokens(inner, ctx);
-  return prefix ? textLiteral(prefix) + content : content;
+  // The ballot-box glyphs must come from ONE family: font fallback picks
+  // per glyph, and ☑ arrived from a much larger font than ☐. The Rust
+  // book pass expands `__checkmarks__` to a family covering both.
+  return prefix
+    ? `#text(font: ("__checkmarks__"))[${textLiteral(prefix)}]${content}`
+    : content;
 }
 
 /** Render one `#list(...)`/`#enum(...)` call from a list body. */

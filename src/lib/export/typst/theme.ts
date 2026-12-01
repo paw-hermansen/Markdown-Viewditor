@@ -352,10 +352,13 @@ export function buildPreamble(sample: ThemeSample): string {
   // italic/oblique faces (body families first), the body names trailing
   // as candidates.
   const emphNames = fontNames(sample.bodyFont);
+  // NB: the `[...]` trailing block of a call is *markup* — `it.body`
+  // there would render as the literal text "it.body" (the regression);
+  // the body needs `#it.body`.
   rules.push(
     `#show emph: it => text(style: "italic", font: ("__italic__"${emphNames
       .map((name) => `, ${JSON.stringify(name)}`)
-      .join("")}))[it.body]`,
+      .join("")}))[#it.body]`,
   );
 
   const quoteFill = fill(sample.quoteFill);

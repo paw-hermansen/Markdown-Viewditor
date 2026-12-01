@@ -27,8 +27,8 @@ export function renderErrorBlock(
     `  #text(fill: ${ERROR_INK}, size: 0.9em, font: (${codeFont.map((f) => JSON.stringify(f)).join(", ")}))[\n` +
     `    ${body}\n` +
     `  ]\n` +
-    `  #linebreak()\n` +
-    `  #text(fill: ${ERROR_INK}, size: 0.85em)[${textLiteral(message)}]\n` +
-    `]`
+    `]\n` +
+    // The message sits below and outside the frame (the viewer's look).
+    `#text(fill: ${ERROR_INK}, size: 0.85em)[${textLiteral(message)}]`
   );
 }

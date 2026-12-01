@@ -384,6 +384,64 @@ fn expand_italic_fonts(names: &[String], book: &typst::text::FontBook) -> Vec<St
     out
 }
 
+/// True when some face of `family` covers every char in `chars` —
+/// ballot-box glyphs (`__checkmarks__`) must come from one family, or
+/// font fallback picks per glyph and the boxes render at two sizes.
+fn covers_chars(book: &typst::text::FontBook, family: &str, chars: &[char]) -> bool {
+    let key = family.to_lowercase();
+    book.select_family(&key).any(|idx| {
+        book.info(idx)
+            .map(|info| chars.iter().all(|c| info.coverage.contains(*c as u32)))
+            .unwrap_or(false)
+    })
+}
+
+/// Expand the `__checkmarks__` sentinel: candidate families first (the
+/// document's own stacks, then a cross-platform symbol list), keeping
+/// only those covering every required glyph. Empty input list falls back
+/// to the plain names (size mismatch beats missing glyphs).
+fn expand_symbol_fonts(
+    names: &[String],
+    chars: &[char],
+    book: &typst::text::FontBook,
+) -> Vec<String> {
+    const CANDIDATES: &[&str] = &[
+        "DejaVu Sans",
+        "Segoe UI Symbol",
+        "Apple Symbols",
+        "Noto Sans Symbols 2",
+        "Noto Sans Symbols",
+        "FreeSans",
+        "Arial Unicode MS",
+        "Segoe UI",
+    ];
+    let plain: Vec<String> = names
+        .iter()
+        .filter(|n| !n.eq_ignore_ascii_case("__checkmarks__"))
+        .cloned()
+        .collect();
+    let mut candidates = plain.clone();
+    candidates.extend(CANDIDATES.iter().map(|name| name.to_string()));
+    let mut out: Vec<String> = Vec::new();
+    for candidate in candidates {
+        let Some(canonical) = find_family(book, &candidate) else {
+            continue;
+        };
+        if covers_chars(book, &canonical, chars)
+            && !out.iter().any(|n| n.eq_ignore_ascii_case(&canonical))
+        {
+            out.push(canonical);
+        }
+        if out.len() >= 2 {
+            break;
+        }
+    }
+    if out.is_empty() {
+        return plain;
+    }
+    out
+}
+
 fn resolve_svg_fonts(svg: &str, book: &typst::text::FontBook) -> String {
     let mut out = String::with_capacity(svg.len());
     let mut rest = svg;
@@ -476,6 +534,11 @@ fn resolve_typst_fonts(main: &str, book: &typst::text::FontBook) -> String {
                     .any(|n| n.eq_ignore_ascii_case("__italic__"))
                 {
                     expand_italic_fonts(&names, book)
+                } else if names
+                    .iter()
+                    .any(|n| n.eq_ignore_ascii_case("__checkmarks__"))
+                {
+                    expand_symbol_fonts(&names, &['\u{2610}', '\u{2611}'], book)
                 } else {
                     resolve_family_list(&names.join(", "), book)
                         .split(", ")
@@ -728,6 +791,28 @@ mod tests {
         );
     }
 
+    /// `__checkmarks__` must resolve to a family covering BOTH ballot-box
+    /// glyphs — per-glyph fallback rendered ☑ much larger than ☐.
+    #[test]
+    fn checkmark_fonts_cover_both_glyphs() {
+        let book = &font_runtime().book;
+        let chars = ['\u{2610}', '\u{2611}'];
+        let expanded = expand_symbol_fonts(&["__checkmarks__".to_string()], &chars, book);
+        assert!(!expanded.is_empty(), "no family covers both ballot-box glyphs");
+        for family in &expanded {
+            assert!(covers_chars(book, family, &chars), "{family} misses a glyph");
+        }
+    }
+
+    #[test]
+    fn checkmark_sentinel_resolves_in_compile() {
+        let main = format!(
+            "{A4_PREAMBLE}#text(font: (\"__checkmarks__\"))[\"\u{2610} \u{2611}\"]"
+        );
+        let (pdf, _) = compile_typst_to_bytes(&main, &[]).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+    }
+
     #[test]
     fn italic_font_expansion_only_names_italic_families() {
         let book = &font_runtime().book;
@@ -944,7 +1029,7 @@ mod tests {
       [#"child"],
     )
   ],
-  [#"☐ "#"task"],
+  [#text(font: ("__checkmarks__"))[#"☐ "]#"task"],
 )
 
 #enum(

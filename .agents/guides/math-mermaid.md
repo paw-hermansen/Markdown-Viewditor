@@ -699,7 +699,7 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   `postProcessSvg`, C4 diagrams only) remaps the hard-coded paint to the
   theme ink so edges match their heads in both themes and all exports.
 - **Dark scale palettes** — pie/mindmap read `cScale0..11`,
-  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own *dark* theme fills
+  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own _dark_ theme fills
   unmapped tokens with near-black values (black mindmap boxes, dark
   purple pie slices). Dark app themes feed those tokens from the app's
   categorical palette (`--vega-category-1..8` — the same contract the
@@ -711,5 +711,5 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   gradient links are drawn with `mix-blend-mode: multiply` at 0.5
   opacity, which crushes them into dark fields on dark backgrounds.
   Dark themes set `themeCSS: .links .link { mix-blend-mode: normal
-  !important; }` (the renderer writes the blend inline, so `!important`
+!important; }` (the renderer writes the blend inline, so `!important`
   is required).

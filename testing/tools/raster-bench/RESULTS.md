@@ -1,0 +1,79 @@
+# raster-bench results — Phase 0 + spike #2
+
+Run: 2026-12-02, Linux x86_64, `katex@0.16.47`, `html2canvas-pro@2.5.2`.
+Full JSON: `/tmp/opencode/raster-bench-webkit.json` (WebKitGTK),
+`/tmp/opencode/raster-bench-chrome.json` (Chrome).
+
+Engines: WebKitGTK 60.5 (`raster-bench.py` — the app's Linux webview
+engine) and HeadlessChrome 158 (`raster-bench-chrome.mjs`).
+Corpus: 20 formulas (`corpus.ts`), profile `resolution: 2,
+targetFontSize: 13, matchDomInk: true, layoutWidthPx: 718` (the Typst math
+export path). "Padded" = same corpus after adding 300 prose rows + 6
+diagram-sized inline SVGs to the document.
+
+## Phase 0 — stage means per formula (ms)
+
+| stage           | WebKit small | WebKit padded | Blink small | Blink padded |
+| --------------- | -----------: | ------------: | ----------: | -----------: |
+| katexRender     |         1.4  |          0.7  |        1.1  |         0.5  |
+| html2canvasLoad |         1.8  |          0.1  |        2.0  |         0.7  |
+| fontWait        |         3.9  |          9.1  |        2.5  |         1.1  |
+| rafSettle (2×)  |       183.7  |        139.6  |       28.5  |        21.8  |
+| measure         |         0.7  |          0.7  |        0.9  |         0.6  |
+| **html2canvas** |       104.6  |       **422.9** |      91.9  |   **388.9**  |
+| scans           |        42.1  |         25.4  |        8.3  |         8.4  |
+| encode          |        32.5  |         51.9  |       14.4  |        12.0  |
+| total           |       371.3  |        650.7  |      150.0  |       434.0  |
+| **corpus (20)** |   **7.8 s**  |     **13.0 s** |    **3.1 s** |     **8.7 s** |
+
+Reading:
+
+- **The document clone dominates in big documents.** html2canvas grew
+  ~4× (92→389 ms Blink, 105→423 ms WebKit) from a modestly padded
+  document — and it is paid **per formula**. This is exactly what Phase 2
+  (N→1 clones) and Phase 4 (sandbox clone) target.
+- **The two rAF settles are the biggest constant cost** (28 ms Blink,
+  ~184 ms WebKitGTK — the offscreen window throttles animation frames
+  harder than Blink). Phase 1 (one settle per batch) removes most of it.
+- Scans (Phase 3) and encode are secondary but real (8–42 ms / 12–52 ms).
+- `katexRender`, `measure`, `other` are negligible; the font wait is
+  already cheap after the first render (steady state ~1–9 ms).
+
+## SVG rasterization (`rasterizeSvg`, scale 2)
+
+WebKitGTK: mean 35.7 ms/call; Blink: mean 10.3 ms/call (both the
+WebView `Image`+canvas fallback path — no Tauri/resvg invoke in these
+runs; the app's Linux resvg path will differ but is not slower in
+practice). For a 20-SVG document that is ~0.2–0.7 s — real, but an order
+of magnitude below the math path. Phase 6 stays last: the cache + IPC
+payload fixes are cheap and safe; the batch command is likely not needed.
+
+## Spike #2 — batch slicing equality (the go/no-go)
+
+Per formula, RGBA diff of cropped bitmaps (scale 2), three reads:
+
+| read | meaning                               | WebKitGTK | Blink |
+| ---- | ------------------------------------- | --------- | ----- |
+| A↔C  | mirror reproduces production pipeline | identical | identical |
+| **C↔B** | solo capture vs batch-sliced       | **identical** | **identical** |
+| A↔B  | production vs batch end-to-end        | identical | identical |
+
+- `batchTranslationIdentical: true` on both engines — 0 differing pixels,
+  0 max channel delta across all 20 formulas.
+- Fractional probe (same capture at 0 px vs 0.5 px offset): identical on
+  both engines — text rasterization is sub-pixel-position-stable here.
+
+**Verdict: Scenario A.** Phase 2 (batched capture + integer-offset
+slicing) can proceed under the **bit-identical** bar — no fixture churn
+needed. Keep batch row offsets integral anyway (free), and re-run this
+spike on Windows (WebView2) and macOS (WKWebView) before landing
+Phase 2 — pixel results are engine-specific, and the harness makes that a
+one-command check per platform.
+
+## Reproduce
+
+```bash
+npm run dev &
+python3 testing/tools/raster-bench/raster-bench.py     # WebKitGTK
+node testing/tools/raster-bench/raster-bench-chrome.mjs # Blink
+```

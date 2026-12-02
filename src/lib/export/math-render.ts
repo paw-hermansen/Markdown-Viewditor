@@ -437,6 +437,51 @@ export function stabilizeSvgForRaster(root: Document | Element): void {
   }
 }
 
+/* ──────────────────── raster timing instrumentation ──────────────────── */
+
+/** Per-render stage timings (ms) for the raster-bench harness
+ * (`testing/tools/raster-bench`) and export perf work. Nothing is measured
+ * unless a sink is installed via {@link setMathRasterTimingSink}, so the
+ * production path pays at most a few `performance.now()` calls. */
+export interface MathRasterTimings {
+  source: "renderMathToPng" | "captureElementToPng";
+  /** `katex.renderToString` only. */
+  katexRenderMs: number;
+  /** Dynamic `html2canvas-pro` chunk import (one-time per session). */
+  html2canvasLoadMs: number;
+  /** KaTeX web-font wait (`document.fonts.load` + `fonts.ready`). */
+  fontWaitMs: number;
+  /** The two layout-settling animation frames. */
+  rafSettleMs: number;
+  /** Visual-bounds measurement + capture geometry + capture-root build. */
+  measureMs: number;
+  /** The `html2canvas(...)` call: whole-document clone + layout + paint. */
+  html2canvasMs: number;
+  /** `canvasHasContent` + crop/trim passes + `matchDomInk` ink scan/rescale. */
+  scansMs: number;
+  /** PNG encode (`canvasToPng`). */
+  encodeMs: number;
+  /** Everything not covered above (host setup, wrapper DOM, validation). */
+  otherMs: number;
+  totalMs: number;
+}
+
+export type MathRasterTimingSink = (timings: MathRasterTimings) => void;
+
+let rasterTimingSink: MathRasterTimingSink | null = null;
+
+/** Install a sink that receives one record per rasterizing render.
+ * Pass `null` to remove. Testing/perf instrumentation only. */
+export function setMathRasterTimingSink(
+  sink: MathRasterTimingSink | null,
+): void {
+  rasterTimingSink = sink;
+}
+
+function rasterNow(): number {
+  return typeof performance !== "undefined" ? performance.now() : Date.now();
+}
+
 /**
  * Render a LaTeX expression to a PNG bitmap by mounting KaTeX's HTML
  * output in a hidden off-screen container and capturing it via
@@ -484,6 +529,20 @@ export async function renderMathToPng(
     throw new Error("renderMathToPng: invalid target font scale");
   }
 
+  // ── Raster timing (inert unless a sink is installed) ──
+  const timingSink = rasterTimingSink;
+  const timed = timingSink !== null;
+  const totalStart = rasterNow();
+  let katexRenderMs = 0;
+  let html2canvasLoadMs = 0;
+  let fontWaitMs = 0;
+  let rafSettleMs = 0;
+  let measureMs = 0;
+  let html2canvasMs = 0;
+  let scansMs = 0;
+  let encodeMs = 0;
+
+  const katexRenderStart = timed ? rasterNow() : 0;
   const katexHtml = katex.renderToString(opts.tex, {
     output: "html",
     throwOnError: false,
@@ -491,6 +550,7 @@ export async function renderMathToPng(
     leqno: opts.leqno,
     fleqn: opts.fleqn,
   });
+  if (timed) katexRenderMs = rasterNow() - katexRenderStart;
   const hasDisplayTag =
     opts.displayMode && /\bclass="[^"]*\btag\b/.test(katexHtml);
 
@@ -518,7 +578,9 @@ export async function renderMathToPng(
   // dropped KaTeX's tall-brace extenders (e.g. `\begin{cases}`) from
   // rasterized math. Keep `scale` explicit: pro otherwise defaults it to
   // `devicePixelRatio`, which would change output bitmap dimensions.
+  const html2canvasLoadStart = timed ? rasterNow() : 0;
   const html2canvas = (await import("html2canvas-pro")).default;
+  if (timed) html2canvasLoadMs = rasterNow() - html2canvasLoadStart;
 
   // KaTeX HTML output is a <span class="katex">…</span> (inline) or
   // <span class="katex-display">…</span> (display). Wrap it in a div
@@ -569,6 +631,7 @@ export async function renderMathToPng(
   try {
     // Wait for the woff2 KaTeX fonts (already loaded by the document) so the
     // text isn't captured as the fallback font's glyphs.
+    const fontWaitStart = timed ? rasterNow() : 0;
     if (typeof document !== "undefined" && (document as Document).fonts) {
       try {
         const fonts = (document as Document).fonts;
@@ -581,13 +644,17 @@ export async function renderMathToPng(
         // Some headless environments reject fonts.ready — non-fatal.
       }
     }
+    if (timed) fontWaitMs = rasterNow() - fontWaitStart;
     // Two RAFs let layout settle before capture.
+    const rafSettleStart = timed ? rasterNow() : 0;
     if (typeof requestAnimationFrame !== "undefined") {
       await new Promise<void>((resolve) =>
         requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
       );
     }
+    if (timed) rafSettleMs = rasterNow() - rafSettleStart;
 
+    const measureStart = timed ? rasterNow() : 0;
     const target = host.firstElementChild as HTMLElement | null;
     if (!target) throw new Error("renderMathToPng: empty render");
 
@@ -711,12 +778,14 @@ export async function renderMathToPng(
     target.style.width = `${Math.max(0, targetRect.width)}px`;
     target.style.left = `${targetOffsetX}px`;
     target.style.top = `${targetOffsetY}px`;
+    if (timed) measureMs = rasterNow() - measureStart;
 
     let canvas: HTMLCanvasElement;
     try {
       captureRoot.appendChild(target);
       host.appendChild(captureRoot);
 
+      const html2canvasStart = timed ? rasterNow() : 0;
       canvas = await html2canvas(captureRoot, {
         backgroundColor: null,
         scale: effectiveScale,
@@ -727,6 +796,7 @@ export async function renderMathToPng(
         windowHeight: captureCssH + 200,
         onclone: (doc: Document) => stabilizeSvgForRaster(doc),
       });
+      if (timed) html2canvasMs = rasterNow() - html2canvasStart;
     } finally {
       // Restore the exact inline style and original position even when
       // html2canvas rejects, then detach the temporary root.
@@ -771,6 +841,7 @@ export async function renderMathToPng(
     // one. Pixel access is best-effort because some webviews reject
     // getImageData; cropTransparentBounds will safely retain the full canvas
     // in that case.
+    const scansStart = timed ? rasterNow() : 0;
     const captureHasContent = canvasHasContent(canvas);
     if (captureHasContent === false) {
       throw new Error("renderMathToPng: capture contains no rendered math");
@@ -824,7 +895,37 @@ export async function renderMathToPng(
       }
     }
 
+    if (timed) scansMs = rasterNow() - scansStart;
+
+    const encodeStart = timed ? rasterNow() : 0;
     const png = await canvasToPng(outCanvas);
+    if (timed) encodeMs = rasterNow() - encodeStart;
+
+    if (timed && timingSink) {
+      const totalMs = rasterNow() - totalStart;
+      const known =
+        katexRenderMs +
+        html2canvasLoadMs +
+        fontWaitMs +
+        rafSettleMs +
+        measureMs +
+        html2canvasMs +
+        scansMs +
+        encodeMs;
+      timingSink({
+        source: "renderMathToPng",
+        katexRenderMs,
+        html2canvasLoadMs,
+        fontWaitMs,
+        rafSettleMs,
+        measureMs,
+        html2canvasMs,
+        scansMs,
+        encodeMs,
+        otherMs: Math.max(0, totalMs - known),
+        totalMs,
+      });
+    }
 
     // Apply supersampling scale: when targetFontSize < HOST_FONT_SIZE,
     // shrink the reported dimensions so the ODT image displays smaller
@@ -1035,9 +1136,18 @@ export async function captureElementToPng(
   if (!Number.isFinite(scale) || scale <= 0) {
     throw new Error(`captureElementToPng: invalid scale ${scale}`);
   }
+  const timingSink = rasterTimingSink;
+  const timed = timingSink !== null;
+  const totalStart = rasterNow();
+  let html2canvasLoadMs = 0;
+  let fontWaitMs = 0;
+  let html2canvasMs = 0;
+  let encodeMs = 0;
   // The box measured below and the glyphs painted by html2canvas must come
   // from the same font state (see ensureMathFontsLoaded).
+  const fontWaitStart = timed ? rasterNow() : 0;
   await ensureMathFontsLoaded();
+  if (timed) fontWaitMs = rasterNow() - fontWaitStart;
   const rect = el.getBoundingClientRect();
   if (
     !Number.isFinite(rect.width) ||
@@ -1055,7 +1165,10 @@ export async function captureElementToPng(
   // dropped KaTeX's tall-brace extenders (e.g. `\begin{cases}`) from
   // rasterized math. Keep `scale` explicit: pro otherwise defaults it to
   // `devicePixelRatio`, which would change output bitmap dimensions.
+  const html2canvasLoadStart = timed ? rasterNow() : 0;
   const html2canvas = (await import("html2canvas-pro")).default;
+  if (timed) html2canvasLoadMs = rasterNow() - html2canvasLoadStart;
+  const html2canvasStart = timed ? rasterNow() : 0;
   const canvas: HTMLCanvasElement = await html2canvas(el, {
     backgroundColor: null,
     scale,
@@ -1072,8 +1185,31 @@ export async function captureElementToPng(
       await syncCaptureEnvironment(doc);
     },
   });
+  if (timed) html2canvasMs = rasterNow() - html2canvasStart;
+  const encodeStart = timed ? rasterNow() : 0;
+  const png = await canvasToPng(canvas);
+  if (timed) encodeMs = rasterNow() - encodeStart;
+  if (timed && timingSink) {
+    const totalMs = rasterNow() - totalStart;
+    timingSink({
+      source: "captureElementToPng",
+      katexRenderMs: 0,
+      html2canvasLoadMs,
+      fontWaitMs,
+      rafSettleMs: 0,
+      measureMs: 0,
+      html2canvasMs,
+      scansMs: 0,
+      encodeMs,
+      otherMs: Math.max(
+        0,
+        totalMs - (html2canvasLoadMs + fontWaitMs + html2canvasMs + encodeMs),
+      ),
+      totalMs,
+    });
+  }
   return {
-    png: await canvasToPng(canvas),
+    png,
     widthPx: rect.width,
     heightPx: rect.height,
   };

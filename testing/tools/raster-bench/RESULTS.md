@@ -86,6 +86,24 @@ targetFontSize: 13, matchDomInk: true, layoutWidthPx: 718`):
 engines. The remaining batch cost is per-formula work (measurement, slice
 crops, PNG encodes) — Phases 3 and 5 targets.
 
+## Phase 3 acceptance — merged alpha pass vs legacy crops
+
+Since Phase 3, the pipeline's content check + crop/trim/horizontal passes
++ ink scan run as one `getImageData` sweep (`analyzeCapture`) with one
+bitmap copy. The **A↔C spike read doubles as its tripwire**: A now runs
+the merged pass while C still chains the legacy `cropTransparentBounds` /
+`trimVerticalToInk` helpers over the same raw capture.
+
+| read (20 formulas) | WebKitGTK | Blink |
+| --- | --- | --- |
+| A↔C (merged vs legacy crops) | identical | identical |
+| C↔B / A↔B (batch slicing) | identical | identical |
+
+0 differing pixels on both engines. jsdom tests pin the boundary
+equivalence on synthetic matrices (`math-render.test.ts` "reproduces the
+legacy crop boundaries exactly"), including the per-stage background
+resampling the legacy helpers did.
+
 ## Reproduce
 
 ```bash

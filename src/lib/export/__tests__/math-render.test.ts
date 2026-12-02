@@ -9,6 +9,7 @@ import {
   warmMathRasterCache,
   clearWarmMathRasterCache,
   mathPngCacheKey,
+  analyzeCapture,
   captureElementToPng,
   cropTransparentRows,
   cropTransparentBounds,
@@ -1993,5 +1994,271 @@ describe("renderMathToPngBatch and the warm cache", () => {
     clearWarmMathRasterCache();
     await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
     expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(3);
+  });
+});
+
+describe("analyzeCapture (merged alpha pass)", () => {
+  // Matrix-backed fake canvas: enough of the 2D API to run the legacy
+  // crop chain (cropTransparentBounds/trimVerticalToInk) and the merged
+  // analyzeCapture against the same synthetic pixels. The legacy chain is
+  // the oracle — the merge must reproduce its boundaries exactly.
+  interface FakeBitmap {
+    w: number;
+    h: number;
+    data: Uint8ClampedArray;
+  }
+  const bitmaps = new WeakMap<HTMLElement, FakeBitmap>();
+  let restoreGetContext: () => void;
+
+  type Rgba = [number, number, number, number];
+
+  function makeBitmap(w: number, h: number): FakeBitmap {
+    return { w, h, data: new Uint8ClampedArray(w * h * 4) };
+  }
+
+  function setPx(bm: FakeBitmap, x: number, y: number, rgba: Rgba): void {
+    const i = (y * bm.w + x) * 4;
+    bm.data[i] = rgba[0];
+    bm.data[i + 1] = rgba[1];
+    bm.data[i + 2] = rgba[2];
+    bm.data[i + 3] = rgba[3];
+  }
+
+  function fillRect(
+    bm: FakeBitmap,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    rgba: Rgba,
+  ): void {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) setPx(bm, x, y, rgba);
+    }
+  }
+
+  function fakeCanvas(bitmap: FakeBitmap): HTMLCanvasElement {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.w;
+    canvas.height = bitmap.h;
+    bitmaps.set(canvas, bitmap);
+    return canvas;
+  }
+
+  beforeEach(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    restoreGetContext = () => {
+      HTMLCanvasElement.prototype.getContext = orig;
+    };
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+    ) {
+      const canvas = this;
+      return {
+        getImageData: () => {
+          const bm = bitmaps.get(canvas);
+          if (!bm) throw new Error("no pixels");
+          return { data: bm.data, width: bm.w, height: bm.h };
+        },
+        drawImage: (
+          src: HTMLCanvasElement,
+          sx: number,
+          sy: number,
+          sw: number,
+          sh: number,
+          dx: number,
+          dy: number,
+        ) => {
+          const srcBm = bitmaps.get(src);
+          let dstBm = bitmaps.get(canvas);
+          if (!dstBm) {
+            dstBm = makeBitmap(canvas.width, canvas.height);
+            bitmaps.set(canvas, dstBm);
+          }
+          if (!srcBm) return;
+          for (let y = 0; y < sh; y++) {
+            for (let x = 0; x < sw; x++) {
+              const si = ((sy + y) * srcBm.w + sx + x) * 4;
+              const di = ((dy + y) * dstBm.w + dx + x) * 4;
+              for (let c = 0; c < 4; c++)
+                dstBm.data[di + c] = srcBm.data[si + c];
+            }
+          }
+        },
+        clearRect: () => undefined,
+      };
+    } as unknown as typeof HTMLCanvasElement.prototype.getContext;
+  });
+
+  afterEach(() => {
+    restoreGetContext();
+  });
+
+  /** The legacy pipeline as cropMathCapture ran it before the merge. */
+  function legacyChain(
+    bitmap: FakeBitmap,
+    opts: { displayMode?: boolean; trimToInk?: boolean },
+    scale: number,
+  ): FakeBitmap {
+    let canvas = fakeCanvas(bitmap);
+    canvas = cropTransparentBounds(canvas, 20, scale, "vertical");
+    if (opts.trimToInk) canvas = trimVerticalToInk(canvas, scale);
+    if (!opts.displayMode) {
+      canvas = cropTransparentBounds(canvas, 20, scale, "horizontal");
+    }
+    return bitmaps.get(canvas)!;
+  }
+
+  /** The merged pass's region, copied out like cropMathCapture does. */
+  function mergedResult(
+    bitmap: FakeBitmap,
+    opts: { displayMode?: boolean; trimToInk?: boolean; matchDomInk?: boolean },
+    scale: number,
+  ): FakeBitmap {
+    const canvas = fakeCanvas(bitmap);
+    const analysis = analyzeCapture(canvas, opts, scale);
+    if (!analysis) throw new Error("no analysis");
+    const { x, y, w, h } = analysis.region;
+    const out = makeBitmap(w, h);
+    for (let yy = 0; yy < h; yy++) {
+      for (let xx = 0; xx < w; xx++) {
+        const si = ((y + yy) * bitmap.w + x + xx) * 4;
+        const di = (yy * w + xx) * 4;
+        for (let c = 0; c < 4; c++) out.data[di + c] = bitmap.data[si + c];
+      }
+    }
+    return out;
+  }
+
+  function expectSameBitmap(a: FakeBitmap, b: FakeBitmap): void {
+    expect(a.w).toBe(b.w);
+    expect(a.h).toBe(b.h);
+    expect(Array.from(a.data)).toEqual(Array.from(b.data));
+  }
+
+  const RED: Rgba = [255, 0, 0, 255];
+  const BLUE: Rgba = [0, 0, 255, 255];
+
+  interface Fixture {
+    name: string;
+    bitmap: FakeBitmap;
+    opts: { displayMode?: boolean; trimToInk?: boolean; matchDomInk?: boolean };
+    scale: number;
+    region?: { x: number; y: number; w: number; h: number };
+  }
+
+  function fixtures(): Fixture[] {
+    // Centered ink block: vertical strip + horizontal symmetric crop.
+    const centered = makeBitmap(40, 30);
+    fillRect(centered, 10, 10, 29, 15, RED);
+
+    // Exposed-row background: the vertical crop exposes row 2 whose
+    // leftmost pixel is ink, so the trim/horizontal stages key on a
+    // different background than the content check (the legacy helpers
+    // sampled (0,0) of their already-cropped input).
+    const exposedBg = makeBitmap(20, 30);
+    setPx(exposedBg, 0, 2, RED);
+    setPx(exposedBg, 5, 10, BLUE);
+
+    // Display math: no horizontal crop.
+    const display = makeBitmap(40, 30);
+    fillRect(display, 2, 10, 12, 15, RED);
+
+    // Ink near the left edge: nothing removable on the smaller side, so
+    // the symmetric horizontal crop must not run.
+    const asymmetric = makeBitmap(40, 30);
+    fillRect(asymmetric, 2, 10, 10, 15, RED);
+
+    // Ink touching every edge: no crop at all.
+    const fullBleed = makeBitmap(12, 12);
+    fillRect(fullBleed, 0, 0, 11, 11, RED);
+
+    // matchDomInk ink width over an uncropped canvas (alpha > 8).
+    const inkWidth = makeBitmap(20, 6);
+    fillRect(inkWidth, 5, 0, 9, 5, RED);
+
+    return [
+      {
+        name: "centered ink (both crops)",
+        bitmap: centered,
+        opts: { displayMode: false },
+        scale: 2,
+        region: { x: 6, y: 10, w: 28, h: 10 },
+      },
+      {
+        name: "exposed-row background + trim",
+        bitmap: exposedBg,
+        opts: { displayMode: false, trimToInk: true },
+        scale: 2,
+      },
+      {
+        name: "exposed-row background (no trim)",
+        bitmap: exposedBg,
+        opts: { displayMode: false },
+        scale: 2,
+      },
+      {
+        name: "display math keeps full width",
+        bitmap: display,
+        opts: { displayMode: true },
+        scale: 2,
+      },
+      {
+        name: "asymmetric margins block the symmetric crop",
+        bitmap: asymmetric,
+        opts: { displayMode: false },
+        scale: 2,
+      },
+      {
+        name: "full-bleed ink is never cropped",
+        bitmap: fullBleed,
+        opts: { displayMode: false, trimToInk: true },
+        scale: 2,
+      },
+      {
+        name: "ink width for matchDomInk",
+        bitmap: inkWidth,
+        opts: { displayMode: true, matchDomInk: true },
+        scale: 2,
+      },
+    ];
+  }
+
+  it("reproduces the legacy crop boundaries exactly", () => {
+    for (const f of fixtures()) {
+      const legacy = legacyChain(f.bitmap, f.opts, f.scale);
+      const merged = mergedResult(f.bitmap, f.opts, f.scale);
+      expectSameBitmap(merged, legacy);
+    }
+  });
+
+  it("computes the expected region for the hand-checked fixture", () => {
+    const f = fixtures()[0];
+    const analysis = analyzeCapture(fakeCanvas(f.bitmap), f.opts, f.scale);
+    expect(analysis!.region).toEqual(f.region);
+  });
+
+  it("reports content against the top-left pixel with tolerance 4", () => {
+    const faint = makeBitmap(8, 8);
+    setPx(faint, 4, 4, [4, 4, 4, 4]);
+    const analysis = analyzeCapture(fakeCanvas(faint), {}, 2);
+    expect(analysis!.hasContent).toBe(false);
+    setPx(faint, 4, 4, [5, 5, 5, 5]);
+    const analysis2 = analyzeCapture(fakeCanvas(faint), {}, 2);
+    expect(analysis2!.hasContent).toBe(true);
+  });
+
+  it("measures ink width as the alpha>8 extent inside the region", () => {
+    const f = fixtures().find((fx) => fx.name.startsWith("ink width"))!;
+    const analysis = analyzeCapture(fakeCanvas(f.bitmap), f.opts, f.scale);
+    expect(analysis!.inkWidth).toBe(5);
+  });
+
+  it("returns null when pixel access is unavailable", () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4;
+    canvas.height = 4;
+    // Not registered in `bitmaps` — the stubbed getImageData throws.
+    expect(analyzeCapture(canvas, {}, 2)).toBeNull();
   });
 });

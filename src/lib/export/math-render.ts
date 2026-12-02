@@ -457,7 +457,8 @@ export interface MathRasterTimings {
   measureMs: number;
   /** The `html2canvas(...)` call: whole-document clone + layout + paint. */
   html2canvasMs: number;
-  /** `canvasHasContent` + crop/trim passes + `matchDomInk` ink scan/rescale. */
+  /** The merged alpha pass (`analyzeCapture`) + the one crop copy +
+   * `matchDomInk` rescale. */
   scansMs: number;
   /** PNG encode (`canvasToPng`). */
   encodeMs: number;
@@ -749,6 +750,217 @@ function buildCaptureRoot(
   return captureRoot;
 }
 
+/** A rect within the captured bitmap. */
+interface CaptureRegion {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+interface CaptureAnalysis {
+  /** `canvasHasContent` semantics against the canvas top-left pixel. */
+  hasContent: boolean;
+  /** The composed crop: vertical strip + optional ink trim + horizontal
+   * symmetric crop (inline only), as one rect. */
+  region: CaptureRegion;
+  /** Painted-ink width (alpha > 8) within `region` — `matchDomInk`. */
+  inkWidth: number;
+}
+
+/**
+ * The single alpha-profile pass (Phase 3 of the raster path plan): one
+ * `getImageData` read replacing the `canvasHasContent` scan and the scans
+ * inside `cropTransparentBounds` (two-way) / `trimVerticalToInk` /
+ * `canvasInkWidth`, plus the composed crop rect so the caller copies the
+ * bitmap once instead of chaining up to three crops.
+ *
+ * Reproduces the legacy helpers' boundaries exactly — including the
+ * per-stage background samples: each legacy helper sampled pixel (0,0) of
+ * ITS input canvas, i.e. of the already-cropped bitmap, so the vertical
+ * crop keys on the original top-left pixel while the trim and the
+ * horizontal crop can key on pixels an earlier crop exposed. The exported
+ * `cropTransparentBounds` / `trimVerticalToInk` stay as the pinned
+ * reference semantics; the raster-bench A↔C read compares both pipelines
+ * on real engine output.
+ *
+ * Exported for unit testing with synthetic pixel data — jsdom doesn't
+ * implement `getImageData`, so the production path can't be exercised
+ * end-to-end there. Returns null when pixel access is unavailable (the
+ * legacy helpers treated that as "no crops, no content check").
+ */
+export function analyzeCapture(
+  canvas: HTMLCanvasElement,
+  opts: { displayMode?: boolean; trimToInk?: boolean; matchDomInk?: boolean },
+  effectiveScale: number,
+): CaptureAnalysis | null {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return null;
+  let data: Uint8ClampedArray;
+  try {
+    data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+  } catch {
+    return null;
+  }
+  const w = canvas.width;
+  const h = canvas.height;
+  const TOLERANCE = 4;
+  const bgV: [number, number, number, number] = [
+    data[0] ?? 0,
+    data[1] ?? 0,
+    data[2] ?? 0,
+    data[3] ?? 0,
+  ];
+  const eqBg = (bg: [number, number, number, number], i: number): boolean =>
+    Math.abs(data[i] - bg[0]) <= TOLERANCE &&
+    Math.abs(data[i + 1] - bg[1]) <= TOLERANCE &&
+    Math.abs(data[i + 2] - bg[2]) <= TOLERANCE &&
+    Math.abs(data[i + 3] - bg[3]) <= TOLERANCE;
+
+  // ── Sweep 1: content check + vertical-crop row profile (vs bgV) ──
+  let hasContent = false;
+  const rowContentV = new Uint8Array(h);
+  for (let y = 0; y < h; y++) {
+    const base = y * w * 4;
+    for (let x = 0; x < w; x++) {
+      if (!eqBg(bgV, base + x * 4)) {
+        hasContent = true;
+        rowContentV[y] = 1;
+        break;
+      }
+    }
+  }
+
+  // ── Vertical crop (strip symmetric safety buffer rows) ──
+  let y0 = 0;
+  let y1 = h;
+  let firstRow = -1;
+  let lastRow = -1;
+  for (let y = 0; y < h && firstRow < 0; y++) {
+    if (rowContentV[y]) firstRow = y;
+  }
+  for (let y = h - 1; y >= 0 && lastRow < 0; y--) {
+    if (rowContentV[y]) lastRow = y;
+  }
+  if (firstRow >= 0 && lastRow >= firstRow) {
+    const topEmpty = firstRow;
+    const bottomEmpty = h - 1 - lastRow;
+    const bufferPx = Math.max(0, Math.round(BUFFER_PX * effectiveScale));
+    const strip = Math.min(topEmpty, bottomEmpty, bufferPx);
+    if (strip > 0 && h - 2 * strip > 0) {
+      y0 = strip;
+      y1 = h - strip;
+    }
+  }
+
+  // ── Optional ink trim (DOCX inline-math alignment) ──
+  if (opts.trimToInk) {
+    // The legacy trim sampled (0,0) of the vertically-cropped bitmap.
+    const bgTrim: [number, number, number, number] = [
+      data[y0 * w * 4] ?? 0,
+      data[y0 * w * 4 + 1] ?? 0,
+      data[y0 * w * 4 + 2] ?? 0,
+      data[y0 * w * 4 + 3] ?? 0,
+    ];
+    let firstT = -1;
+    let lastT = -1;
+    for (let y = y0; y < y1 && firstT < 0; y++) {
+      const base = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        if (!eqBg(bgTrim, base + x * 4)) {
+          firstT = y;
+          break;
+        }
+      }
+    }
+    for (let y = y1 - 1; y >= y0 && lastT < 0; y--) {
+      const base = y * w * 4;
+      for (let x = 0; x < w; x++) {
+        if (!eqBg(bgTrim, base + x * 4)) {
+          lastT = y;
+          break;
+        }
+      }
+    }
+    if (firstT >= 0 && lastT >= firstT) {
+      const edgeGuardPx = Math.max(1, Math.round(2 * effectiveScale));
+      const top = Math.max(y0, firstT - edgeGuardPx);
+      const bottom = Math.min(y1, lastT + 1 + edgeGuardPx);
+      if (!(top === y0 && bottom === y1) && bottom - top > 0) {
+        y0 = top;
+        y1 = bottom;
+      }
+    }
+  }
+
+  // ── Symmetric horizontal crop (inline math only) ──
+  // Display math keeps its full page-width PNG so the formula centers
+  // properly and equation tags land at the right page-edge.
+  let x0 = 0;
+  let x1 = w;
+  if (!opts.displayMode) {
+    // The legacy horizontal crop sampled (0,0) of ITS input — the bitmap
+    // after the vertical crop and optional trim.
+    const bgH: [number, number, number, number] = [
+      data[y0 * w * 4] ?? 0,
+      data[y0 * w * 4 + 1] ?? 0,
+      data[y0 * w * 4 + 2] ?? 0,
+      data[y0 * w * 4 + 3] ?? 0,
+    ];
+    let firstC = -1;
+    let lastC = -1;
+    for (let x = 0; x < w; x++) {
+      for (let y = y0; y < y1; y++) {
+        if (!eqBg(bgH, (y * w + x) * 4)) {
+          if (firstC < 0) firstC = x;
+          lastC = x;
+          break;
+        }
+      }
+    }
+    if (firstC >= 0 && lastC >= firstC) {
+      const edgeGuardPx = Math.max(1, Math.round(2 * effectiveScale));
+      const bufferPx = Math.max(
+        0,
+        Math.round(HORIZONTAL_BUFFER_PX * effectiveScale),
+      );
+      const leftRemovable = Math.max(0, firstC - edgeGuardPx);
+      const rightRemovable = Math.max(0, w - 1 - lastC - edgeGuardPx);
+      const symmetricCrop = Math.min(
+        Math.min(leftRemovable, bufferPx),
+        Math.min(rightRemovable, bufferPx),
+      );
+      if (symmetricCrop > 0 && w - 2 * symmetricCrop > 0) {
+        x0 = symmetricCrop;
+        x1 = w - symmetricCrop;
+      }
+    }
+  }
+
+  // ── Ink width within the final region (`matchDomInk`) ──
+  let inkWidth = 0;
+  if (opts.matchDomInk) {
+    let minX = -1;
+    let maxX = -1;
+    for (let x = x0; x < x1; x++) {
+      for (let y = y0; y < y1; y++) {
+        if (data[(y * w + x) * 4 + 3] > 8) {
+          if (minX < 0) minX = x;
+          maxX = x;
+          break;
+        }
+      }
+    }
+    inkWidth = maxX >= minX ? maxX - minX + 1 : 0;
+  }
+
+  return {
+    hasContent: data.length >= 4 ? hasContent : false,
+    region: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 },
+    inkWidth,
+  };
+}
+
 /**
  * The capture checks + crop pipeline for one captured canvas — shared by
  * the single and batch paths. Returns the cropped canvas and its logical
@@ -785,44 +997,49 @@ function cropMathCapture(
 
   // A correctly sized but empty canvas is just as unusable as a truncated
   // one. Pixel access is best-effort because some webviews reject
-  // getImageData; cropTransparentBounds will safely retain the full canvas
-  // in that case.
-  const captureHasContent = canvasHasContent(canvas);
-  if (captureHasContent === false) {
+  // getImageData; the analysis then returns null and the capture passes
+  // through uncropped.
+  const analysis = analyzeCapture(canvas, opts, geom.effectiveScale);
+  if (analysis === null) {
+    // No pixel access: the legacy pipeline no-op'd its crops here, and
+    // `matchDomInk` failed the render when its ink scan could not run —
+    // keep both behaviors.
+    if (opts.matchDomInk) {
+      throw new Error("renderMathToPng: no pixel access for matchDomInk");
+    }
+    return {
+      canvas,
+      cssW: canvas.width / geom.effectiveScale,
+      cssH: canvas.height / geom.effectiveScale,
+    };
+  }
+  if (!analysis.hasContent) {
     throw new Error("renderMathToPng: capture contains no rendered math");
   }
 
-  // ── Vertical crop (strip safety buffer rows) ──
-  const croppedV = cropTransparentBounds(
-    canvas,
-    BUFFER_PX,
-    geom.effectiveScale,
-    "vertical",
-  );
-
-  // ── Optional ink trim (DOCX inline-math alignment, see MathPngOptions) ──
-  const trimmedV = opts.trimToInk
-    ? trimVerticalToInk(croppedV, geom.effectiveScale)
-    : croppedV;
-
-  // ── Symmetric horizontal crop (inline math only) ──
-  // Display math keeps its full page-width PNG so the formula centers
-  // properly and equation tags land at the right page-edge.  Horizontal
-  // cropping would strip the centering whitespace, making narrow display
-  // formulas tiny in the ODT output.
-  const croppedCanvas = opts.displayMode
-    ? trimmedV
-    : cropTransparentBounds(
-        trimmedV,
-        HORIZONTAL_BUFFER_PX,
-        geom.effectiveScale,
-        "horizontal",
-      );
-
-  // ── Compute logical dimensions from cropped bitmap ──
-  let croppedCssW = croppedCanvas.width / geom.effectiveScale;
-  let croppedCssH = croppedCanvas.height / geom.effectiveScale;
-  let outCanvas = croppedCanvas;
+  // ── One crop in place of the legacy chain's up to three copies ──
+  // Integer sub-rect copies are exact, so the composed region is
+  // pixel-identical to cropping, trimming and cropping again.
+  const { x, y, w, h } = analysis.region;
+  let croppedCssW = w / geom.effectiveScale;
+  let croppedCssH = h / geom.effectiveScale;
+  let outCanvas = canvas;
+  if (x !== 0 || y !== 0 || w !== canvas.width || h !== canvas.height) {
+    const cropped = document.createElement("canvas");
+    cropped.width = w;
+    cropped.height = h;
+    const croppedCtx = cropped.getContext("2d");
+    if (croppedCtx) {
+      croppedCtx.drawImage(canvas, x, y, w, h, 0, 0, w, h);
+      outCanvas = cropped;
+    }
+    // No 2d context for the copy: keep the uncropped canvas and its full
+    // logical size (the legacy helpers returned their input in that case).
+    if (!croppedCtx) {
+      croppedCssW = canvas.width / geom.effectiveScale;
+      croppedCssH = canvas.height / geom.effectiveScale;
+    }
+  }
 
   // Pin the bitmap to the DOM's real layout when asked (see
   // `matchDomInk`): the capture host is genuine WebKit, so the `.katex`
@@ -830,10 +1047,13 @@ function cropMathCapture(
   // formula keeps its shape.
   if (opts.matchDomInk) {
     const domW = katexEl?.getBoundingClientRect().width ?? 0;
-    const ink = canvasInkWidth(croppedCanvas);
-    const scale = computeDomMatchScale(domW, ink, geom.effectiveScale);
+    const scale = computeDomMatchScale(
+      domW,
+      analysis.inkWidth,
+      geom.effectiveScale,
+    );
     if (scale !== 1) {
-      outCanvas = rescaleCanvas(croppedCanvas, scale);
+      outCanvas = rescaleCanvas(outCanvas, scale);
       croppedCssW *= scale;
       croppedCssH *= scale;
     }
@@ -1362,39 +1582,6 @@ export async function warmMathRasterCache(
 }
 
 /**
- * The off-screen container into which KaTeX HTML is mounted before
- * html2canvas captures it. Width is pinned to a value matching the
- * typical ODT page-content area (≈ 600 px, i.e. A4 with 1 in margins)
- * so `.katex-display` (which is `display: block` and fills its
- * parent) anchors to a stable, page-like width. That anchors the
- * formula's `text-align: center` so the formula centers within the
- * captured PNG, and places `.tag { right: 0 }` at the right edge of
- * the page instead of the right edge of the formula. Inline math is
- * unaffected because its wrapper inside the host is `display:
- * inline-block` and shrink-wraps to the formula's natural width.
- */
-/**
- * Width of the bitmap's painted ink (bitmap px). Used by `matchDomInk`
- * to compare the html2canvas rendering against the DOM layout.
- */
-function canvasInkWidth(canvas: HTMLCanvasElement): number {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return 0;
-  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  let minX = canvas.width;
-  let maxX = -1;
-  for (let y = 0; y < canvas.height; y++) {
-    for (let x = 0; x < canvas.width; x++) {
-      if (data[(y * canvas.width + x) * 4 + 3] > 8) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-      }
-    }
-  }
-  return maxX >= minX ? maxX - minX + 1 : 0;
-}
-
-/**
  * Uniform scale making the bitmap's ink match the DOM box (both sides of
  * the ratio in bitmap px). Exported for tests; 1 when either side is
  * unmeasurable (never scale blindly).
@@ -1428,6 +1615,18 @@ function rescaleCanvas(
   return out;
 }
 
+/**
+ * The off-screen container into which KaTeX HTML is mounted before
+ * html2canvas captures it. Width is pinned to a value matching the
+ * typical ODT page-content area (≈ 600 px, i.e. A4 with 1 in margins)
+ * so `.katex-display` (which is `display: block` and fills its
+ * parent) anchors to a stable, page-like width. That anchors the
+ * formula's `text-align: center` so the formula centers within the
+ * captured PNG, and places `.tag { right: 0 }` at the right edge of
+ * the page instead of the right edge of the formula. Inline math is
+ * unaffected because its wrapper inside the host is `display:
+ * inline-block` and shrink-wraps to the formula's natural width.
+ */
 function ensureHost(layoutWidth: number): HTMLElement | null {
   if (typeof document === "undefined") return null;
   let host = document.getElementById("katex-raster-host") as HTMLElement | null;
@@ -1712,40 +1911,6 @@ function katexCssText(): string {
 }
 
 /**
- * Return whether a canvas contains any pixels different from its sampled
- * background. A null result means pixel access is unavailable and callers
- * should not treat that as a rasterization failure.
- */
-function canvasHasContent(canvas: HTMLCanvasElement): boolean | null {
-  const ctx = canvas.getContext("2d");
-  if (!ctx) return null;
-  let data: Uint8ClampedArray;
-  try {
-    data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
-  } catch {
-    return null;
-  }
-  if (data.length < 4) return false;
-
-  const bgR = data[0];
-  const bgG = data[1];
-  const bgB = data[2];
-  const bgA = data[3];
-  const TOLERANCE = 4;
-  for (let i = 0; i < data.length; i += 4) {
-    if (
-      Math.abs(data[i] - bgR) > TOLERANCE ||
-      Math.abs(data[i + 1] - bgG) > TOLERANCE ||
-      Math.abs(data[i + 2] - bgB) > TOLERANCE ||
-      Math.abs(data[i + 3] - bgA) > TOLERANCE
-    ) {
-      return true;
-    }
-  }
-  return false;
-}
-
-/**
  * Strip background-colored rows or columns from `canvas`, returning a
  * new canvas (or the input itself if no crop is possible).
  *
@@ -1774,7 +1939,10 @@ function canvasHasContent(canvas: HTMLCanvasElement): boolean | null {
  *
  * Exported for unit testing with synthetic pixel data — jsdom doesn't
  * implement `getContext('2d').getImageData`, so the production path
- * can't be exercised end-to-end in jsdom.
+ * can't be exercised end-to-end in jsdom. Since the merged alpha pass
+ * (`analyzeCapture`, Phase 3 of the raster path plan) these helpers are
+ * also the **pinned reference semantics** the merge must reproduce — the
+ * raster-bench A↔C read compares both pipelines on real engine output.
  *
  * @param canvas - The html2canvas output (scaled by `effectiveScale`).
  * @param bufferCssPx - The amount of padding added at capture time.

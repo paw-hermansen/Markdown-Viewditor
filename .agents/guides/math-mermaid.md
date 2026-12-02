@@ -58,7 +58,7 @@ tests only pin API shape.
   RESULTS.md, verified on WebKitGTK and Blink); items whose effective
   scale clamps below `resolution` fall back to the single path.
 - Each formula's capture root carries `counter-reset: katexEqnNo
-  mmlEqnNo` — equation numbers restart per formula exactly as in single
+mmlEqnNo` — equation numbers restart per formula exactly as in single
   captures (a shared batch canvas cannot inherit the host reset).
 - **`warmMathRasterCache(items)`** pre-renders a formula set (batched) so
   sequential per-formula calls hit the cache; the generation is scoped to
@@ -68,6 +68,15 @@ tests only pin API shape.
 - **Font loads are memoized per `FontFaceSet`** (`ensureMathFontsLoaded`)
   — a scan that finds no KaTeX face is not memoized, so a late-registering
   stylesheet is still picked up.
+- **One alpha pass per capture** (`analyzeCapture`, Phase 3): a single
+  `getImageData` read computes the content check, the composed crop rect
+  (vertical strip + optional ink trim + horizontal symmetric crop) and the
+  `matchDomInk` ink width; the bitmap is copied once instead of chained
+  through up to three crop canvases. The legacy per-stage scans
+  (`cropTransparentBounds` / `trimVerticalToInk`, still exported) are the
+  **pinned reference semantics** — including their per-stage background
+  samples (each keyed on pixel (0,0) of its already-cropped input) — and
+  the raster-bench A↔C read compares both pipelines on real engine output.
 
 ## Mermaid on Older WebKit (CSSStyleSheet shim)
 

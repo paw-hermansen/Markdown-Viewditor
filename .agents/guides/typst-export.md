@@ -197,10 +197,15 @@ is required. Before any bump:
 - Variable fonts: Typst warns "not currently supported" — relevant only if
   bundling fonts is ever revisited (deferred §12.1 fallback: statics only).
 
-## Phase 2 (planned)
+## Phase 2 (done, 2026-12)
 
-This exporter is the migration step: it sits beside the old webview-print PDF
-exporter for one release, then replaces it (`pdf.ts`, `print.rs`, `pdf-mode.ts`,
-`math-fit.ts`, `smiles/print-knockout.ts`, the `app.css` print sections and the
-print-fidelity half of `export-print.md` retire). The Print button becomes
-"generate PDF + open in the default viewer" (cache dir + `dunce::canonicalize`).
+This exporter is _the_ PDF exporter: the webview print stack retired
+(`pdf.ts`, `print.rs`, `pdf-mode.ts`, `math-fit.ts`,
+`smiles/print-knockout.ts`, the Mermaid "print" variant, the `.print-content`
+CSS — see the history note in [Export Pipeline](export-print.md)). The Print
+button generates this same PDF to a fixed cache path
+(`export/print-preview.ts`) and opens it in the system's default viewer —
+printing is the viewer's job from there. The preview file is swept Rust-side
+on exit (`sweep_print_preview`): it holds document content and must not
+outlive the session. The exporter's id stays `typst-pdf` so stored option
+values survive; its menu label is simply "PDF".

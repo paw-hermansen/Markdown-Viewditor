@@ -43,7 +43,7 @@ which pin engine-internal workarounds with dedicated regression tests.
 | [Math & Mermaid Contracts](.agents/guides/math-mermaid.md)   | KaTeX + Mermaid engine contracts: zoom fixes, label measurement/conversion, edge widths, gantt width, upgrade checklist                                            |
 | [Vega-Lite Contracts](.agents/guides/vega-lite.md)           | Vega-Lite fence contracts: interpreter/CSP, theme token split, image inlining, label math, export SVG rules, upgrade tripwires                                     |
 | [Zoom, Theme & UI Behavior](.agents/guides/zoom-theme-ui.md) | App zoom (webview page zoom), theme background, theme/Mermaid cache keys, render busy overlay                                                                      |
-| [Export & Print](.agents/guides/export-print.md)             | Exporter registry, standalone HTML, PDF/print fidelity contract                                                                                                    |
+| [Export & Print](.agents/guides/export-print.md)             | Exporter registry, standalone HTML, raster-capture and DOCX contracts (the print stack's history note)                                                             |
 | [Typeset PDF (Typst)](.agents/guides/typst-export.md)        | Typst export engine contract: string-literal text, font resolution, math/diagram sizing, theme sampling, determinism, version pin                                  |
 | [Versioning & Releases](.agents/guides/release.md)           | Release pipeline (GitHub Actions), Microsoft Store / MSIX distribution                                                                                             |
 

@@ -31,6 +31,7 @@ import {
   OPTION_RASTERIZE_MATH,
   OPTION_RASTERIZE_SVG,
   PDF_OPTION_ID,
+  TYPST_PDF_OPTION_ID,
 } from "./option-ids";
 
 export interface OptionSetting {
@@ -85,4 +86,6 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
   [HTML_OPTION_ID]: booleanSetting("htmlIncludeFrontmatter"),
   [HTML_BUNDLE_OPTION_ID]: booleanSetting("htmlBundleIncludeFrontmatter"),
   [PDF_OPTION_ID]: booleanSetting("pdfIncludeFrontmatter"),
+  // Shared toggle setting, own option id (ids are unique per exporter).
+  [TYPST_PDF_OPTION_ID]: booleanSetting("pdfIncludeFrontmatter"),
 };

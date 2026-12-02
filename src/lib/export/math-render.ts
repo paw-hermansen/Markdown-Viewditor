@@ -212,6 +212,15 @@ export interface MathPngOptions {
    * capture host's default (black — the neutral-document contract). */
   color?: string;
 
+  /** Scale the capture so the bitmap's ink matches the live `.katex` DOM
+   * box — WebKit's real layout. html2canvas-pro draws text from canvas
+   * metrics whose advances drift from the DOM layout, inflating KaTeX's
+   * tight spans (the typeset PDF's math rendered ~15%+ over the viewer);
+   * this pins displayed size to the viewer. The ODT/DOCX raster paths
+   * leave this off: their size calibration (`bodyPt × 4/3 ÷ 1.21`) was
+   * tuned against the current capture and would shift every formula. */
+  matchDomInk?: boolean;
+
   // Directive-based KaTeX options (affect rendering output).
   leqno?: boolean;
   fleqn?: boolean;
@@ -795,10 +804,27 @@ export async function renderMathToPng(
         );
 
     // ── Compute logical dimensions from cropped bitmap ──
-    const croppedCssW = croppedCanvas.width / effectiveScale;
-    const croppedCssH = croppedCanvas.height / effectiveScale;
+    let croppedCssW = croppedCanvas.width / effectiveScale;
+    let croppedCssH = croppedCanvas.height / effectiveScale;
+    let outCanvas = croppedCanvas;
 
-    const png = await canvasToPng(croppedCanvas);
+    // Pin the bitmap to the DOM's real layout when asked (see
+    // `matchDomInk`): the capture host is genuine WebKit, so the `.katex`
+    // box is the size the viewer would show. The scale is uniform — the
+    // formula keeps its shape.
+    if (opts.matchDomInk) {
+      const katexEl = host.querySelector(".katex") as HTMLElement | null;
+      const domW = katexEl?.getBoundingClientRect().width ?? 0;
+      const ink = canvasInkWidth(croppedCanvas);
+      const scale = computeDomMatchScale(domW, ink, effectiveScale);
+      if (scale !== 1) {
+        outCanvas = rescaleCanvas(croppedCanvas, scale);
+        croppedCssW *= scale;
+        croppedCssH *= scale;
+      }
+    }
+
+    const png = await canvasToPng(outCanvas);
 
     // Apply supersampling scale: when targetFontSize < HOST_FONT_SIZE,
     // shrink the reported dimensions so the ODT image displays smaller
@@ -827,6 +853,61 @@ export async function renderMathToPng(
  * unaffected because its wrapper inside the host is `display:
  * inline-block` and shrink-wraps to the formula's natural width.
  */
+/**
+ * Width of the bitmap's painted ink (bitmap px). Used by `matchDomInk`
+ * to compare the html2canvas rendering against the DOM layout.
+ */
+function canvasInkWidth(canvas: HTMLCanvasElement): number {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return 0;
+  const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  let minX = canvas.width;
+  let maxX = -1;
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) {
+      if (data[(y * canvas.width + x) * 4 + 3] > 8) {
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+      }
+    }
+  }
+  return maxX >= minX ? maxX - minX + 1 : 0;
+}
+
+/**
+ * Uniform scale making the bitmap's ink match the DOM box (both sides of
+ * the ratio in bitmap px). Exported for tests; 1 when either side is
+ * unmeasurable (never scale blindly).
+ */
+export function computeDomMatchScale(
+  domWidthPx: number,
+  inkWidthBitmapPx: number,
+  effectiveScale: number,
+): number {
+  if (!(domWidthPx > 0) || !(inkWidthBitmapPx > 0) || !(effectiveScale > 0)) {
+    return 1;
+  }
+  const scale = (domWidthPx * effectiveScale) / inkWidthBitmapPx;
+  if (!Number.isFinite(scale) || scale <= 0) return 1;
+  // Pathological inputs leave the capture untouched rather than mangle it.
+  return Math.min(2, Math.max(0.5, scale));
+}
+
+function rescaleCanvas(
+  source: HTMLCanvasElement,
+  scale: number,
+): HTMLCanvasElement {
+  const out = document.createElement("canvas");
+  out.width = Math.max(1, Math.round(source.width * scale));
+  out.height = Math.max(1, Math.round(source.height * scale));
+  const ctx = out.getContext("2d");
+  if (ctx) {
+    ctx.imageSmoothingEnabled = true;
+    ctx.drawImage(source, 0, 0, out.width, out.height);
+  }
+  return out;
+}
+
 function ensureHost(layoutWidth: number): HTMLElement | null {
   if (typeof document === "undefined") return null;
   let host = document.getElementById("katex-raster-host") as HTMLElement | null;
@@ -848,6 +929,13 @@ function ensureHost(layoutWidth: number): HTMLElement | null {
   // doesn't include leading that html2canvas then clips.
   host.style.fontSize = "16px";
   host.style.lineHeight = "normal";
+  // KaTeX numbers align/eqnarray rows with the CSS counter `katexEqnNo`
+  // (katex.css resets it on `body`), which made raster numbering inherit
+  // every formula the live document had already painted — two exports of
+  // the same formula gave different numbers. Reset the counter on the
+  // capture host so each captured formula numbers standalone (the body
+  // reset's semantics for a single numbered environment).
+  host.style.setProperty("counter-reset", "katexEqnNo mmlEqnNo");
   // Force pure-black text so the rasterized formula isn't tinted by
   // the app theme's --text-primary (dark-gray in light mode).
   host.style.color = "#000";

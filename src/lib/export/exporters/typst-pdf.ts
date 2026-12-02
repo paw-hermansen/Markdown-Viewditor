@@ -1,0 +1,132 @@
+/**
+ * Typeset PDF exporter — the Typst pipeline (plan `typst-pdf-export.md`).
+ *
+ * The inverse of the print-based `pdf` exporter: it generates Typst source
+ * from the token stream (theme-sampled from the live viewer), compiles it
+ * with the in-process Rust Typst command, and writes a deterministic A4
+ * PDF with a full-bleed theme background — no print dialog, no engine
+ * quirks. The save dialog runs first so Rust can write the file directly
+ * (PDF bytes never cross IPC).
+ */
+import { invoke } from "@tauri-apps/api/core";
+import { save } from "@tauri-apps/plugin-dialog";
+import { fileState } from "$lib/stores/file.svelte";
+import type { InvokeImpl } from "../assets";
+import { deriveTitle, formatValue } from "../frontmatter-card";
+import { TYPST_PDF_OPTION_ID } from "../option-ids";
+import type {
+  ExportContext,
+  Exporter,
+  ExportResult,
+  OptionGroup,
+} from "../types";
+import { initMarkdownIt } from "$lib/utils/markdown-it-setup";
+import { generateTypst } from "../typst/generate";
+import { buildPreamble, fontNames, sampleTheme } from "../typst/theme";
+
+const invokeImpl: InvokeImpl = (cmd, args) => invoke(cmd, args);
+
+export async function exportTypstPdf(
+  ctx: ExportContext,
+): Promise<ExportResult> {
+  const warnings: string[] = [];
+
+  // Theme colors come from the live viewer (the resolve-from-live-viewer
+  // contract shared with the print exporter's resolvePageBackground).
+  const el = document.getElementById("viewer-content");
+  const sample = sampleTheme(el instanceof HTMLElement ? el : undefined);
+
+  const author = ctx.frontmatter?.author
+    ? formatValue(ctx.frontmatter.author)
+    : undefined;
+  // The app's parser, for markdown inside raw html blocks (<details>
+  // bodies) — headings there must keep their labels for anchor links.
+  const parser = await initMarkdownIt();
+  const doc = await generateTypst(ctx.tokens, {
+    invokeImpl,
+    warnings,
+    preamble: buildPreamble(sample),
+    math: { color: sample.textFill, bodyTextSizePx: sample.textSizePx },
+    code: {
+      color: sample.codeBlockColor,
+      fill: sample.codeBlockFill,
+      hljsColors: sample.hljsColors,
+      font: fontNames(sample.codeFont),
+    },
+    table: {
+      stroke: sample.tableStroke,
+      strokeWidthPx: sample.tableStrokeWidthPx,
+      headerFill: sample.tableHeaderFill,
+    },
+    mark: { fill: sample.markFill, ink: sample.markInk },
+    quoteBar: {
+      fill: sample.quoteBarFill,
+      widthPx: sample.quoteBarWidthPx,
+    },
+    parseBlocks: (source) => parser.parse(source, {}),
+    markdown: ctx.markdown,
+    baseFile: fileState.currentFile,
+    frontmatter: ctx.frontmatter,
+    includeFrontmatterCard: ctx.options?.[TYPST_PDF_OPTION_ID] !== false,
+    card: {
+      fill: sample.cardFill,
+      stroke: sample.cardStroke,
+      badgeFill: sample.cardBadgeFill,
+      badgeInk: sample.cardBadgeInk,
+    },
+    title: deriveTitle(ctx.frontmatter, ctx.fileName),
+    author,
+  });
+
+  const defaultName =
+    (ctx.fileName ? ctx.fileName.replace(/\.[^.]+$/, "") : "Untitled") + ".pdf";
+  const defaultDir = fileState.currentFile
+    ? fileState.currentFile.replace(/[/\\][^/\\]+$/, "")
+    : undefined;
+  const savePath = await save({
+    defaultPath: defaultDir ? defaultDir + defaultName : defaultName,
+    filters: [{ name: "PDF", extensions: ["pdf"] }],
+  });
+  if (!savePath) return { warnings };
+
+  const compileWarnings = await invoke<string[]>("compile_typst_pdf", {
+    main: doc.main,
+    // Assets travel as JSON byte arrays (inputs only — the compiled PDF
+    // never comes back over IPC; Rust writes it to savePath).
+    files: doc.assets.map((a) => [a.name, Array.from(a.bytes)]),
+    savePath,
+  });
+  warnings.push(...compileWarnings);
+  return { savedPath: savePath, warnings };
+}
+
+export function typstPdfOptionGroups(ctx: ExportContext): OptionGroup[] {
+  return [
+    {
+      id: "frontmatter",
+      label: "Frontmatter",
+      options: [
+        {
+          id: TYPST_PDF_OPTION_ID,
+          label: "Include frontmatter card",
+          hint: "Show the frontmatter or skill card at the top of the exported document.",
+          kind: "toggle",
+          value: true,
+          disabledWhen: () => ctx.frontmatter === null,
+        },
+      ],
+    },
+  ];
+}
+
+export const typstPdfExporter: Exporter = {
+  id: "typst-pdf",
+  label: "PDF (typeset)",
+  description: "Vector document",
+  extension: "pdf",
+  themeCapable: true,
+  optionGroups: typstPdfOptionGroups,
+  async export(ctx) {
+    return exportTypstPdf(ctx);
+  },
+};

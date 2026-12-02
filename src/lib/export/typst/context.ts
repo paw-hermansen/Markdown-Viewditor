@@ -1,0 +1,113 @@
+/**
+ * Build context for the Typst generator.
+ *
+ * Carries the state the token walk accumulates: warnings (surfaced through
+ * `ExportResult.warnings`), image assets (virtual name → bytes, passed to
+ * the Rust compile command as `files`), heading slug labels (for internal
+ * `#fragment` links), and footnote bodies/labels (markdown-it-footnote
+ * repeats the same footnote ID across references; Typst needs the body
+ * once plus label references).
+ */
+import type Token from "markdown-it/lib/token.mjs";
+import type { InvokeImpl } from "../assets";
+import type { ResolvedImage } from "../images";
+import { HLJS_COLORS } from "../highlight";
+import { DEFAULT_CARD_STYLE, type CardStyle } from "./card";
+import { mathTargetFontSizePx } from "./math";
+
+export interface TypstBuildContext {
+  /** Non-fatal export warnings (unresolvable images, degraded links, …). */
+  warnings: string[];
+  /** Virtual file name → bytes, compiled as assets by the Rust command. */
+  assets: Map<string, Uint8Array>;
+  /** `resolveImage` state (source URL → resolved package name + bytes). */
+  images: Map<string, ResolvedImage>;
+  imageCounter: { n: number };
+  /** Tauri `invoke` for reading local images; absent in tests. */
+  invokeImpl?: InvokeImpl;
+  /** Markdown re-parser for html-block bodies (optional; tests supply one). */
+  parseBlocks: ((markdown: string) => Token[]) | null;
+  /** Typst label per heading token (`Map` keys keep token identity). */
+  headingLabels: Map<Token, string>;
+  /** Slug-dedup counts shared across the main doc and details bodies. */
+  headingSlugCounts: Map<string, number>;
+  /** `<details>` html_block token → re-parsed body tokens. */
+  detailsBodies: Map<Token, Token[]>;
+  /** Heading slug → Typst label, for `#fragment` link targets. */
+  knownSlugs: Map<string, string>;
+  /** Footnote body markup by footnote ID (pre-rendered). */
+  footnoteBodies: Map<string, string>;
+  /** Footnote Typst label by footnote ID (`fn-…`). */
+  footnoteLabels: Map<string, string>;
+  /** Footnote IDs already emitted with their body (later refs reuse). */
+  usedFootnotes: Set<string>;
+  /** Ink color for math rasters (theme text ink; `#000000` = neutral). */
+  mathColor: string;
+  /** KaTeX base size (px) matching the body text (raster targetFontSize). */
+  mathTargetFontSizePx: number;
+  /** Raster cache key → asset name, so repeated formulas share one image. */
+  mathNames: Map<string, string>;
+  /** Table rules + header shading (theme). */
+  tableStroke: string;
+  tableStrokeWidthPx: number;
+  tableHeaderFill: string;
+  /** Card chrome — frontmatter card AND details cards (theme). */
+  cardStyle: CardStyle;
+  /** `<mark>` ink/fill and the blockquote left rule (theme). */
+  markFill: string;
+  markInk: string;
+  quoteBarFill: string;
+  quoteBarWidthPx: number;
+  /** Code block ink/fill (theme), per-token `.hljs-*` colors, and font. */
+  codeFont: string[];
+  codeBlockColor: string;
+  codeBlockFill: string;
+  hljsColors: Record<string, string>;
+  /** HTML-comment directive state maps (line-indexed), pre-scanned. */
+  mathDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  mermaidDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  smilesDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  vegaLiteDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  /** Document file path (Vega-Lite local image-href resolution). */
+  filePath: string | null;
+}
+
+export function createBuildContext(
+  partial: Partial<TypstBuildContext> = {},
+): TypstBuildContext {
+  return {
+    warnings: [],
+    assets: new Map(),
+    images: new Map(),
+    imageCounter: { n: 0 },
+    parseBlocks: null,
+    headingLabels: new Map(),
+    headingSlugCounts: new Map(),
+    detailsBodies: new Map(),
+    knownSlugs: new Map(),
+    footnoteBodies: new Map(),
+    footnoteLabels: new Map(),
+    usedFootnotes: new Set(),
+    mathColor: "#000000",
+    mathTargetFontSizePx: mathTargetFontSizePx(16),
+    mathNames: new Map(),
+    tableStroke: "#808080",
+    tableStrokeWidthPx: 1,
+    tableHeaderFill: "rgba(0, 0, 0, 0)",
+    cardStyle: DEFAULT_CARD_STYLE,
+    markFill: "#ffff00",
+    markInk: "#000000",
+    quoteBarFill: "#808080",
+    quoteBarWidthPx: 4,
+    codeFont: ["DejaVu Sans Mono"],
+    codeBlockColor: "#000000",
+    codeBlockFill: "rgba(0, 0, 0, 0)",
+    hljsColors: { ...HLJS_COLORS },
+    mathDirectiveStateMap: [],
+    mermaidDirectiveStateMap: [],
+    smilesDirectiveStateMap: [],
+    vegaLiteDirectiveStateMap: [],
+    filePath: null,
+    ...partial,
+  };
+}

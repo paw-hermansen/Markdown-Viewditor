@@ -111,6 +111,16 @@ function fixedTokens(theme: "light" | "dark"): ThemeTokens {
   };
 }
 
+/**
+ * The categorical palette as the viewer resolves it (custom themes steer
+ * via `--vega-category-1..8` on `#viewer-content`, anything unset falls
+ * back to the built-ins). Shared with the Mermaid scale tokens so charts
+ * across diagram types carry one palette.
+ */
+export function readCategoryPalette(): string[] {
+  return domTokens(getVegaAppTheme().type).category;
+}
+
 function domTokens(theme: "light" | "dark"): ThemeTokens {
   const fallback = fixedTokens(theme);
   if (

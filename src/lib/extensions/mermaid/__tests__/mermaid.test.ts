@@ -332,7 +332,17 @@ describe("mermaid extension", () => {
 
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
         expect.objectContaining({
-          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+          themeVariables: expect.objectContaining({
+            fontSize: MERMAID_FONT_SIZE,
+            // Dark themes feed the app palette to the scale tokens
+            // (pie/mindmap/sankey readability on dark backgrounds).
+            cScale0: expect.any(String),
+            cScaleLabel0: expect.any(String),
+            pie1: expect.any(String),
+            pieStrokeColor: "none",
+          }),
+          // Sankey links must not multiply-blend into dark fields.
+          themeCSS: expect.stringContaining("mix-blend-mode: normal"),
         }),
       );
     });

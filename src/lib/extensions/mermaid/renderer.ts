@@ -12,8 +12,10 @@ import { withZoomNormalizedLabelMeasurement } from "./fo-measure";
 import { escapeHtml } from "$lib/utils/escape";
 import { VIEWER_CONTENT_MAX_WIDTH_PX } from "$lib/constants/layout";
 import { MERMAID_FONT_SIZE } from "./styles";
+import { readCategoryPalette } from "../vega-lite/theme-config";
 import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
+import { bakeSvgTextStyles } from "$lib/export/svg-fonts";
 import { materializeSvgPaint } from "./svg-paint";
 import { pinLabelMathPaint } from "./label-paint";
 import { convertForeignObjectLabels } from "./fo-labels";
@@ -36,7 +38,7 @@ export interface AppThemeInfo {
  * labels, because WebKit's CSS `zoom` handling mis-scales
  * `<foreignObject>` content (see prepareMermaidForPrint).
  */
-type RenderVariant = "viewer" | "print" | "export";
+type RenderVariant = "viewer" | "print" | "export" | "typst";
 
 let mermaidModule: MermaidModule | null = null;
 let initialized = false;
@@ -269,42 +271,111 @@ async function ensureInitialized(
 ): Promise<void> {
   const key = `${variant}:${theme.type}:${theme.themeId}:${renderWidth}`;
   if (initialized && lastInitKey === key) return;
-  const config: MermaidConfig =
-    variant === "export"
+  // Two axes: the *export family* (export, typst) renders standalone SVGs
+  // — concrete font stack, labels converted from HTML to `<text>`
+  // (fo-labels.ts); *theme-awareness* (everything but the neutral export)
+  // follows the app theme, so dark themes get dark diagrams. The typeset
+  // PDF is theme-capable, so it sits in both camps (plan §5.5).
+  const standalone = variant === "export" || variant === "typst";
+  const themeAware = variant !== "export";
+  const config: MermaidConfig = {
+    startOnLoad: false,
+    theme: themeAware ? (theme.type as MermaidConfig["theme"]) : "default",
+    securityLevel: "strict",
+    fontFamily: standalone ? EXPORT_FONT_FAMILY : "inherit",
+    htmlLabels: true,
+    // KaTeX labels must survive the conversion as rendered output:
+    // `forceLegacyMathML` makes Mermaid emit KaTeX HTML (which
+    // html2canvas can capture) instead of bare MathML.
+    ...({ forceLegacyMathML: true } as MermaidConfig),
+    suppressErrorRendering: true,
+    themeVariables: {
+      fontSize: MERMAID_FONT_SIZE,
+      ...(themeAware ? getViewerThemeOverrides(theme.type).themeVariables : {}),
+    },
+    // Sankey's gradient links are drawn with `mix-blend-mode: multiply`
+    // at 0.5 opacity: on white that keeps them bright, on a dark
+    // background multiply crushes them into the "large dark fields" look.
+    // The renderer sets the blend inline, so CSS needs `!important`.
+    ...(themeAware && theme.type === "dark"
       ? {
-          // Standalone-SVG safe: labels are converted from HTML to
-          // <text>/<tspan> (fo-labels.ts) and fonts are a concrete stack
-          // (not `inherit`).
-          startOnLoad: false,
-          theme: "default",
-          securityLevel: "strict",
-          fontFamily: EXPORT_FONT_FAMILY,
-          htmlLabels: true,
-          // KaTeX labels must survive the conversion as rendered output:
-          // `forceLegacyMathML` makes Mermaid emit KaTeX HTML (which
-          // html2canvas can capture) instead of bare MathML.
-          ...({ forceLegacyMathML: true } as MermaidConfig),
-          suppressErrorRendering: true,
-          themeVariables: { fontSize: MERMAID_FONT_SIZE },
-          gantt: { useWidth: renderWidth },
+          themeCSS: ".links .link { mix-blend-mode: normal !important; }",
         }
-      : {
-          startOnLoad: false,
-          theme: theme.type as MermaidConfig["theme"],
-          securityLevel: "strict",
-          fontFamily: "inherit",
-          htmlLabels: true,
-          ...({ forceLegacyMathML: true } as MermaidConfig),
-          suppressErrorRendering: true,
-          themeVariables: {
-            fontSize: MERMAID_FONT_SIZE,
-            ...getViewerThemeOverrides(theme.type).themeVariables,
-          },
-          gantt: { useWidth: renderWidth },
-        };
+      : {}),
+    gantt: { useWidth: renderWidth },
+  };
   await mod.default.initialize(config);
   initialized = true;
   lastInitKey = key;
+}
+
+/**
+ * Mermaid's C4 renderer hard-codes `#444444` for relationship lines and
+ * label text (presentation attributes — themeVariables cannot reach it)
+ * while the arrowhead inherits the theme's `textColor`: in dark themes the
+ * gray edge/label is barely visible against the background while its head
+ * is near-white. Remap the hard-coded paint to the theme's text ink (the
+ * head's own color) so edges match their arrowheads. Scoped to C4
+ * diagrams — elsewhere `#444444` may be legitimate content.
+ */
+export function repairC4HardcodedPaint(svg: string, ink: string): string {
+  return svg.replace(/(fill|stroke)="#444444"/gi, `$1="${ink}"`);
+}
+
+/**
+ * Mermaid's timeline hard-codes `stroke="black"` and `#666` strokes/fills
+ * for its axes, dotted lines and event text — invisible on dark
+ * backgrounds (the "axis and dotted lines nearly black" report). Dark
+ * themes remap them to the theme ink; light themes keep black (the
+ * intended look there).
+ */
+export function repairTimelineHardcodedPaint(svg: string, ink: string): string {
+  return svg
+    .replace(/stroke="black"/gi, `stroke="${ink}"`)
+    .replace(/(fill|stroke)="#666"/gi, `$1="${ink}"`);
+}
+
+/** Dark ink on light fills, light ink on dark fills (relative luminance). */
+export function contrastInk(color: string): string {
+  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
+  if (!hex) return "#f0f0f0";
+  const digits =
+    hex[1].length === 3
+      ? hex[1]
+          .split("")
+          .map((d) => d + d)
+          .join("")
+      : hex[1];
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
+  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
+  return luminance > 0.55 ? "#1a1a1a" : "#f0f0f0";
+}
+
+/**
+ * Scale color tokens for pie/mindmap (and friends) from the app's
+ * categorical palette. Mermaid's own dark palette fills every unmapped
+ * token with near-black `cScale*` values — the "black boxes / dark purple
+ * pie / muddy sankey" look. Label ink contrasts its fill.
+ */
+export function mermaidScaleVariables(cats: string[]): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (let i = 0; i < 12; i++) {
+    const fill = cats[i % cats.length];
+    vars[`cScale${i}`] = fill;
+    vars[`cScaleLabel${i}`] = contrastInk(fill);
+    vars[`pie${i + 1}`] = fill;
+  }
+  vars.git0 = cats[0];
+  vars.gitBranchLabel0 = contrastInk(cats[0]);
+  // Slices separate by the page showing through, not black hairlines.
+  vars.pieStrokeColor = "none";
+  vars.pieOuterStrokeColor = "none";
+  vars.pieOpacity = "1";
+  // Mermaid's dark theme derives `tertiaryColor` at 5% lightness
+  // (near-black) — timeline axes/section fills and friends become
+  // invisible against dark backgrounds. A visible dark surface instead.
+  vars.tertiaryColor = "#555b63";
+  return vars;
 }
 
 /**
@@ -319,15 +390,24 @@ async function ensureInitialized(
 function getViewerThemeOverrides(theme: AppTheme): {
   themeVariables?: Record<string, string>;
 } {
-  if (theme !== "default") return {};
-  if (typeof document === "undefined") return {};
-  const viewerEl = document.getElementById("viewer-content");
-  if (!viewerEl) return {};
-  const mainBkg = getComputedStyle(viewerEl)
-    .getPropertyValue("--mermaid-main-bkg")
-    .trim();
-  if (!mainBkg) return {};
-  return { themeVariables: { mainBkg } };
+  const vars: Record<string, string> = {};
+  // Dark themes: Mermaid's own dark palette fills every unmapped scale
+  // token with near-black values (black mindmap boxes, dark-purple pie,
+  // muddy sankey). Feed the app's categorical palette instead.
+  if (theme === "dark") {
+    Object.assign(vars, mermaidScaleVariables(readCategoryPalette()));
+  }
+  // Light custom themes can opt in to a Mermaid background override.
+  if (theme === "default" && typeof document !== "undefined") {
+    const viewerEl = document.getElementById("viewer-content");
+    if (viewerEl) {
+      const mainBkg = getComputedStyle(viewerEl)
+        .getPropertyValue("--mermaid-main-bkg")
+        .trim();
+      if (mainBkg) vars.mainBkg = mainBkg;
+    }
+  }
+  return Object.keys(vars).length > 0 ? { themeVariables: vars } : {};
 }
 
 /**
@@ -370,9 +450,17 @@ async function postProcessSvg(
   svg: string,
   labelPass: "rasterize" | "convert",
   labelInk: "theme" | "viewer" = "viewer",
+  c4 = false,
+  darkTimeline = false,
 ): Promise<string> {
+  // Hard-coded diagram paint precedes everything else so the label
+  // passes see the theme ink (see repairC4HardcodedPaint /
+  // repairTimelineHardcodedPaint).
+  const ink = themeTextColorFromSvg(svg) ?? EXPORT_LABEL_INK;
+  let source = c4 ? repairC4HardcodedPaint(svg, ink) : svg;
+  if (darkTimeline) source = repairTimelineHardcodedPaint(source, ink);
   const engineProofed = pinLabelMathPaint(
-    clampNegativeStrokeWidths(normalizeSvgTextOffsets(svg)),
+    clampNegativeStrokeWidths(normalizeSvgTextOffsets(source)),
   );
   if (labelPass === "rasterize")
     return rasterizeMermaidLabelMath(engineProofed);
@@ -430,6 +518,8 @@ async function renderDiagramSvg(
     labelPass: "rasterize" | "convert";
     /** Ink for converted label math — see postProcessSvg. */
     labelInk?: "theme" | "viewer";
+    /** Dark (theme-aware) render: dark-paint repairs apply. */
+    darkTheme?: boolean;
   },
 ): Promise<string> {
   await awaitLabelFonts(cfg.content);
@@ -440,7 +530,17 @@ async function renderDiagramSvg(
     () => mod.default.render(cfg.renderId, cfg.content),
     currentZoom(),
   );
-  return postProcessSvg(svg, cfg.labelPass, cfg.labelInk);
+  const isC4 = /^\s*C4(Context|Container|Component|Dynamic|Deployment)\b/m.test(
+    cfg.content,
+  );
+  const isTimeline = /^\s*timeline\b/m.test(cfg.content);
+  return postProcessSvg(
+    svg,
+    cfg.labelPass,
+    cfg.labelInk,
+    isC4,
+    isTimeline && cfg.darkTheme === true,
+  );
 }
 
 export function preRenderMermaidBlocks(
@@ -677,6 +777,35 @@ export async function renderMermaidSvgForPrint(
 }
 
 /**
+ * Render a Mermaid diagram for the typeset PDF export (plan §5.5).
+ *
+ * Same pipeline as {@link renderMermaidSvgForExport} — label conversion
+ * via `convertForeignObjectLabels` (the *only* label pass; it must see
+ * live KaTeX and captures it into `<image>` itself), then
+ * `materializeSvgPaint`/`materializeSvgFonts`, per-call id namespacing,
+ * explicit width/height — but **theme-aware** like the print variant
+ * (`getAppTheme()`): dark themes get dark diagrams on the dark page fill
+ * instead of the neutral light export look. Label math ink follows the
+ * diagram theme (`labelInk: "theme"`). Consumers with partial CSS support
+ * (usvg/resvg — the Typst SVG renderer) get fully materialized paint and
+ * fonts.
+ */
+export async function renderMermaidSvgForTypst(
+  content: string,
+  options: Record<string, unknown> = {},
+): Promise<string> {
+  return renderMermaidSvgForVariant(content, options, {
+    theme: getAppTheme(),
+    variant: "typst",
+    renderIdPrefix: "mmd-typst-",
+    namespacePrefix: "mmd-typst-",
+    materializeFonts: true,
+    materializePaint: true,
+    bakeTextStyles: true,
+  });
+}
+
+/**
  * The shared pipeline behind {@link renderMermaidSvgForExport} and
  * {@link renderMermaidSvgForPrint}: cache-fill for one diagram plus the
  * per-call tail (paint flattening for export, id namespacing, explicit
@@ -705,7 +834,7 @@ async function renderMermaidSvgForVariant(
   options: Record<string, unknown>,
   cfg: {
     theme: AppThemeInfo;
-    variant: "export" | "print";
+    variant: "export" | "print" | "typst";
     /** Prefix of this render's Mermaid render id (`mmd-export-` / `mmd-print-`). */
     renderIdPrefix: string;
     /** Prefix of the per-call id namespace (`mmd-exp-` / `mmd-print-`). */
@@ -718,6 +847,14 @@ async function renderMermaidSvgForVariant(
      * (LibreOffice svgio, usvg/resvg) still paint the diagram correctly.
      */
     materializePaint: boolean;
+    /**
+     * Export only: bake the browser-resolved text styles (font sizes and
+     * generic-family resolution — see svg-fonts.ts) into the text elements
+     * before paint materialization. The typeset PDF sets this.
+     */
+    bakeTextStyles?: boolean;
+    /** Dark (theme-aware) render: dark-paint repairs apply. */
+    darkTheme?: boolean;
   },
 ): Promise<string> {
   const renderWidth = diagramRenderWidth(options);
@@ -735,7 +872,11 @@ async function renderMermaidSvgForVariant(
         labelPass: "convert",
         // Export bakes label math in the *theme's* ink (its diagrams are
         // always light-themed); print stays in the viewer's theme and ink.
-        labelInk: cfg.variant === "export" ? "theme" : "viewer",
+        labelInk:
+          cfg.variant === "export" || cfg.variant === "typst"
+            ? "theme"
+            : "viewer",
+        darkTheme: cfg.variant !== "export" && cfg.theme.type === "dark",
       });
       svgCache.set(key, raw);
     } catch (err) {
@@ -745,10 +886,14 @@ async function renderMermaidSvgForVariant(
     }
   }
 
+  // Font baking must see the un-flattened `<style>` (its class rules are
+  // the cascade browsers render); everything after is attribute-only.
+  const baked = cfg.bakeTextStyles ? bakeSvgTextStyles(raw) : raw;
+
   // Paint flattening (export only) must see the un-namespaced ids the
   // `<style>` selectors reference; the `url(#…)` values it writes are
   // rewritten by the namespacing pass like any other attribute.
-  const painted = cfg.materializePaint ? materializeSvgPaint(raw) : raw;
+  const painted = cfg.materializePaint ? materializeSvgPaint(baked) : baked;
   const svg = normalizeSvgForNaturalSize(
     namespaceSvgIds(painted, `${cfg.namespacePrefix}${nextWrapperId++}`),
   );

@@ -1,10 +1,10 @@
 /**
- * highlight.js → plain spans, shared by the document exporters (ODT, DOCX).
- *
- * Lifted out of `odt/highlight.ts` (EXPORT-PLAN 8.1). The color table is the
- * hardcoded printer-friendly palette — theme-independent by contract (see
- * .agents/guides/export-print.md). ODF-specific span XML stays in
- * `odt/highlight.ts`.
+ * highlight.js → plain spans, shared by the document exporters (ODT, DOCX)
+ * and the typeset PDF. The default color table is the hardcoded
+ * printer-friendly palette — theme-independent by contract for the neutral
+ * exporters (see .agents/guides/export-print.md); the typeset PDF passes
+ * its own map sampled from the theme's `.hljs-*` rules. ODF-specific span
+ * XML stays in `odt/highlight.ts`.
  */
 import hljs from "highlight.js";
 import { decodeHtmlEntities } from "$lib/utils/escape";
@@ -52,7 +52,34 @@ export interface HljsSpan {
   color: string | null;
 }
 
-export function hljsToSpans(code: string, language: string): HljsSpan[] {
+/**
+ * Resolve one span's color the way CSS would. Map keys are selector-shaped:
+ * highlight.js emits multi-class attributes (`class="hljs-title function_"`)
+ * while palettes key compound selectors (`"hljs-title.function_"`) — matching
+ * the raw attribute made every compound token colorless (the "function names
+ * lost their color" bug). Match the joined classes first (most specific),
+ * then single classes; spans with no own rule inherit their parent's color.
+ */
+function lookupColor(
+  colorMap: Record<string, string>,
+  stack: string[],
+): string | null {
+  for (let i = stack.length - 1; i >= 0; i--) {
+    const classes = stack[i].trim().split(/\s+/).filter(Boolean);
+    const joined = classes.join(".");
+    if (joined in colorMap) return colorMap[joined];
+    for (const cls of classes) {
+      if (cls in colorMap) return colorMap[cls];
+    }
+  }
+  return null;
+}
+
+export function hljsToSpans(
+  code: string,
+  language: string,
+  colorMap: Record<string, string> = HLJS_COLORS,
+): HljsSpan[] {
   let result: { value: string };
   try {
     result = language
@@ -71,10 +98,7 @@ export function hljsToSpans(code: string, language: string): HljsSpan[] {
     if (m[2] !== undefined) {
       spans.push({
         text: decodeHtmlEntities(m[2]),
-        color:
-          stack.length > 0
-            ? (HLJS_COLORS[stack[stack.length - 1]] ?? null)
-            : null,
+        color: lookupColor(colorMap, stack),
       });
     } else if (m[0] === "</span>") {
       stack.pop();

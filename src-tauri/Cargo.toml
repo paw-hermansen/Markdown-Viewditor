@@ -31,6 +31,24 @@ base64 = "0.22"
 # Unix; on Windows it simplifies the result when possible.
 dunce = "1.0.5"
 
+# Typeset PDF export (frontend generator lives in src/lib/export/typst/).
+# Exact version pins: the typst crates are an engine contract — upgrades are
+# deliberate and re-validated against the export snapshot tests and the W0
+# spike artifacts (see .opencode/plans/typst-pdf-export.md §8). `typst-assets`
+# ships the embedded fallback fonts (Libertinus Serif, New Computer Modern,
+# DejaVu Sans Mono — see THIRD-PARTY-LICENSES.md); system fonts are loaded as
+# fallback only, never relied on by generated markup.
+#
+# Accepted duplicate (plan §5.1): typst pulls usvg/resvg 0.47 + fontdb 0.23,
+# while the ODT SVG rasterizer (svg.rs) uses usvg/resvg 0.48 + fontdb 0.24.
+# Kept as-is so the proven svg.rs code stays on its tested versions; only
+# binary size pays. Revisit at the next resvg/typst upgrade.
+typst = "=0.15.1"
+typst-pdf = "=0.15.1"
+typst-assets = { version = "=0.15.1", features = ["fonts"] }
+# System-font fallback for the Typst font book (shares usvg 0.48's copy).
+fontdb = "0.24"
+
 # SVG rasterization for ODT export. WebKitGTK on Linux refuses to decode
 # SVG data URIs through the image element, so we fall back to a pure-Rust
 # resvg pipeline. Default features (text + filter + pattern) are kept so
@@ -54,6 +72,8 @@ block2 = "0.6"
 tempfile = "3"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt"] }
+# Test-only: parse the generated PDF to assert page geometry (A4 MediaBox).
+lopdf = "0.36"
 
 [profile.release]
 codegen-units = 1

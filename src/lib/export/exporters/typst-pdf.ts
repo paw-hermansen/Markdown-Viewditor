@@ -132,8 +132,10 @@ export function typstPdfOptionGroups(ctx: ExportContext): OptionGroup[] {
 
 export const typstPdfExporter: Exporter = {
   id: "typst-pdf",
-  label: "PDF",
-  description: "Vector document",
+  label: "Export as PDF",
+  // Not "vector": KaTeX math is embedded as PNG images (diagrams are
+  // vector SVG unless the raster fallback valve triggers).
+  description: "PDF document",
   extension: "pdf",
   themeCapable: true,
   optionGroups: typstPdfOptionGroups,

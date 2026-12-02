@@ -76,7 +76,7 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
     },
     {
       id: "file.print",
-      title: "Print Preview",
+      title: "Print",
       category: "File",
       shortcut: { code: "KeyP", mod: true, shift: false },
       run: h.handlePrint,

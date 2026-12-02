@@ -480,9 +480,14 @@ describe("renderMathToPng", () => {
   });
 
   it("requests the bundled KaTeX font faces before capture", async () => {
-    const load = vi.fn(async () => []);
+    const faceLoad = vi.fn(async () => undefined);
+    const otherLoad = vi.fn(async () => undefined);
     const fonts = {
-      load,
+      forEach(cb: (face: { family: string; load: () => Promise<unknown> }) => void) {
+        cb({ family: "KaTeX_Main", load: faceLoad });
+        cb({ family: "KaTeX_Math", load: faceLoad });
+        cb({ family: "Unrelated", load: otherLoad });
+      },
       ready: Promise.resolve(),
     } as unknown as FontFaceSet;
     const originalFonts = (document as unknown as { fonts?: unknown }).fonts;
@@ -507,10 +512,48 @@ describe("renderMathToPng", () => {
 
     try {
       await renderMathToPng("a+b=c", false, 1);
-      expect(load).toHaveBeenCalledWith("normal 16px KaTeX_Main");
-      expect(load).toHaveBeenCalledWith("italic 16px KaTeX_Math");
+      expect(faceLoad).toHaveBeenCalledTimes(2);
+      expect(otherLoad).not.toHaveBeenCalled();
     } finally {
       Element.prototype.getBoundingClientRect = originalRect;
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: originalFonts,
+      });
+    }
+  });
+
+  it("memoizes the font load per font set", async () => {
+    const faceLoad = vi.fn(async () => undefined);
+    const makeFonts = () =>
+      ({
+        forEach(
+          cb: (face: { family: string; load: () => Promise<unknown> }) => void,
+        ) {
+          cb({ family: "KaTeX_Main", load: faceLoad });
+        },
+        ready: Promise.resolve(),
+      }) as unknown as FontFaceSet;
+    const originalFonts = (document as unknown as { fonts?: unknown }).fonts;
+
+    try {
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: makeFonts(),
+      });
+      await ensureMathFontsLoaded();
+      await ensureMathFontsLoaded();
+      expect(faceLoad).toHaveBeenCalledTimes(1);
+
+      // A different FontFaceSet is scanned again (tests swap document.fonts,
+      // and a scan that finds no KaTeX face must not be memoized).
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: makeFonts(),
+      });
+      await ensureMathFontsLoaded();
+      expect(faceLoad).toHaveBeenCalledTimes(2);
+    } finally {
       Object.defineProperty(document, "fonts", {
         configurable: true,
         value: originalFonts,

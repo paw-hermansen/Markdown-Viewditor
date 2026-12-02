@@ -630,20 +630,10 @@ export async function renderMathToPng(
 
   try {
     // Wait for the woff2 KaTeX fonts (already loaded by the document) so the
-    // text isn't captured as the fallback font's glyphs.
+    // text isn't captured as the fallback font's glyphs. One-time per
+    // session (memoized — see ensureMathFontsLoaded).
     const fontWaitStart = timed ? rasterNow() : 0;
-    if (typeof document !== "undefined" && (document as Document).fonts) {
-      try {
-        const fonts = (document as Document).fonts;
-        await Promise.all([
-          fonts.load("normal 16px KaTeX_Main"),
-          fonts.load("italic 16px KaTeX_Math"),
-          fonts.ready,
-        ]);
-      } catch {
-        // Some headless environments reject fonts.ready — non-fatal.
-      }
-    }
+    await ensureMathFontsLoaded();
     if (timed) fontWaitMs = rasterNow() - fontWaitStart;
     // Two RAFs let layout settle before capture.
     const rafSettleStart = timed ? rasterNow() : 0;
@@ -1091,23 +1081,41 @@ export interface CapturedElementPng {
  * their (different) positions, which renders formulas with oversized,
  * overlapping characters, and the measured box is the fallback box. Await
  * this before any measurement or capture of KaTeX output.
+ *
+ * The load is one-time per session: the KaTeX faces are registered once
+ * (the woff2 stylesheet is static) and never change afterwards, so every
+ * later call resolves from the memo (Phase 1 of the raster-path plan —
+ * the per-capture font wait was pure overhead). The memo is keyed on the
+ * `FontFaceSet` instance, and the one case not memoized is a scan that
+ * finds no KaTeX face at all (stylesheet not registered yet): a later call
+ * rescans then.
  */
-export async function ensureMathFontsLoaded(): Promise<void> {
-  if (typeof document === "undefined") return;
-  try {
-    const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
-    if (!fonts || typeof fonts.forEach !== "function") return;
-    const loads: Promise<unknown>[] = [];
-    fonts.forEach((face) => {
-      if (/KaTeX/.test(face.family)) {
-        loads.push(Promise.resolve(face.load()).catch(() => undefined));
-      }
-    });
-    await Promise.all(loads);
-    await fonts.ready;
-  } catch {
-    // Capture fidelity only — never fail a render over font loading.
+const mathFontsReady = new WeakMap<object, Promise<void>>();
+
+export function ensureMathFontsLoaded(): Promise<void> {
+  if (typeof document === "undefined") return Promise.resolve();
+  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+  if (!fonts || typeof fonts.forEach !== "function") return Promise.resolve();
+  const cached = mathFontsReady.get(fonts);
+  if (cached) return cached;
+  const loads: Promise<unknown>[] = [];
+  let sawKaTeXFace = false;
+  fonts.forEach((face) => {
+    if (/KaTeX/.test(face.family)) {
+      sawKaTeXFace = true;
+      loads.push(Promise.resolve(face.load()).catch(() => undefined));
+    }
+  });
+  const settle = Promise.all(loads)
+    .then(() => fonts.ready)
+    .catch(() => {
+      // Capture fidelity only — never fail a render over font loading.
+    })
+    .then(() => undefined);
+  if (sawKaTeXFace) {
+    mathFontsReady.set(fonts, settle);
   }
+  return settle;
 }
 
 /**

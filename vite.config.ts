@@ -19,6 +19,12 @@ export default defineConfig({
     watch: {
       ignored: ["**/src-tauri/**"],
     },
+    fs: {
+      // Dev-only diagnostic harnesses under testing/tools (e.g.
+      // raster-bench) import app modules through the dev server. Extend
+      // SvelteKit's allow list (Vite concatenates arrays) so they load.
+      allow: ["testing/tools"],
+    },
   },
   build: {
     assetsInlineLimit: (filePath: string) => {

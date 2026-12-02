@@ -11,10 +11,14 @@ const PNG_BYTES = [
   0x60, 0x82,
 ];
 
+// The IPC payload is base64 PNG bytes (a JSON number[] of raw bytes was
+// ~3.4× the PNG in text and dominated the parse cost).
+const PNG_B64 = btoa(String.fromCharCode(...PNG_BYTES));
+
 // Mock Tauri core to a controlled stub. The mock returns the PNG bytes
 // unless overridden in a specific test.
 vi.mock("@tauri-apps/api/core", () => ({
-  invoke: vi.fn(async () => PNG_BYTES),
+  invoke: vi.fn(async () => PNG_B64),
 }));
 
 // Pull in the mocked invoke for inspection per test.
@@ -55,7 +59,11 @@ if (
   (globalThis as any).OffscreenCanvas = FakeOffscreenCanvas;
 }
 
-import { rasterizeSvg, MAX_RASTER_AXIS_PX } from "../svg-rasterize";
+import {
+  rasterizeSvg,
+  MAX_RASTER_AXIS_PX,
+  clearSvgRasterCache,
+} from "../svg-rasterize";
 
 interface FakeImage {
   src: string;
@@ -114,7 +122,8 @@ describe("rasterizeSvg (Linux path: invoke resvg)", () => {
       configurable: true,
     });
     invokeMock.mockReset();
-    invokeMock.mockResolvedValue(PNG_BYTES);
+    invokeMock.mockResolvedValue(PNG_B64);
+    clearSvgRasterCache();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (globalThis as any).Image = makeImageCtor();
     // Suppress the expected "resvg failed, trying WebView fallback"
@@ -217,6 +226,26 @@ describe("rasterizeSvg (Linux path: invoke resvg)", () => {
       /failed to load/,
     );
   });
+
+  it("caches rasterized SVGs across identical calls", async () => {
+    const svg =
+      '<svg width="20" height="20" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect width="20" height="20" fill="blue"/></svg>';
+    const a = await rasterizeSvg(svg, 20, 20, 2);
+    const b = await rasterizeSvg(svg, 20, 20, 2);
+    // One rasterization; the hit returns byte-identical PNG data.
+    expect(invokeMock).toHaveBeenCalledTimes(1);
+    expect(Array.from(b)).toEqual(Array.from(a));
+
+    // A different scale is a different key.
+    await rasterizeSvg(svg, 20, 20, 4);
+    expect(invokeMock).toHaveBeenCalledTimes(2);
+
+    // clearSvgRasterCache drops the entries.
+    clearSvgRasterCache();
+    await rasterizeSvg(svg, 20, 20, 2);
+    expect(invokeMock).toHaveBeenCalledTimes(3);
+  });
 });
 
 describe("rasterizeSvg (non-Linux path: WebView Image)", () => {
@@ -231,6 +260,7 @@ describe("rasterizeSvg (non-Linux path: WebView Image)", () => {
       configurable: true,
     });
     invokeMock.mockReset();
+    clearSvgRasterCache();
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (globalThis as any).Image = makeImageCtor();
   });

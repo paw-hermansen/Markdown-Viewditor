@@ -1,10 +1,17 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import html2canvas from "html2canvas-pro";
 import katex from "katex";
 import {
   renderMathToMathml,
   renderMathToPng,
+  renderMathToPngBatch,
+  warmMathRasterCache,
+  clearMathRasterCache,
+  mathPngCacheKey,
+  MATH_RASTER_CACHE_LIMIT,
+  analyzeCapture,
+  setMathRasterSandboxEnabled,
   captureElementToPng,
   cropTransparentRows,
   cropTransparentBounds,
@@ -14,6 +21,7 @@ import {
   MATH_HOST_WIDTH_PX,
   ensureMathFontsLoaded,
   computeDomMatchScale,
+  type MathPngOptions,
 } from "../math-render";
 
 // jsdom can't run html2canvas for real (it walks the DOM and tries to
@@ -59,6 +67,10 @@ beforeEach(() => {
     cb(0);
     return 0;
   });
+  // The cross-export cache (Phase 5) survives across calls by design —
+  // clear it per test so each test's renders are real captures unless it
+  // tests the cache itself.
+  clearMathRasterCache();
 });
 
 describe("renderMathToMathml", () => {
@@ -480,9 +492,16 @@ describe("renderMathToPng", () => {
   });
 
   it("requests the bundled KaTeX font faces before capture", async () => {
-    const load = vi.fn(async () => []);
+    const faceLoad = vi.fn(async () => undefined);
+    const otherLoad = vi.fn(async () => undefined);
     const fonts = {
-      load,
+      forEach(
+        cb: (face: { family: string; load: () => Promise<unknown> }) => void,
+      ) {
+        cb({ family: "KaTeX_Main", load: faceLoad });
+        cb({ family: "KaTeX_Math", load: faceLoad });
+        cb({ family: "Unrelated", load: otherLoad });
+      },
       ready: Promise.resolve(),
     } as unknown as FontFaceSet;
     const originalFonts = (document as unknown as { fonts?: unknown }).fonts;
@@ -507,10 +526,48 @@ describe("renderMathToPng", () => {
 
     try {
       await renderMathToPng("a+b=c", false, 1);
-      expect(load).toHaveBeenCalledWith("normal 16px KaTeX_Main");
-      expect(load).toHaveBeenCalledWith("italic 16px KaTeX_Math");
+      expect(faceLoad).toHaveBeenCalledTimes(2);
+      expect(otherLoad).not.toHaveBeenCalled();
     } finally {
       Element.prototype.getBoundingClientRect = originalRect;
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: originalFonts,
+      });
+    }
+  });
+
+  it("memoizes the font load per font set", async () => {
+    const faceLoad = vi.fn(async () => undefined);
+    const makeFonts = () =>
+      ({
+        forEach(
+          cb: (face: { family: string; load: () => Promise<unknown> }) => void,
+        ) {
+          cb({ family: "KaTeX_Main", load: faceLoad });
+        },
+        ready: Promise.resolve(),
+      }) as unknown as FontFaceSet;
+    const originalFonts = (document as unknown as { fonts?: unknown }).fonts;
+
+    try {
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: makeFonts(),
+      });
+      await ensureMathFontsLoaded();
+      await ensureMathFontsLoaded();
+      expect(faceLoad).toHaveBeenCalledTimes(1);
+
+      // A different FontFaceSet is scanned again (tests swap document.fonts,
+      // and a scan that finds no KaTeX face must not be memoized).
+      Object.defineProperty(document, "fonts", {
+        configurable: true,
+        value: makeFonts(),
+      });
+      await ensureMathFontsLoaded();
+      expect(faceLoad).toHaveBeenCalledTimes(2);
+    } finally {
       Object.defineProperty(document, "fonts", {
         configurable: true,
         value: originalFonts,
@@ -1810,5 +1867,550 @@ describe("computeDomMatchScale", () => {
   it("clamps pathological scales", () => {
     expect(computeDomMatchScale(10, 1, 1)).toBe(2);
     expect(computeDomMatchScale(1, 10, 1)).toBe(0.5);
+  });
+});
+
+describe("renderMathToPngBatch and the warm cache", () => {
+  let origRect: typeof Element.prototype.getBoundingClientRect;
+  let origGetContext: typeof HTMLCanvasElement.prototype.getContext;
+  let origToBlob: typeof HTMLCanvasElement.prototype.toBlob;
+
+  beforeEach(() => {
+    vi.mocked(html2canvas).mockClear();
+    clearMathRasterCache();
+    origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 24,
+        right: 80,
+        width: 80,
+        height: 24,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+    // Slice canvases need a 2d context (jsdom's real getContext prints
+    // "Not implemented" and returns null). Throwing pixel access is what
+    // the crop pipeline treats as best-effort: no-op crops.
+    origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function () {
+      return {
+        drawImage: () => undefined,
+        clearRect: () => undefined,
+        getImageData: () => {
+          throw new Error("no pixel access in jsdom");
+        },
+      };
+    } as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    origToBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (cb: BlobCallback) {
+      cb(new Blob([new Uint8Array([0])], { type: "image/png" }));
+    };
+  });
+
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = origRect;
+    HTMLCanvasElement.prototype.getContext = origGetContext;
+    HTMLCanvasElement.prototype.toBlob = origToBlob;
+    clearMathRasterCache();
+  });
+
+  it("mathPngCacheKey covers every render-relevant option", () => {
+    const base: MathPngOptions = {
+      tex: "x",
+      displayMode: false,
+      resolution: 2,
+    };
+    expect(mathPngCacheKey(base)).toBe(
+      mathPngCacheKey({ ...base, color: undefined, fontsize: undefined }),
+    );
+    const variants: MathPngOptions[] = [
+      { ...base, tex: "y" },
+      { ...base, displayMode: true },
+      { ...base, resolution: 3 },
+      { ...base, layoutWidthPx: 718 },
+      { ...base, targetFontSize: 13 },
+      { ...base, trimToInk: true },
+      { ...base, color: "#123456" },
+      { ...base, matchDomInk: true },
+      { ...base, leqno: true },
+      { ...base, fleqn: true },
+      { ...base, fontsize: 2 },
+    ];
+    const keys = new Set(variants.map((v) => mathPngCacheKey(v)));
+    expect(keys.size).toBe(variants.length);
+    expect(keys.has(mathPngCacheKey(base))).toBe(false);
+  });
+
+  it("renders a batch through one html2canvas call with per-formula counter resets", async () => {
+    const results = await renderMathToPngBatch([
+      { tex: "a+b", displayMode: false, resolution: 2 },
+      { tex: "c+d", displayMode: true, resolution: 2 },
+      { tex: "e+f", displayMode: false, resolution: 2 },
+    ]);
+    expect(results).toHaveLength(3);
+    for (const result of results) {
+      expect(result.png.length).toBeGreaterThan(0);
+    }
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+    const batchRoot = vi.mocked(html2canvas).mock.calls[0][0] as HTMLElement;
+    expect(batchRoot.children).toHaveLength(3);
+    for (const root of Array.from(batchRoot.children) as HTMLElement[]) {
+      // Equation numbers must restart per formula — the single path resets
+      // on the host, which a shared batch canvas cannot inherit per item.
+      expect(root.style.counterReset).toContain("katexEqnNo");
+      // Integer offsets keep batch slicing translation-identical.
+      expect(Number.isInteger(parseFloat(root.style.top))).toBe(true);
+    }
+  });
+
+  it("a one-item batch goes through the single path", async () => {
+    const results = await renderMathToPngBatch([
+      { tex: "a+b", displayMode: false, resolution: 2 },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+  });
+
+  it("warmMathRasterCache serves later renderMathToPng calls without re-capturing", async () => {
+    await warmMathRasterCache([
+      { tex: "a+b", displayMode: false, resolution: 2 },
+      { tex: "a+b", displayMode: false, resolution: 2 }, // duplicate
+      { tex: "g+h", displayMode: true, resolution: 2 },
+    ]);
+    // One batched capture for the two unique formulas.
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+
+    const hit = await renderMathToPng({
+      tex: "a+b",
+      displayMode: false,
+      resolution: 2,
+    });
+    expect(hit.png.length).toBeGreaterThan(0);
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+
+    // A formula outside the warm set renders — and is then cached too
+    // (the cache is cross-export, Phase 5).
+    await renderMathToPng({ tex: "cold", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(2);
+    await renderMathToPng({ tex: "cold", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(2);
+
+    // clearMathRasterCache drops every entry.
+    clearMathRasterCache();
+    await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(3);
+  });
+
+  it("keys the cache on the capture environment (stylesheet text, DPR)", async () => {
+    await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+    await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+
+    // A theme/stylesheet change must key the entry out instead of serving
+    // pixels captured under the old styles.
+    const style = document.createElement("style");
+    style.textContent = ".theme-sentinel { color: red; }";
+    document.head.appendChild(style);
+    try {
+      await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+      expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(2);
+    } finally {
+      style.remove();
+    }
+
+    // So must a devicePixelRatio change.
+    const dprDesc = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      value: 3,
+    });
+    try {
+      await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+      expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(3);
+    } finally {
+      if (dprDesc) {
+        Object.defineProperty(window, "devicePixelRatio", dprDesc);
+      }
+    }
+  });
+
+  it("evicts least-recently-used entries beyond the limit", async () => {
+    for (let i = 0; i <= MATH_RASTER_CACHE_LIMIT; i++) {
+      await renderMathToPng({
+        tex: `f${i}`,
+        displayMode: false,
+        resolution: 2,
+      });
+    }
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(
+      MATH_RASTER_CACHE_LIMIT + 1,
+    );
+    // The oldest entry was evicted…
+    await renderMathToPng({ tex: "f0", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(
+      MATH_RASTER_CACHE_LIMIT + 2,
+    );
+    // …while the most recent is still cached.
+    await renderMathToPng({
+      tex: `f${MATH_RASTER_CACHE_LIMIT}`,
+      displayMode: false,
+      resolution: 2,
+    });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(
+      MATH_RASTER_CACHE_LIMIT + 2,
+    );
+  });
+});
+
+describe("analyzeCapture (merged alpha pass)", () => {
+  // Matrix-backed fake canvas: enough of the 2D API to run the legacy
+  // crop chain (cropTransparentBounds/trimVerticalToInk) and the merged
+  // analyzeCapture against the same synthetic pixels. The legacy chain is
+  // the oracle — the merge must reproduce its boundaries exactly.
+  interface FakeBitmap {
+    w: number;
+    h: number;
+    data: Uint8ClampedArray;
+  }
+  const bitmaps = new WeakMap<HTMLElement, FakeBitmap>();
+  let restoreGetContext: () => void;
+
+  type Rgba = [number, number, number, number];
+
+  function makeBitmap(w: number, h: number): FakeBitmap {
+    return { w, h, data: new Uint8ClampedArray(w * h * 4) };
+  }
+
+  function setPx(bm: FakeBitmap, x: number, y: number, rgba: Rgba): void {
+    const i = (y * bm.w + x) * 4;
+    bm.data[i] = rgba[0];
+    bm.data[i + 1] = rgba[1];
+    bm.data[i + 2] = rgba[2];
+    bm.data[i + 3] = rgba[3];
+  }
+
+  function fillRect(
+    bm: FakeBitmap,
+    x0: number,
+    y0: number,
+    x1: number,
+    y1: number,
+    rgba: Rgba,
+  ): void {
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) setPx(bm, x, y, rgba);
+    }
+  }
+
+  function fakeCanvas(bitmap: FakeBitmap): HTMLCanvasElement {
+    const canvas = document.createElement("canvas");
+    canvas.width = bitmap.w;
+    canvas.height = bitmap.h;
+    bitmaps.set(canvas, bitmap);
+    return canvas;
+  }
+
+  beforeEach(() => {
+    const orig = HTMLCanvasElement.prototype.getContext;
+    restoreGetContext = () => {
+      HTMLCanvasElement.prototype.getContext = orig;
+    };
+    HTMLCanvasElement.prototype.getContext = function (
+      this: HTMLCanvasElement,
+    ) {
+      return {
+        getImageData: () => {
+          const bm = bitmaps.get(this);
+          if (!bm) throw new Error("no pixels");
+          return { data: bm.data, width: bm.w, height: bm.h };
+        },
+        drawImage: (
+          src: HTMLCanvasElement,
+          sx: number,
+          sy: number,
+          sw: number,
+          sh: number,
+          dx: number,
+          dy: number,
+        ) => {
+          const srcBm = bitmaps.get(src);
+          let dstBm = bitmaps.get(this);
+          if (!dstBm) {
+            dstBm = makeBitmap(this.width, this.height);
+            bitmaps.set(this, dstBm);
+          }
+          if (!srcBm) return;
+          for (let y = 0; y < sh; y++) {
+            for (let x = 0; x < sw; x++) {
+              const si = ((sy + y) * srcBm.w + sx + x) * 4;
+              const di = ((dy + y) * dstBm.w + dx + x) * 4;
+              for (let c = 0; c < 4; c++)
+                dstBm.data[di + c] = srcBm.data[si + c];
+            }
+          }
+        },
+        clearRect: () => undefined,
+      };
+    } as unknown as typeof HTMLCanvasElement.prototype.getContext;
+  });
+
+  afterEach(() => {
+    restoreGetContext();
+  });
+
+  /** The legacy pipeline as cropMathCapture ran it before the merge. */
+  function legacyChain(
+    bitmap: FakeBitmap,
+    opts: { displayMode?: boolean; trimToInk?: boolean },
+    scale: number,
+  ): FakeBitmap {
+    let canvas = fakeCanvas(bitmap);
+    canvas = cropTransparentBounds(canvas, 20, scale, "vertical");
+    if (opts.trimToInk) canvas = trimVerticalToInk(canvas, scale);
+    if (!opts.displayMode) {
+      canvas = cropTransparentBounds(canvas, 20, scale, "horizontal");
+    }
+    return bitmaps.get(canvas)!;
+  }
+
+  /** The merged pass's region, copied out like cropMathCapture does. */
+  function mergedResult(
+    bitmap: FakeBitmap,
+    opts: { displayMode?: boolean; trimToInk?: boolean; matchDomInk?: boolean },
+    scale: number,
+  ): FakeBitmap {
+    const canvas = fakeCanvas(bitmap);
+    const analysis = analyzeCapture(canvas, opts, scale);
+    if (!analysis) throw new Error("no analysis");
+    const { x, y, w, h } = analysis.region;
+    const out = makeBitmap(w, h);
+    for (let yy = 0; yy < h; yy++) {
+      for (let xx = 0; xx < w; xx++) {
+        const si = ((y + yy) * bitmap.w + x + xx) * 4;
+        const di = (yy * w + xx) * 4;
+        for (let c = 0; c < 4; c++) out.data[di + c] = bitmap.data[si + c];
+      }
+    }
+    return out;
+  }
+
+  function expectSameBitmap(a: FakeBitmap, b: FakeBitmap): void {
+    expect(a.w).toBe(b.w);
+    expect(a.h).toBe(b.h);
+    expect(Array.from(a.data)).toEqual(Array.from(b.data));
+  }
+
+  const RED: Rgba = [255, 0, 0, 255];
+  const BLUE: Rgba = [0, 0, 255, 255];
+
+  interface Fixture {
+    name: string;
+    bitmap: FakeBitmap;
+    opts: { displayMode?: boolean; trimToInk?: boolean; matchDomInk?: boolean };
+    scale: number;
+    region?: { x: number; y: number; w: number; h: number };
+  }
+
+  function fixtures(): Fixture[] {
+    // Centered ink block: vertical strip + horizontal symmetric crop.
+    const centered = makeBitmap(40, 30);
+    fillRect(centered, 10, 10, 29, 15, RED);
+
+    // Exposed-row background: the vertical crop exposes row 2 whose
+    // leftmost pixel is ink, so the trim/horizontal stages key on a
+    // different background than the content check (the legacy helpers
+    // sampled (0,0) of their already-cropped input).
+    const exposedBg = makeBitmap(20, 30);
+    setPx(exposedBg, 0, 2, RED);
+    setPx(exposedBg, 5, 10, BLUE);
+
+    // Display math: no horizontal crop.
+    const display = makeBitmap(40, 30);
+    fillRect(display, 2, 10, 12, 15, RED);
+
+    // Ink near the left edge: nothing removable on the smaller side, so
+    // the symmetric horizontal crop must not run.
+    const asymmetric = makeBitmap(40, 30);
+    fillRect(asymmetric, 2, 10, 10, 15, RED);
+
+    // Ink touching every edge: no crop at all.
+    const fullBleed = makeBitmap(12, 12);
+    fillRect(fullBleed, 0, 0, 11, 11, RED);
+
+    // matchDomInk ink width over an uncropped canvas (alpha > 8).
+    const inkWidth = makeBitmap(20, 6);
+    fillRect(inkWidth, 5, 0, 9, 5, RED);
+
+    return [
+      {
+        name: "centered ink (both crops)",
+        bitmap: centered,
+        opts: { displayMode: false },
+        scale: 2,
+        region: { x: 6, y: 10, w: 28, h: 10 },
+      },
+      {
+        name: "exposed-row background + trim",
+        bitmap: exposedBg,
+        opts: { displayMode: false, trimToInk: true },
+        scale: 2,
+      },
+      {
+        name: "exposed-row background (no trim)",
+        bitmap: exposedBg,
+        opts: { displayMode: false },
+        scale: 2,
+      },
+      {
+        name: "display math keeps full width",
+        bitmap: display,
+        opts: { displayMode: true },
+        scale: 2,
+      },
+      {
+        name: "asymmetric margins block the symmetric crop",
+        bitmap: asymmetric,
+        opts: { displayMode: false },
+        scale: 2,
+      },
+      {
+        name: "full-bleed ink is never cropped",
+        bitmap: fullBleed,
+        opts: { displayMode: false, trimToInk: true },
+        scale: 2,
+      },
+      {
+        name: "ink width for matchDomInk",
+        bitmap: inkWidth,
+        opts: { displayMode: true, matchDomInk: true },
+        scale: 2,
+      },
+    ];
+  }
+
+  it("reproduces the legacy crop boundaries exactly", () => {
+    for (const f of fixtures()) {
+      const legacy = legacyChain(f.bitmap, f.opts, f.scale);
+      const merged = mergedResult(f.bitmap, f.opts, f.scale);
+      expectSameBitmap(merged, legacy);
+    }
+  });
+
+  it("computes the expected region for the hand-checked fixture", () => {
+    const f = fixtures()[0];
+    const analysis = analyzeCapture(fakeCanvas(f.bitmap), f.opts, f.scale);
+    expect(analysis!.region).toEqual(f.region);
+  });
+
+  it("reports content against the top-left pixel with tolerance 4", () => {
+    const faint = makeBitmap(8, 8);
+    setPx(faint, 4, 4, [4, 4, 4, 4]);
+    const analysis = analyzeCapture(fakeCanvas(faint), {}, 2);
+    expect(analysis!.hasContent).toBe(false);
+    setPx(faint, 4, 4, [5, 5, 5, 5]);
+    const analysis2 = analyzeCapture(fakeCanvas(faint), {}, 2);
+    expect(analysis2!.hasContent).toBe(true);
+  });
+
+  it("measures ink width as the alpha>8 extent inside the region", () => {
+    const f = fixtures().find((fx) => fx.name.startsWith("ink width"))!;
+    const analysis = analyzeCapture(fakeCanvas(f.bitmap), f.opts, f.scale);
+    expect(analysis!.inkWidth).toBe(5);
+  });
+
+  it("returns null when pixel access is unavailable", () => {
+    const canvas = document.createElement("canvas");
+    canvas.width = 4;
+    canvas.height = 4;
+    // Not registered in `bitmaps` — the stubbed getImageData throws.
+    expect(analyzeCapture(canvas, {}, 2)).toBeNull();
+  });
+});
+
+describe("raster sandbox (Phase 4)", () => {
+  let origRect: typeof Element.prototype.getBoundingClientRect;
+
+  beforeEach(() => {
+    vi.mocked(html2canvas).mockClear();
+    clearMathRasterCache();
+    origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 24,
+        right: 80,
+        width: 80,
+        height: 24,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+  });
+
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = origRect;
+    setMathRasterSandboxEnabled(false);
+  });
+
+  it("captures inside the sandbox iframe when available", async () => {
+    setMathRasterSandboxEnabled(true);
+    // jsdom iframes are separate realms (their own Element.prototype);
+    // swap the contentDocument for a same-realm document so the layout
+    // stub applies to sandbox elements like it does in a real browser.
+    const origCreate = document.createElement.bind(document);
+    const spy = vi.spyOn(document, "createElement").mockImplementation(((
+      tag: string,
+    ) => {
+      const el = origCreate(tag);
+      if (tag === "iframe") {
+        const doc = document.implementation.createHTMLDocument("sandbox");
+        Object.defineProperty(el, "contentDocument", {
+          configurable: true,
+          get: () => doc,
+        });
+      }
+      return el;
+    }) as typeof document.createElement);
+    try {
+      await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+      const calls = vi.mocked(html2canvas).mock.calls;
+      const target = calls[calls.length - 1][0] as HTMLElement;
+      // The capture target lives in the sandbox's document, not the app's
+      // — html2canvas clones the owner document, which is the whole point.
+      expect(target.ownerDocument).not.toBe(document);
+      expect(target.ownerDocument.body).toBeTruthy();
+      // The capture host was created in the sandbox document too (the
+      // capture root itself is detached again by cleanup).
+      const host = target.ownerDocument.getElementById("katex-raster-host");
+      expect(host).toBeTruthy();
+      expect(host!.ownerDocument).toBe(target.ownerDocument);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("falls back to the body host when the sandbox cannot be created", async () => {
+    setMathRasterSandboxEnabled(true);
+    const origCreate = document.createElement.bind(document);
+    const spy = vi.spyOn(document, "createElement").mockImplementation(((
+      tag: string,
+    ) => {
+      if (tag === "iframe") throw new Error("iframes blocked");
+      return origCreate(tag);
+    }) as typeof document.createElement);
+    try {
+      await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+      const calls = vi.mocked(html2canvas).mock.calls;
+      const target = calls[calls.length - 1][0] as HTMLElement;
+      expect(target.ownerDocument).toBe(document);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

@@ -26,9 +26,11 @@
 import { mergeOptions } from "$lib/extensions/directive-merge";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
+import type Token from "markdown-it/lib/token.mjs";
 import { fitFrameToPage, inlineMathShiftPx } from "../dimensions";
-import { renderMathToPng } from "../math-render";
+import { renderMathToPng, type MathPngOptions } from "../math-render";
 import type { TypstBuildContext } from "./context";
+import { fenceAttrs } from "./diagrams";
 import { stringLiteral } from "./esc";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
 
@@ -62,6 +64,110 @@ export interface MathRenderOptions {
   fontsize?: number;
   leqno?: boolean;
   fleqn?: boolean;
+}
+
+/**
+ * Math options for one formula token: fence `{…}` attrs + directive state
+ * at the formula's source line. The merge `blocks.ts`'s `mathOpts`
+ * performs — shared with the warm collector so a pre-rendered cache entry
+ * and a walk render can never resolve options differently.
+ */
+export function resolveTokenMathOptions(
+  ctx: TypstBuildContext,
+  sourceLine: number,
+  language = "",
+): MathRenderOptions {
+  return resolveMathOptions(
+    ctx,
+    sourceLine,
+    language ? fenceAttrs(language, KATEX_OPTIONS_SCHEMA) : {},
+  );
+}
+
+/**
+ * Map one formula to its raster request — the single source of truth used
+ * by `rasterizeMath` and `collectMathRasterItems` (the warm cache key is
+ * derived from exactly these fields in math-render.ts).
+ */
+export function toMathPngOptions(
+  tex: string,
+  displayMode: boolean,
+  opts: MathRenderOptions,
+  ctx: TypstBuildContext,
+): MathPngOptions {
+  return {
+    tex: tex.trimEnd(),
+    displayMode,
+    resolution: MATH_RASTER_RESOLUTION,
+    targetFontSize: ctx.mathTargetFontSizePx,
+    trimToInk: false,
+    matchDomInk: true,
+    color: ctx.mathColor,
+    fontsize: opts.fontsize,
+    leqno: opts.leqno,
+    fleqn: opts.fleqn,
+    ...(displayMode ? { layoutWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX } : {}),
+  };
+}
+
+/**
+ * Collect every math formula in the token tree as raster requests, for
+ * `warmMathRasterCache` to batch-render before the sequential export walk
+ * starts (Phase 2 of the raster path plan).
+ *
+ * Best-effort prediction: source lines are approximated from enclosing
+ * token maps, so an item whose directive options differ from the walk's
+ * simply misses the cache and renders per-formula later. The rendering
+ * itself never depends on this collector. Covers `math_block`, `` ```math ``
+ * fences and `math_inline` (including inside footnotes and details bodies,
+ * which live in the same flat token stream).
+ */
+export function collectMathRasterItems(
+  tokens: Token[],
+  ctx: TypstBuildContext,
+): MathPngOptions[] {
+  const items: MathPngOptions[] = [];
+  const walk = (list: Token[], sourceLine: number): void => {
+    for (const token of list) {
+      const line = token.map?.[0] ?? sourceLine;
+      if (token.type === "math_block") {
+        items.push(
+          toMathPngOptions(
+            token.content,
+            true,
+            resolveTokenMathOptions(ctx, line),
+            ctx,
+          ),
+        );
+      } else if (
+        token.type === "fence" &&
+        token.info.trim().split(/\s+/)[0].toLowerCase() === "math"
+      ) {
+        items.push(
+          toMathPngOptions(
+            token.content,
+            true,
+            resolveTokenMathOptions(ctx, line, token.info.trim()),
+            ctx,
+          ),
+        );
+      } else if (token.type === "math_inline") {
+        items.push(
+          toMathPngOptions(
+            token.content,
+            false,
+            resolveTokenMathOptions(ctx, line),
+            ctx,
+          ),
+        );
+      }
+      if (token.children?.length) {
+        walk(token.children, line);
+      }
+    }
+  };
+  walk(tokens, 0);
+  return items;
 }
 
 /**
@@ -122,19 +228,9 @@ async function rasterizeMath(
     rasterCache.set(key, hit);
     return hit;
   }
-  const raster = await renderMathToPng({
-    tex,
-    displayMode,
-    resolution: MATH_RASTER_RESOLUTION,
-    targetFontSize: ctx.mathTargetFontSizePx,
-    trimToInk: false,
-    matchDomInk: true,
-    color: ctx.mathColor,
-    fontsize: opts.fontsize,
-    leqno: opts.leqno,
-    fleqn: opts.fleqn,
-    ...(displayMode ? { layoutWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX } : {}),
-  });
+  const raster = await renderMathToPng(
+    toMathPngOptions(tex, displayMode, opts, ctx),
+  );
   if (rasterCache.size >= CACHE_LIMIT) {
     rasterCache.delete(rasterCache.keys().next().value!);
   }

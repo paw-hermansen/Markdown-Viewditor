@@ -40,6 +40,66 @@ would otherwise consume the backslash and hide the delimiter.
   splice math tokens into html_block content with `map: null`, which strips
   `data-line` anchors and breaks scroll-sync.
 
+## Math Raster Batching (`math-render.ts`)
+
+`renderMathToPng` / `renderMathToPngBatch` share one pipeline
+(`prepareMathPng` → `measureCaptureGeometry` → `buildCaptureRoot` →
+`cropMathCapture` → `encodeMathPng`) — extend the shared helpers, never a
+local copy: the batch's bit-identical contract depends on both paths
+running the same geometry and crop code. `testing/tools/raster-bench`
+(batch-acceptance section) is the tripwire on real engines; the jsdom
+tests only pin API shape.
+
+- **`renderMathToPngBatch(items)`** captures all formulas through ONE
+  html2canvas document clone (the per-formula clone was the dominant
+  export cost — it scales with document size) and slices each formula's
+  capture region out of the shared canvas at **integer** offsets. Batch
+  slicing is translation-identical (spike #2 in the raster-bench
+  RESULTS.md, verified on WebKitGTK and Blink); items whose effective
+  scale clamps below `resolution` fall back to the single path.
+- Each formula's capture root carries `counter-reset: katexEqnNo
+mmlEqnNo` — equation numbers restart per formula exactly as in single
+  captures (a shared batch canvas cannot inherit the host reset).
+- **`warmMathRasterCache(items)`** pre-renders a formula set (batched) so
+  sequential per-formula calls hit the cache; entries land in the
+  **cross-export PNG cache** (Phase 5): a session LRU keyed on the
+  formula, its options AND a capture-environment fingerprint (page zoom
+  via `currentZoom()`, `devicePixelRatio`, and a hash of the document's
+  stylesheet text). A hit returns exactly the pixels a fresh render would
+  produce; zoom/theme/DPR drift produces different keys, never stale
+  hits. The key (`mathPngCacheKey`) must list every option that affects
+  the bitmap; capture-host styles are excluded from the fingerprint (they
+  exist only while a render is mounted). `renderMathToPngBatch` renders
+  fresh on purpose — the raster-bench batch-vs-single acceptance depends
+  on real captures.
+- **Font loads are memoized per `FontFaceSet`** (`ensureMathFontsLoaded`)
+  — a scan that finds no KaTeX face is not memoized, so a late-registering
+  stylesheet is still picked up.
+- **One alpha pass per capture** (`analyzeCapture`, Phase 3): a single
+  `getImageData` read computes the content check, the composed crop rect
+  (vertical strip + optional ink trim + horizontal symmetric crop) and the
+  `matchDomInk` ink width; the bitmap is copied once instead of chained
+  through up to three crop canvases. The legacy per-stage scans
+  (`cropTransparentBounds` / `trimVerticalToInk`, still exported) are the
+  **pinned reference semantics** — including their per-stage background
+  samples (each keyed on pixel (0,0) of its already-cropped input) — and
+  the raster-bench A↔C read compares both pipelines on real engine output.
+- **Raster sandbox** (`ensureCaptureEnvironment`, Phase 4) — **off by
+  default** (`RASTER_SANDBOX_DEFAULT_ENABLED = false`). The hidden
+  same-origin iframe environment is implemented and verified mechanically
+  (html2canvas + iframe targets + per-document font loading work on
+  WebKitGTK and Blink; a self-test capture gates adoption; the stylesheet
+  refresh only writes on change and invalidates the font memo — replacing
+  stylesheet text re-creates `@font-face` registrations as fresh
+  `FontFace` objects with their loaded state reset). But captures are
+  **ink-identical, not bit-identical**: 3 of 20 corpus formulas
+  (extensible-glyph families) get transparent crop margins shifted up to
+  5 CSS px with identical live layout and identical ink — an html2canvas
+  clone/paint positioning difference across document contexts. Per the
+  plan's gate the body host stays the default until that is understood;
+  `setMathRasterSandboxEnabled(true)` opts in. Findings:
+  `testing/tools/raster-bench/RESULTS.md`.
+
 ## Mermaid on Older WebKit (CSSStyleSheet shim)
 
 Mermaid (>= 11.6) builds every diagram's CSS with the Constructable

@@ -25,12 +25,11 @@ import {
   renderInline,
 } from "./inline";
 import { pxToPt } from "./geometry";
-import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
-import { fenceAttrs, renderDiagramFence } from "./diagrams";
+import { renderDiagramFence } from "./diagrams";
 import { renderCodeBlock } from "./highlight";
 import {
   renderMathBlock,
-  resolveMathOptions,
+  resolveTokenMathOptions,
   type MathRenderOptions,
 } from "./math";
 
@@ -189,11 +188,7 @@ function mathOpts(
   sourceLine: number,
   language: string,
 ): MathRenderOptions {
-  return resolveMathOptions(
-    ctx,
-    sourceLine,
-    language ? fenceAttrs(language, KATEX_OPTIONS_SCHEMA) : {},
-  );
+  return resolveTokenMathOptions(ctx, sourceLine, language);
 }
 
 async function renderTable(

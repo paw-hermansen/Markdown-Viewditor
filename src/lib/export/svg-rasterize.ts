@@ -24,6 +24,50 @@ import { base64ToBytes } from "$lib/utils/base64";
 export const MAX_RASTER_AXIS_PX = 4096;
 
 /**
+ * Session-level LRU of rasterized SVG PNGs (Phase 6 of the raster path
+ * plan): repeated diagrams and re-exports are cache hits instead of
+ * re-rasterizations. Keyed on the SVG content hash + dimensions + scale.
+ *
+ * No capture-environment fingerprint is needed here (unlike the math
+ * cache): both raster paths work at explicit target sizes and SVG-as-image
+ * rendering is isolated from the app (zoom, theme and devicePixelRatio
+ * cannot affect the output), and resvg is fully deterministic — the same
+ * inputs give the same bytes for the life of the session.
+ */
+const svgRasterCache = new Map<string, Uint8Array>();
+
+export const SVG_RASTER_CACHE_LIMIT = 64;
+
+/** Drop the SVG raster cache (tests). */
+export function clearSvgRasterCache(): void {
+  svgRasterCache.clear();
+}
+
+/** FNV-1a over the SVG markup, dimensions and scale. */
+function svgRasterKey(
+  svgXml: string,
+  widthPx: number,
+  heightPx: number,
+  scale: number,
+): string {
+  let hash = 0x811c9dc5;
+  const feed = (s: string): void => {
+    for (let i = 0; i < s.length; i++) {
+      hash ^= s.charCodeAt(i);
+      hash = Math.imul(hash, 0x01000193);
+    }
+  };
+  feed(svgXml);
+  feed("|");
+  feed(String(widthPx));
+  feed("|");
+  feed(String(heightPx));
+  feed("|");
+  feed(String(scale));
+  return (hash >>> 0).toString(36);
+}
+
+/**
  * True only on the Linux Tauri build, where the Rust resvg path runs.
  * Read at call time (not module-load) so tests can swap the user agent
  * to verify platform-conditional behavior.
@@ -67,6 +111,15 @@ export async function rasterizeSvg(
     );
   }
 
+  const cacheKey = svgRasterKey(svgXml, widthPx, heightPx, scale);
+  const cached = svgRasterCache.get(cacheKey);
+  if (cached) {
+    // Refresh LRU position; hand out a copy like the math cache does.
+    svgRasterCache.delete(cacheKey);
+    svgRasterCache.set(cacheKey, cached);
+    return cached.slice();
+  }
+
   // Always size the SVG before any path — resvg and Image both want
   // explicit width/height attributes so they can rasterize at the
   // caller's intended pixel density. `injectSvgDimensions` also adds
@@ -77,13 +130,15 @@ export async function rasterizeSvg(
   // Linux → Rust-side resvg. Windows/macOS → skip the invoke entirely.
   if (isLinux()) {
     try {
-      const png = await invoke<number[]>("rasterize_svg", {
+      const pngB64 = await invoke<string>("rasterize_svg", {
         svg: sizedSvg,
         width: widthPx,
         height: heightPx,
         scale,
       });
-      return new Uint8Array(png);
+      const png = base64ToBytes(pngB64);
+      cachePut(cacheKey, png);
+      return png;
     } catch (err) {
       // resvg parse/PNG-encode failed; fall through to the WebView path
       // as a last resort. If the WebView also fails, the caller logs the
@@ -92,7 +147,17 @@ export async function rasterizeSvg(
     }
   }
 
-  return rasterizeSvgViaWebView(sizedSvg, targetW, targetH);
+  const png = await rasterizeSvgViaWebView(sizedSvg, targetW, targetH);
+  cachePut(cacheKey, png);
+  return png;
+}
+
+function cachePut(key: string, png: Uint8Array): void {
+  if (svgRasterCache.size >= SVG_RASTER_CACHE_LIMIT) {
+    const oldest = svgRasterCache.keys().next().value;
+    if (oldest !== undefined) svgRasterCache.delete(oldest);
+  }
+  svgRasterCache.set(key, png);
 }
 
 /**

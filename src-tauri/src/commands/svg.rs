@@ -23,6 +23,7 @@ use std::sync::{Arc, OnceLock};
 #[cfg(target_os = "linux")]
 use usvg::{Options, Tree};
 
+use base64::Engine as _;
 use crate::error::AppError;
 
 /// Re-point fontdb's CSS generic families (`sans-serif`, `serif`,
@@ -149,6 +150,11 @@ fn font_runtime() -> &'static FontRuntime {
 /// on the root `<svg>`) so usvg's parser can disambiguate SVG elements
 /// from XML defaults. The frontend guarantees this before invoking.
 ///
+/// The PNG is returned base64-encoded: a `Vec<u8>` crosses the IPC as a
+/// JSON array of byte values (~3.4× the PNG in text, and the array parse
+/// dominated the per-call cost), while base64 is 1.33× and decodes
+/// cheaply (`$lib/utils/base64`).
+///
 /// Async so the (blocking) rasterization runs on Tauri's worker pool
 /// instead of the main thread — the same shape as the `file` commands.
 /// The system-font database is built once per process (see `font_runtime`).
@@ -158,8 +164,9 @@ pub async fn rasterize_svg(
     width: u32,
     height: u32,
     scale: u32,
-) -> Result<Vec<u8>, AppError> {
-    rasterize_svg_sync(&svg, width, height, scale)
+) -> Result<String, AppError> {
+    let png = rasterize_svg_sync(&svg, width, height, scale)?;
+    Ok(base64::engine::general_purpose::STANDARD.encode(&png))
 }
 
 /// The synchronous rasterization core; `rasterize_svg` delegates here and

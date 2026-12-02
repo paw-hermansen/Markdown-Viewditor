@@ -151,7 +151,10 @@ def print_summary(result: dict, out_path: str) -> None:
     svg = result["svgRaster"]
     print(f"SVG raster ({svg['engine']}): mean per call {svg['meanPerCallMs']:.2f} ms")
     for run in svg["runs"]:
-        print(f"  {run['name']:12s} mean {run['meanMs']:8.2f} ms  ({run['bytes']} B)")
+        print(
+            f"  {run['name']:12s} mean {run['meanMs']:8.2f} ms"
+            f"  cached {run['cachedMs']:6.2f} ms  ({run['bytes']} B)"
+        )
     print()
     v = spike["verdict"]
     print("Spike #2:")

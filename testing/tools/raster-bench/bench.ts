@@ -25,7 +25,7 @@ import {
   setMathRasterTimingSink,
   type MathRasterTimings,
 } from "$lib/export/math-render";
-import { rasterizeSvg } from "$lib/export/svg-rasterize";
+import { rasterizeSvg, clearSvgRasterCache } from "$lib/export/svg-rasterize";
 import { CORPUS } from "./corpus";
 import { runSpike, type SpikeResult } from "./spike-batch";
 import {
@@ -64,6 +64,8 @@ interface SvgRasterRun {
   width: number;
   height: number;
   runsMs: number[];
+  /** Phase 6 cache hit cost (same SVG right after a cold render). */
+  cachedMs: number;
   meanMs: number;
   bytes: number;
 }
@@ -293,11 +295,14 @@ async function runSvgRaster(): Promise<SvgRasterResult> {
   const samples = representativeSvgs();
   for (let i = 0; i < samples.length; i++) {
     const s = samples[i];
+    let cachedMs = 0;
     setStatus(`svg-raster ${i + 1}/${samples.length} — ${s.name}`);
     await rasterizeSvg(s.svg, s.w, s.h, 2).catch(() => undefined); // warm-up
     const runsMs: number[] = [];
     let bytes = 0;
+    // Cold runs (the Phase 6 cache would turn repeats into hits).
     for (let r = 0; r < 5; r++) {
+      clearSvgRasterCache();
       const t0 = performance.now();
       try {
         const png = await rasterizeSvg(s.svg, s.w, s.h, 2);
@@ -308,12 +313,19 @@ async function runSvgRaster(): Promise<SvgRasterResult> {
       }
       runsMs.push(performance.now() - t0);
     }
+    // One cached repeat — the Phase 6 hit cost.
+    clearSvgRasterCache();
+    await rasterizeSvg(s.svg, s.w, s.h, 2).catch(() => undefined);
+    const hitStart = performance.now();
+    await rasterizeSvg(s.svg, s.w, s.h, 2).catch(() => undefined);
+    cachedMs = performance.now() - hitStart;
     const ok = runsMs.filter((v) => Number.isFinite(v));
     runs.push({
       name: s.name,
       width: s.w,
       height: s.h,
       runsMs,
+      cachedMs,
       meanMs: ok.length ? ok.reduce((a, b) => a + b, 0) / ok.length : NaN,
       bytes,
     });

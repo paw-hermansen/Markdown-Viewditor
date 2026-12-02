@@ -150,7 +150,9 @@ function printSummary(result, outPath) {
     `\nSVG raster (${svgRaster.engine}): mean per call ${svgRaster.meanPerCallMs.toFixed(2)} ms`,
   );
   for (const run of svgRaster.runs) {
-    console.log(`  ${run.name.padEnd(12)} mean ${run.meanMs.toFixed(2)} ms  (${run.bytes} B)`);
+    console.log(
+      `  ${run.name.padEnd(12)} mean ${run.meanMs.toFixed(2)} ms  cached ${run.cachedMs.toFixed(2)} ms  (${run.bytes} B)`,
+    );
   }
   const v = spike.verdict;
   console.log("\nSpike #2:");

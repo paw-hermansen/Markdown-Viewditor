@@ -154,6 +154,23 @@ lives in `document.styleSheets` and flipped the fingerprint between
 lookup and store — capture-host styles are now excluded from the
 fingerprint.
 
+## Phase 6 — SVG rasterization (cache + IPC payload)
+
+- **Cache/dedupe** (`svg-rasterize.ts`): session LRU keyed on the SVG
+  content hash + dimensions + scale. No environment fingerprint needed —
+  both raster paths work at explicit target sizes, SVG-as-image is
+  isolated from the app (zoom/theme/DPR cannot affect it), and resvg is
+  deterministic. Hits are ~0 ms vs 7–9 ms (Blink) / 25–41 ms (WebKitGTK)
+  per cold call.
+- **IPC payload**: `rasterize_svg` now returns **base64** PNG bytes
+  instead of a JSON array of byte values (~3.4× the PNG in text with an
+  array parse of one element per byte). Frontend decodes with
+  `base64ToBytes`.
+- **`rasterize_svg_batch` skipped** per the plan's gate: with the cache
+  removing repeats and the payload fix removing the per-call parse cost,
+  what remains is one IPC round trip per unique diagram — tens of ms per
+  diagram-heavy document, not the waiting-time class the plan targets.
+
 ## Reproduce
 
 ```bash

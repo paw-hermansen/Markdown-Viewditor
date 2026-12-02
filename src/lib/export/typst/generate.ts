@@ -23,7 +23,11 @@ import { githubSlugify } from "$lib/utils/markdown-it-setup";
 import type { InvokeImpl } from "../assets";
 import type { Frontmatter } from "$lib/types";
 import { renderTokens } from "./blocks";
-import { renderFrontmatterCard, type CardStyle } from "./card";
+import {
+  DEFAULT_CARD_STYLE,
+  renderFrontmatterCard,
+  type CardStyle,
+} from "./card";
 import { createBuildContext, type TypstBuildContext } from "./context";
 import { plainText } from "./inline";
 import { HLJS_COLORS } from "../highlight";
@@ -99,9 +103,17 @@ function assignHeadingLabels(tokens: Token[], ctx: TypstBuildContext): void {
     const token = tokens[i];
     if (token.type !== "heading_open") continue;
     const inline = tokens[i + 1];
-    const slug = githubSlugify(
-      plainText(inline?.type === "inline" ? (inline.children ?? []) : []),
-    );
+    // The id the parser stamped (an explicit `{#id}`, or the one
+    // markdown-it-anchor slugified) is the app's real anchor target —
+    // mirror it exactly so links resolve the way they do in the viewer.
+    // Recomputing the slug here ignored `{#custom-test-id}` (the link
+    // degraded to plain underlined text in the PDF). Streams parsed
+    // without anchor (tests) fall back to the recomputed slug.
+    const slug =
+      token.attrGet("id") ||
+      githubSlugify(
+        plainText(inline?.type === "inline" ? (inline.children ?? []) : []),
+      );
     if (!slug) continue;
     const seen = counts.get(slug) ?? 0;
     counts.set(slug, seen + 1);
@@ -187,6 +199,7 @@ export async function generateTypst(
     markInk: opts.mark?.ink ?? "#000000",
     quoteBarFill: opts.quoteBar?.fill ?? "#808080",
     quoteBarWidthPx: opts.quoteBar?.widthPx ?? 4,
+    cardStyle: opts.card ?? DEFAULT_CARD_STYLE,
     codeFont: opts.code?.font ?? ["DejaVu Sans Mono"],
     codeBlockColor: opts.code?.color ?? "#000000",
     codeBlockFill: opts.code?.fill ?? "rgba(0, 0, 0, 0)",

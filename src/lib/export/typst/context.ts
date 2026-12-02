@@ -12,6 +12,7 @@ import type Token from "markdown-it/lib/token.mjs";
 import type { InvokeImpl } from "../assets";
 import type { ResolvedImage } from "../images";
 import { HLJS_COLORS } from "../highlight";
+import { DEFAULT_CARD_STYLE, type CardStyle } from "./card";
 import { mathTargetFontSizePx } from "./math";
 
 export interface TypstBuildContext {
@@ -50,6 +51,8 @@ export interface TypstBuildContext {
   tableStroke: string;
   tableStrokeWidthPx: number;
   tableHeaderFill: string;
+  /** Card chrome — frontmatter card AND details cards (theme). */
+  cardStyle: CardStyle;
   /** `<mark>` ink/fill and the blockquote left rule (theme). */
   markFill: string;
   markInk: string;
@@ -91,6 +94,7 @@ export function createBuildContext(
     tableStroke: "#808080",
     tableStrokeWidthPx: 1,
     tableHeaderFill: "rgba(0, 0, 0, 0)",
+    cardStyle: DEFAULT_CARD_STYLE,
     markFill: "#ffff00",
     markInk: "#000000",
     quoteBarFill: "#808080",

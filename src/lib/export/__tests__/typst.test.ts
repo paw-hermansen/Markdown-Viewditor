@@ -297,21 +297,43 @@ describe("renderInline — images", () => {
     );
   });
 
-  it("renders details as summary label + body (open)", async () => {
+  it("renders details as an open card (▼ label + body in one block)", async () => {
     const out = await render(
       "<details>\n<summary>Click to expand</summary>\n\nhidden body\n\n</details>",
     );
-    expect(out).toContain('#"▶ Click to expand"');
+    // Split shape (blank lines): the label and the body blocks wrap into
+    // one card at the closing tag. ▼ = the open state we render.
+    expect(out).toContain("▼ Click to expand");
     expect(out).toContain('#"hidden body"');
+    expect(out).toContain(
+      '#block(stroke: 0.5pt + rgb("#808080"), radius: 4pt, inset: 8pt)[',
+    );
   });
 
   it("renders a swallowed details body from the html block", async () => {
     // No blank line: the body is part of the html block (type 6) and
-    // must still render.
+    // must still render — inside the same card as its summary.
     const out = await render(
       "<details>\n<summary>Click to expand</summary>\nHidden content inside details/summary.\n</details>",
     );
     expect(out).toContain('#"Hidden content inside details/summary."');
+    expect(out).toContain("▼ Click to expand");
+  });
+
+  it("resolves explicit custom heading ids for anchor links", async () => {
+    // `## Heading {#custom-test-id}` — the app's custom_heading_id plugin
+    // stamps the id and anchor keeps it; the export must mirror it or
+    // `#custom-test-id` links degrade to plain underlined text.
+    const tokens = md.parse(
+      "## Custom Heading ID\n\n[Anchor](#custom-test-id)",
+      {},
+    );
+    tokens
+      .filter((t) => t.type === "heading_open")
+      .forEach((t) => t.attrSet("id", "custom-test-id"));
+    const doc = await generateTypst(tokens, {});
+    expect(doc.main).toContain("#link(<custom-test-id>)");
+    expect(doc.warnings.join("\n")).not.toContain("matches no heading");
   });
 
   it("keeps headings in re-parsed details bodies labelled for anchors", async () => {

@@ -131,6 +131,25 @@ no `body.print-friendly` special case (the export-print guide's old claim is
 stale). Prose is always dark ink on the light Printer Friendly page, same as
 the ODT/DOCX printer-friendly contract.
 
+## Anchor links and details
+
+Internal `#fragment` links resolve through `knownSlugs`, which mirrors the
+_parser's_ heading ids: an explicit `{#custom-id}` (the `custom_heading_id`
+plugin) or the slug markdown-it-anchor stamped wins over any recomputed
+slug — recomputing is what made `#custom-test-id` links degrade to plain
+underlined text in the PDF while working in the app. Unresolvable targets
+degrade with a "matches no heading" warning (never a dead clickable link).
+
+`<details>` blocks render **open** as a card (the frontmatter card's
+chrome): a `▼` summary label — the open state; the viewer's `▶` is its
+closed state — with the body inside one bordered block. PDF has no
+expand/collapse widget, so the summary must read as attached to its
+content. Both html-block shapes are handled: a whole
+`<details>…</details>` block, and the split shape where the open and
+close land in separate html blocks (the card wraps at the close). The
+body re-parses as markdown when the exporter supplies `parseBlocks`, so
+headings inside keep labels and in-body anchors resolve.
+
 ## SVG ink traps (`svg-normalize.ts`)
 
 Raw Mermaid SVG relies on browser leniency that usvg does not share:

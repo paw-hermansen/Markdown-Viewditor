@@ -52,6 +52,23 @@ function joinBlocks(blocks: Block[]): string {
   return out;
 }
 
+/** The details card chrome: summary + body in one bordered block. */
+function detailsCard(inner: string, ctx: TypstBuildContext): string {
+  const stroke = isTransparent(ctx.cardStyle.stroke)
+    ? null
+    : cssColorToTypst(ctx.cardStyle.stroke);
+  const fill = isTransparent(ctx.cardStyle.fill)
+    ? null
+    : cssColorToTypst(ctx.cardStyle.fill);
+  const args = [
+    stroke ? `stroke: 0.5pt + ${stroke}` : "",
+    fill ? `fill: ${fill}` : "",
+    "radius: 4pt",
+    "inset: 8pt",
+  ].filter(Boolean);
+  return `#block(${args.join(", ")})[\n${indent(inner, "  ")}\n]`;
+}
+
 /** Indent every non-empty line (cosmetic — inside `[...]`/brackets). */
 function indent(text: string, prefix: string): string {
   return text
@@ -302,6 +319,9 @@ export async function renderTokens(
   ctx: TypstBuildContext,
 ): Promise<string> {
   const blocks: Block[] = [];
+  // Split-shape `<details>` (open/close in separate html blocks): block
+  // index where the open card's content starts.
+  const detailsStack: number[] = [];
   let i = 0;
 
   while (i < tokens.length) {
@@ -523,32 +543,62 @@ export async function renderTokens(
       // ── Block HTML: the inline-HTML parity set as flow content ──
       case "html_block": {
         const html = token.content;
-        // `<summary>` renders as the details label — the body between
-        // `<details>` and `</details>` is markdown and flows after it, so
-        // the static export shows details "open" (the decision: summary +
-        // content beats hiding document content). `<img>` tags render as
-        // images. Everything else (comments, bare tags) is skipped.
-        const summary = /<summary[^>]*>([\s\S]*?)<\/summary>/i.exec(html);
-        if (summary) {
-          const label = summary[1].replace(/<[^>]+>/g, "").trim();
-          if (label) {
-            blocks.push({ text: textLiteral(`▶ ${label}`), flow: false });
+        const opensDetails = /<details\b/i.test(html);
+        const closesDetails = /<\/details>/i.test(html);
+
+        if (opensDetails || closesDetails) {
+          // Details render "open" as a card — ▼ label + body in one
+          // bordered block (the frontmatter card's chrome). PDF has no
+          // expand/collapse widget, so the summary must read as attached
+          // to its content; the ▼ matches the open state (the viewer's
+          // ▶ is its closed state).
+          const summary = /<summary[^>]*>([\s\S]*?)<\/summary>/i.exec(html);
+          const label = summary
+            ? summary[1].replace(/<[^>]+>/g, "").trim()
+            : "";
+          // The body is full markdown when a re-parser supplied the tokens
+          // (headings keep labels so in-body anchors resolve), plain text
+          // otherwise.
+          const bodyTokens = ctx.detailsBodies.get(token);
+          const rawBody =
+            /<\/summary>([\s\S]*?)<\/details>/i.exec(html)?.[1] ?? "";
+          const rawText = rawBody.replace(/<[^>]+>/g, "").trim();
+          const body = bodyTokens
+            ? await renderTokens(bodyTokens, ctx)
+            : rawText
+              ? textLiteral(rawText)
+              : "";
+          const inner = [label ? textLiteral(`▼ ${label}`) : "", body]
+            .filter(Boolean)
+            .join("\n\n");
+
+          if (opensDetails && closesDetails) {
+            // Whole `<details>…</details>` in one html block.
+            if (inner) {
+              blocks.push({ text: detailsCard(inner, ctx), flow: false });
+            }
+          } else if (opensDetails) {
+            // Split shape: open the card at the summary and wrap every
+            // block until the matching `</details>`.
+            const start = blocks.length;
+            if (label) {
+              blocks.push({ text: textLiteral(`▼ ${label}`), flow: false });
+            }
+            if (body) blocks.push({ text: body, flow: false });
+            detailsStack.push(start);
+          } else {
+            const start = detailsStack.pop();
+            if (start !== undefined && start < blocks.length) {
+              const wrapped = joinBlocks(blocks.splice(start));
+              blocks.push({ text: detailsCard(wrapped, ctx), flow: false });
+            }
           }
+          i++;
+          break;
         }
-        // The details body: full markdown when a re-parser supplied the
-        // tokens (headings keep labels so in-body anchors resolve),
-        // plain text otherwise.
-        const bodyTokens = ctx.detailsBodies.get(token);
-        const body = /<\/summary>([\s\S]*?)<\/details>/i.exec(html)?.[1];
-        if (bodyTokens) {
-          const rendered = await renderTokens(bodyTokens, ctx);
-          if (rendered) blocks.push({ text: rendered, flow: false });
-        } else if (body && body.replace(/<[^>]+>/g, "").trim()) {
-          blocks.push({
-            text: textLiteral(body.replace(/<[^>]+>/g, "").trim()),
-            flow: false,
-          });
-        }
+
+        // `<img>` tags render as images; everything else (comments, bare
+        // tags) is skipped.
         for (const m of html.matchAll(/<img\s[^>]*>/gi)) {
           blocks.push({
             text: await imageMarkup(

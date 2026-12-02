@@ -12,6 +12,7 @@
 import {
   renderMathToPng,
   renderMathToPngBatch,
+  clearMathRasterCache,
   type MathPngOptions,
 } from "$lib/export/math-render";
 import type { CorpusFormula } from "./corpus";
@@ -46,9 +47,63 @@ function toOptions(f: CorpusFormula): MathPngOptions {
   };
 }
 
+export interface CacheAcceptanceResult {
+  firstMs: number;
+  secondMs: number;
+  speedup: number;
+  /** Hit bytes identical to the fresh renders they were cached from. */
+  hitBytesIdentical: boolean;
+}
+
+/**
+ * Phase 5 acceptance — the cross-export cache: a second pass over the
+ * corpus is all hits, and hit bytes are identical to fresh renders (the
+ * fingerprint keys out any environment drift instead of serving it).
+ */
+export async function runCacheAcceptance(
+  corpus: CorpusFormula[],
+): Promise<CacheAcceptanceResult> {
+  clearMathRasterCache();
+  const items = corpus.map(toOptions);
+  const first: Uint8Array[] = [];
+  const t0 = performance.now();
+  for (const item of items) {
+    first.push((await renderMathToPng(item)).png);
+  }
+  const firstMs = performance.now() - t0;
+
+  let hitBytesIdentical = true;
+  const t1 = performance.now();
+  for (let i = 0; i < items.length; i++) {
+    const hit = await renderMathToPng(items[i]);
+    const a = hit.png;
+    const b = first[i];
+    if (a.length !== b.length) {
+      hitBytesIdentical = false;
+    } else {
+      for (let j = 0; j < a.length; j++) {
+        if (a[j] !== b[j]) {
+          hitBytesIdentical = false;
+          break;
+        }
+      }
+    }
+  }
+  const secondMs = performance.now() - t1;
+  return {
+    firstMs,
+    secondMs,
+    speedup: firstMs / Math.max(secondMs, 0.001),
+    hitBytesIdentical,
+  };
+}
+
 export async function runBatchAcceptance(
   corpus: CorpusFormula[],
 ): Promise<BatchAcceptanceResult> {
+  // The Phase 5 cache would turn the single runs into hits and make the
+  // timing meaningless — each section measures what it claims.
+  clearMathRasterCache();
   const items = corpus.map(toOptions);
 
   // Singles first — the "before" side (and what the cache would serve).

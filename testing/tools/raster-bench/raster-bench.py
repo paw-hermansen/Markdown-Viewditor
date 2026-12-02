@@ -176,6 +176,13 @@ def print_summary(result: dict, out_path: str) -> None:
         f"  corpus: {ba['singlesMs']:.0f} ms sequential singles ->"
         f" {ba['batchMs']:.0f} ms one batch"
     )
+    ca = result["cacheAcceptance"]
+    print()
+    print("Phase 5 acceptance (cross-export cache, 20-formula corpus):")
+    print(
+        f"  first pass {ca['firstMs']:.0f} ms -> second pass {ca['secondMs']:.0f} ms"
+        f" ({ca['speedup']:.1f}x)  hit bytes identical: {ca['hitBytesIdentical']}"
+    )
 
 
 if __name__ == "__main__":

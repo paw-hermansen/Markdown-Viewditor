@@ -134,6 +134,26 @@ implemented and measured. Verdict per the plan's gate — **off by default**:
   remove it. Phase 5 (the cross-export cache) is the bit-identical way to
   get most of the same ground for the single-path callers.
 
+## Phase 5 acceptance — cross-export cache
+
+A session-level LRU keyed on the formula, its options AND a
+capture-environment fingerprint (page zoom, devicePixelRatio, and a hash
+of the document's stylesheet text). Second pass over the 20-formula
+corpus (Typst profile):
+
+| | WebKitGTK | Blink |
+| --- | --- | --- |
+| first pass → second pass | 2802 → 29 ms (**97×**) | 2717 → 38 ms (**72×**) |
+| hit bytes vs fresh render | identical | identical |
+
+The fingerprint keys drift **out** instead of serving it: a stylesheet
+change (theme switch) or DPR change produces a different key (pinned in
+`math-render.test.ts` "keys the cache on the capture environment"). One
+bug found while building it: the capture host's own injected `<style>`
+lives in `document.styleSheets` and flipped the fingerprint between
+lookup and store — capture-host styles are now excluded from the
+fingerprint.
+
 ## Reproduce
 
 ```bash

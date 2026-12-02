@@ -61,10 +61,17 @@ tests only pin API shape.
 mmlEqnNo` — equation numbers restart per formula exactly as in single
   captures (a shared batch canvas cannot inherit the host reset).
 - **`warmMathRasterCache(items)`** pre-renders a formula set (batched) so
-  sequential per-formula calls hit the cache; the generation is scoped to
-  one export run and dropped by the next warm pass — never reuse captures
-  across runs (page zoom and theme conditions can differ). The key
-  (`mathPngCacheKey`) must list every option that affects the bitmap.
+  sequential per-formula calls hit the cache; entries land in the
+  **cross-export PNG cache** (Phase 5): a session LRU keyed on the
+  formula, its options AND a capture-environment fingerprint (page zoom
+  via `currentZoom()`, `devicePixelRatio`, and a hash of the document's
+  stylesheet text). A hit returns exactly the pixels a fresh render would
+  produce; zoom/theme/DPR drift produces different keys, never stale
+  hits. The key (`mathPngCacheKey`) must list every option that affects
+  the bitmap; capture-host styles are excluded from the fingerprint (they
+  exist only while a render is mounted). `renderMathToPngBatch` renders
+  fresh on purpose — the raster-bench batch-vs-single acceptance depends
+  on real captures.
 - **Font loads are memoized per `FontFaceSet`** (`ensureMathFontsLoaded`)
   — a scan that finds no KaTeX face is not memoized, so a late-registering
   stylesheet is still picked up.

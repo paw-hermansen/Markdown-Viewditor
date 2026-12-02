@@ -6,6 +6,7 @@ import katex from "katex";
 // katex; no extra dependency.
 import "katex/contrib/mhchem";
 import { base64ToBytes } from "$lib/utils/base64";
+import { currentZoom } from "$lib/stores/zoom.svelte";
 
 // Re-export the directive extractor for use by the export pipeline.
 export { extractMathDirectives } from "$lib/extensions/directives";
@@ -1112,12 +1113,17 @@ export async function renderMathToPng(
         }
       : texOrOptions;
 
-  // Warm-cache hit: the export warm pass (`warmMathRasterCache`) renders
-  // whole formula sets in batched captures; per-formula calls made in the
-  // same run are served from that cache.
-  const cacheKey = mathPngCacheKey(opts);
-  const cached = warmRasterCache?.get(cacheKey);
+  // Cross-export cache hit (Phase 5): keyed on the options AND the
+  // capture-environment fingerprint, so a hit is exactly the pixels a
+  // fresh render would produce — and zoom/theme/DPR drift keys out
+  // naturally instead of serving stale pixels.
+  const envFp = rasterEnvFingerprint();
+  const cacheKey = rasterCacheKey(opts, envFp);
+  const cached = mathRasterCache.get(cacheKey);
   if (cached) {
+    // Refresh LRU position.
+    mathRasterCache.delete(cacheKey);
+    mathRasterCache.set(cacheKey, cached);
     return {
       png: cached.png.slice(),
       widthPx: cached.widthPx,
@@ -1254,6 +1260,7 @@ export async function renderMathToPng(
     const encodeStart = timed ? rasterNow() : 0;
     const rendered = await encodeMathPng(cropped, dimScale);
     if (timed) encodeMs = rasterNow() - encodeStart;
+    cachePut(cacheKey, rendered);
 
     if (timed && timingSink) {
       const totalMs = rasterNow() - totalStart;
@@ -1357,6 +1364,7 @@ export async function renderMathToPngBatch(
     () => undefined,
   );
   const singleIndices: number[] = [];
+  const envFp = rasterEnvFingerprint();
   try {
     const fontWaitStart = timed ? rasterNow() : 0;
     await ensureMathFontsLoaded(env.doc);
@@ -1481,11 +1489,10 @@ export async function renderMathToPngBatch(
           );
           if (timed) scansMs = rasterNow() - scansStart;
           const encodeStart = timed ? rasterNow() : 0;
-          results[slot.index] = await encodeMathPng(
-            cropped,
-            slot.prepared.dimScale,
-          );
+          const rendered = await encodeMathPng(cropped, slot.prepared.dimScale);
           if (timed) encodeMs = rasterNow() - encodeStart;
+          results[slot.index] = rendered;
+          cachePut(rasterCacheKey(items[slot.index], envFp), rendered);
         }
       } finally {
         batchRoot.remove();
@@ -1536,16 +1543,59 @@ export async function renderMathToPngBatch(
   });
 }
 
-/* ──────────────────── warm raster cache ──────────────────────────────── */
+/* ──────────────────── cross-export PNG cache (Phase 5) ──────────────── */
 
 /**
- * The current warm generation: PNGs pre-rendered by
- * {@link warmMathRasterCache} and served to `renderMathToPng` calls in the
- * same run. Scoped to one warm pass on purpose — a cached capture must
- * never leak across export runs (page zoom and theme conditions can differ
- * between runs), only across the formulas of one run.
+ * Session-level LRU of rendered math PNGs shared by every exporter and
+ * every export run (Phase 5 of the raster path plan). Re-exports and
+ * multi-format sessions of the same document are cache hits instead of
+ * re-captures.
+ *
+ * Safety is key-level, not time-level: every entry is keyed on the
+ * formula, its options AND a capture-environment fingerprint (page zoom,
+ * devicePixelRatio, and the document's stylesheet text — a custom theme
+ * switch changes it). A capture is a deterministic function of those
+ * (KaTeX fonts load deterministically since Phase 1, and the capture host
+ * pins its own font/line-height/ink), so a hit returns exactly the pixels
+ * a fresh render would produce — and any drift in the conditions produces
+ * a different key, never a stale hit.
  */
-let warmRasterCache: Map<string, RenderedMathPng> | null = null;
+const mathRasterCache = new Map<string, RenderedMathPng>();
+
+export const MATH_RASTER_CACHE_LIMIT = 256;
+
+/** Drop the cross-export cache (tests; theme/zoom changes need no drop —
+ * the fingerprint keys them out naturally). */
+export function clearMathRasterCache(): void {
+  mathRasterCache.clear();
+}
+
+/** The capture-environment fingerprint: everything beyond the options
+ * that can change the captured pixels. */
+function rasterEnvFingerprint(): string {
+  // FNV-1a over the stylesheet text; cheap (sub-ms) and stable.
+  const css = documentCssText();
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < css.length; i++) {
+    hash ^= css.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  const zoom = typeof currentZoom === "function" ? currentZoom() : 1;
+  const dpr = typeof window !== "undefined" ? window.devicePixelRatio : 1;
+  return `${(hash >>> 0).toString(36)}-z${zoom}-d${dpr}`;
+}
+
+function rasterCacheKey(opts: MathPngOptions, envFp: string): string {
+  return `${mathPngCacheKey(opts)}|env:${envFp}`;
+}
+
+function cachePut(key: string, raster: RenderedMathPng): void {
+  if (mathRasterCache.size >= MATH_RASTER_CACHE_LIMIT) {
+    const oldest = mathRasterCache.keys().next().value;
+    if (oldest !== undefined) mathRasterCache.delete(oldest);
+  }
+  mathRasterCache.set(key, raster);
+}
 
 /** The cache key: every option that affects the captured bitmap. */
 export function mathPngCacheKey(opts: MathPngOptions): string {
@@ -1564,35 +1614,27 @@ export function mathPngCacheKey(opts: MathPngOptions): string {
   ]);
 }
 
-/** Drop the warm cache (tests; end of an export run). */
-export function clearWarmMathRasterCache(): void {
-  warmRasterCache = null;
-}
-
 /**
  * Pre-render a whole formula set in batched captures so the sequential
  * per-formula calls of an export walk are cache hits (Phase 2 of the raster
- * path plan). Starts a NEW warm generation, dropping the previous one.
- * Best-effort: an item the caller mispredicts simply renders per-formula
- * later.
+ * path plan). Entries land in the cross-export cache (Phase 5); items the
+ * caller mispredicts simply render per-formula later. Best-effort.
  */
 export async function warmMathRasterCache(
   items: MathPngOptions[],
 ): Promise<void> {
-  const cache = new Map<string, RenderedMathPng>();
-  warmRasterCache = cache;
+  const envFp = rasterEnvFingerprint();
   const misses = new Map<string, MathPngOptions>();
   for (const item of items) {
-    const key = mathPngCacheKey(item);
-    if (cache.has(key) || misses.has(key)) continue;
+    const key = rasterCacheKey(item, envFp);
+    if (mathRasterCache.has(key) || misses.has(key)) continue;
     misses.set(key, item);
   }
   if (misses.size === 0) return;
-  const rendered = await renderMathToPngBatch([...misses.values()]);
-  let i = 0;
-  for (const key of misses.keys()) {
-    cache.set(key, rendered[i++]);
-  }
+  // The batch renders fresh and stores each result under its own key —
+  // deliberately not consult the cache itself (the raster-bench
+  // batch-vs-single acceptance depends on real captures).
+  await renderMathToPngBatch([...misses.values()]);
 }
 
 /**
@@ -1695,6 +1737,12 @@ function documentCssText(): string {
   let css = "";
   try {
     for (const sheet of Array.from(document.styleSheets)) {
+      // The capture host injects its own `<style>` inside
+      // `#katex-raster-host`; it exists only while a render is mounted and
+      // must not fingerprint the capture environment (it would flip the
+      // cache key between lookup and store).
+      const owner = (sheet as CSSStyleSheet).ownerNode as Element | null;
+      if (owner?.closest?.("#katex-raster-host")) continue;
       try {
         css += `${Array.from(sheet.cssRules)
           .map((rule) => rule.cssText)

@@ -19,6 +19,7 @@
 import "$lib/styles/katex/katex.woff2.css";
 import { injectKaTeXStyles } from "$lib/extensions/katex/styles";
 import {
+  clearMathRasterCache,
   ensureMathFontsLoaded,
   renderMathToPng,
   setMathRasterTimingSink,
@@ -29,7 +30,9 @@ import { CORPUS } from "./corpus";
 import { runSpike, type SpikeResult } from "./spike-batch";
 import {
   runBatchAcceptance,
+  runCacheAcceptance,
   type BatchAcceptanceResult,
+  type CacheAcceptanceResult,
 } from "./batch-acceptance";
 
 /* ──────────────────── result types ───────────────────────────────────── */
@@ -81,6 +84,7 @@ interface BenchResult {
   svgRaster: SvgRasterResult;
   spike: SpikeResult;
   batchAcceptance: BatchAcceptanceResult;
+  cacheAcceptance: CacheAcceptanceResult;
 }
 
 const STAGE_KEYS: (keyof MathRasterTimings)[] = [
@@ -205,6 +209,9 @@ async function runPhase0(): Promise<Phase0Result> {
 
   for (const dom of ["small", "padded"] as const) {
     currentDom = dom;
+    // Every section measures fresh captures — the Phase 5 cache would
+    // otherwise turn repeat runs into hits.
+    clearMathRasterCache();
     const pad = dom === "padded" ? makeClutter(300) : null;
     for (let i = 0; i < CORPUS.length; i++) {
       const f = CORPUS[i];
@@ -337,6 +344,9 @@ async function main(): Promise<void> {
   setStatus("phase 2 acceptance — batch vs single…");
   const batchAcceptance = await runBatchAcceptance(CORPUS);
 
+  setStatus("phase 5 acceptance — cross-export cache…");
+  const cacheAcceptance = await runCacheAcceptance(CORPUS);
+
   const result: BenchResult = {
     meta: {
       userAgent: navigator.userAgent,
@@ -347,13 +357,14 @@ async function main(): Promise<void> {
     svgRaster,
     spike,
     batchAcceptance,
+    cacheAcceptance,
   };
   (window as unknown as { __RASTER_BENCH__?: BenchResult }).__RASTER_BENCH__ =
     result;
   (window as unknown as { __RASTER_BENCH_DONE__?: boolean }).__RASTER_BENCH_DONE__ =
     true;
   setStatus(
-    `done — batchTranslationIdentical: ${spike.verdict.batchTranslationIdentical}, spikeFidelityIdentical: ${spike.verdict.spikeFidelityIdentical}, batchVsSingle: ${batchAcceptance.verdict.identical}`,
+    `done — batchTranslationIdentical: ${spike.verdict.batchTranslationIdentical}, spikeFidelityIdentical: ${spike.verdict.spikeFidelityIdentical}, batchVsSingle: ${batchAcceptance.verdict.identical}, cacheHits: ${cacheAcceptance.hitBytesIdentical}`,
   );
   const pre = ensureUi().result;
   pre.textContent = JSON.stringify(result, null, 2);

@@ -173,6 +173,11 @@ function printSummary(result, outPath) {
   console.log(
     `  corpus: ${ba.singlesMs.toFixed(0)} ms sequential singles -> ${ba.batchMs.toFixed(0)} ms one batch`,
   );
+  const ca = result.cacheAcceptance;
+  console.log("\nPhase 5 acceptance (cross-export cache, 20-formula corpus):");
+  console.log(
+    `  first pass ${ca.firstMs.toFixed(0)} ms -> second pass ${ca.secondMs.toFixed(0)} ms (${ca.speedup.toFixed(1)}x)  hit bytes identical: ${ca.hitBytesIdentical}`,
+  );
 }
 
 main().catch((err) => {

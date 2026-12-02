@@ -7,8 +7,9 @@ import {
   renderMathToPng,
   renderMathToPngBatch,
   warmMathRasterCache,
-  clearWarmMathRasterCache,
+  clearMathRasterCache,
   mathPngCacheKey,
+  MATH_RASTER_CACHE_LIMIT,
   analyzeCapture,
   setMathRasterSandboxEnabled,
   captureElementToPng,
@@ -66,6 +67,10 @@ beforeEach(() => {
     cb(0);
     return 0;
   });
+  // The cross-export cache (Phase 5) survives across calls by design —
+  // clear it per test so each test's renders are real captures unless it
+  // tests the cache itself.
+  clearMathRasterCache();
 });
 
 describe("renderMathToMathml", () => {
@@ -1872,7 +1877,7 @@ describe("renderMathToPngBatch and the warm cache", () => {
 
   beforeEach(() => {
     vi.mocked(html2canvas).mockClear();
-    clearWarmMathRasterCache();
+    clearMathRasterCache();
     origRect = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = function () {
       return {
@@ -1910,7 +1915,7 @@ describe("renderMathToPngBatch and the warm cache", () => {
     Element.prototype.getBoundingClientRect = origRect;
     HTMLCanvasElement.prototype.getContext = origGetContext;
     HTMLCanvasElement.prototype.toBlob = origToBlob;
-    clearWarmMathRasterCache();
+    clearMathRasterCache();
   });
 
   it("mathPngCacheKey covers every render-relevant option", () => {
@@ -1987,14 +1992,77 @@ describe("renderMathToPngBatch and the warm cache", () => {
     expect(hit.png.length).toBeGreaterThan(0);
     expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
 
-    // A formula outside the warm set renders per formula.
+    // A formula outside the warm set renders — and is then cached too
+    // (the cache is cross-export, Phase 5).
+    await renderMathToPng({ tex: "cold", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(2);
     await renderMathToPng({ tex: "cold", displayMode: false, resolution: 2 });
     expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(2);
 
-    // clearWarmMathRasterCache drops the generation.
-    clearWarmMathRasterCache();
+    // clearMathRasterCache drops every entry.
+    clearMathRasterCache();
     await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
     expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(3);
+  });
+
+  it("keys the cache on the capture environment (stylesheet text, DPR)", async () => {
+    await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+    await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+
+    // A theme/stylesheet change must key the entry out instead of serving
+    // pixels captured under the old styles.
+    const style = document.createElement("style");
+    style.textContent = ".theme-sentinel { color: red; }";
+    document.head.appendChild(style);
+    try {
+      await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+      expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(2);
+    } finally {
+      style.remove();
+    }
+
+    // So must a devicePixelRatio change.
+    const dprDesc = Object.getOwnPropertyDescriptor(window, "devicePixelRatio");
+    Object.defineProperty(window, "devicePixelRatio", {
+      configurable: true,
+      value: 3,
+    });
+    try {
+      await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+      expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(3);
+    } finally {
+      if (dprDesc) {
+        Object.defineProperty(window, "devicePixelRatio", dprDesc);
+      }
+    }
+  });
+
+  it("evicts least-recently-used entries beyond the limit", async () => {
+    for (let i = 0; i <= MATH_RASTER_CACHE_LIMIT; i++) {
+      await renderMathToPng({
+        tex: `f${i}`,
+        displayMode: false,
+        resolution: 2,
+      });
+    }
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(
+      MATH_RASTER_CACHE_LIMIT + 1,
+    );
+    // The oldest entry was evicted…
+    await renderMathToPng({ tex: "f0", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(
+      MATH_RASTER_CACHE_LIMIT + 2,
+    );
+    // …while the most recent is still cached.
+    await renderMathToPng({
+      tex: `f${MATH_RASTER_CACHE_LIMIT}`,
+      displayMode: false,
+      resolution: 2,
+    });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(
+      MATH_RASTER_CACHE_LIMIT + 2,
+    );
   });
 });
 
@@ -2268,7 +2336,7 @@ describe("raster sandbox (Phase 4)", () => {
 
   beforeEach(() => {
     vi.mocked(html2canvas).mockClear();
-    clearWarmMathRasterCache();
+    clearMathRasterCache();
     origRect = Element.prototype.getBoundingClientRect;
     Element.prototype.getBoundingClientRect = function () {
       return {

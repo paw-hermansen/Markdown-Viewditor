@@ -47,8 +47,11 @@ KaTeX's auto-numbering (`\tag`, `align`) is implemented as the body-scoped CSS
 counter `katexEqnNo` (`mmlEqnNo` for the MathML path). Numbering state leaks
 across captures unless the capture root carries
 `counter-reset: katexEqnNo mmlEqnNo` — one capture per equation group, reset on
-each. The leqno/fleqn directives are layout options, not numbering state; both
-are honored (flush-left equations, left tags) per the viewer.
+each. Batched captures (`renderMathToPngBatch`) carry the reset on every
+formula's capture root inside the batch container: a shared batch canvas
+cannot inherit the host reset per formula. The leqno/fleqn directives are
+layout options, not numbering state; both are honored (flush-left equations,
+left tags) per the viewer.
 
 ### 3. Text fidelity = browser-oracle baking + compile-side book pass
 
@@ -109,6 +112,18 @@ errors cancel — flipping it there would shift every formula (retune to
 options (source, size, ink, theme). Math fonts are KaTeX's (the viewer uses
 the same), so glyph shapes match; body-font differences around them are
 expected.
+
+Before the sequential walk starts, `generateTypst` batch-renders every
+formula the token tree contains through `warmMathRasterCache` (one
+html2canvas document clone for the whole set — the per-formula clone was
+the dominant export cost). The walk's per-formula requests are then cache
+hits (`math-render.ts`; shared pipeline and batch contract in
+[math-mermaid](math-mermaid.md) "Math Raster Batching"). The collector in
+`typst/math.ts` (`collectMathRasterItems`) is best-effort: a formula it
+predicts with different directive options simply renders per-formula
+later; rendering never depends on it. The warm generation is scoped to one
+export run — a cached capture must never leak across runs (zoom and theme
+conditions can differ).
 
 ### 6. Determinism
 

@@ -27,6 +27,10 @@ import {
 import { rasterizeSvg } from "$lib/export/svg-rasterize";
 import { CORPUS } from "./corpus";
 import { runSpike, type SpikeResult } from "./spike-batch";
+import {
+  runBatchAcceptance,
+  type BatchAcceptanceResult,
+} from "./batch-acceptance";
 
 /* ──────────────────── result types ───────────────────────────────────── */
 
@@ -76,6 +80,7 @@ interface BenchResult {
   phase0: Phase0Result;
   svgRaster: SvgRasterResult;
   spike: SpikeResult;
+  batchAcceptance: BatchAcceptanceResult;
 }
 
 const STAGE_KEYS: (keyof MathRasterTimings)[] = [
@@ -327,6 +332,9 @@ async function main(): Promise<void> {
   setStatus("spike #2 — batch slicing equality…");
   const spike = await runSpike(CORPUS);
 
+  setStatus("phase 2 acceptance — batch vs single…");
+  const batchAcceptance = await runBatchAcceptance(CORPUS);
+
   const result: BenchResult = {
     meta: {
       userAgent: navigator.userAgent,
@@ -336,13 +344,14 @@ async function main(): Promise<void> {
     phase0,
     svgRaster,
     spike,
+    batchAcceptance,
   };
   (window as unknown as { __RASTER_BENCH__?: BenchResult }).__RASTER_BENCH__ =
     result;
   (window as unknown as { __RASTER_BENCH_DONE__?: boolean }).__RASTER_BENCH_DONE__ =
     true;
   setStatus(
-    `done — batchTranslationIdentical: ${spike.verdict.batchTranslationIdentical}, spikeFidelityIdentical: ${spike.verdict.spikeFidelityIdentical}`,
+    `done — batchTranslationIdentical: ${spike.verdict.batchTranslationIdentical}, spikeFidelityIdentical: ${spike.verdict.spikeFidelityIdentical}, batchVsSingle: ${batchAcceptance.verdict.identical}`,
   );
   const pre = ensureUi().result;
   pre.textContent = JSON.stringify(result, null, 2);

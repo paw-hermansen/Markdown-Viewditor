@@ -40,6 +40,35 @@ would otherwise consume the backslash and hide the delimiter.
   splice math tokens into html_block content with `map: null`, which strips
   `data-line` anchors and breaks scroll-sync.
 
+## Math Raster Batching (`math-render.ts`)
+
+`renderMathToPng` / `renderMathToPngBatch` share one pipeline
+(`prepareMathPng` → `measureCaptureGeometry` → `buildCaptureRoot` →
+`cropMathCapture` → `encodeMathPng`) — extend the shared helpers, never a
+local copy: the batch's bit-identical contract depends on both paths
+running the same geometry and crop code. `testing/tools/raster-bench`
+(batch-acceptance section) is the tripwire on real engines; the jsdom
+tests only pin API shape.
+
+- **`renderMathToPngBatch(items)`** captures all formulas through ONE
+  html2canvas document clone (the per-formula clone was the dominant
+  export cost — it scales with document size) and slices each formula's
+  capture region out of the shared canvas at **integer** offsets. Batch
+  slicing is translation-identical (spike #2 in the raster-bench
+  RESULTS.md, verified on WebKitGTK and Blink); items whose effective
+  scale clamps below `resolution` fall back to the single path.
+- Each formula's capture root carries `counter-reset: katexEqnNo
+  mmlEqnNo` — equation numbers restart per formula exactly as in single
+  captures (a shared batch canvas cannot inherit the host reset).
+- **`warmMathRasterCache(items)`** pre-renders a formula set (batched) so
+  sequential per-formula calls hit the cache; the generation is scoped to
+  one export run and dropped by the next warm pass — never reuse captures
+  across runs (page zoom and theme conditions can differ). The key
+  (`mathPngCacheKey`) must list every option that affects the bitmap.
+- **Font loads are memoized per `FontFaceSet`** (`ensureMathFontsLoaded`)
+  — a scan that finds no KaTeX face is not memoized, so a late-registering
+  stylesheet is still picked up.
+
 ## Mermaid on Older WebKit (CSSStyleSheet shim)
 
 Mermaid (>= 11.6) builds every diagram's CSS with the Constructable

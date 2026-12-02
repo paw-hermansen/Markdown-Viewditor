@@ -444,7 +444,7 @@ export function stabilizeSvgForRaster(root: Document | Element): void {
  * unless a sink is installed via {@link setMathRasterTimingSink}, so the
  * production path pays at most a few `performance.now()` calls. */
 export interface MathRasterTimings {
-  source: "renderMathToPng" | "captureElementToPng";
+  source: "renderMathToPng" | "captureElementToPng" | "renderMathToPngBatch";
   /** `katex.renderToString` only. */
   katexRenderMs: number;
   /** Dynamic `html2canvas-pro` chunk import (one-time per session). */
@@ -482,6 +482,382 @@ function rasterNow(): number {
   return typeof performance !== "undefined" ? performance.now() : Date.now();
 }
 
+/* ──────────────────── shared render/capture pipeline ─────────────────── */
+
+/**
+ * Host rules injected alongside the wrapper: the `--katex-font-scale`
+ * multiplier and the fleqn+leqno tag fix (KaTeX CSS has no combined rule,
+ * so the tag would overlap the formula when both options are active).
+ * Shared by the single and batch capture paths.
+ */
+const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
+.katex-display.fleqn.leqno > .katex > .katex-html > .tag { left: -2em; }`;
+
+/** Per-formula output of the option/KaTeX preparation stage — shared by
+ * `renderMathToPng` and `renderMathToPngBatch` so both paths render and
+ * lay out formulas identically (the batch-slice spike proved the batch
+ * must reproduce the single path's geometry bit-for-bit). */
+interface PreparedMathPng {
+  opts: MathPngOptions;
+  katexHtml: string;
+  hasDisplayTag: boolean;
+  /** Host width (CSS px) the wrapper must be laid out at. */
+  captureLayoutWidth: number;
+  /** Supersampling factor for the returned logical dimensions. */
+  dimScale: number;
+  /** The wrapper markup mounted into the capture host. */
+  wrapperHtml: string;
+  /** Time spent in `katex.renderToString` (timing sink bookkeeping). */
+  katexRenderMs: number;
+}
+
+function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
+  const requestedScale = opts.resolution;
+  if (!Number.isFinite(requestedScale) || requestedScale <= 0) {
+    throw new Error(`renderMathToPng: invalid scale ${requestedScale}`);
+  }
+
+  const layoutWidth = opts.layoutWidthPx ?? MATH_HOST_WIDTH_PX;
+  if (!Number.isFinite(layoutWidth) || layoutWidth <= 0) {
+    throw new Error(`renderMathToPng: invalid layout width ${layoutWidth}`);
+  }
+  const dimScale =
+    opts.targetFontSize != null && opts.targetFontSize > 0
+      ? opts.targetFontSize / HOST_FONT_SIZE
+      : 1;
+  if (!Number.isFinite(dimScale) || dimScale <= 0) {
+    throw new Error("renderMathToPng: invalid target font scale");
+  }
+
+  const katexRenderStart = rasterNow();
+  const katexHtml = katex.renderToString(opts.tex, {
+    output: "html",
+    throwOnError: false,
+    displayMode: opts.displayMode,
+    leqno: opts.leqno,
+    fleqn: opts.fleqn,
+  });
+  const katexRenderMs = rasterNow() - katexRenderStart;
+  const hasDisplayTag =
+    opts.displayMode && /\bclass="[^"]*\btag\b/.test(katexHtml);
+
+  // A tagged display image contains the page-like layout area as well as the
+  // formula. When the logical dimensions are scaled to the target font,
+  // render that area at the inverse width so the scaled image still occupies
+  // the requested page width. This keeps automatic equation tags at the page
+  // edge while the formula glyphs receive the target-font scaling. Untagged
+  // display math keeps the smaller host capture; its centered formula does
+  // not need page-edge whitespace.
+  const captureLayoutWidth =
+    opts.displayMode && hasDisplayTag ? layoutWidth / dimScale : layoutWidth;
+
+  // KaTeX HTML output is a <span class="katex">…</span> (inline) or
+  // <span class="katex-display">…</span> (display). Wrap it in a div
+  // that mirrors the page-content layout: `display: block` for display
+  // math (fills the host, anchors `.katex`'s `text-align: center` so
+  // the formula centers within the captured PNG and `.tag { right: 0 }`
+  // lands at the right edge of the page); `display: inline-block` for
+  // inline math (shrink-wraps to the formula's natural width). Display
+  // padding remains part of its block layout; inline math gets its safety
+  // padding only from the outer capture root so the returned image retains
+  // the line box without adding 40px to its logical height. KaTeX's strut
+  // sits below the baseline via `vertical-align: -Xem`, fractions use
+  // `.vlist` rows that can clip deep descenders, and
+  // `getBoundingClientRect()` can under-report the actual rendered extent.
+  // After capture we strip only the symmetric outer safety rows in
+  // `cropTransparentBounds`.
+  const wrapperStyle = opts.displayMode
+    ? `display:block;padding:${BUFFER_PX}px 0;`
+    : "display:inline-block;";
+  const colorStyle = opts.color ? `color:${opts.color};` : "";
+  const inlineBaselineProbe = opts.displayMode
+    ? ""
+    : '<span aria-hidden="true" style="display:inline-block;width:0;height:0;line-height:0;overflow:hidden;vertical-align:baseline;visibility:hidden;"></span>';
+
+  return {
+    opts,
+    katexHtml,
+    hasDisplayTag,
+    captureLayoutWidth,
+    dimScale,
+    // The zero-size inline participant (inlineBaselineProbe) gives the
+    // wrapper a stable baseline even when KaTeX's positioned descendants
+    // have no useful line-box rectangle. It is hidden and has no area, so
+    // it cannot affect visual-bounds scanning.
+    wrapperHtml: `<div style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
+    katexRenderMs,
+  };
+}
+
+/** Measured capture geometry for one mounted wrapper — shared by the
+ * single and batch capture paths. */
+interface CaptureGeometry {
+  captureCssW: number;
+  captureCssH: number;
+  effectiveScale: number;
+  bitmapW: number;
+  bitmapH: number;
+  targetOffsetX: number;
+  targetOffsetY: number;
+  targetCssW: number;
+}
+
+function measureCaptureGeometry(
+  target: HTMLElement,
+  prepared: PreparedMathPng,
+): CaptureGeometry {
+  const opts = prepared.opts;
+  // ── Measure visual bounds (including overflow) ──
+  const bounds = measureMathVisualBounds(target);
+  const targetRect = target.getBoundingClientRect();
+
+  // The layout width is the target's CSS box width (page-like for display
+  // math, shrink-wrapped for inline).
+  if (
+    !Number.isFinite(targetRect.width) ||
+    !Number.isFinite(targetRect.height) ||
+    targetRect.width <= 0 ||
+    targetRect.height <= 0
+  ) {
+    throw new Error("renderMathToPng: invalid target geometry");
+  }
+  const layoutCssW = Math.max(1, Math.ceil(targetRect.width));
+  const layoutCssH = Math.max(1, Math.ceil(targetRect.height));
+
+  // The capture region must cover the complete visual bounds plus safety
+  // padding. For display math, overflow can extend on both sides.
+  const visualLeft = bounds.left;
+  const visualRight = bounds.right;
+  const visualTop = bounds.top;
+  const visualBottom = bounds.bottom;
+
+  if (
+    !Number.isFinite(visualLeft) ||
+    !Number.isFinite(visualRight) ||
+    !Number.isFinite(visualTop) ||
+    !Number.isFinite(visualBottom) ||
+    visualRight <= visualLeft ||
+    visualBottom <= visualTop
+  ) {
+    throw new Error("renderMathToPng: invalid visual bounds");
+  }
+
+  // Capture width covers the full visual extent. Inline math always gets
+  // horizontal safety padding because it is cropped symmetrically later.
+  // Display math only needs the padding when it actually overflows its
+  // page-like layout box; ordinary display math must retain the exact
+  // layout width so its centering and equation-tag position are unchanged.
+  const displayOverflowsHorizontally =
+    visualLeft < 0 || visualRight > layoutCssW;
+  const hBuffer =
+    !opts.displayMode || displayOverflowsHorizontally
+      ? HORIZONTAL_BUFFER_PX
+      : 0;
+  const captureCssW = Math.max(
+    layoutCssW,
+    Math.ceil(visualRight - visualLeft + 2 * hBuffer),
+  );
+  const captureCssH = Math.max(
+    layoutCssH,
+    Math.ceil(visualBottom - visualTop + 2 * BUFFER_PX),
+  );
+
+  if (
+    !Number.isFinite(captureCssW) ||
+    !Number.isFinite(captureCssH) ||
+    captureCssW <= 0 ||
+    captureCssH <= 0
+  ) {
+    throw new Error("renderMathToPng: invalid capture geometry");
+  }
+
+  // ── Compute effective scale in one pass ──
+  // The maximum safe scale ensures both bitmap axes fit the 4096px limit.
+  const maxScaleByAxis = Math.min(
+    MAX_MATH_RASTER_AXIS_PX / captureCssW,
+    MAX_MATH_RASTER_AXIS_PX / captureCssH,
+  );
+  const effectiveScale = Math.min(opts.resolution, maxScaleByAxis);
+  // Allow effectiveScale < 1: a formula wider than 4096 CSS px at 1x must
+  // still be captured in full, at a lower bitmap density.
+  if (!Number.isFinite(effectiveScale) || effectiveScale <= 0) {
+    throw new Error("renderMathToPng: invalid effective raster scale");
+  }
+
+  // Bitmap dimensions from the capture region and effective scale.
+  const bitmapW = Math.max(1, Math.round(captureCssW * effectiveScale));
+  const bitmapH = Math.max(1, Math.round(captureCssH * effectiveScale));
+
+  // Verify the bitmap fits the axis limit.
+  if (
+    !Number.isFinite(bitmapW) ||
+    !Number.isFinite(bitmapH) ||
+    bitmapW <= 0 ||
+    bitmapH <= 0 ||
+    bitmapW > MAX_MATH_RASTER_AXIS_PX ||
+    bitmapH > MAX_MATH_RASTER_AXIS_PX
+  ) {
+    throw new Error(
+      `renderMathToPng: bitmap ${bitmapW}×${bitmapH} exceeds ${MAX_MATH_RASTER_AXIS_PX}px axis limit`,
+    );
+  }
+
+  return {
+    captureCssW,
+    captureCssH,
+    effectiveScale,
+    bitmapW,
+    bitmapH,
+    targetOffsetX: Math.max(0, -visualLeft + hBuffer),
+    targetOffsetY: Math.max(0, -visualTop + BUFFER_PX),
+    targetCssW: targetRect.width,
+  };
+}
+
+/**
+ * Build the expanded capture root and pin the target inside it. The single
+ * path saves/restores the target's style and position around the capture;
+ * batch wrappers are throwaway. `topCss` positions the root inside the
+ * batch container (integer offsets — the batch-slice identity depends on
+ * them).
+ */
+function buildCaptureRoot(
+  target: HTMLElement,
+  geom: CaptureGeometry,
+  topCss = 0,
+): HTMLElement {
+  // Keep this root under the host. html2canvas clones the document and
+  // relies on that ancestry to retain the host's 16px font and layout
+  // inheritance; appending it directly to body changes KaTeX's metrics.
+  const captureRoot = document.createElement("div");
+  captureRoot.style.position = "absolute";
+  captureRoot.style.left = "0";
+  captureRoot.style.top = `${topCss}px`;
+  captureRoot.style.overflow = "visible";
+  captureRoot.style.width = `${geom.captureCssW}px`;
+  captureRoot.style.height = `${geom.captureCssH}px`;
+
+  // Position the target inside the capture root. Relative positioning keeps
+  // its normal block/inline layout, while an explicit border-box width
+  // prevents the wider root from changing display-math centering.
+  target.style.position = "relative";
+  target.style.boxSizing = "border-box";
+  target.style.width = `${Math.max(0, geom.targetCssW)}px`;
+  target.style.left = `${geom.targetOffsetX}px`;
+  target.style.top = `${geom.targetOffsetY}px`;
+  captureRoot.appendChild(target);
+  return captureRoot;
+}
+
+/**
+ * The capture checks + crop pipeline for one captured canvas — shared by
+ * the single and batch paths. Returns the cropped canvas and its logical
+ * CSS-px size (before target-font scaling).
+ */
+function cropMathCapture(
+  canvas: HTMLCanvasElement,
+  prepared: PreparedMathPng,
+  geom: CaptureGeometry,
+  katexEl: HTMLElement | null,
+): { canvas: HTMLCanvasElement; cssW: number; cssH: number } {
+  const opts = prepared.opts;
+  // Verify the canvas covers the expected region. html2canvas normally
+  // floors the scaled dimensions, so accept that final subpixel rounding
+  // while rejecting a canvas that would silently omit formula pixels.
+  const minimumBitmapW = Math.max(
+    1,
+    Math.floor(geom.captureCssW * geom.effectiveScale),
+  );
+  const minimumBitmapH = Math.max(
+    1,
+    Math.floor(geom.captureCssH * geom.effectiveScale),
+  );
+  if (
+    canvas.width < minimumBitmapW ||
+    canvas.height < minimumBitmapH ||
+    canvas.width > MAX_MATH_RASTER_AXIS_PX ||
+    canvas.height > MAX_MATH_RASTER_AXIS_PX
+  ) {
+    throw new Error(
+      `renderMathToPng: incomplete canvas ${canvas.width}x${canvas.height} for ${geom.captureCssW}x${geom.captureCssH} at scale ${geom.effectiveScale}`,
+    );
+  }
+
+  // A correctly sized but empty canvas is just as unusable as a truncated
+  // one. Pixel access is best-effort because some webviews reject
+  // getImageData; cropTransparentBounds will safely retain the full canvas
+  // in that case.
+  const captureHasContent = canvasHasContent(canvas);
+  if (captureHasContent === false) {
+    throw new Error("renderMathToPng: capture contains no rendered math");
+  }
+
+  // ── Vertical crop (strip safety buffer rows) ──
+  const croppedV = cropTransparentBounds(
+    canvas,
+    BUFFER_PX,
+    geom.effectiveScale,
+    "vertical",
+  );
+
+  // ── Optional ink trim (DOCX inline-math alignment, see MathPngOptions) ──
+  const trimmedV = opts.trimToInk
+    ? trimVerticalToInk(croppedV, geom.effectiveScale)
+    : croppedV;
+
+  // ── Symmetric horizontal crop (inline math only) ──
+  // Display math keeps its full page-width PNG so the formula centers
+  // properly and equation tags land at the right page-edge.  Horizontal
+  // cropping would strip the centering whitespace, making narrow display
+  // formulas tiny in the ODT output.
+  const croppedCanvas = opts.displayMode
+    ? trimmedV
+    : cropTransparentBounds(
+        trimmedV,
+        HORIZONTAL_BUFFER_PX,
+        geom.effectiveScale,
+        "horizontal",
+      );
+
+  // ── Compute logical dimensions from cropped bitmap ──
+  let croppedCssW = croppedCanvas.width / geom.effectiveScale;
+  let croppedCssH = croppedCanvas.height / geom.effectiveScale;
+  let outCanvas = croppedCanvas;
+
+  // Pin the bitmap to the DOM's real layout when asked (see
+  // `matchDomInk`): the capture host is genuine WebKit, so the `.katex`
+  // box is the size the viewer would show. The scale is uniform — the
+  // formula keeps its shape.
+  if (opts.matchDomInk) {
+    const domW = katexEl?.getBoundingClientRect().width ?? 0;
+    const ink = canvasInkWidth(croppedCanvas);
+    const scale = computeDomMatchScale(domW, ink, geom.effectiveScale);
+    if (scale !== 1) {
+      outCanvas = rescaleCanvas(croppedCanvas, scale);
+      croppedCssW *= scale;
+      croppedCssH *= scale;
+    }
+  }
+
+  return { canvas: outCanvas, cssW: croppedCssW, cssH: croppedCssH };
+}
+
+/** Encode one cropped capture and apply the supersampling scale: when
+ * targetFontSize < HOST_FONT_SIZE, shrink the reported dimensions so the
+ * consumer displays the image smaller while the bitmap retains the full
+ * sharpness of the host render. */
+async function encodeMathPng(
+  cropped: { canvas: HTMLCanvasElement; cssW: number; cssH: number },
+  dimScale: number,
+): Promise<RenderedMathPng> {
+  const png = await canvasToPng(cropped.canvas);
+  return {
+    png,
+    widthPx: cropped.cssW * dimScale,
+    heightPx: cropped.cssH * dimScale,
+  };
+}
+
 /**
  * Render a LaTeX expression to a PNG bitmap by mounting KaTeX's HTML
  * output in a hidden off-screen container and capturing it via
@@ -512,21 +888,17 @@ export async function renderMathToPng(
         }
       : texOrOptions;
 
-  const requestedScale = opts.resolution;
-  if (!Number.isFinite(requestedScale) || requestedScale <= 0) {
-    throw new Error(`renderMathToPng: invalid scale ${requestedScale}`);
-  }
-
-  const layoutWidth = opts.layoutWidthPx ?? MATH_HOST_WIDTH_PX;
-  if (!Number.isFinite(layoutWidth) || layoutWidth <= 0) {
-    throw new Error(`renderMathToPng: invalid layout width ${layoutWidth}`);
-  }
-  const dimScale =
-    opts.targetFontSize != null && opts.targetFontSize > 0
-      ? opts.targetFontSize / HOST_FONT_SIZE
-      : 1;
-  if (!Number.isFinite(dimScale) || dimScale <= 0) {
-    throw new Error("renderMathToPng: invalid target font scale");
+  // Warm-cache hit: the export warm pass (`warmMathRasterCache`) renders
+  // whole formula sets in batched captures; per-formula calls made in the
+  // same run are served from that cache.
+  const cacheKey = mathPngCacheKey(opts);
+  const cached = warmRasterCache?.get(cacheKey);
+  if (cached) {
+    return {
+      png: cached.png.slice(),
+      widthPx: cached.widthPx,
+      heightPx: cached.heightPx,
+    };
   }
 
   // ── Raster timing (inert unless a sink is installed) ──
@@ -542,27 +914,9 @@ export async function renderMathToPng(
   let scansMs = 0;
   let encodeMs = 0;
 
-  const katexRenderStart = timed ? rasterNow() : 0;
-  const katexHtml = katex.renderToString(opts.tex, {
-    output: "html",
-    throwOnError: false,
-    displayMode: opts.displayMode,
-    leqno: opts.leqno,
-    fleqn: opts.fleqn,
-  });
-  if (timed) katexRenderMs = rasterNow() - katexRenderStart;
-  const hasDisplayTag =
-    opts.displayMode && /\bclass="[^"]*\btag\b/.test(katexHtml);
-
-  // A tagged display image contains the page-like layout area as well as the
-  // formula. When the logical dimensions are scaled to the target font,
-  // render that area at the inverse width so the scaled image still occupies
-  // the requested page width. This keeps automatic equation tags at the page
-  // edge while the formula glyphs receive the target-font scaling. Untagged
-  // display math keeps the smaller host capture; its centered formula does
-  // not need page-edge whitespace.
-  const captureLayoutWidth =
-    opts.displayMode && hasDisplayTag ? layoutWidth / dimScale : layoutWidth;
+  const prepared = prepareMathPng(opts);
+  const { captureLayoutWidth, dimScale } = prepared;
+  katexRenderMs = prepared.katexRenderMs;
 
   // The browser-side dependencies are required for the raster pipeline.
   // Returning a clear error lets the ODT exporter fall back to MathML.
@@ -582,29 +936,6 @@ export async function renderMathToPng(
   const html2canvas = (await import("html2canvas-pro")).default;
   if (timed) html2canvasLoadMs = rasterNow() - html2canvasLoadStart;
 
-  // KaTeX HTML output is a <span class="katex">…</span> (inline) or
-  // <span class="katex-display">…</span> (display). Wrap it in a div
-  // that mirrors the page-content layout: `display: block` for display
-  // math (fills the host, anchors `.katex`'s `text-align: center` so
-  // the formula centers within the captured PNG and `.tag { right: 0 }`
-  // lands at the right edge of the page); `display: inline-block` for
-  // inline math (shrink-wraps to the formula's natural width). Display
-  // padding remains part of its block layout; inline math gets its safety
-  // padding only from the outer capture root so the returned image retains
-  // the line box without adding 40px to its logical height. KaTeX's strut
-  // sits below the baseline via `vertical-align: -Xem`, fractions use
-  // `.vlist` rows that can clip deep descenders, and
-  // `getBoundingClientRect()` can under-report the actual rendered extent.
-  // After capture we strip only the symmetric outer safety rows in
-  // `cropTransparentBounds`.
-  const wrapperStyle = opts.displayMode
-    ? `display:block;padding:${BUFFER_PX}px 0;`
-    : "display:inline-block;";
-  const colorStyle = opts.color ? `color:${opts.color};` : "";
-  const inlineBaselineProbe = opts.displayMode
-    ? ""
-    : '<span aria-hidden="true" style="display:inline-block;width:0;height:0;line-height:0;overflow:hidden;vertical-align:baseline;visibility:hidden;"></span>';
-
   // Apply fontsize scaling via CSS variable. KaTeX's .katex font-size is
   // overridden by the rule injected into the host element.
   const fontsize = opts.fontsize ?? 1.0;
@@ -614,18 +945,14 @@ export async function renderMathToPng(
     host.style.removeProperty("--katex-font-scale");
   }
 
-  // The zero-size inline participant gives the wrapper a stable baseline even
-  // when KaTeX's positioned descendants have no useful line-box rectangle.
-  // It is hidden and has no area, so it cannot affect visual-bounds scanning.
-  host.innerHTML = `<div style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`;
+  host.innerHTML = prepared.wrapperHtml;
 
   // Re-inject the --katex-font-scale CSS rule after innerHTML (which clears
   // all children including the style element created in ensureHost).
   // Also inject the fleqn+leqno fix so the tag doesn't overlap the formula
   // when both options are active (KaTeX CSS has no combined rule).
   const fontStyle = document.createElement("style");
-  fontStyle.textContent = `.katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
-.katex-display.fleqn.leqno > .katex > .katex-html > .tag { left: -2em; }`;
+  fontStyle.textContent = CAPTURE_HOST_STYLE;
   host.appendChild(fontStyle);
 
   try {
@@ -647,143 +974,29 @@ export async function renderMathToPng(
     const measureStart = timed ? rasterNow() : 0;
     const target = host.firstElementChild as HTMLElement | null;
     if (!target) throw new Error("renderMathToPng: empty render");
+    const geom = measureCaptureGeometry(target, prepared);
+    if (timed) measureMs = rasterNow() - measureStart;
 
-    // ── Measure visual bounds (including overflow) ──
-    const bounds = measureMathVisualBounds(target);
-    const targetRect = target.getBoundingClientRect();
-
-    // The layout width is the target's CSS box width (page-like for display
-    // math, shrink-wrapped for inline).
-    if (
-      !Number.isFinite(targetRect.width) ||
-      !Number.isFinite(targetRect.height) ||
-      targetRect.width <= 0 ||
-      targetRect.height <= 0
-    ) {
-      throw new Error("renderMathToPng: invalid target geometry");
-    }
-    const layoutCssW = Math.max(1, Math.ceil(targetRect.width));
-    const layoutCssH = Math.max(1, Math.ceil(targetRect.height));
-
-    // The capture region must cover the complete visual bounds plus safety
-    // padding. For display math, overflow can extend on both sides.
-    const visualLeft = bounds.left;
-    const visualRight = bounds.right;
-    const visualTop = bounds.top;
-    const visualBottom = bounds.bottom;
-
-    if (
-      !Number.isFinite(visualLeft) ||
-      !Number.isFinite(visualRight) ||
-      !Number.isFinite(visualTop) ||
-      !Number.isFinite(visualBottom) ||
-      visualRight <= visualLeft ||
-      visualBottom <= visualTop
-    ) {
-      throw new Error("renderMathToPng: invalid visual bounds");
-    }
-
-    // Capture width covers the full visual extent. Inline math always gets
-    // horizontal safety padding because it is cropped symmetrically later.
-    // Display math only needs the padding when it actually overflows its
-    // page-like layout box; ordinary display math must retain the exact
-    // layout width so its centering and equation-tag position are unchanged.
-    const displayOverflowsHorizontally =
-      visualLeft < 0 || visualRight > layoutCssW;
-    const hBuffer =
-      !opts.displayMode || displayOverflowsHorizontally
-        ? HORIZONTAL_BUFFER_PX
-        : 0;
-    const captureCssW = Math.max(
-      layoutCssW,
-      Math.ceil(visualRight - visualLeft + 2 * hBuffer),
-    );
-    const captureCssH = Math.max(
-      layoutCssH,
-      Math.ceil(visualBottom - visualTop + 2 * BUFFER_PX),
-    );
-
-    if (
-      !Number.isFinite(captureCssW) ||
-      !Number.isFinite(captureCssH) ||
-      captureCssW <= 0 ||
-      captureCssH <= 0
-    ) {
-      throw new Error("renderMathToPng: invalid capture geometry");
-    }
-
-    // ── Compute effective scale in one pass ──
-    // The maximum safe scale ensures both bitmap axes fit the 4096px limit.
-    const maxScaleByAxis = Math.min(
-      MAX_MATH_RASTER_AXIS_PX / captureCssW,
-      MAX_MATH_RASTER_AXIS_PX / captureCssH,
-    );
-    const effectiveScale = Math.min(requestedScale, maxScaleByAxis);
-    // Allow effectiveScale < 1: a formula wider than 4096 CSS px at 1x must
-    // still be captured in full, at a lower bitmap density.
-    if (!Number.isFinite(effectiveScale) || effectiveScale <= 0) {
-      throw new Error("renderMathToPng: invalid effective raster scale");
-    }
-
-    // Bitmap dimensions from the capture region and effective scale.
-    const bitmapW = Math.max(1, Math.round(captureCssW * effectiveScale));
-    const bitmapH = Math.max(1, Math.round(captureCssH * effectiveScale));
-
-    // Verify the bitmap fits the axis limit.
-    if (
-      !Number.isFinite(bitmapW) ||
-      !Number.isFinite(bitmapH) ||
-      bitmapW <= 0 ||
-      bitmapH <= 0 ||
-      bitmapW > MAX_MATH_RASTER_AXIS_PX ||
-      bitmapH > MAX_MATH_RASTER_AXIS_PX
-    ) {
-      throw new Error(
-        `renderMathToPng: bitmap ${bitmapW}×${bitmapH} exceeds ${MAX_MATH_RASTER_AXIS_PX}px axis limit`,
-      );
-    }
-
-    // ── Build expanded capture root ──
-    // Keep this root under the host. html2canvas clones the document and
-    // relies on that ancestry to retain the host's 16px font and layout
-    // inheritance; appending it directly to body changes KaTeX's metrics.
-    const captureRoot = document.createElement("div");
-    captureRoot.style.position = "absolute";
-    captureRoot.style.left = "0";
-    captureRoot.style.top = "0";
-    captureRoot.style.overflow = "visible";
-    captureRoot.style.width = `${captureCssW}px`;
-    captureRoot.style.height = `${captureCssH}px`;
-
-    // Position the target inside the capture root. Relative positioning keeps
-    // its normal block/inline layout, while an explicit border-box width
-    // prevents the wider root from changing display-math centering.
+    // Save the target's exact style and position for the restore below.
     const originalTargetStyle = target.getAttribute("style");
     const originalParent = target.parentNode;
     const originalNextSibling = target.nextSibling;
-    const targetOffsetX = Math.max(0, -visualLeft + hBuffer);
-    const targetOffsetY = Math.max(0, -visualTop + BUFFER_PX);
-    target.style.position = "relative";
-    target.style.boxSizing = "border-box";
-    target.style.width = `${Math.max(0, targetRect.width)}px`;
-    target.style.left = `${targetOffsetX}px`;
-    target.style.top = `${targetOffsetY}px`;
-    if (timed) measureMs = rasterNow() - measureStart;
 
     let canvas: HTMLCanvasElement;
+    let captureRoot: HTMLElement | null = null;
     try {
-      captureRoot.appendChild(target);
+      captureRoot = buildCaptureRoot(target, geom);
       host.appendChild(captureRoot);
 
       const html2canvasStart = timed ? rasterNow() : 0;
       canvas = await html2canvas(captureRoot, {
         backgroundColor: null,
-        scale: effectiveScale,
+        scale: geom.effectiveScale,
         logging: false,
-        width: captureCssW,
-        height: captureCssH,
-        windowWidth: captureCssW + 200,
-        windowHeight: captureCssH + 200,
+        width: geom.captureCssW,
+        height: geom.captureCssH,
+        windowWidth: geom.captureCssW + 200,
+        windowHeight: geom.captureCssH + 200,
         onclone: (doc: Document) => stabilizeSvgForRaster(doc),
       });
       if (timed) html2canvasMs = rasterNow() - html2canvasStart;
@@ -802,93 +1015,16 @@ export async function renderMathToPng(
           originalParent.appendChild(target);
         }
       }
-      captureRoot.remove();
+      captureRoot?.remove();
     }
 
-    // Verify the canvas covers the expected region. html2canvas normally
-    // floors the scaled dimensions, so accept that final subpixel rounding
-    // while rejecting a canvas that would silently omit formula pixels.
-    const minimumBitmapW = Math.max(
-      1,
-      Math.floor(captureCssW * effectiveScale),
-    );
-    const minimumBitmapH = Math.max(
-      1,
-      Math.floor(captureCssH * effectiveScale),
-    );
-    if (
-      canvas.width < minimumBitmapW ||
-      canvas.height < minimumBitmapH ||
-      canvas.width > MAX_MATH_RASTER_AXIS_PX ||
-      canvas.height > MAX_MATH_RASTER_AXIS_PX
-    ) {
-      throw new Error(
-        `renderMathToPng: incomplete canvas ${canvas.width}x${canvas.height} for ${captureCssW}x${captureCssH} at scale ${effectiveScale}`,
-      );
-    }
-
-    // A correctly sized but empty canvas is just as unusable as a truncated
-    // one. Pixel access is best-effort because some webviews reject
-    // getImageData; cropTransparentBounds will safely retain the full canvas
-    // in that case.
     const scansStart = timed ? rasterNow() : 0;
-    const captureHasContent = canvasHasContent(canvas);
-    if (captureHasContent === false) {
-      throw new Error("renderMathToPng: capture contains no rendered math");
-    }
-
-    // ── Vertical crop (strip safety buffer rows) ──
-    const croppedV = cropTransparentBounds(
-      canvas,
-      BUFFER_PX,
-      effectiveScale,
-      "vertical",
-    );
-
-    // ── Optional ink trim (DOCX inline-math alignment, see MathPngOptions) ──
-    const trimmedV = opts.trimToInk
-      ? trimVerticalToInk(croppedV, effectiveScale)
-      : croppedV;
-
-    // ── Symmetric horizontal crop (inline math only) ──
-    // Display math keeps its full page-width PNG so the formula centers
-    // properly and equation tags land at the right page-edge.  Horizontal
-    // cropping would strip the centering whitespace, making narrow display
-    // formulas tiny in the ODT output.
-    const croppedCanvas = opts.displayMode
-      ? trimmedV
-      : cropTransparentBounds(
-          trimmedV,
-          HORIZONTAL_BUFFER_PX,
-          effectiveScale,
-          "horizontal",
-        );
-
-    // ── Compute logical dimensions from cropped bitmap ──
-    let croppedCssW = croppedCanvas.width / effectiveScale;
-    let croppedCssH = croppedCanvas.height / effectiveScale;
-    let outCanvas = croppedCanvas;
-
-    // Pin the bitmap to the DOM's real layout when asked (see
-    // `matchDomInk`): the capture host is genuine WebKit, so the `.katex`
-    // box is the size the viewer would show. The scale is uniform — the
-    // formula keeps its shape.
-    if (opts.matchDomInk) {
-      const katexEl = host.querySelector(".katex") as HTMLElement | null;
-      const domW = katexEl?.getBoundingClientRect().width ?? 0;
-      const ink = canvasInkWidth(croppedCanvas);
-      const scale = computeDomMatchScale(domW, ink, effectiveScale);
-      if (scale !== 1) {
-        outCanvas = rescaleCanvas(croppedCanvas, scale);
-        croppedCssW *= scale;
-        croppedCssH *= scale;
-      }
-    }
-
+    const katexEl = host.querySelector(".katex") as HTMLElement | null;
+    const cropped = cropMathCapture(canvas, prepared, geom, katexEl);
     if (timed) scansMs = rasterNow() - scansStart;
 
     const encodeStart = timed ? rasterNow() : 0;
-    const png = await canvasToPng(outCanvas);
+    const rendered = await encodeMathPng(cropped, dimScale);
     if (timed) encodeMs = rasterNow() - encodeStart;
 
     if (timed && timingSink) {
@@ -917,18 +1053,311 @@ export async function renderMathToPng(
       });
     }
 
-    // Apply supersampling scale: when targetFontSize < HOST_FONT_SIZE,
-    // shrink the reported dimensions so the ODT image displays smaller
-    // while the bitmap retains the full sharpness of the host render.
-    return {
-      png,
-      widthPx: croppedCssW * dimScale,
-      heightPx: croppedCssH * dimScale,
-    };
+    return rendered;
   } finally {
     // Never leave a failed render in the shared host. This also runs after
     // PNG encoding failures, not only after the html2canvas call.
     host.innerHTML = "";
+  }
+}
+
+/**
+ * Render several formulas through ONE html2canvas document clone and
+ * slice each formula's capture region out of the shared canvas (Phase 2 of
+ * the raster path plan). The per-formula whole-document clone was the
+ * dominant export cost — it scales with document size — and one clone per
+ * batch removes it.
+ *
+ * Output is bit-identical to per-formula `renderMathToPng` calls: every
+ * formula is mounted, measured and cropped with the shared pipeline above,
+ * at integer offsets within the batch canvas (the batch-slice spike proved
+ * slicing is translation-identical — testing/tools/raster-bench). Each
+ * formula's capture root carries `counter-reset: katexEqnNo mmlEqnNo` so
+ * equation numbers restart per formula exactly as in single captures.
+ *
+ * Formulas whose effective raster scale is clamped below `resolution`
+ * (bitmap too large for the axis limit) fall back to the single path —
+ * fractional-scale slicing is not covered by the spike.
+ */
+export async function renderMathToPngBatch(
+  items: MathPngOptions[],
+): Promise<RenderedMathPng[]> {
+  if (items.length === 0) return [];
+  if (items.length === 1) return [await renderMathToPng(items[0])];
+
+  const timingSink = rasterTimingSink;
+  const timed = timingSink !== null;
+  const totalStart = rasterNow();
+  let katexRenderMs = 0;
+  let html2canvasLoadMs = 0;
+  let fontWaitMs = 0;
+  let rafSettleMs = 0;
+  let measureMs = 0;
+  let html2canvasMs = 0;
+  let scansMs = 0;
+  let encodeMs = 0;
+
+  const prepared = items.map(prepareMathPng);
+  katexRenderMs = prepared.reduce((sum, p) => sum + p.katexRenderMs, 0);
+
+  const host = ensureHost(MATH_HOST_WIDTH_PX);
+  if (!host) {
+    throw new Error("renderMathToPngBatch: no DOM available");
+  }
+  // Fresh host state: no wrapper, no stale font-scale variable.
+  host.innerHTML = "";
+  host.style.removeProperty("--katex-font-scale");
+  const fontStyle = document.createElement("style");
+  fontStyle.textContent = CAPTURE_HOST_STYLE;
+  host.appendChild(fontStyle);
+
+  interface Slot {
+    index: number;
+    prepared: PreparedMathPng;
+    geom: CaptureGeometry;
+    captureRoot: HTMLElement;
+    katexEl: HTMLElement | null;
+    offsetCss: number;
+  }
+
+  const results: Array<RenderedMathPng | undefined> = items.map(
+    () => undefined,
+  );
+  const singleIndices: number[] = [];
+  try {
+    const fontWaitStart = timed ? rasterNow() : 0;
+    await ensureMathFontsLoaded();
+    if (timed) fontWaitMs = rasterNow() - fontWaitStart;
+    const html2canvasLoadStart = timed ? rasterNow() : 0;
+    const html2canvas = (await import("html2canvas-pro")).default;
+    if (timed) html2canvasLoadMs = rasterNow() - html2canvasLoadStart;
+
+    // Mount + measure + move each wrapper into its capture root, one
+    // formula in the host flow at a time (two inline wrappers must never
+    // share a line box — that would change both layouts).
+    const slots: Slot[] = [];
+    const measureStart = timed ? rasterNow() : 0;
+    for (let i = 0; i < prepared.length; i++) {
+      const p = prepared[i];
+      host.style.width = `${p.captureLayoutWidth}px`;
+      const tmp = document.createElement("div");
+      tmp.innerHTML = p.wrapperHtml;
+      const wrapper = tmp.firstElementChild as HTMLElement;
+      host.appendChild(wrapper);
+      const fontsize = p.opts.fontsize ?? 1.0;
+      if (fontsize !== 1.0) {
+        wrapper.style.setProperty("--katex-font-scale", String(fontsize));
+      }
+      const geom = measureCaptureGeometry(wrapper, p);
+      if (!Number.isInteger(geom.effectiveScale)) {
+        wrapper.remove();
+        singleIndices.push(i);
+        continue;
+      }
+      const captureRoot = buildCaptureRoot(wrapper, geom);
+      captureRoot.style.setProperty("counter-reset", "katexEqnNo mmlEqnNo");
+      slots.push({
+        index: i,
+        prepared: p,
+        geom,
+        captureRoot,
+        katexEl: wrapper.querySelector(".katex"),
+        offsetCss: 0,
+      });
+    }
+    if (timed) measureMs = rasterNow() - measureStart;
+
+    // One layout settle for the whole batch — the per-formula settles of
+    // the single path are amortized here.
+    const rafSettleStart = timed ? rasterNow() : 0;
+    if (typeof requestAnimationFrame !== "undefined") {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    }
+    if (timed) rafSettleMs = rasterNow() - rafSettleStart;
+
+    // Group by effective raster scale — html2canvas takes one scale per
+    // call. All batched scales are integers (see the fallback above), so
+    // every slice offset lands on exact device pixels.
+    const groups = new Map<number, Slot[]>();
+    for (const slot of slots) {
+      const group = groups.get(slot.geom.effectiveScale) ?? [];
+      group.push(slot);
+      groups.set(slot.geom.effectiveScale, group);
+    }
+
+    for (const [scale, group] of groups) {
+      const maxW = Math.max(...group.map((s) => s.geom.captureCssW));
+      let totalH = 0;
+      for (const slot of group) {
+        slot.offsetCss = totalH;
+        totalH += slot.geom.captureCssH;
+      }
+      const batchRoot = document.createElement("div");
+      batchRoot.style.position = "absolute";
+      batchRoot.style.left = "0";
+      batchRoot.style.top = "0";
+      batchRoot.style.width = `${maxW}px`;
+      batchRoot.style.height = `${totalH}px`;
+      for (const slot of group) {
+        slot.captureRoot.style.top = `${slot.offsetCss}px`;
+        batchRoot.appendChild(slot.captureRoot);
+      }
+      host.appendChild(batchRoot);
+      try {
+        const html2canvasStart = timed ? rasterNow() : 0;
+        const canvas: HTMLCanvasElement = await html2canvas(batchRoot, {
+          backgroundColor: null,
+          scale,
+          logging: false,
+          width: maxW,
+          height: totalH,
+          windowWidth: maxW + 200,
+          windowHeight: totalH + 200,
+          onclone: (doc: Document) => stabilizeSvgForRaster(doc),
+        });
+        if (timed) html2canvasMs = rasterNow() - html2canvasStart;
+
+        for (const slot of group) {
+          const y = Math.round(slot.offsetCss * scale);
+          const slice = document.createElement("canvas");
+          slice.width = slot.geom.bitmapW;
+          slice.height = slot.geom.bitmapH;
+          const ctx = slice.getContext("2d");
+          if (!ctx) {
+            throw new Error("renderMathToPngBatch: no 2d context");
+          }
+          ctx.drawImage(
+            canvas,
+            0,
+            y,
+            slot.geom.bitmapW,
+            slot.geom.bitmapH,
+            0,
+            0,
+            slot.geom.bitmapW,
+            slot.geom.bitmapH,
+          );
+          const scansStart = timed ? rasterNow() : 0;
+          const cropped = cropMathCapture(
+            slice,
+            slot.prepared,
+            slot.geom,
+            slot.katexEl,
+          );
+          if (timed) scansMs = rasterNow() - scansStart;
+          const encodeStart = timed ? rasterNow() : 0;
+          results[slot.index] = await encodeMathPng(
+            cropped,
+            slot.prepared.dimScale,
+          );
+          if (timed) encodeMs = rasterNow() - encodeStart;
+        }
+      } finally {
+        batchRoot.remove();
+      }
+    }
+  } finally {
+    host.innerHTML = "";
+  }
+
+  // Fractional-scale fallbacks render through the single path (the host is
+  // free again at this point).
+  for (const i of singleIndices) {
+    results[i] = await renderMathToPng(items[i]);
+  }
+
+  if (timed && timingSink) {
+    const totalMs = rasterNow() - totalStart;
+    const known =
+      katexRenderMs +
+      html2canvasLoadMs +
+      fontWaitMs +
+      rafSettleMs +
+      measureMs +
+      html2canvasMs +
+      scansMs +
+      encodeMs;
+    timingSink({
+      source: "renderMathToPngBatch",
+      katexRenderMs,
+      html2canvasLoadMs,
+      fontWaitMs,
+      rafSettleMs,
+      measureMs,
+      html2canvasMs,
+      scansMs,
+      encodeMs,
+      otherMs: Math.max(0, totalMs - known),
+      totalMs,
+    });
+  }
+
+  return results.map((result, i) => {
+    if (!result) {
+      throw new Error(`renderMathToPngBatch: item ${i} was not rendered`);
+    }
+    return result;
+  });
+}
+
+/* ──────────────────── warm raster cache ──────────────────────────────── */
+
+/**
+ * The current warm generation: PNGs pre-rendered by
+ * {@link warmMathRasterCache} and served to `renderMathToPng` calls in the
+ * same run. Scoped to one warm pass on purpose — a cached capture must
+ * never leak across export runs (page zoom and theme conditions can differ
+ * between runs), only across the formulas of one run.
+ */
+let warmRasterCache: Map<string, RenderedMathPng> | null = null;
+
+/** The cache key: every option that affects the captured bitmap. */
+export function mathPngCacheKey(opts: MathPngOptions): string {
+  return JSON.stringify([
+    opts.tex,
+    opts.displayMode === true,
+    opts.resolution,
+    opts.layoutWidthPx ?? MATH_HOST_WIDTH_PX,
+    opts.targetFontSize ?? null,
+    opts.trimToInk === true,
+    opts.color ?? null,
+    opts.matchDomInk === true,
+    opts.leqno ?? null,
+    opts.fleqn ?? null,
+    opts.fontsize ?? null,
+  ]);
+}
+
+/** Drop the warm cache (tests; end of an export run). */
+export function clearWarmMathRasterCache(): void {
+  warmRasterCache = null;
+}
+
+/**
+ * Pre-render a whole formula set in batched captures so the sequential
+ * per-formula calls of an export walk are cache hits (Phase 2 of the raster
+ * path plan). Starts a NEW warm generation, dropping the previous one.
+ * Best-effort: an item the caller mispredicts simply renders per-formula
+ * later.
+ */
+export async function warmMathRasterCache(
+  items: MathPngOptions[],
+): Promise<void> {
+  const cache = new Map<string, RenderedMathPng>();
+  warmRasterCache = cache;
+  const misses = new Map<string, MathPngOptions>();
+  for (const item of items) {
+    const key = mathPngCacheKey(item);
+    if (cache.has(key) || misses.has(key)) continue;
+    misses.set(key, item);
+  }
+  if (misses.size === 0) return;
+  const rendered = await renderMathToPngBatch([...misses.values()]);
+  let i = 0;
+  for (const key of misses.keys()) {
+    cache.set(key, rendered[i++]);
   }
 }
 

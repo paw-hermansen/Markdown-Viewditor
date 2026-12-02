@@ -1,10 +1,14 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import html2canvas from "html2canvas-pro";
 import katex from "katex";
 import {
   renderMathToMathml,
   renderMathToPng,
+  renderMathToPngBatch,
+  warmMathRasterCache,
+  clearWarmMathRasterCache,
+  mathPngCacheKey,
   captureElementToPng,
   cropTransparentRows,
   cropTransparentBounds,
@@ -14,6 +18,7 @@ import {
   MATH_HOST_WIDTH_PX,
   ensureMathFontsLoaded,
   computeDomMatchScale,
+  type MathPngOptions,
 } from "../math-render";
 
 // jsdom can't run html2canvas for real (it walks the DOM and tries to
@@ -483,7 +488,9 @@ describe("renderMathToPng", () => {
     const faceLoad = vi.fn(async () => undefined);
     const otherLoad = vi.fn(async () => undefined);
     const fonts = {
-      forEach(cb: (face: { family: string; load: () => Promise<unknown> }) => void) {
+      forEach(
+        cb: (face: { family: string; load: () => Promise<unknown> }) => void,
+      ) {
         cb({ family: "KaTeX_Main", load: faceLoad });
         cb({ family: "KaTeX_Math", load: faceLoad });
         cb({ family: "Unrelated", load: otherLoad });
@@ -1853,5 +1860,138 @@ describe("computeDomMatchScale", () => {
   it("clamps pathological scales", () => {
     expect(computeDomMatchScale(10, 1, 1)).toBe(2);
     expect(computeDomMatchScale(1, 10, 1)).toBe(0.5);
+  });
+});
+
+describe("renderMathToPngBatch and the warm cache", () => {
+  let origRect: typeof Element.prototype.getBoundingClientRect;
+  let origGetContext: typeof HTMLCanvasElement.prototype.getContext;
+  let origToBlob: typeof HTMLCanvasElement.prototype.toBlob;
+
+  beforeEach(() => {
+    vi.mocked(html2canvas).mockClear();
+    clearWarmMathRasterCache();
+    origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 24,
+        right: 80,
+        width: 80,
+        height: 24,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+    // Slice canvases need a 2d context (jsdom's real getContext prints
+    // "Not implemented" and returns null). Throwing pixel access is what
+    // the crop pipeline treats as best-effort: no-op crops.
+    origGetContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function () {
+      return {
+        drawImage: () => undefined,
+        clearRect: () => undefined,
+        getImageData: () => {
+          throw new Error("no pixel access in jsdom");
+        },
+      };
+    } as unknown as typeof HTMLCanvasElement.prototype.getContext;
+    origToBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (cb: BlobCallback) {
+      cb(new Blob([new Uint8Array([0])], { type: "image/png" }));
+    };
+  });
+
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = origRect;
+    HTMLCanvasElement.prototype.getContext = origGetContext;
+    HTMLCanvasElement.prototype.toBlob = origToBlob;
+    clearWarmMathRasterCache();
+  });
+
+  it("mathPngCacheKey covers every render-relevant option", () => {
+    const base: MathPngOptions = {
+      tex: "x",
+      displayMode: false,
+      resolution: 2,
+    };
+    expect(mathPngCacheKey(base)).toBe(
+      mathPngCacheKey({ ...base, color: undefined, fontsize: undefined }),
+    );
+    const variants: MathPngOptions[] = [
+      { ...base, tex: "y" },
+      { ...base, displayMode: true },
+      { ...base, resolution: 3 },
+      { ...base, layoutWidthPx: 718 },
+      { ...base, targetFontSize: 13 },
+      { ...base, trimToInk: true },
+      { ...base, color: "#123456" },
+      { ...base, matchDomInk: true },
+      { ...base, leqno: true },
+      { ...base, fleqn: true },
+      { ...base, fontsize: 2 },
+    ];
+    const keys = new Set(variants.map((v) => mathPngCacheKey(v)));
+    expect(keys.size).toBe(variants.length);
+    expect(keys.has(mathPngCacheKey(base))).toBe(false);
+  });
+
+  it("renders a batch through one html2canvas call with per-formula counter resets", async () => {
+    const results = await renderMathToPngBatch([
+      { tex: "a+b", displayMode: false, resolution: 2 },
+      { tex: "c+d", displayMode: true, resolution: 2 },
+      { tex: "e+f", displayMode: false, resolution: 2 },
+    ]);
+    expect(results).toHaveLength(3);
+    for (const result of results) {
+      expect(result.png.length).toBeGreaterThan(0);
+    }
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+    const batchRoot = vi.mocked(html2canvas).mock.calls[0][0] as HTMLElement;
+    expect(batchRoot.children).toHaveLength(3);
+    for (const root of Array.from(batchRoot.children) as HTMLElement[]) {
+      // Equation numbers must restart per formula — the single path resets
+      // on the host, which a shared batch canvas cannot inherit per item.
+      expect(root.style.counterReset).toContain("katexEqnNo");
+      // Integer offsets keep batch slicing translation-identical.
+      expect(Number.isInteger(parseFloat(root.style.top))).toBe(true);
+    }
+  });
+
+  it("a one-item batch goes through the single path", async () => {
+    const results = await renderMathToPngBatch([
+      { tex: "a+b", displayMode: false, resolution: 2 },
+    ]);
+    expect(results).toHaveLength(1);
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+  });
+
+  it("warmMathRasterCache serves later renderMathToPng calls without re-capturing", async () => {
+    await warmMathRasterCache([
+      { tex: "a+b", displayMode: false, resolution: 2 },
+      { tex: "a+b", displayMode: false, resolution: 2 }, // duplicate
+      { tex: "g+h", displayMode: true, resolution: 2 },
+    ]);
+    // One batched capture for the two unique formulas.
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+
+    const hit = await renderMathToPng({
+      tex: "a+b",
+      displayMode: false,
+      resolution: 2,
+    });
+    expect(hit.png.length).toBeGreaterThan(0);
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(1);
+
+    // A formula outside the warm set renders per formula.
+    await renderMathToPng({ tex: "cold", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(2);
+
+    // clearWarmMathRasterCache drops the generation.
+    clearWarmMathRasterCache();
+    await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+    expect(vi.mocked(html2canvas)).toHaveBeenCalledTimes(3);
   });
 });

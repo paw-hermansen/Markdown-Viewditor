@@ -20,7 +20,10 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({ save: mocks.save }));
 vi.mock("$lib/stores/file.svelte", () => ({
   fileState: { currentFile: null },
 }));
-vi.mock("../math-render", () => ({ renderMathToPng: vi.fn() }));
+vi.mock("../math-render", () => ({
+  renderMathToPng: vi.fn(),
+  warmMathRasterCache: vi.fn(async () => undefined),
+}));
 vi.mock("highlight.js", () => ({
   default: { highlight: vi.fn(), highlightAuto: vi.fn() },
 }));

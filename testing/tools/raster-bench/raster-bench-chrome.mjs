@@ -163,6 +163,16 @@ function printSummary(result, outPath) {
   console.log(
     `  fractional probe (0 vs 0.5 px): differing pixels ${probe.differingPixels}  max channel delta ${probe.maxChannelDelta}`,
   );
+  const ba = result.batchAcceptance;
+  const bv = ba.verdict;
+  console.log("\nPhase 2 acceptance (batch vs single, Typst profile):");
+  console.log(`  identical: ${bv.identical}`);
+  console.log(
+    `  differing pixels: ${bv.differingPixels}  max channel delta: ${bv.maxChannelDelta}  dims mismatched: ${bv.dimsMismatched}`,
+  );
+  console.log(
+    `  corpus: ${ba.singlesMs.toFixed(0)} ms sequential singles -> ${ba.batchMs.toFixed(0)} ms one batch`,
+  );
 }
 
 main().catch((err) => {

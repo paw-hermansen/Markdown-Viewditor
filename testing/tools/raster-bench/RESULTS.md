@@ -1,4 +1,4 @@
-# raster-bench results — Phase 0 + spike #2
+# raster-bench results — Phase 0 + spike #2 + Phase 2 acceptance
 
 Run: 2026-12-02, Linux x86_64, `katex@0.16.47`, `html2canvas-pro@2.5.2`.
 Full JSON: `/tmp/opencode/raster-bench-webkit.json` (WebKitGTK),
@@ -69,6 +69,22 @@ needed. Keep batch row offsets integral anyway (free), and re-run this
 spike on Windows (WebView2) and macOS (WKWebView) before landing
 Phase 2 — pixel results are engine-specific, and the harness makes that a
 one-command check per platform.
+
+## Phase 2 acceptance — batch vs single (production API)
+
+`renderMathToPngBatch` (one html2canvas clone for the whole corpus,
+integer-offset slicing, per-formula `counter-reset`) against sequential
+`renderMathToPng`, Typst export profile (`resolution: 2,
+targetFontSize: 13, matchDomInk: true, layoutWidthPx: 718`):
+
+| | WebKitGTK | Blink |
+| --- | --- | --- |
+| RGBA identity (20 formulas) | identical | identical |
+| corpus wall time | **5557 → 1791 ms (3.1×)** | **2698 → 639 ms (4.2×)** |
+
+0 differing pixels, 0 max channel delta, 0 dimension mismatches on both
+engines. The remaining batch cost is per-formula work (measurement, slice
+crops, PNG encodes) — Phases 3 and 5 targets.
 
 ## Reproduce
 

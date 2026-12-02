@@ -163,6 +163,19 @@ def print_summary(result: dict, out_path: str) -> None:
         f"  fractional probe (0 vs 0.5 px): differing pixels {probe['differingPixels']}"
         f"  max channel delta {probe['maxChannelDelta']}"
     )
+    ba = result["batchAcceptance"]
+    bv = ba["verdict"]
+    print()
+    print("Phase 2 acceptance (batch vs single, Typst profile):")
+    print(f"  identical: {bv['identical']}")
+    print(
+        f"  differing pixels: {bv['differingPixels']}  max channel delta:"
+        f" {bv['maxChannelDelta']}  dims mismatched: {bv['dimsMismatched']}"
+    )
+    print(
+        f"  corpus: {ba['singlesMs']:.0f} ms sequential singles ->"
+        f" {ba['batchMs']:.0f} ms one batch"
+    )
 
 
 if __name__ == "__main__":

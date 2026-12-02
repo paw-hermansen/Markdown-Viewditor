@@ -32,7 +32,8 @@ import { createBuildContext, type TypstBuildContext } from "./context";
 import { plainText } from "./inline";
 import { HLJS_COLORS } from "../highlight";
 import { stringLiteral } from "./esc";
-import { mathTargetFontSizePx } from "./math";
+import { warmMathRasterCache } from "../math-render";
+import { collectMathRasterItems, mathTargetFontSizePx } from "./math";
 
 export interface TypstAsset {
   name: string;
@@ -221,6 +222,11 @@ export async function generateTypst(
   });
   assignHeadingLabels(tokens, ctx);
   preParseDetailsBodies(tokens, ctx);
+  // Batch-render the document's math in ONE capture before the sequential
+  // walk starts, so the walk's per-formula raster requests hit the warm
+  // cache (Phase 2 of the raster path plan). Best-effort: a formula the
+  // collector misses renders per-formula later.
+  await warmMathRasterCache(collectMathRasterItems(tokens, ctx));
   await preRenderFootnotes(tokens, ctx);
   const body = await renderTokens(tokens, ctx);
   const parts: string[] = [];

@@ -242,7 +242,7 @@ async function canvasToPngBytes(canvas: HTMLCanvasElement): Promise<Uint8Array> 
   return new Uint8Array(await blob.arrayBuffer());
 }
 
-async function pngToRgba(png: Uint8Array): Promise<ImageData> {
+export async function pngToRgba(png: Uint8Array): Promise<ImageData> {
   const bitmap = await createImageBitmap(
     new Blob([png.slice().buffer as ArrayBuffer], { type: "image/png" }),
   );
@@ -255,7 +255,7 @@ async function pngToRgba(png: Uint8Array): Promise<ImageData> {
   return ctx.getImageData(0, 0, canvas.width, canvas.height);
 }
 
-function diffRgba(a: ImageData, b: ImageData): PixelDiff {
+export function diffRgba(a: ImageData, b: ImageData): PixelDiff {
   const dimsEqual = a.width === b.width && a.height === b.height;
   const out: PixelDiff = {
     dimsEqual,

@@ -10,6 +10,7 @@ import {
   clearWarmMathRasterCache,
   mathPngCacheKey,
   analyzeCapture,
+  setMathRasterSandboxEnabled,
   captureElementToPng,
   cropTransparentRows,
   cropTransparentBounds,
@@ -2053,10 +2054,9 @@ describe("analyzeCapture (merged alpha pass)", () => {
     HTMLCanvasElement.prototype.getContext = function (
       this: HTMLCanvasElement,
     ) {
-      const canvas = this;
       return {
         getImageData: () => {
-          const bm = bitmaps.get(canvas);
+          const bm = bitmaps.get(this);
           if (!bm) throw new Error("no pixels");
           return { data: bm.data, width: bm.w, height: bm.h };
         },
@@ -2070,10 +2070,10 @@ describe("analyzeCapture (merged alpha pass)", () => {
           dy: number,
         ) => {
           const srcBm = bitmaps.get(src);
-          let dstBm = bitmaps.get(canvas);
+          let dstBm = bitmaps.get(this);
           if (!dstBm) {
-            dstBm = makeBitmap(canvas.width, canvas.height);
-            bitmaps.set(canvas, dstBm);
+            dstBm = makeBitmap(this.width, this.height);
+            bitmaps.set(this, dstBm);
           }
           if (!srcBm) return;
           for (let y = 0; y < sh; y++) {
@@ -2260,5 +2260,89 @@ describe("analyzeCapture (merged alpha pass)", () => {
     canvas.height = 4;
     // Not registered in `bitmaps` — the stubbed getImageData throws.
     expect(analyzeCapture(canvas, {}, 2)).toBeNull();
+  });
+});
+
+describe("raster sandbox (Phase 4)", () => {
+  let origRect: typeof Element.prototype.getBoundingClientRect;
+
+  beforeEach(() => {
+    vi.mocked(html2canvas).mockClear();
+    clearWarmMathRasterCache();
+    origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function () {
+      return {
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 24,
+        right: 80,
+        width: 80,
+        height: 24,
+        toJSON: () => ({}),
+      } as DOMRect;
+    };
+  });
+
+  afterEach(() => {
+    Element.prototype.getBoundingClientRect = origRect;
+    setMathRasterSandboxEnabled(false);
+  });
+
+  it("captures inside the sandbox iframe when available", async () => {
+    setMathRasterSandboxEnabled(true);
+    // jsdom iframes are separate realms (their own Element.prototype);
+    // swap the contentDocument for a same-realm document so the layout
+    // stub applies to sandbox elements like it does in a real browser.
+    const origCreate = document.createElement.bind(document);
+    const spy = vi.spyOn(document, "createElement").mockImplementation(((
+      tag: string,
+    ) => {
+      const el = origCreate(tag);
+      if (tag === "iframe") {
+        const doc = document.implementation.createHTMLDocument("sandbox");
+        Object.defineProperty(el, "contentDocument", {
+          configurable: true,
+          get: () => doc,
+        });
+      }
+      return el;
+    }) as typeof document.createElement);
+    try {
+      await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+      const calls = vi.mocked(html2canvas).mock.calls;
+      const target = calls[calls.length - 1][0] as HTMLElement;
+      // The capture target lives in the sandbox's document, not the app's
+      // — html2canvas clones the owner document, which is the whole point.
+      expect(target.ownerDocument).not.toBe(document);
+      expect(target.ownerDocument.body).toBeTruthy();
+      // The capture host was created in the sandbox document too (the
+      // capture root itself is detached again by cleanup).
+      const host = target.ownerDocument.getElementById("katex-raster-host");
+      expect(host).toBeTruthy();
+      expect(host!.ownerDocument).toBe(target.ownerDocument);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it("falls back to the body host when the sandbox cannot be created", async () => {
+    setMathRasterSandboxEnabled(true);
+    const origCreate = document.createElement.bind(document);
+    const spy = vi.spyOn(document, "createElement").mockImplementation(((
+      tag: string,
+    ) => {
+      if (tag === "iframe") throw new Error("iframes blocked");
+      return origCreate(tag);
+    }) as typeof document.createElement);
+    try {
+      await renderMathToPng({ tex: "a+b", displayMode: false, resolution: 2 });
+      const calls = vi.mocked(html2canvas).mock.calls;
+      const target = calls[calls.length - 1][0] as HTMLElement;
+      expect(target.ownerDocument).toBe(document);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });

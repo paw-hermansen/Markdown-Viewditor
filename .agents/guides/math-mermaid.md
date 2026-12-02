@@ -77,6 +77,21 @@ mmlEqnNo` — equation numbers restart per formula exactly as in single
   **pinned reference semantics** — including their per-stage background
   samples (each keyed on pixel (0,0) of its already-cropped input) — and
   the raster-bench A↔C read compares both pipelines on real engine output.
+- **Raster sandbox** (`ensureCaptureEnvironment`, Phase 4) — **off by
+  default** (`RASTER_SANDBOX_DEFAULT_ENABLED = false`). The hidden
+  same-origin iframe environment is implemented and verified mechanically
+  (html2canvas + iframe targets + per-document font loading work on
+  WebKitGTK and Blink; a self-test capture gates adoption; the stylesheet
+  refresh only writes on change and invalidates the font memo — replacing
+  stylesheet text re-creates `@font-face` registrations as fresh
+  `FontFace` objects with their loaded state reset). But captures are
+  **ink-identical, not bit-identical**: 3 of 20 corpus formulas
+  (extensible-glyph families) get transparent crop margins shifted up to
+  5 CSS px with identical live layout and identical ink — an html2canvas
+  clone/paint positioning difference across document contexts. Per the
+  plan's gate the body host stays the default until that is understood;
+  `setMathRasterSandboxEnabled(true)` opts in. Findings:
+  `testing/tools/raster-bench/RESULTS.md`.
 
 ## Mermaid on Older WebKit (CSSStyleSheet shim)
 

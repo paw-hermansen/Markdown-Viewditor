@@ -104,6 +104,36 @@ equivalence on synthetic matrices (`math-render.test.ts` "reproduces the
 legacy crop boundaries exactly"), including the per-stage background
 resampling the legacy helpers did.
 
+## Phase 4 acceptance — raster sandbox (verdict: keep the body host)
+
+The hidden same-origin iframe sandbox (`ensureCaptureEnvironment`) was
+implemented and measured. Verdict per the plan's gate — **off by default**:
+
+- **Mechanically sound**: html2canvas paints iframe targets correctly on
+  WebKitGTK and Blink; per-document font loading works; the probe-capture
+  self-test gates adoption with a body-host fallback.
+- **Not bit-identical**: 3 of 20 corpus formulas (inline-ce,
+  display-overbrace, display-underbrace — the extensible-glyph families)
+  produced captures whose **transparent crop margins** differed by up to
+  5 CSS px between sandbox and body host. The painted ink is
+  pixel-identical (same alpha bounding box: rows 72–153, cols 446–753 in
+  the 2× bitmaps) and the live layout is identical (per-element rect diff
+  is empty), so the drift comes from html2canvas's clone/paint pipeline
+  positioning content slightly differently across document contexts.
+- **Found and fixed on the way** (kept — the sandbox must have it):
+  re-assigning a stylesheet's `text` re-creates its `@font-face`
+  registrations as fresh `FontFace` objects with their loaded state
+  reset, which silently defeats the font-load memo and makes captures
+  race the font swap (that produced the earlier delta-255 glyph
+  differences: unloaded `KaTeX_Size1–4` faces painting fallback glyphs).
+  The stylesheet refresh now writes only on change and invalidates the
+  font memo when it does.
+- Measured win while active (Chrome, 20-formula corpus): per-formula
+  `html2canvas` cost became constant (~74 ms) regardless of document
+  padding — the Phase 0 clone growth (~4×) is real and the sandbox does
+  remove it. Phase 5 (the cross-export cache) is the bit-identical way to
+  get most of the same ground for the single-path callers.
+
 ## Reproduce
 
 ```bash

@@ -133,6 +133,8 @@ function ensureUi(): { status: HTMLElement; result: HTMLElement } {
   return { status, result };
 }
 
+
+
 function setStatus(msg: string): void {
   ensureUi().status.textContent = msg;
 }

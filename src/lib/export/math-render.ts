@@ -346,7 +346,9 @@ export function measureMathVisualBounds(target: HTMLElement): {
   }
 
   // Walk all descendants of the search root, unioning their client rects.
-  const walker = document.createTreeWalker(
+  // The walker and ranges must come from the node's own document — the
+  // capture host can live in the raster sandbox iframe (Phase 4).
+  const walker = searchRoot.ownerDocument.createTreeWalker(
     searchRoot,
     NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT,
   );
@@ -379,7 +381,7 @@ export function measureMathVisualBounds(target: HTMLElement): {
 
       // Create a Range for the text node and union its client rects.
       try {
-        const range = document.createRange();
+        const range = searchRoot.ownerDocument.createRange();
         range.selectNodeContents(textNode);
         const rects = range.getClientRects();
         for (let i = 0; i < rects.length; i++) {
@@ -445,6 +447,8 @@ export function stabilizeSvgForRaster(root: Document | Element): void {
  * production path pays at most a few `performance.now()` calls. */
 export interface MathRasterTimings {
   source: "renderMathToPng" | "captureElementToPng" | "renderMathToPngBatch";
+  /** True when the capture ran in the raster sandbox iframe (Phase 4). */
+  sandboxed?: boolean;
   /** `katex.renderToString` only. */
   katexRenderMs: number;
   /** Dynamic `html2canvas-pro` chunk import (one-time per session). */
@@ -1140,7 +1144,11 @@ export async function renderMathToPng(
 
   // The browser-side dependencies are required for the raster pipeline.
   // Returning a clear error lets the ODT exporter fall back to MathML.
-  const host = ensureHost(captureLayoutWidth);
+  const env = await ensureCaptureEnvironment();
+  if (!env) {
+    throw new Error("renderMathToPng: no DOM available");
+  }
+  const host = ensureHost(captureLayoutWidth, env.doc);
   if (!host) {
     throw new Error("renderMathToPng: no DOM available");
   }
@@ -1180,7 +1188,7 @@ export async function renderMathToPng(
     // text isn't captured as the fallback font's glyphs. One-time per
     // session (memoized — see ensureMathFontsLoaded).
     const fontWaitStart = timed ? rasterNow() : 0;
-    await ensureMathFontsLoaded();
+    await ensureMathFontsLoaded(env.doc);
     if (timed) fontWaitMs = rasterNow() - fontWaitStart;
     // Two RAFs let layout settle before capture.
     const rafSettleStart = timed ? rasterNow() : 0;
@@ -1260,6 +1268,7 @@ export async function renderMathToPng(
         encodeMs;
       timingSink({
         source: "renderMathToPng",
+        sandboxed: env.sandboxed,
         katexRenderMs,
         html2canvasLoadMs,
         fontWaitMs,
@@ -1320,7 +1329,11 @@ export async function renderMathToPngBatch(
   const prepared = items.map(prepareMathPng);
   katexRenderMs = prepared.reduce((sum, p) => sum + p.katexRenderMs, 0);
 
-  const host = ensureHost(MATH_HOST_WIDTH_PX);
+  const env = await ensureCaptureEnvironment();
+  if (!env) {
+    throw new Error("renderMathToPngBatch: no DOM available");
+  }
+  const host = ensureHost(MATH_HOST_WIDTH_PX, env.doc);
   if (!host) {
     throw new Error("renderMathToPngBatch: no DOM available");
   }
@@ -1346,7 +1359,7 @@ export async function renderMathToPngBatch(
   const singleIndices: number[] = [];
   try {
     const fontWaitStart = timed ? rasterNow() : 0;
-    await ensureMathFontsLoaded();
+    await ensureMathFontsLoaded(env.doc);
     if (timed) fontWaitMs = rasterNow() - fontWaitStart;
     const html2canvasLoadStart = timed ? rasterNow() : 0;
     const html2canvas = (await import("html2canvas-pro")).default;
@@ -1501,6 +1514,7 @@ export async function renderMathToPngBatch(
       encodeMs;
     timingSink({
       source: "renderMathToPngBatch",
+      sandboxed: env.sandboxed,
       katexRenderMs,
       html2canvasLoadMs,
       fontWaitMs,
@@ -1615,6 +1629,193 @@ function rescaleCanvas(
   return out;
 }
 
+/* ──────────────────── capture environment (raster sandbox) ──────────── */
+
+/**
+ * Phase 4 of the raster path plan: formula captures run inside a hidden
+ * same-origin iframe whose document contains only the app's stylesheet
+ * text and the capture host. html2canvas clones the target's owner
+ * document, so the clone cost becomes constant instead of scaling with
+ * the app DOM (Phase 0 in testing/tools/raster-bench/RESULTS.md measured
+ * the per-formula clone growing ~4× with a padded document).
+ *
+ * Pixel identity with the body-host path is the bar: the sandbox
+ * reproduces the app's full style environment (every accessible
+ * stylesheet's cssText, refreshed per capture — custom themes can change
+ * between exports), loads the KaTeX faces in its own document, and must
+ * pass a self-test capture before first use. Any failure disables the
+ * sandbox for the session and every render falls back to the body host,
+ * unchanged.
+ *
+ * **Spike verdict (Phase 4, testing/tools/raster-bench/RESULTS.md): off
+ * by default.** Mechanically the sandbox is sound — html2canvas + iframe
+ * targets + per-document font loading verified on WebKitGTK and Blink —
+ * and its captures are ink-identical to the body host, but NOT
+ * bit-identical: 3 of 20 corpus formulas (extensible-glyph families —
+ * braces, `\ce` arrows) came out with transparent crop margins shifted by
+ * up to 5 CSS px while the live layout and the painted ink were
+ * pixel-identical (the per-element layout diff is empty). The cause sits
+ * in html2canvas's clone/paint pipeline positioning content slightly
+ * differently across document contexts. Per the plan's gate ("if it
+ * fails, keep the body host") the sandbox stays off until that is
+ * understood; `setMathRasterSandboxEnabled(true)` opts back in for
+ * experiments. A prerequisite gotcha, fixed and worth keeping: replacing
+ * a stylesheet's text re-creates its `@font-face` registrations as fresh
+ * `FontFace` objects (loaded state reset), so the stylesheet refresh
+ * below only writes on change and invalidates the font memo when it does.
+ */
+const RASTER_SANDBOX_DEFAULT_ENABLED = false;
+
+interface RasterSandbox {
+  iframe: HTMLIFrameElement;
+  doc: Document;
+  style: HTMLStyleElement;
+  /** The stylesheet text currently installed (see documentCssText). */
+  lastCss: string;
+}
+
+let rasterSandbox: RasterSandbox | null = null;
+let rasterSandboxDisabled = !RASTER_SANDBOX_DEFAULT_ENABLED;
+
+/** Test/harness hook: `false` forces the body-host path (and forgets a
+ * created sandbox); `true` re-enables the automatic sandbox. */
+export function setMathRasterSandboxEnabled(enabled: boolean): void {
+  rasterSandboxDisabled = !enabled;
+  if (rasterSandbox) {
+    rasterSandbox.iframe.remove();
+    rasterSandbox = null;
+  }
+}
+
+/** Every accessible stylesheet's text — the sandbox must reproduce the
+ * app's style environment exactly for bit-identical captures (KaTeX
+ * layout can depend on global and inherited rules). Not cached: custom
+ * themes can change between captures. */
+function documentCssText(): string {
+  let css = "";
+  try {
+    for (const sheet of Array.from(document.styleSheets)) {
+      try {
+        css += `${Array.from(sheet.cssRules)
+          .map((rule) => rule.cssText)
+          .join("\n")}\n`;
+      } catch {
+        // Cross-origin sheet — skip (same caveat as katexCssText).
+      }
+    }
+  } catch {
+    // No CSSOM — the sandbox self-test decides whether that is usable.
+  }
+  return css;
+}
+
+function createRasterSandbox(): RasterSandbox | null {
+  if (typeof document === "undefined" || !document.body) return null;
+  try {
+    const iframe = document.createElement("iframe");
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.setAttribute("tabindex", "-1");
+    // Off-screen but rendered — the iframe's document must lay out.
+    iframe.style.cssText =
+      "position:fixed;left:-99999px;top:0;width:1024px;height:1024px;" +
+      "border:0;pointer-events:none;";
+    document.body.appendChild(iframe);
+    const doc = iframe.contentDocument;
+    if (!doc?.head || !doc.body) {
+      iframe.remove();
+      return null;
+    }
+    const style = doc.createElement("style");
+    const css = documentCssText();
+    style.textContent = css;
+    doc.head.appendChild(style);
+    return { iframe, doc, style, lastCss: css };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Self-test before first real use: mount a tiny KaTeX probe in the
+ * sandbox and run a full html2canvas capture of it. This is exactly the
+ * failure the spike was gated on (html2canvas-pro + iframe targets,
+ * per-document font loading) — a browser that cannot do it falls back to
+ * the body host for the whole session.
+ */
+async function verifyRasterSandbox(sandbox: RasterSandbox): Promise<boolean> {
+  try {
+    const host = ensureHost(MATH_HOST_WIDTH_PX, sandbox.doc);
+    if (!host) return false;
+    host.innerHTML = `<div style="display:inline-block;"><span class="katex">x</span></div>`;
+    await ensureMathFontsLoaded(sandbox.doc);
+    if (typeof requestAnimationFrame !== "undefined") {
+      await new Promise<void>((resolve) =>
+        requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
+      );
+    }
+    const target = host.firstElementChild as HTMLElement | null;
+    if (!target) return false;
+    // Layout gate first (fail closed: a sandbox document that does not
+    // lay out must never serve captures), then the probe capture: a
+    // browser whose html2canvas cannot paint an iframe target yields an
+    // empty or failed capture here, and the caller falls back to the
+    // body host.
+    const rect = target.getBoundingClientRect();
+    if (!(rect.width > 0 && rect.height > 0)) return false;
+    const html2canvas = (await import("html2canvas-pro")).default;
+    const canvas = await html2canvas(target, {
+      backgroundColor: null,
+      scale: 1,
+      logging: false,
+      onclone: (doc: Document) => stabilizeSvgForRaster(doc),
+    });
+    host.innerHTML = "";
+    return canvas.width > 0 && canvas.height > 0;
+  } catch {
+    return false;
+  }
+}
+
+interface CaptureEnv {
+  doc: Document;
+  sandboxed: boolean;
+}
+
+async function ensureCaptureEnvironment(): Promise<CaptureEnv | null> {
+  if (typeof document === "undefined") return null;
+  if (!rasterSandboxDisabled) {
+    if (!rasterSandbox) {
+      const sandbox = createRasterSandbox();
+      if (sandbox && (await verifyRasterSandbox(sandbox))) {
+        rasterSandbox = sandbox;
+      } else {
+        sandbox?.iframe.remove();
+        // Session-wide fallback: the body host is the proven path.
+        rasterSandboxDisabled = true;
+        console.warn(
+          "math raster: sandbox unavailable, using the body-host path",
+        );
+      }
+    }
+    if (rasterSandbox) {
+      // Live stylesheet text per capture — see documentCssText. Refresh
+      // only when it actually changed: re-assigning the text re-creates
+      // the @font-face registrations (fresh `FontFace` objects with their
+      // loaded state reset), which would invalidate loaded fonts behind
+      // the ensureMathFontsLoaded memo's back and make captures race the
+      // font swap.
+      const css = documentCssText();
+      if (css !== rasterSandbox.lastCss) {
+        rasterSandbox.style.textContent = css;
+        rasterSandbox.lastCss = css;
+        invalidateMathFontsLoaded(rasterSandbox.doc);
+      }
+      return { doc: rasterSandbox.doc, sandboxed: true };
+    }
+  }
+  return { doc: document, sandboxed: false };
+}
+
 /**
  * The off-screen container into which KaTeX HTML is mounted before
  * html2canvas captures it. Width is pinned to a value matching the
@@ -1627,14 +1828,14 @@ function rescaleCanvas(
  * unaffected because its wrapper inside the host is `display:
  * inline-block` and shrink-wraps to the formula's natural width.
  */
-function ensureHost(layoutWidth: number): HTMLElement | null {
+function ensureHost(layoutWidth: number, doc: Document): HTMLElement | null {
   if (typeof document === "undefined") return null;
-  let host = document.getElementById("katex-raster-host") as HTMLElement | null;
+  let host = doc.getElementById("katex-raster-host") as HTMLElement | null;
   if (host) {
     host.style.width = `${layoutWidth}px`;
     return host;
   }
-  host = document.createElement("div");
+  host = doc.createElement("div");
   host.id = "katex-raster-host";
   host.setAttribute("aria-hidden", "true");
   // Off-screen but rendered (so html2canvas sees the laid-out pixels).
@@ -1660,7 +1861,7 @@ function ensureHost(layoutWidth: number): HTMLElement | null {
   host.style.color = "#000";
   // Anchor `.katex-display`'s parent-width layout (see host docstring).
   host.style.width = `${layoutWidth}px`;
-  document.body.appendChild(host);
+  doc.body.appendChild(host);
   return host;
 }
 
@@ -1714,15 +1915,25 @@ export interface CapturedElementPng {
  * (the woff2 stylesheet is static) and never change afterwards, so every
  * later call resolves from the memo (Phase 1 of the raster-path plan —
  * the per-capture font wait was pure overhead). The memo is keyed on the
- * `FontFaceSet` instance, and the one case not memoized is a scan that
- * finds no KaTeX face at all (stylesheet not registered yet): a later call
- * rescans then.
+ * `FontFaceSet` instance, so each document (the app and the raster
+ * sandbox iframe — Phase 4) loads its own faces exactly once. The one
+ * case not memoized is a scan that finds no KaTeX face at all (stylesheet
+ * not registered yet): a later call rescans then.
  */
 const mathFontsReady = new WeakMap<object, Promise<void>>();
 
-export function ensureMathFontsLoaded(): Promise<void> {
-  if (typeof document === "undefined") return Promise.resolve();
-  const fonts = (document as Document & { fonts?: FontFaceSet }).fonts;
+/** Drop the memo for one document's font set — required whenever its
+ * @font-face registrations are replaced (a stylesheet text refresh
+ * creates fresh `FontFace` objects whose loaded state starts over). */
+function invalidateMathFontsLoaded(doc: Document): void {
+  const fonts = (doc as Document & { fonts?: FontFaceSet }).fonts;
+  if (fonts) mathFontsReady.delete(fonts);
+}
+
+export function ensureMathFontsLoaded(doc?: Document): Promise<void> {
+  const targetDoc = doc ?? (typeof document !== "undefined" ? document : null);
+  if (!targetDoc) return Promise.resolve();
+  const fonts = (targetDoc as Document & { fonts?: FontFaceSet }).fonts;
   if (!fonts || typeof fonts.forEach !== "function") return Promise.resolve();
   const cached = mathFontsReady.get(fonts);
   if (cached) return cached;

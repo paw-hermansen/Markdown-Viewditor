@@ -112,10 +112,7 @@ pub fn run() {
     let (cli_file, cli_missing) = resolve_cli_files(env::args().skip(1));
 
     let mut builder = tauri::Builder::default()
-        .register_asynchronous_uri_scheme_protocol(
-            "localimg",
-            protocol::localimg_protocol_handler,
-        )
+        .register_asynchronous_uri_scheme_protocol("localimg", protocol::localimg_protocol_handler)
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -166,12 +163,11 @@ pub fn run() {
                             if state.maximized {
                                 let _ = window.maximize();
                             } else {
-                                let _ = window.set_size(tauri::Size::Physical(
-                                    tauri::PhysicalSize {
+                                let _ =
+                                    window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
                                         width: state.width as u32,
                                         height: state.height as u32,
-                                    },
-                                ));
+                                    }));
                                 let win = window.clone();
                                 std::thread::spawn(move || {
                                     std::thread::sleep(std::time::Duration::from_millis(100));

@@ -15,16 +15,22 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import type { ExportContext, ExportResult } from "./types";
 import { compileTypstPdfToPath } from "./exporters/typst-pdf";
 
-/** Mirrored by `sweep_print_preview` on the Rust side. */
+/**
+ * Mirrored by `sweep_print_preview` on the Rust side (dir + name prefix).
+ * Every print writes a NEW file: overwriting one fixed path made
+ * file-watching PDF viewers reload at compile time — the document
+ * "arrived" twice, once while the warning dialog was still up. Write-once
+ * names give the viewer exactly one event: the open after the warnings.
+ */
 const PREVIEW_SUBDIR = "markdown-viewditor";
-const PREVIEW_NAME = "print-preview.pdf";
+const PREVIEW_PREFIX = "print-preview";
 
-/** Generate the document's PDF at the fixed preview path (no dialog). */
+/** Generate the document's PDF to a fresh preview path (no dialog). */
 export async function preparePrintPreview(
   ctx: ExportContext,
 ): Promise<ExportResult> {
   const cache = await cacheDir();
-  const savePath = `${cache}/${PREVIEW_SUBDIR}/${PREVIEW_NAME}`;
+  const savePath = `${cache}/${PREVIEW_SUBDIR}/${PREVIEW_PREFIX}-${Date.now()}.pdf`;
   return compileTypstPdfToPath(ctx, savePath);
 }
 

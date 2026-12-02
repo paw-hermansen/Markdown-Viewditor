@@ -203,9 +203,11 @@ This exporter is _the_ PDF exporter: the webview print stack retired
 (`pdf.ts`, `print.rs`, `pdf-mode.ts`, `math-fit.ts`,
 `smiles/print-knockout.ts`, the Mermaid "print" variant, the `.print-content`
 CSS — see the history note in [Export Pipeline](export-print.md)). The Print
-button generates this same PDF to a fixed cache path
-(`export/print-preview.ts`) and opens it in the system's default viewer —
-printing is the viewer's job from there. The preview file is swept Rust-side
-on exit (`sweep_print_preview`): it holds document content and must not
-outlive the session. The exporter's id stays `typst-pdf` so stored option
+button generates this same PDF to a write-once preview file in the app
+cache dir (`export/print-preview.ts`, `print-preview-<timestamp>.pdf` per
+print — a fixed name made file-watching PDF viewers reload at compile
+time, so the document "arrived" twice) and opens it in the system's
+default viewer — printing is the viewer's job from there. Previews are
+swept Rust-side on exit (`sweep_print_preview`): they hold document
+content and must not outlive the session. The exporter's id stays `typst-pdf` so stored option
 values survive; its menu label is simply "PDF".

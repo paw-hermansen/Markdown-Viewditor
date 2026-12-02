@@ -11,7 +11,6 @@ use commands::file::{
     canonicalize_paths, create_file, delete_file, get_file_info, get_file_mtime, is_file_writable,
     list_files, opened_urls, read_file, read_file_as_base64, write_file, write_file_binary,
 };
-use commands::print::{create_pdf, macos_major_version, print_webview};
 use commands::svg::rasterize_svg;
 use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
 use commands::window::{
@@ -146,9 +145,6 @@ pub fn run() {
             canonicalize_paths,
             save_window_state,
             force_close_window,
-            create_pdf,
-            print_webview,
-            macos_major_version,
             rasterize_svg,
             compile_typst_pdf,
             is_updater_enabled

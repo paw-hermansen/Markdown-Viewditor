@@ -19,13 +19,20 @@ import { compileTypstPdfToPath } from "./exporters/typst-pdf";
 const PREVIEW_SUBDIR = "markdown-viewditor";
 const PREVIEW_NAME = "print-preview.pdf";
 
-/** Generate the document's PDF and open it in the default viewer. */
-export async function printTypstPdf(ctx: ExportContext): Promise<ExportResult> {
+/** Generate the document's PDF at the fixed preview path (no dialog). */
+export async function preparePrintPreview(
+  ctx: ExportContext,
+): Promise<ExportResult> {
   const cache = await cacheDir();
   const savePath = `${cache}/${PREVIEW_SUBDIR}/${PREVIEW_NAME}`;
-  const result = await compileTypstPdfToPath(ctx, savePath);
-  if (result.savedPath) {
-    await openPath(result.savedPath);
-  }
-  return result;
+  return compileTypstPdfToPath(ctx, savePath);
+}
+
+/**
+ * Hand the preview to the system's default PDF viewer. Called separately
+ * from {@link preparePrintPreview} so the caller can surface warnings
+ * first — the viewer takes focus and would bury anything shown after.
+ */
+export async function openPrintPreview(savePath: string): Promise<void> {
+  await openPath(savePath);
 }

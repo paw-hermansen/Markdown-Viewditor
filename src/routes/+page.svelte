@@ -547,11 +547,13 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       // Lazy: pulls the Typst export pipeline into its own chunk. The entry
       // bundle must not statically import exporter implementations — see
       // export/option-ids.ts.
-      const { printTypstPdf } = await import("$lib/export/print-preview");
+      const { preparePrintPreview, openPrintPreview } = await import(
+        "$lib/export/print-preview"
+      );
       // Exports always run at zoom 1.0 (physical output must not follow
       // the on-screen zoom) — see withNominalZoom.
       const result = await withNominalZoom(() =>
-        printTypstPdf({
+        preparePrintPreview({
           markdown: editorState.content,
           html,
           frontmatter,
@@ -560,10 +562,16 @@ import { buildPageCommands } from "$lib/commands/page-commands";
           options: { [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter },
         }),
       );
-      if (result.savedPath) {
-        toast.info("PDF opened for printing", result.savedPath);
+      if (!result.savedPath) return;
+      if (result.warnings.length > 0) {
+        // Warnings surface like every other export — one dialog, the full
+        // list — and the PDF opens after dismissal: the system viewer
+        // takes focus and would bury per-warning toasts. The preview is a
+        // temp file, so the dialog's "Exported to" line is left out.
+        await showWarningDialog(result.warnings, "");
       }
-      for (const w of result.warnings) toast.error("Export warning", w);
+      await openPrintPreview(result.savedPath);
+      toast.info("PDF opened for printing");
     } catch (e) {
       console.error("Print failed:", e);
       toast.error("Print failed", String(e));

@@ -12,7 +12,6 @@ import { OPTION_INCLUDE_FRONTMATTER } from "./frontmatter-card";
 
 export const HTML_OPTION_ID = `html.${OPTION_INCLUDE_FRONTMATTER}`;
 export const HTML_BUNDLE_OPTION_ID = `html-bundle.${OPTION_INCLUDE_FRONTMATTER}`;
-export const PDF_OPTION_ID = `pdf.${OPTION_INCLUDE_FRONTMATTER}`;
 /**
  * The typeset PDF exporter carries its own option id while both PDF
  * exporters are registered (ids are unique per exporter —

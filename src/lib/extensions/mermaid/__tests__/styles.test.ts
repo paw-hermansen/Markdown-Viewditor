@@ -146,53 +146,6 @@ describe("Mermaid host-layout styles", () => {
     expect(LABEL_HOST_RULES).not.toMatch(/(^|\n)\s*\.katex-display[\s,]*\{/m);
   });
 
-  it("clamps over-wide natural-size diagrams to the column in print", () => {
-    const printWrapper = ruleFor(
-      '.print-content .mermaid-block[data-fit-to-width="false"]',
-    );
-    const printScroll = ruleFor(
-      '.print-content .mermaid-block[data-fit-to-width="false"] .mermaid-scroll-content',
-    );
-    const printSvg = ruleFor(
-      '.print-content .mermaid-block[data-fit-to-width="false"] svg',
-    );
-
-    expect(printWrapper).toContain("width: 100%;");
-    expect(printWrapper).toContain("max-width: 100%;");
-    expect(printWrapper).toContain("overflow: visible;");
-    expect(printWrapper).toContain("justify-content: center;");
-    expect(printWrapper).not.toContain("overflow-x: auto;");
-
-    expect(printScroll).toContain("max-width: 100%;");
-
-    expect(printSvg).toContain("max-width: 100% !important;");
-    // `height: auto` keeps the aspect ratio while max-width clamps; the
-    // width comes from the explicit natural-size attributes — no `width:
-    // auto`, which would hand sizing to engine-dependent default object
-    // sizing (see the natural-mode rule).
-    expect(printSvg).toContain("height: auto !important;");
-    expect(printSvg).not.toMatch(/(?:^|[;{])\s*width\s*:/);
-  });
-
-  it("honors data-align for natural-size diagrams in print", () => {
-    expect(
-      ruleFor(
-        '.print-content .mermaid-block[data-fit-to-width="false"][data-align="left"]',
-      ),
-    ).toContain("justify-content: flex-start;");
-    expect(
-      ruleFor(
-        '.print-content .mermaid-block[data-fit-to-width="false"][data-align="right"]',
-      ),
-    ).toContain("justify-content: flex-end;");
-  });
-
-  it("keeps diagrams from being split across pages in print", () => {
-    expect(ruleFor(".print-content .mermaid-block {")).toContain(
-      "break-inside: avoid;",
-    );
-  });
-
   it("stacks error content instead of laying it out beside the message", () => {
     const errorRule = ruleFor(".mermaid-block.mermaid-error-block");
 

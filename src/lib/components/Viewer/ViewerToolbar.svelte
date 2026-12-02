@@ -4,7 +4,6 @@
   import { getThemeLabel } from '$lib/utils/themes';
   import { viewerState } from '$lib/stores/viewer.svelte';
   import { settingsState, updateSetting, exportConfirmSettingLabel } from '$lib/stores/settings.svelte';
-  import { usesCapturePdf } from '$lib/export/pdf-mode';
   import { modLabel } from '$lib/utils/keyboard';
   import { listExporters, ensureExporters } from '$lib/export/registry.svelte';
 
@@ -15,9 +14,7 @@
 
   let { onPrint, onExport }: Props = $props();
 
-  // Capture-only platforms (macOS < 15) export PDFs but have no print entry.
-  const exportOnly = usesCapturePdf();
-  const confirmSettingLabel = exportConfirmSettingLabel(exportOnly);
+  const confirmSettingLabel = exportConfirmSettingLabel(false);
 
   const themeLabel = $derived(getThemeLabel(viewerState.theme));
 
@@ -83,14 +80,14 @@
       </div>
     {/if}
 
-    {#if !exportOnly && onPrint}
-      <button class="toolbar-button" onclick={() => onPrint?.()} title={modLabel('Print / PDF (Ctrl+P)')} aria-label="Print / PDF">
+    {#if onPrint}
+      <button class="toolbar-button" onclick={() => onPrint?.()} title={modLabel('Print (Ctrl+P)')} aria-label="Print">
         <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <polyline points="6 9 6 2 18 2 18 9" />
           <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
           <rect x="6" y="14" width="12" height="8" />
         </svg>
-        <span>Print / PDF</span>
+        <span>Print</span>
       </button>
     {/if}
 

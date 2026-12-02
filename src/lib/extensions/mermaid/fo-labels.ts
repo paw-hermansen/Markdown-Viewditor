@@ -46,7 +46,7 @@
  * Everything is measured in client px and mapped into SVG user units
  * through the foreignObject's own box, so app zoom and any display scaling
  * of the SVG cancel out (both sides of every ratio come from
- * `getBoundingClientRect`, see the same argument in `export/math-fit.ts`).
+ * `getBoundingClientRect`, see the same argument in `fo-measure.ts`).
  *
  * Environments without layout (jsdom tests, DOM-less) degrade to a plain
  * `<text>` per label placed at the foreignObject box center — labels

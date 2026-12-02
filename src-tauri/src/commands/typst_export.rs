@@ -236,15 +236,57 @@ fn validate_virtual_name(name: &str) -> Result<(), AppError> {
     }
 }
 
-
 /* ───────────────────── SVG font-family resolution ──────────────────── */
 
 /// Concrete stand-ins probed per generic family, most-likely first. These
 /// are common system faces; the book scan below is the fallback.
 const GENERIC_CANDIDATES: &[(&str, &[&str])] = &[
-    ("sans", &["Arial", "Helvetica", "Liberation Sans", "Nimbus Sans", "DejaVu Sans", "Noto Sans", "Cantarell", "Segoe UI", "Roboto", "Inter", "Verdana", "Tahoma", "Trebuchet MS", "Ubuntu", "Fira Sans", "FreeSans", "Open Sans"]),
-    ("serif", &["Times New Roman", "Liberation Serif", "Nimbus Roman", "DejaVu Serif", "Noto Serif", "Georgia", "FreeSerif"]),
-    ("mono", &["Consolas", "Liberation Mono", "Nimbus Mono PS", "DejaVu Sans Mono", "Courier New", "Ubuntu Mono", "Menlo"]),
+    (
+        "sans",
+        &[
+            "Arial",
+            "Helvetica",
+            "Liberation Sans",
+            "Nimbus Sans",
+            "DejaVu Sans",
+            "Noto Sans",
+            "Cantarell",
+            "Segoe UI",
+            "Roboto",
+            "Inter",
+            "Verdana",
+            "Tahoma",
+            "Trebuchet MS",
+            "Ubuntu",
+            "Fira Sans",
+            "FreeSans",
+            "Open Sans",
+        ],
+    ),
+    (
+        "serif",
+        &[
+            "Times New Roman",
+            "Liberation Serif",
+            "Nimbus Roman",
+            "DejaVu Serif",
+            "Noto Serif",
+            "Georgia",
+            "FreeSerif",
+        ],
+    ),
+    (
+        "mono",
+        &[
+            "Consolas",
+            "Liberation Mono",
+            "Nimbus Mono PS",
+            "DejaVu Sans Mono",
+            "Courier New",
+            "Ubuntu Mono",
+            "Menlo",
+        ],
+    ),
 ];
 
 fn generic_kind(name: &str) -> Option<&'static str> {
@@ -473,9 +515,7 @@ fn resolve_svg_fonts(svg: &str, book: &typst::text::FontBook) -> String {
         } else {
             // Declaration inside a style attribute: font-family:…;|""
             let value_area = &after[1..];
-            let end = value_area
-                .find([';', '"'])
-                .unwrap_or(value_area.len());
+            let end = value_area.find([';', '"']).unwrap_or(value_area.len());
             let value = &value_area[..end];
             match resolve_family_value(value, book) {
                 Some(resolved) => out.push_str(&format!("font-family:{resolved}")),
@@ -487,7 +527,6 @@ fn resolve_svg_fonts(svg: &str, book: &typst::text::FontBook) -> String {
     out.push_str(rest);
     out
 }
-
 
 /// Rewrite every `font:` list in generated Typst source against the
 /// compile font book. Typst's document text engine, like its SVG text,
@@ -529,23 +568,21 @@ fn resolve_typst_fonts(main: &str, book: &typst::text::FontBook) -> String {
             }
             let (value_end, names) = parse_font_value(main, j);
             if value_end > j && !names.is_empty() {
-                let resolved: Vec<String> = if names
-                    .iter()
-                    .any(|n| n.eq_ignore_ascii_case("__italic__"))
-                {
-                    expand_italic_fonts(&names, book)
-                } else if names
-                    .iter()
-                    .any(|n| n.eq_ignore_ascii_case("__checkmarks__"))
-                {
-                    expand_symbol_fonts(&names, &['\u{2610}', '\u{2611}'], book)
-                } else {
-                    resolve_family_list(&names.join(", "), book)
-                        .split(", ")
-                        .filter(|part| !part.is_empty())
-                        .map(|part| part.to_string())
-                        .collect()
-                };
+                let resolved: Vec<String> =
+                    if names.iter().any(|n| n.eq_ignore_ascii_case("__italic__")) {
+                        expand_italic_fonts(&names, book)
+                    } else if names
+                        .iter()
+                        .any(|n| n.eq_ignore_ascii_case("__checkmarks__"))
+                    {
+                        expand_symbol_fonts(&names, &['\u{2610}', '\u{2611}'], book)
+                    } else {
+                        resolve_family_list(&names.join(", "), book)
+                            .split(", ")
+                            .filter(|part| !part.is_empty())
+                            .map(|part| part.to_string())
+                            .collect()
+                    };
                 if !resolved.is_empty() {
                     let quoted: Vec<String> = resolved
                         .iter()
@@ -676,9 +713,12 @@ pub fn compile_typst_to_bytes_at(
         .iter()
         .map(|diag| diag.message.to_string())
         .collect();
-    let document = warned
-        .output
-        .map_err(|diags| AppError::Encoding(format!("typst compile error: {}", format_diagnostics(&diags))))?;
+    let document = warned.output.map_err(|diags| {
+        AppError::Encoding(format!(
+            "typst compile error: {}",
+            format_diagnostics(&diags)
+        ))
+    })?;
 
     // `Smart::Auto` ident/creator derive from the document; the timestamp is
     // the same injectable clock `today()` reads — real generation time in
@@ -692,9 +732,37 @@ pub fn compile_typst_to_bytes_at(
     };
 
     let pdf = typst_pdf::pdf(&document, &options).map_err(|diags| {
-        AppError::Encoding(format!("typst PDF export error: {}", format_diagnostics(&diags)))
+        AppError::Encoding(format!(
+            "typst PDF export error: {}",
+            format_diagnostics(&diags)
+        ))
     })?;
     Ok((pdf, warnings))
+}
+
+/// Remove the Print flow's leftover PDF previews on exit (best-effort).
+///
+/// Previews live at `<cache dir>/markdown-viewditor/print-preview-*.pdf` —
+/// the paths `src/lib/export/print-preview.ts` writes (one write-once file
+/// per print, so file-watching PDF viewers never see a mid-session
+/// overwrite). Keep the dir + prefix in sync: they hold document content
+/// and must not outlive the session.
+pub fn sweep_print_preview(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let Ok(cache) = app.path().cache_dir() else {
+        return;
+    };
+    let dir = cache.join("markdown-viewditor");
+    let Ok(entries) = std::fs::read_dir(&dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let name = entry.file_name();
+        let name = name.to_string_lossy();
+        if name.starts_with("print-preview") && name.ends_with(".pdf") {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
 }
 
 /// Compile the frontend's Typst source and write the PDF to `save_path`.
@@ -707,6 +775,13 @@ pub async fn compile_typst_pdf(
     save_path: String,
 ) -> Result<Vec<String>, AppError> {
     let (pdf, warnings) = compile_typst_to_bytes(&main, &files)?;
+    // The save dialog always hands back an existing directory, but the
+    // Print flow writes into a cache subdirectory that may not exist yet.
+    if let Some(parent) = std::path::Path::new(&save_path).parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(AppError::Io)?;
+        }
+    }
     std::fs::write(&save_path, &pdf).map_err(AppError::Io)?;
     Ok(warnings)
 }
@@ -717,11 +792,11 @@ mod tests {
 
     /// A real 1×1 PNG for asset embedding.
     const TINY_PNG: &[u8] = &[
-        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48,
-        0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00,
-        0x00, 0x90, 0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78,
-        0x9c, 0x63, 0xf8, 0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92,
-        0xef, 0x00, 0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x02, 0x00, 0x00, 0x00, 0x90,
+        0x77, 0x53, 0xde, 0x00, 0x00, 0x00, 0x0c, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0xf8,
+        0xcf, 0xc0, 0x00, 0x00, 0x03, 0x01, 0x01, 0x00, 0xc9, 0xfe, 0x92, 0xef, 0x00, 0x00, 0x00,
+        0x00, 0x49, 0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
     ];
 
     /// Mirrors the preamble the frontend generator emits (§5.3): A4 sheet,
@@ -778,15 +853,16 @@ mod tests {
             }
         }
         assert!(
-            fonts.iter().any(|f| f.contains("Italic") || f.contains("Oblique")),
+            fonts
+                .iter()
+                .any(|f| f.contains("Italic") || f.contains("Oblique")),
             "emphasis did not embed an italic face: {fonts:?}"
         );
         // The italic face must come from the expanded list, never from the
         // default-font serif fallback path.
         assert!(
-            !fonts
-                .iter()
-                .any(|f| f.contains("LibertinusSerif") && (f.contains("Italic") || f.contains("Oblique"))),
+            !fonts.iter().any(|f| f.contains("LibertinusSerif")
+                && (f.contains("Italic") || f.contains("Oblique"))),
             "emphasis fell back to the default serif italic: {fonts:?}"
         );
     }
@@ -798,17 +874,21 @@ mod tests {
         let book = &font_runtime().book;
         let chars = ['\u{2610}', '\u{2611}'];
         let expanded = expand_symbol_fonts(&["__checkmarks__".to_string()], &chars, book);
-        assert!(!expanded.is_empty(), "no family covers both ballot-box glyphs");
+        assert!(
+            !expanded.is_empty(),
+            "no family covers both ballot-box glyphs"
+        );
         for family in &expanded {
-            assert!(covers_chars(book, family, &chars), "{family} misses a glyph");
+            assert!(
+                covers_chars(book, family, &chars),
+                "{family} misses a glyph"
+            );
         }
     }
 
     #[test]
     fn checkmark_sentinel_resolves_in_compile() {
-        let main = format!(
-            "{A4_PREAMBLE}#text(font: (\"__checkmarks__\"))[\"\u{2610} \u{2611}\"]"
-        );
+        let main = format!("{A4_PREAMBLE}#text(font: (\"__checkmarks__\"))[\"\u{2610} \u{2611}\"]");
         let (pdf, _) = compile_typst_to_bytes(&main, &[]).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
     }
@@ -816,16 +896,19 @@ mod tests {
     #[test]
     fn italic_font_expansion_only_names_italic_families() {
         let book = &font_runtime().book;
-        let expanded = expand_italic_fonts(
-            &["__italic__".to_string(), "Cantarell".to_string()],
-            book,
+        let expanded =
+            expand_italic_fonts(&["__italic__".to_string(), "Cantarell".to_string()], book);
+        assert!(
+            !expanded.is_empty(),
+            "sans preference list found no italic face"
         );
-        assert!(!expanded.is_empty(), "sans preference list found no italic face");
         for family in &expanded {
             assert!(has_italic_face(book, family), "{family} has no italic face");
         }
         // No sentinel, no italic-less families survive.
-        assert!(expanded.iter().all(|f| f != "Cantarell" || has_italic_face(book, "Cantarell")));
+        assert!(expanded
+            .iter()
+            .all(|f| f != "Cantarell" || has_italic_face(book, "Cantarell")));
         assert!(expanded.iter().all(|f| f != "__italic__"));
     }
 
@@ -840,7 +923,10 @@ mod tests {
         );
         let (pdf, _) = compile_typst_to_bytes(
             &main,
-            &[("a.png".to_string(), png.clone()), ("b.png".to_string(), png)],
+            &[
+                ("a.png".to_string(), png.clone()),
+                ("b.png".to_string(), png),
+            ],
         )
         .unwrap();
         let mut doc = lopdf::Document::load_mem(&pdf).unwrap();
@@ -866,7 +952,9 @@ mod tests {
             }
         }
         assert_eq!(draws.len(), 2, "expected two image draws: {draws:?}");
-        let [(x1, y1), (x2, y2)] = draws[..] else { unreachable!() };
+        let [(x1, y1), (x2, y2)] = draws[..] else {
+            unreachable!()
+        };
         assert!((y1 - y2).abs() < 1.0, "stacked, not inline: {draws:?}");
         assert!(x2 > x1, "not side by side: {draws:?}");
     }
@@ -930,17 +1018,18 @@ mod tests {
             dates[1].contains(&today) || dates[1].contains(&today.replace('-', "")),
             "real generation date {today} missing from metadata"
         );
-        assert!(!dates[1].contains("1970-01-01"), "epoch date leaked into metadata");
+        assert!(
+            !dates[1].contains("1970-01-01"),
+            "epoch date leaked into metadata"
+        );
     }
 
     #[test]
     fn resolves_virtual_asset_files() {
         let main = format!("{A4_PREAMBLE}#repr(read(\"blob.bin\", encoding: none))");
-        let (pdf, _) = compile_typst_to_bytes(
-            &main,
-            &[("blob.bin".to_string(), b"\x00\x01\x02".to_vec())],
-        )
-        .unwrap();
+        let (pdf, _) =
+            compile_typst_to_bytes(&main, &[("blob.bin".to_string(), b"\x00\x01\x02".to_vec())])
+                .unwrap();
         assert!(pdf.starts_with(b"%PDF"));
     }
 
@@ -959,8 +1048,6 @@ mod tests {
             "typst-assets embedded fonts must always be present"
         );
     }
-
-
 
     /// The generator's table shape (fractional tracks + stroke + header
     /// fill closure) must be valid Typst 0.15 — `table` has no `width`
@@ -1090,8 +1177,6 @@ mod tests {
         assert_ne!(tab, one_space, "tabs must survive string literals");
     }
 
-
-
     #[test]
     fn resolves_svg_font_families_against_the_book() {
         let book = &font_runtime().book;
@@ -1100,7 +1185,10 @@ mod tests {
         // Typst's SVG font selection matches literally → serif fallback).
         let sans = resolve_family_list("sans-serif", book);
         assert!(!sans.is_empty(), "a sans family must resolve");
-        assert!(!sans.contains("serif"), "must not resolve to a serif: {sans}");
+        assert!(
+            !sans.contains("serif"),
+            "must not resolve to a serif: {sans}"
+        );
         assert_ne!(sans, "sans-serif");
 
         // Unknown concrete families are dropped; known ones kept in order.
@@ -1135,7 +1223,8 @@ mod tests {
                 family.replace('"', "&quot;")
             );
             let files = vec![("t.svg".to_string(), svg.into_bytes())];
-            let (pdf, _) = compile_typst_to_bytes("#image(\"t.svg\", width: 400pt)", &files).unwrap();
+            let (pdf, _) =
+                compile_typst_to_bytes("#image(\"t.svg\", width: 400pt)", &files).unwrap();
             let doc = lopdf::Document::load_mem(&pdf).unwrap();
             let mut fonts = vec![];
             for obj in doc.objects.values() {
@@ -1152,13 +1241,15 @@ mod tests {
         }
     }
 
-
     #[test]
     fn resolves_typst_font_lists_against_the_book() {
         let book = &font_runtime().book;
 
         // Generics and unknown families never survive into the source.
-        let out = resolve_typst_fonts("#set text(font: (\"NoSuch Font\", \"sans-serif\"), size: 10pt)", book);
+        let out = resolve_typst_fonts(
+            "#set text(font: (\"NoSuch Font\", \"sans-serif\"), size: 10pt)",
+            book,
+        );
         assert!(!out.contains("sans-serif"), "{out}");
         assert!(!out.contains("NoSuch Font"), "{out}");
         assert!(out.contains("font: ("), "{out}");

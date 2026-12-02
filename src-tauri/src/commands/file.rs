@@ -18,10 +18,7 @@ pub struct OpenedUrlsReport {
 }
 
 #[tauri::command]
-pub fn opened_urls(
-    opened: State<OpenedUrls>,
-    missing: State<MissingFiles>,
-) -> OpenedUrlsReport {
+pub fn opened_urls(opened: State<OpenedUrls>, missing: State<MissingFiles>) -> OpenedUrlsReport {
     // Poison-tolerant: a panic on another thread must not make this command
     // panic too and take the app down with it.
     let drain = |m: &std::sync::Mutex<Vec<String>>| -> Vec<String> {

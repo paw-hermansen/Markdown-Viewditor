@@ -23,8 +23,8 @@ use std::sync::{Arc, OnceLock};
 #[cfg(target_os = "linux")]
 use usvg::{Options, Tree};
 
-use base64::Engine as _;
 use crate::error::AppError;
+use base64::Engine as _;
 
 /// Re-point fontdb's CSS generic families (`sans-serif`, `serif`,
 /// `monospace`) at faces that actually exist in `db`.
@@ -129,9 +129,7 @@ fn font_runtime() -> &'static FontRuntime {
         // re-point them at faces that are actually present so <text> is
         // never silently dropped.
         ensure_generic_families_resolve(&mut db);
-        let fallback_family = db
-            .family_name(&usvg::fontdb::Family::SansSerif)
-            .to_owned();
+        let fallback_family = db.family_name(&usvg::fontdb::Family::SansSerif).to_owned();
         FontRuntime {
             db: Arc::new(db),
             fallback_family,
@@ -171,12 +169,7 @@ pub async fn rasterize_svg(
 
 /// The synchronous rasterization core; `rasterize_svg` delegates here and
 /// the tests call it directly.
-fn rasterize_svg_sync(
-    svg: &str,
-    width: u32,
-    height: u32,
-    scale: u32,
-) -> Result<Vec<u8>, AppError> {
+fn rasterize_svg_sync(svg: &str, width: u32, height: u32, scale: u32) -> Result<Vec<u8>, AppError> {
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (svg, width, height, scale);
@@ -224,9 +217,7 @@ fn rasterize_svg_sync(
         let target_w = width.saturating_mul(scale);
         let target_h = height.saturating_mul(scale);
         let mut pixmap = tiny_skia::Pixmap::new(target_w, target_h).ok_or_else(|| {
-            AppError::Svg(format!(
-                "cannot allocate {target_w}x{target_h} bitmap"
-            ))
+            AppError::Svg(format!("cannot allocate {target_w}x{target_h} bitmap"))
         })?;
 
         // usvg sizes the tree in "user units" (= viewBox dimensions when
@@ -243,11 +234,7 @@ fn rasterize_svg_sync(
         let sy = target_h_f / src_size.height();
         let transform = tiny_skia::Transform::from_scale(sx, sy);
 
-        resvg::render(
-            &tree,
-            transform,
-            &mut pixmap.as_mut(),
-        );
+        resvg::render(&tree, transform, &mut pixmap.as_mut());
 
         pixmap
             .encode_png()
@@ -260,7 +247,10 @@ mod tests {
     use super::*;
 
     fn decode_png_size(bytes: &[u8]) -> (u32, u32) {
-        assert_eq!(&bytes[..8], &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
+        assert_eq!(
+            &bytes[..8],
+            &[0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]
+        );
         // IHDR width is 4 bytes BE at offset 16, height at offset 20.
         let w = u32::from_be_bytes([bytes[16], bytes[17], bytes[18], bytes[19]]);
         let h = u32::from_be_bytes([bytes[20], bytes[21], bytes[22], bytes[23]]);
@@ -270,12 +260,7 @@ mod tests {
     /// Render the SVG and decode the PNG so we can inspect actual pixel
     /// content (file size alone is misleading — uniform-color PNGs can
     /// compress to a few hundred bytes).
-    fn rasterize_to_pixels(
-        svg: &str,
-        width: u32,
-        height: u32,
-        scale: u32,
-    ) -> tiny_skia::Pixmap {
+    fn rasterize_to_pixels(svg: &str, width: u32, height: u32, scale: u32) -> tiny_skia::Pixmap {
         let png = rasterize_svg_sync(svg, width, height, scale).expect("rasterize");
         let (w, h) = decode_png_size(&png);
         let pixmap =
@@ -496,6 +481,9 @@ mod tests {
             .iter()
             .filter(|p| p.red() < 128 && p.green() < 128 && p.blue() < 128)
             .count();
-        assert!(dark > 20, "expected dark text pixels on the second call, found {dark}");
+        assert!(
+            dark > 20,
+            "expected dark text pixels on the second call, found {dark}"
+        );
     }
 }

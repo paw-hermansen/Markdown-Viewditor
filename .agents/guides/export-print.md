@@ -1,6 +1,9 @@
-# Export Pipeline & Print/PDF Fidelity
+# Export Pipeline
 
-Exporter registry, standalone HTML builds, and the print/PDF fidelity contract.
+Exporter registry, standalone HTML builds, and the shared export
+contracts (raster capture, DOCX packaging). The PDF output contract
+itself lives in [Typst Export](typst-export.md); the webview print stack
+this guide used to document retired in Phase 2 of that migration.
 
 ## Export Pipeline
 
@@ -11,9 +14,9 @@ Exporter registry, standalone HTML builds, and the print/PDF fidelity contract.
   on the first export interaction (toolbar menu, CommandPalette,
   `handleExport`), so the export pipeline — jszip, the export math
   pipeline, the diagram exporters — stays out of the startup bundle.
-  PDF lives in the registry but `handleExport("pdf")` routes it through the
-  Print button flow (`exportPdf`, dynamically imported there) to avoid a
-  duplicate toolbar entry. A future file format (EPUB) = one file + one
+  The Print button is _not_ an exporter entry: it generates the typeset
+  PDF to a fixed cache path and opens the system viewer
+  (`export/print-preview.ts`). A future file format (EPUB) = one file + one
   `registerExporter` call; the toolbar shows a single button when there's
   one exporter and a dropdown when there are 2+. New exporters must also
   touch the hardcoded `titleMap` / `isNeutral` in `+page.svelte` and add
@@ -29,10 +32,10 @@ Exporter registry, standalone HTML builds, and the print/PDF fidelity contract.
 - `document.ts` — `buildStandaloneHtml()` collects same-origin stylesheets,
   inlines `url()` fonts and `localimg://` images to data URIs (via
   `assets.ts`), and wraps the body in `.viewer-content`.
-- `exporters/pdf.ts` shares `buildPrintContainer()` with the in-app Print
-  button. The output route is decided by `pdf-mode.ts` (probed once at app
-  startup via `invoke('macos_major_version')` — the WKWebView user agent is
-  frozen at 10_15_7 and cannot distinguish macOS releases):
+- `exporters/typst-pdf.ts` (the PDF exporter) and `export/print-preview.ts`
+  (the Print button) share one compile core — see
+  [Typst Export](typst-export.md) for the engine contract. ~~The old
+  webview print path~~ (below this line, historical) worked like this:
   - **Linux/Windows and macOS 15+** — the system print dialog:
     `window.print()` on Linux/Windows, `invoke('print_webview')` on macOS
     (WKWebView has no JS `window.print()`; `print.rs` drives the same
@@ -61,7 +64,7 @@ Exporter registry, standalone HTML builds, and the print/PDF fidelity contract.
     (hundreds-of-MB files); `printOperationWithPrintInfo:` prints vector.
 - `src/lib/styles/markdown.css` is the single source of truth for markdown
   rendering styles — including the frontmatter/skill card — imported by
-  `Viewer.svelte` and applied to the print clone, which carries the
+  `Viewer.svelte` and applied to exported content through the
   `.viewer-content` class (and the `#viewer-content` id in theme mode).
 - `math-render.ts` rasterizes KaTeX HTML to PNG (ODT "Rasterize as PNG",
   and KaTeX inside Mermaid labels via `captureElementToPng`) with
@@ -149,134 +152,22 @@ table during development.)
 DOCX always exports in the neutral/printer-friendly style (like ODT) —
 `themeCapable: true` only drives the options dialog.
 
-## Print/PDF Fidelity Contract
+## History: the webview print stack (retired)
 
-The print clone reproduces the Viewer exactly, then scales to paper:
+Until Phase 2 of the Typst PDF migration (2026-12), PDF output was the
+webview print stack: a `.print-content` clone of the viewer scaled to the
+paper via CSS `zoom`, driven through the system print dialog
+(`window.print()` / `print_webview`) or the macOS < 15 `create_pdf`
+capture, with `math-fit.ts` shrinking wide display math for print media
+and a Mermaid/SMILES "print" variant swapping foreignObject labels for
+text. It retired because it could not produce a full-bleed theme
+background on Linux (white margin ring), defaulted to US Letter instead
+of A4, and carried engine quirks per platform.
 
-- Exports and prints always run at **zoom 1.0**, regardless of the on-screen
-  app zoom: `withNominalZoom()` (in `stores/zoom.svelte.ts`) wraps the
-  `exportPdf()` / `runExporter()` calls in `+page.svelte` (re-entrant, restores
-  the level afterwards). The macOS capture rect is in points and
-  `scaleWideMathForPrint()` measures the laid-out clone, so a live zoom would
-  break the physical calibration and the wide-math page fit. Any new export
-  entry point must go through the same guard.
-
-- The clone is laid out at the viewer's maximum content width (default
-  800px column + 2×16px gutters = 832px; `computeViewerLayoutWidth()` reads
-  the live viewer's computed `max-width` and container padding so custom
-  themes that change them still match). `exportPdf()` then maps that width
-  onto the paper, platform-split:
-  - Linux/Windows and macOS 15+ print through the print dialog with CSS
-    `zoom` on the clone, mapping 832px onto the A4 printable width (718 CSS
-    px at 96dpi). Zoom is required here — it is layout-affecting, which is
-    what lets the print engine paginate the clone across A4 pages (never
-    scale the print path with a bare `transform: scale()`: it doesn't affect
-    layout/pagination). On macOS the zoom hits WebKit's foreignObject
-    scaling bug (below), so the diagrams are swapped for their text-label
-    variant first.
-  - macOS < 15 captures one page sized to an explicit rect with
-    `createPDFWithConfiguration` (1 CSS px = 1 PDF pt), so the clone is
-    scaled by a paint-time `transform: scale()` inside a sized
-    `.print-scaler` wrapper (which clips the un-scaled layout overflow;
-    `syncScaleHeight()` sizes it to the scaled height after `beginPrint()`),
-    mapping 832px onto the A4 printable width **in points** (538.6pt) so
-    the PDF's physical scale matches the print-dialog output. CSS `zoom`
-    must NOT be used on this path: WebKit's zoom handling mis-scales inline
-    SVG (font-size inside `<foreignObject>` is multiplied by the zoom factor
-    twice — webkit.org/show_bug.cgi?id=279041 — and SVG geometry/markers
-    distort under zoom on older WebKit), which produced giant diagram labels
-    and missing arrow heads/boxes in the PDF.
-    Because layout (fonts, widths, line breaking) happens identically to the
-    viewer on both paths and only the paint is rescaled, **line wrapping in
-    the PDF matches the viewer word-for-word**. Never re-declare content
-    styles for print (that's why app.css holds only shell, geometry, and
-    color-mode rules).
-- One deliberate deviation from viewer-identical layout: display math wider
-  than the column (the Viewer scrolls it via `.katex-block`'s horizontal
-  scrollbar) is scaled down to the printable width at export time, because
-  print media clips overflow instead of scrolling it. `scaleWideMathForPrint()`
-  in `src/lib/export/math-fit.ts` measures each `.katex-display > .katex`
-  ink extent (via `measureMathVisualBounds`, zoom-safe: both sides of the
-  ratio come from `getBoundingClientRect`) and sets KaTeX's em-based
-  `--katex-font-scale` on the formula, merged multiplicatively with any
-  `fontsize` directive value. It runs in `exportPdf()` after `beginPrint()`
-  plus a layout settle (theme `#viewer-content` metrics change KaTeX widths)
-  and before the capture. Inline math is never scaled. The only CSS it needs
-  is `.print-content .katex { font-size: calc(1.21em * var(--katex-font-scale, 1)) }`
-  in app.css.
-- Mermaid diagrams in the macOS clone (both routes) are swapped for their
-  foreignObject-free text-label variant before the output
-  (`prepareMermaidForPrint` → `renderMermaidSvgForPrint`, same theme and
-  `font-family: inherit` as the viewer): the viewer's HTML labels are
-  converted to measured `<text>` by `convertForeignObjectLabels` — see
-  "Mermaid Label Export Conversion" in
-  [Math & Mermaid Contracts](math-mermaid.md) — instead of Mermaid's
-  `htmlLabels: false` dialect, which misplaces node labels. Belt and braces
-  next to the transform scaling of the capture path, since old WebKit
-  mis-scales `<foreignObject>` even under transforms — and required on the
-  macOS 15+ dialog path, whose CSS `zoom` would otherwise hit the same bug.
-  The wrapper markup (`data-align`, `--mermaid-max-width`,
-  `data-fit-to-width`, `data-line`) is preserved. Linux/Windows keep the
-  viewer SVGs unchanged.
-- Paper target is A4 with 10mm margins: `@page { size: A4; margin: 10mm }`
-  in app.css (default in Chromium print dialogs; WebKitGTK ignores it and
-  uses the system paper size — wrapping is unaffected, only the fill ratio).
-  The macOS 15+ dialog path pre-configures its `NSPrintInfo` to the same A4
-  sheet with 10mm margins in `print.rs` (the panel still lets the user pick
-  other paper). The macOS < 15 capture cannot honor `@page` size —
-  `createPDF` has no paper size and no pagination, and the rect passed to it
-  _is_ the page. `exportPdf()` therefore passes the A4 width (210mm in
-  points) as the rect width and the full document height as its height,
-  while `beginPrint()` constrains the document to that width with 10mm
-  margins: the result is one A4-wide page at the same physical scale as the
-  print-dialog output, with the content column centered at 10mm margins.
-  One long page is accepted there — true A4 tiling would need Rust-side
-  slicing of the capture.
-- Full-bleed backgrounds come from two channels set by `buildPrintContainer`:
-  inline `background` on `html`/`body` (page content area everywhere; whole
-  captured area on the macOS < 15 capture, which has no physical margins) and an injected
-  `@page { background: … }` rule (Chromium extends it over the margins too;
-  WebKit can't paint the physical margin ring — engine limitation, same on
-  Linux and macOS). `print-color-adjust: exact` on
-  `html.exporting`/`body.exporting`/`.print-content` makes backgrounds print
-  without the dialog's "Background graphics" option.
-- The print clone's element IDs are scoped (`scopeSubtreeIds()` in
-  `src/lib/export/id-scope.ts`, called from `buildPrintContainer`): the clone
-  normally duplicates the live viewer's markup, and at capture time the
-  original stays in the DOM inside the `display: none` app shell. Blink
-  (Windows/WebView2) won't paint SVG resource references whose target sits
-  under a `display: none` ancestor — the ones that matter are the marker and
-  paint-server URLs (`marker-end` / `fill` with `url(#…)`), so unscoped clones
-  lose Mermaid's arrowheads in Windows PDFs while the plain edge paths still
-  print (WebKitGTK/WKWebView paint them fine). Every id in the clone is
-  renamed with a per-export prefix and the clone's own `url(#…)` / `href` /
-  aria / `for` / `<style>` references are rewritten to follow — including
-  `#id` selectors inside Mermaid's per-SVG `<style>`, or the diagram loses
-  its styles.
-- SMILES structures in the clone are rewritten from mask-based label
-  knockout to painted knockout shapes (`prepareSmilesForPrint` in
-  `src/lib/extensions/smiles/print-knockout.ts`, called from
-  `buildPrintContainer`): the `<mask>` knockout circles stop lining up with
-  the labels under the clone's CSS `zoom`/transform scaling (same WebKit
-  inline-SVG zoom family as the bugs above), so the bond lines print
-  through the letters while screen, HTML and ODT output are fine. The
-  conversion stacks the mask's black circles — filled with the resolved
-  `pageBackground.color`, i.e. invisible against the printed page — between
-  the bond group and the labels and drops the mask. Known deviation: a
-  theme with a background _image_ gets solid-color discs (the mask needed no
-  color). The viewer and the HTML/ODT exports keep the mask untouched.
-  Width fitting prints like Mermaid's `fitToWidth=false`: the `.print-content`
-  rules clamp scroll-mode structures (`max-width: 100%` on the
-  `.smiles-scroll-content` wrapper and the SVG) to the clone's content
-  column — the page width — so wide structures scale down instead of
-  scrolling. ODT export is theme-neutral like the rest of the ODT document:
-  `theme=auto` structures render with the `light` palette (the dark palettes
-  would be invisible on the white page — see "SMILES SVG Contract" item 6 in
-  [Math & Mermaid Contracts](math-mermaid.md)); explicitly pinned themes are
-  honored.
-- Printer-friendly mode is fully theme-independent: a small CSS-variable
-  override palette in app.css plus GitHub Light `.hljs` token rules re-scoped
-  to `body.print-friendly .print-content` at export time
-  (`scopeSyntaxCssForPrint()`), which outranks the active theme's global
-  hljs rules. Custom themes are assumed to scope rules to `#viewer-content`
-  (like the built-ins); bare global selectors would leak into the app shell.
+What replaced it: the typeset PDF exporter (see
+[Typst Export](typst-export.md)) plus the Print button's
+generate-and-open flow (`export/print-preview.ts`). The measurement
+contract survives unchanged: every export runs inside `withNominalZoom`
+so the on-screen zoom never leaks into output. Old commit messages and
+TEST-PLAN history referring to `pdf.ts`, `pdf-mode.ts`, `print.rs`,
+`buildPrintContainer` or `.print-content` describe the retired stack.

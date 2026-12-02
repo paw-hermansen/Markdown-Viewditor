@@ -98,16 +98,11 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     getExporter,
     listExporters,
   } from "$lib/export/registry.svelte";
-  import { PDF_OPTION_ID } from "$lib/export/option-ids";
+  import { TYPST_PDF_OPTION_ID } from "$lib/export/option-ids";
   import { OPTION_SETTING } from "$lib/export/option-settings";
-  import { usesCapturePdf } from "$lib/export/pdf-mode";
   import { getThemeLabel } from "$lib/utils/themes";
   import { showExportConfirmDialog } from "$lib/stores/export-confirm-dialog.svelte";
   import { checkForUpdates, updaterState, initUpdaterEnabled } from "$lib/stores/update.svelte";
-
-  // Capture-only platforms (macOS < 15) export PDFs via the save dialog +
-  // create_pdf capture and have no print dialog; everything else prints.
-  const exportOnly = usesCapturePdf();
 
   let viewMode = $state<ViewMode>(settingsState.viewMode);
   // The first tab stands for the live (still empty) document; onMount
@@ -482,11 +477,11 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   }
 
   /**
-   * Print / Create PDF. Refactored to share the print-container builder with
-   * the PDF exporter (see src/lib/export/exporters/pdf.ts), which also picks
-   * the platform output route (system print dialog, or the legacy macOS
-   * `invoke('create_pdf')` capture on macOS < 15). Preserves the
-   * `print-friendly` / `theme-export` body classes that app.css keys off of.
+   * Print: generate the document's typeset PDF and open it in the system's
+   * default viewer (Phase 2 of the Typst PDF migration — printing IS the
+   * PDF; the viewer's own Print dialog does the rest). No save dialog: the
+   * preview goes to a fixed cache path (see export/print-preview.ts) and is
+   * swept on exit.
    */
   async function handlePrint() {
     // Bail out before any dialog when the viewer pane is not mounted (e.g.
@@ -498,7 +493,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     if (!viewerContent) return;
 
     // Render markdown to detect frontmatter for the option dialog.
-    const { frontmatter } = await renderMarkdown(
+    const { html, frontmatter, tokens } = await renderMarkdown(
       editorState.content,
       fileState.currentFile,
     );
@@ -510,7 +505,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         label: "Frontmatter",
         options: [
           {
-            id: PDF_OPTION_ID,
+            id: TYPST_PDF_OPTION_ID,
             label: "Include frontmatter card",
             hint: "Show the frontmatter or skill card at the top of the exported document.",
             kind: "toggle" as const,
@@ -522,72 +517,92 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     ];
 
     let resolvedIncludeFrontmatter = Boolean(
-      OPTION_SETTING[PDF_OPTION_ID]?.get() ?? true,
+      OPTION_SETTING[TYPST_PDF_OPTION_ID]?.get() ?? true,
     );
 
     if (!settingsState.exportConfirmDismissed) {
       const currentOptions: Record<string, unknown> = {
-        [PDF_OPTION_ID]: resolvedIncludeFrontmatter,
+        [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter,
       };
       const result = await showExportConfirmDialog({
-        title: exportOnly ? 'Export PDF' : 'Print / PDF',
+        title: 'Print',
         themeKind: 'viewer',
         themeLabel: getThemeLabel(viewerState.theme),
         actionLabel: "Print",
-        exportOnly,
+        exportOnly: false,
         optionGroups: pdfOptionGroups,
         currentOptions,
       });
       if (!result.confirmed) return;
       if (result.options) {
-        resolvedIncludeFrontmatter = !!result.options[PDF_OPTION_ID];
-        OPTION_SETTING[PDF_OPTION_ID]?.set(result.options[PDF_OPTION_ID]);
+        resolvedIncludeFrontmatter = !!result.options[TYPST_PDF_OPTION_ID];
+        OPTION_SETTING[TYPST_PDF_OPTION_ID]?.set(
+          result.options[TYPST_PDF_OPTION_ID],
+        );
       }
     }
 
+    // Lazy: pulls the Typst export pipeline into its own chunk. The entry
+    // bundle must not statically import exporter implementations — see
+    // export/option-ids.ts.
+    const { preparePrintPreview, openPrintPreview } = await import(
+      "$lib/export/print-preview"
+    );
+
+    // The wait overlay covers ONLY the compile — everything after needs
+    // the user (the warning dialog) or another app (the system viewer).
+    // Showing the dialog under the overlay would freeze it: the overlay's
+    // backdrop (z-index 260) sits above the dialog (250) and swallows
+    // every click.
+    let result;
     startExporting();
     try {
-      // Lazy: pulls the print/export pipeline (mermaid print variant,
-      // math-fit) into its own chunk. The entry bundle must not statically
-      // import exporter implementations — see export/option-ids.ts.
-      const { exportPdf } = await import("$lib/export/exporters/pdf");
-      let htmlForPdf = viewerContent.innerHTML;
-      if (!resolvedIncludeFrontmatter) {
-        const clone = viewerContent.cloneNode(true) as HTMLElement;
-        clone.querySelector(".frontmatter-card")?.remove();
-        htmlForPdf = clone.innerHTML;
-      }
-      // Exports always run at zoom 1.0 (physical print scale must not follow
-      // the on-screen zoom) — see withNominalZoom and the .agents/guides/export-print.md contract.
-      const result = await withNominalZoom(() =>
-        exportPdf(htmlForPdf, fileName, viewerContent),
+      // Exports always run at zoom 1.0 (physical output must not follow
+      // the on-screen zoom) — see withNominalZoom.
+      result = await withNominalZoom(() =>
+        preparePrintPreview({
+          markdown: editorState.content,
+          html,
+          frontmatter,
+          fileName,
+          tokens,
+          options: { [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter },
+        }),
       );
-      if (result.savedPath) {
-        toast.info("PDF saved", result.savedPath);
-      }
-      for (const w of result.warnings) toast.error("Export warning", w);
     } catch (e) {
-      console.error("Print/PDF failed:", e);
-      toast.error(exportOnly ? "Create PDF failed" : "Print failed", String(e));
+      console.error("Print failed:", e);
+      toast.error("Print failed", String(e));
+      return;
     } finally {
       stopExporting();
+    }
+
+    if (!result.savedPath) return;
+    if (result.warnings.length > 0) {
+      // Warnings surface like every other export — one dialog, the full
+      // list — and the PDF opens after dismissal: the system viewer
+      // takes focus and would bury per-warning toasts. The preview is a
+      // temp file, so the dialog's "Exported to" line is left out.
+      await showWarningDialog(result.warnings, "");
+    }
+    try {
+      await openPrintPreview(result.savedPath);
+      toast.info("PDF opened for printing");
+    } catch (e) {
+      console.error("Print failed:", e);
+      toast.error("Print failed", String(e));
     }
   }
 
   /**
    * Registry-fed export entry point. Used by the ViewerToolbar "Export ▾"
-   * dropdown and the CommandPalette export commands. 'pdf' routes through
-   * the same path as handlePrint; 'html' builds a self-contained standalone
-   * document; 'odt' surfaces the per-export options dialog.
+   * dropdown and the CommandPalette export commands. 'html' builds a
+   * self-contained standalone document; the others surface their
+   * per-export options dialog.
    */
   async function handleExport(id: string) {
     const viewerContent = viewerComponent?.getViewerContentElement();
     if (!viewerContent) return;
-
-    if (id === "pdf") {
-      await handlePrint();
-      return;
-    }
 
     // The exporters load lazily on first use (keeps the export pipeline
     // out of the startup bundle) — make sure they are there before the
@@ -639,13 +654,13 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         }
       }
       const isNeutral = id === 'odt' || id === 'docx';
-      const titleMap: Record<string, string> = { html: 'Export HTML', 'html-bundle': 'Export HTML Bundle', odt: 'Export ODT', docx: 'Export DOCX', 'typst-pdf': 'Export PDF (typeset)' };
+      const titleMap: Record<string, string> = { html: 'Export HTML', 'html-bundle': 'Export HTML Bundle', odt: 'Export ODT', docx: 'Export DOCX', 'typst-pdf': 'Export PDF' };
       const result = await showExportConfirmDialog({
-        title: titleMap[id] ?? (exportOnly ? 'Export' : 'Export / Print'),
+        title: titleMap[id] ?? 'Export',
         themeKind: isNeutral ? 'neutral' : 'viewer',
         themeLabel: getThemeLabel(viewerState.theme),
         actionLabel: "Export",
-        exportOnly,
+        exportOnly: true,
         optionGroups,
         currentOptions,
       });
@@ -770,7 +785,6 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         handleAbout: () => { void handleAbout(); },
         handleFormat,
       },
-      { exportOnly },
     ),
   );
 

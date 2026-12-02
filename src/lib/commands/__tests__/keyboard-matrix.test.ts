@@ -42,7 +42,7 @@ type H = ReturnType<typeof makeHandlers>;
 function setup(): H {
   clearCommands();
   const h = makeHandlers();
-  registerCommands(buildPageCommands(h, { exportOnly: false }));
+  registerCommands(buildPageCommands(h));
   return h;
 }
 

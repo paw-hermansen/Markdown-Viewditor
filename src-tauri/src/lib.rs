@@ -11,9 +11,8 @@ use commands::file::{
     canonicalize_paths, create_file, delete_file, get_file_info, get_file_mtime, is_file_writable,
     list_files, opened_urls, read_file, read_file_as_base64, write_file, write_file_binary,
 };
-use commands::print::{create_pdf, macos_major_version, print_webview};
 use commands::svg::rasterize_svg;
-use commands::typst_export::compile_typst_pdf;
+use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
 use commands::window::{
     flush_window_state, force_close_window, save_window_state, save_window_state_debounced,
 };
@@ -113,10 +112,7 @@ pub fn run() {
     let (cli_file, cli_missing) = resolve_cli_files(env::args().skip(1));
 
     let mut builder = tauri::Builder::default()
-        .register_asynchronous_uri_scheme_protocol(
-            "localimg",
-            protocol::localimg_protocol_handler,
-        )
+        .register_asynchronous_uri_scheme_protocol("localimg", protocol::localimg_protocol_handler)
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -146,9 +142,6 @@ pub fn run() {
             canonicalize_paths,
             save_window_state,
             force_close_window,
-            create_pdf,
-            print_webview,
-            macos_major_version,
             rasterize_svg,
             compile_typst_pdf,
             is_updater_enabled
@@ -170,12 +163,11 @@ pub fn run() {
                             if state.maximized {
                                 let _ = window.maximize();
                             } else {
-                                let _ = window.set_size(tauri::Size::Physical(
-                                    tauri::PhysicalSize {
+                                let _ =
+                                    window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
                                         width: state.width as u32,
                                         height: state.height as u32,
-                                    },
-                                ));
+                                    }));
                                 let win = window.clone();
                                 std::thread::spawn(move || {
                                     std::thread::sleep(std::time::Duration::from_millis(100));
@@ -229,6 +221,9 @@ pub fn run() {
             // Settle any debounced window-state write on the way out; the
             // trailing timer would otherwise lose the final geometry.
             flush_window_state(_app);
+            // The Print flow's PDF preview (see src/lib/export/print-preview.ts)
+            // must not outlive the session: sweep it before the process ends.
+            sweep_print_preview(_app);
         }
         _ => {}
     });

@@ -1,11 +1,13 @@
 /**
  * Rewrite `#id` CSS selector references to follow an id rename map.
  *
- * One contract, two callers that must agree: the Mermaid renderer's SVG id
- * scoping (`extensions/mermaid/renderer.ts` → `namespaceSvgIds`) and the print
- * clone's `scopeSubtreeIds()` (`export/id-scope.ts`). The clone renames the
- * ids the first pass already renamed, so a selector form one pass handles and
- * the other misses silently undoes the first fix.
+ * One caller today: the Mermaid renderer's SVG id scoping
+ * (`extensions/mermaid/renderer.ts` → `namespaceSvgIds`), which renames
+ * every id of a rendered diagram and rewrites its `<style>` references to
+ * follow. (Historically a second pass — the retired webview print clone's
+ * `scopeSubtreeIds()` — renamed the same ids again; the "one selector form
+ * handled by one pass must be handled by all" discipline survives as the
+ * contract below.)
  *
  * Mermaid serializes its per-diagram CSS **compactly** (css-tree), so an id
  * selector can sit directly against a declaration block — `#mmd-0{font-size:

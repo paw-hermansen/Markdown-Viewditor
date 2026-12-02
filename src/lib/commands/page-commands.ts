@@ -29,10 +29,7 @@ export interface PageCommandHandlers {
   handleFormat: (format: string) => void;
 }
 
-export function buildPageCommands(
-  h: PageCommandHandlers,
-  opts: { exportOnly: boolean },
-): Command[] {
+export function buildPageCommands(h: PageCommandHandlers): Command[] {
   return [
     // ── app commands (matchable: the global keydown matcher fires these) ──
     {
@@ -79,7 +76,7 @@ export function buildPageCommands(
     },
     {
       id: "file.print",
-      title: opts.exportOnly ? "Create PDF" : "Print Preview",
+      title: "Print",
       category: "File",
       shortcut: { code: "KeyP", mod: true, shift: false },
       run: h.handlePrint,

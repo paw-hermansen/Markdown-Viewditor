@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Label math ink for converted (export/print) diagrams:
+ * Label math ink for converted (export) diagrams:
  * `themeTextColorFromSvg` (the theme `textColor` out of Mermaid's generated
  * root rule) and the wiring that hands it to the label conversion — the
  * export variant must bake captured formula bitmaps in the *theme's* ink,
@@ -12,7 +12,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
   clearMermaidCache,
   renderMermaidSvgForExport,
-  renderMermaidSvgForPrint,
   themeTextColorFromSvg,
 } from "../renderer";
 
@@ -102,7 +101,7 @@ describe("themeTextColorFromSvg", () => {
   });
 });
 
-describe("export/print label ink wiring", () => {
+describe("export label ink wiring", () => {
   function stubRender(svg: string): void {
     mermaidMock.render.mockResolvedValue({ svg });
   }
@@ -120,14 +119,5 @@ describe("export/print label ink wiring", () => {
     stubRender(svgWithRootRule(null));
     await renderMermaidSvgForExport("graph TD; A-->B");
     expect(conversions[0].options).toEqual({ labelColor: "#333" });
-  });
-
-  it("keeps the viewer ink for the print variant", async () => {
-    stubRender(
-      svgWithRootRule("#mmd-test{font-family:x;font-size:16px;fill:#123456;}"),
-    );
-    await renderMermaidSvgForPrint("graph TD; A-->B");
-    expect(conversions).toHaveLength(1);
-    expect(conversions[0].options).toBeUndefined();
   });
 });

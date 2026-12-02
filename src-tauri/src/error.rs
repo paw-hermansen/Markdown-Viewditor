@@ -33,7 +33,10 @@ mod tests {
 
     #[test]
     fn io_error_displays_message() {
-        let err = AppError::Io(std::io::Error::new(std::io::ErrorKind::NotFound, "file not found"));
+        let err = AppError::Io(std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "file not found",
+        ));
         assert_eq!(err.to_string(), "IO error: file not found");
     }
 

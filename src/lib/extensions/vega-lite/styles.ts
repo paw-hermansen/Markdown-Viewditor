@@ -95,23 +95,6 @@ export const VEGA_LITE_STYLES = `
         font-size: 0.85em;
         margin: 0.25em 0 0;
       }
-      /* Print/PDF export (the .print-content clone in exporters/pdf.ts):
-         there is no scrolling in print, so charts at natural size are
-         scaled down to the content column instead of being cut off.
-         Keep a chart from being split across pages. */
-      .print-content .vega-lite-block[data-fit-to-width="false"] {
-        overflow: visible;
-      }
-      .print-content .vega-lite-block[data-fit-to-width="false"] .vega-lite-scroll-content {
-        max-width: 100%;
-      }
-      .print-content .vega-lite-block[data-fit-to-width="false"] svg {
-        max-width: 100%;
-        height: auto;
-      }
-      .print-content .vega-lite-block {
-        break-inside: avoid;
-      }
     `;
 
 export function injectVegaLiteStyles(): void {

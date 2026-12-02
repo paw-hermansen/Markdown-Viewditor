@@ -35,7 +35,7 @@ const FAKE_EXPORTER = {
 const FAKE_EXPORTER_2 = {
   id: "test-pdf",
   label: "Export as PDF",
-  description: "Vector document",
+  description: "PDF document",
   extension: "pdf",
   themeCapable: true,
   export: vi.fn(async () => ({ warnings: [] })),
@@ -59,7 +59,7 @@ describe("ViewerToolbar", () => {
 
   it("renders the Print button when onPrint is provided", () => {
     render(ViewerToolbar, { props: { onPrint: vi.fn() } });
-    expect(screen.getByTitle("Print / PDF (Ctrl+P)")).toBeInTheDocument();
+    expect(screen.getByTitle("Print (Ctrl+P)")).toBeInTheDocument();
   });
 
   it("does not render the Export button when onExport is not provided", () => {
@@ -69,7 +69,7 @@ describe("ViewerToolbar", () => {
 
   it("does not render the Print button when onPrint is not provided", () => {
     render(ViewerToolbar, { props: { onExport: vi.fn() } });
-    expect(screen.queryByTitle("Print / PDF (Ctrl+P)")).not.toBeInTheDocument();
+    expect(screen.queryByTitle("Print (Ctrl+P)")).not.toBeInTheDocument();
   });
 
   it("calls onExport when the Export button is clicked", async () => {
@@ -82,7 +82,7 @@ describe("ViewerToolbar", () => {
   it("calls onPrint when the Print button is clicked", async () => {
     const onPrint = vi.fn();
     render(ViewerToolbar, { props: { onPrint } });
-    await fireEvent.click(screen.getByTitle("Print / PDF (Ctrl+P)"));
+    await fireEvent.click(screen.getByTitle("Print (Ctrl+P)"));
     expect(onPrint).toHaveBeenCalled();
   });
 
@@ -111,7 +111,7 @@ describe("ViewerToolbar", () => {
       render(ViewerToolbar, { props: { onExport: vi.fn() } });
       await fireEvent.click(screen.getByTitle("Export document"));
       expect(await screen.findByText("Standalone webpage")).toBeInTheDocument();
-      expect(screen.getByText("Vector document")).toBeInTheDocument();
+      expect(screen.getByText("PDF document")).toBeInTheDocument();
     });
 
     it("shows footer toggle in dropdown", async () => {

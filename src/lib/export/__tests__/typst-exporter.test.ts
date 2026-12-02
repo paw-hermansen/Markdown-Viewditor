@@ -30,7 +30,7 @@ vi.mock("highlight.js", () => ({
 
 import { exportTypstPdf, typstPdfExporter } from "../exporters/typst-pdf";
 import { OPTION_SETTING } from "../option-settings";
-import { PDF_OPTION_ID, TYPST_PDF_OPTION_ID } from "../option-ids";
+import { TYPST_PDF_OPTION_ID } from "../option-ids";
 import type { ExportContext } from "../types";
 
 const md = new MarkdownIt({ html: true });
@@ -116,7 +116,6 @@ describe("exportTypstPdf", () => {
   });
 
   it("declares its own option id mapped to the shared setting", () => {
-    expect(TYPST_PDF_OPTION_ID).not.toBe(PDF_OPTION_ID);
     expect(OPTION_SETTING[TYPST_PDF_OPTION_ID]).toBeDefined();
     const ids = typstPdfExporter.optionGroups?.(ctxFor("x")) ?? [];
     expect(ids[0].options[0].id).toBe(TYPST_PDF_OPTION_ID);

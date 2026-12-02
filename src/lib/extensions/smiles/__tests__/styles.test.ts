@@ -56,27 +56,6 @@ describe("SMILES_STYLES width modes", () => {
     expect(wrapper![1]).toMatch(/max-width:\s*none/);
   });
 
-  it("print clamps scroll-mode structures to the content column", () => {
-    // No scrolling in print: wide structures scale down to the page width
-    // the clone maps the content column onto (Mermaid's fitToWidth=false
-    // print behavior).
-    expect(SMILES_STYLES).toMatch(
-      /\.print-content\s+\.smiles-block\[data-fit-to-width="false"\]\s*{[^}]*overflow:\s*visible/,
-    );
-    expect(SMILES_STYLES).toMatch(
-      /\.print-content\s+\.smiles-block\[data-fit-to-width="false"\]\s+\.smiles-scroll-content\s*{[^}]*max-width:\s*100%/,
-    );
-    expect(SMILES_STYLES).toMatch(
-      /\.print-content\s+\.smiles-block\[data-fit-to-width="false"\]\s+svg\s*{[^}]*max-width:\s*100%/,
-    );
-  });
-
-  it("keeps structures whole across print pages", () => {
-    expect(SMILES_STYLES).toMatch(
-      /\.print-content\s+\.smiles-block\s*{[^}]*break-inside:\s*avoid/,
-    );
-  });
-
   it("never sets width: auto on the SVG (WebKitGTK object-sizing trap)", () => {
     // Same trap as the Mermaid natural-size contract: width: auto discards
     // the explicit width/height attributes and resolves through the

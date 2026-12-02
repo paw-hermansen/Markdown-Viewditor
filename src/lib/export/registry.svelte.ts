@@ -65,8 +65,6 @@ export function ensureExporters(): Promise<void> {
       registerExporter(htmlExporter);
       const { htmlBundleExporter } = await import("./exporters/html-bundle");
       registerExporter(htmlBundleExporter);
-      const { pdfExporter } = await import("./exporters/pdf");
-      registerExporter(pdfExporter);
       const { typstPdfExporter } = await import("./exporters/typst-pdf");
       registerExporter(typstPdfExporter);
       const { odtExporter } = await import("./exporters/odt");

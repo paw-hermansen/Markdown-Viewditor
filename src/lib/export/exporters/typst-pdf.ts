@@ -26,8 +26,14 @@ import { buildPreamble, fontNames, sampleTheme } from "../typst/theme";
 
 const invokeImpl: InvokeImpl = (cmd, args) => invoke(cmd, args);
 
-export async function exportTypstPdf(
+/**
+ * Generate + compile the typeset PDF to `savePath` (no dialog). Shared by
+ * the Export menu entry (save dialog picks the path) and the Print button
+ * (fixed preview path, then opened in the system viewer).
+ */
+export async function compileTypstPdfToPath(
   ctx: ExportContext,
+  savePath: string,
 ): Promise<ExportResult> {
   const warnings: string[] = [];
 
@@ -78,17 +84,6 @@ export async function exportTypstPdf(
     author,
   });
 
-  const defaultName =
-    (ctx.fileName ? ctx.fileName.replace(/\.[^.]+$/, "") : "Untitled") + ".pdf";
-  const defaultDir = fileState.currentFile
-    ? fileState.currentFile.replace(/[/\\][^/\\]+$/, "")
-    : undefined;
-  const savePath = await save({
-    defaultPath: defaultDir ? defaultDir + defaultName : defaultName,
-    filters: [{ name: "PDF", extensions: ["pdf"] }],
-  });
-  if (!savePath) return { warnings };
-
   const compileWarnings = await invoke<string[]>("compile_typst_pdf", {
     main: doc.main,
     // Assets travel as JSON byte arrays (inputs only — the compiled PDF
@@ -98,6 +93,22 @@ export async function exportTypstPdf(
   });
   warnings.push(...compileWarnings);
   return { savedPath: savePath, warnings };
+}
+
+export async function exportTypstPdf(
+  ctx: ExportContext,
+): Promise<ExportResult> {
+  const defaultName =
+    (ctx.fileName ? ctx.fileName.replace(/\.[^.]+$/, "") : "Untitled") + ".pdf";
+  const defaultDir = fileState.currentFile
+    ? fileState.currentFile.replace(/[/\\][^/\\]+$/, "")
+    : undefined;
+  const savePath = await save({
+    defaultPath: defaultDir ? defaultDir + defaultName : defaultName,
+    filters: [{ name: "PDF", extensions: ["pdf"] }],
+  });
+  if (!savePath) return { warnings: [] };
+  return compileTypstPdfToPath(ctx, savePath);
 }
 
 export function typstPdfOptionGroups(ctx: ExportContext): OptionGroup[] {
@@ -121,7 +132,7 @@ export function typstPdfOptionGroups(ctx: ExportContext): OptionGroup[] {
 
 export const typstPdfExporter: Exporter = {
   id: "typst-pdf",
-  label: "PDF (typeset)",
+  label: "PDF",
   description: "Vector document",
   extension: "pdf",
   themeCapable: true,

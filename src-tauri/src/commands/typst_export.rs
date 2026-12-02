@@ -697,6 +697,22 @@ pub fn compile_typst_to_bytes_at(
     Ok((pdf, warnings))
 }
 
+/// Remove the Print flow's leftover PDF preview on exit (best-effort).
+///
+/// The preview lives at `<cache dir>/markdown-viewditor/print-preview.pdf` —
+/// the path `src/lib/export/print-preview.ts` writes to. Keep the two in
+/// sync: it holds document content and must not outlive the session.
+pub fn sweep_print_preview(app: &tauri::AppHandle) {
+    use tauri::Manager;
+    let Ok(cache) = app.path().cache_dir() else {
+        return;
+    };
+    let preview = cache
+        .join("markdown-viewditor")
+        .join("print-preview.pdf");
+    let _ = std::fs::remove_file(preview);
+}
+
 /// Compile the frontend's Typst source and write the PDF to `save_path`.
 /// Resolves when the file is written; PDF bytes never cross IPC (only the
 /// `main`/`files` inputs and the returned warnings do).
@@ -707,6 +723,13 @@ pub async fn compile_typst_pdf(
     save_path: String,
 ) -> Result<Vec<String>, AppError> {
     let (pdf, warnings) = compile_typst_to_bytes(&main, &files)?;
+    // The save dialog always hands back an existing directory, but the
+    // Print flow writes into a cache subdirectory that may not exist yet.
+    if let Some(parent) = std::path::Path::new(&save_path).parent() {
+        if !parent.as_os_str().is_empty() {
+            std::fs::create_dir_all(parent).map_err(AppError::Io)?;
+        }
+    }
     std::fs::write(&save_path, &pdf).map_err(AppError::Io)?;
     Ok(warnings)
 }

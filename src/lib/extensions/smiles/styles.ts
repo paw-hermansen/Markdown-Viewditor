@@ -89,24 +89,6 @@ export const SMILES_STYLES = `
         font-size: 0.85em;
         margin-top: 0.25em;
       }
-      /* Print/PDF export (the .print-content clone in exporters/pdf.ts):
-         there is no scrolling in print, so structures at natural size are
-         scaled down to the content column (which the clone maps onto the
-         printable page width) instead of being cut off. Keep a structure
-         from being split across pages. */
-      .print-content .smiles-block[data-fit-to-width="false"] {
-        overflow: visible;
-      }
-      .print-content .smiles-block[data-fit-to-width="false"] .smiles-scroll-content {
-        max-width: 100%;
-      }
-      .print-content .smiles-block[data-fit-to-width="false"] svg {
-        max-width: 100%;
-        height: auto;
-      }
-      .print-content .smiles-block {
-        break-inside: avoid;
-      }
     `;
 
 export function injectSmilesStyles(): void {

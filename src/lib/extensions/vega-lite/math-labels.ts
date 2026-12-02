@@ -7,7 +7,7 @@
  * foreignObject content and WebKit's CSS-zoom handling mis-scales it (the
  * whole mermaid fo-labels/print contract). PNG-in-SVG is what Mermaid's
  * label math already does (`rasterizeMermaidLabelMath` /
- * `pinLabelMathPaint`) and it survives the viewer, the print clone, and
+ * `pinLabelMathPaint`) and it survives the viewer and
  * vector ODT/DOCX embeds unchanged — the images are `data:` URIs, so no
  * export-side handling is needed at all.
  *

@@ -13,7 +13,7 @@ use commands::file::{
 };
 use commands::print::{create_pdf, macos_major_version, print_webview};
 use commands::svg::rasterize_svg;
-use commands::typst_export::compile_typst_pdf;
+use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
 use commands::window::{
     flush_window_state, force_close_window, save_window_state, save_window_state_debounced,
 };
@@ -229,6 +229,9 @@ pub fn run() {
             // Settle any debounced window-state write on the way out; the
             // trailing timer would otherwise lose the final geometry.
             flush_window_state(_app);
+            // The Print flow's PDF preview (see src/lib/export/print-preview.ts)
+            // must not outlive the session: sweep it before the process ends.
+            sweep_print_preview(_app);
         }
         _ => {}
     });

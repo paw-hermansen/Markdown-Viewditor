@@ -13,7 +13,7 @@ import {
   clearMermaidCache,
   preRenderMermaidBlocks,
   renderMermaidSvgForExport,
-  renderMermaidSvgForPrint,
+  renderMermaidSvgForTypst,
 } from "../renderer";
 import { MERMAID_OPTIONS_SCHEMA } from "../schema";
 
@@ -97,8 +97,8 @@ describe("post-processing chain order", () => {
     expect(order).toEqual(["normalize", "clamp", "pin", "convert"]);
   });
 
-  it("runs normalize → clamp → pin → convert for the print pipeline", async () => {
-    await renderMermaidSvgForPrint("graph LR; A-->B");
+  it("runs normalize → clamp → pin → convert for the typst pipeline", async () => {
+    await renderMermaidSvgForTypst("graph LR; A-->B");
 
     expect(order).toEqual(["normalize", "clamp", "pin", "convert"]);
   });

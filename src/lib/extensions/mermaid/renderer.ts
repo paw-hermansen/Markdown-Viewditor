@@ -33,12 +33,11 @@ export interface AppThemeInfo {
  * Which Mermaid config / cache family a render belongs to. The viewer
  * inherits the page font and uses HTML labels; export must stand alone
  * in LibreOffice, usvg, and SVG-as-image, which drop `foreignObject`
- * and cannot resolve `font-family: inherit`; print (the PDF print clone
- * on macOS) keeps the viewer's theme and inherited font but drops HTML
- * labels, because WebKit's CSS `zoom` handling mis-scales
- * `<foreignObject>` content (see prepareMermaidForPrint).
+ * and cannot resolve `font-family: inherit`. (A former "print" variant
+ * served the webview print clone; Phase 2 of the Typst PDF migration
+ * retired it with the print stack.)
  */
-type RenderVariant = "viewer" | "print" | "export" | "typst";
+type RenderVariant = "viewer" | "export" | "typst";
 
 let mermaidModule: MermaidModule | null = null;
 let initialized = false;
@@ -84,15 +83,6 @@ const EXPORT_LABEL_INK = "#333";
 // exactly that width — see diagramRenderWidth), so a sizing change re-renders
 // those and only those.
 const svgCache = new Map<string, string>();
-
-// Diagram sources and their resolved host options, keyed by wrapper id
-// (emitted as `data-mermaid-id`), so the PDF print clone can re-render a
-// block in the print variant at the same width without needing the raw
-// markdown again. Populated by renderMermaid, cleared with the cache.
-const mermaidSources = new Map<
-  number,
-  { source: string; options: Record<string, unknown> }
->();
 
 function getAppTheme(): AppThemeInfo {
   // Read from DOM to avoid circular dependency with viewer store.
@@ -442,14 +432,13 @@ export function themeSnapshotFromEnv(
  *      paint is in effect into its output. The viewer rasterizes label math
  *      to `<img>` (math-labels.ts: WebKit paints KaTeX's positioned boxes
  *      inside `<foreignObject>` at untransformed coordinates, so live
- *      formulas hang off their labels' top-left corner there). Export/print
- *      convert labels to SVG text (fo-labels.ts), which must see live KaTeX
- *      to capture it — so they deliberately skip the rasterization.
+ *      formulas hang off their labels' top-left corner there). Export
+ *      converts labels to SVG text (fo-labels.ts), which must see live
+ *      KaTeX to capture it — so it deliberately skips the rasterization.
  */
 async function postProcessSvg(
   svg: string,
   labelPass: "rasterize" | "convert",
-  labelInk: "theme" | "viewer" = "viewer",
   c4 = false,
   darkTimeline = false,
 ): Promise<string> {
@@ -464,18 +453,15 @@ async function postProcessSvg(
   );
   if (labelPass === "rasterize")
     return rasterizeMermaidLabelMath(engineProofed);
-  // Export (labelInk "theme"): pin the capture host's ink to the diagram
-  // theme's text colour. Label math is baked to bitmaps whose ink would
-  // otherwise be the app theme's viewer colour — a light gray from a dark
-  // theme, washed out inside the light-themed export (see
-  // .agents/guides/math-mermaid.md, "Mermaid Label Math Ink"). Print keeps
-  // the viewer ink: that variant renders in the viewer's own theme.
-  return convertForeignObjectLabels(
-    engineProofed,
-    labelInk === "theme"
-      ? { labelColor: themeTextColorFromSvg(engineProofed) ?? EXPORT_LABEL_INK }
-      : undefined,
-  );
+  // Pin the capture host's ink to the diagram theme's text colour. Label
+  // math is baked to bitmaps whose ink would otherwise be the app theme's
+  // viewer colour — a light gray from a dark theme, washed out inside the
+  // light-themed export (see .agents/guides/math-mermaid.md, "Mermaid
+  // Label Math Ink"). (The retired print variant kept the viewer ink;
+  // every remaining convert caller wants the theme ink.)
+  return convertForeignObjectLabels(engineProofed, {
+    labelColor: themeTextColorFromSvg(engineProofed) ?? EXPORT_LABEL_INK,
+  });
 }
 
 /**
@@ -516,8 +502,6 @@ async function renderDiagramSvg(
     content: string;
     renderId: string;
     labelPass: "rasterize" | "convert";
-    /** Ink for converted label math — see postProcessSvg. */
-    labelInk?: "theme" | "viewer";
     /** Dark (theme-aware) render: dark-paint repairs apply. */
     darkTheme?: boolean;
   },
@@ -537,7 +521,6 @@ async function renderDiagramSvg(
   return postProcessSvg(
     svg,
     cfg.labelPass,
-    cfg.labelInk,
     isC4,
     isTimeline && cfg.darkTheme === true,
   );
@@ -655,13 +638,9 @@ export function renderMermaid(
     diagramRenderWidth(options),
   );
   const cached = svgCache.get(key);
-  // Tag the wrapper with a stable id and remember its diagram source (plus
-  // the resolved host options, so the print re-render builds it for the same
-  // width) for the PDF print clone (prepareMermaidForPrint). The id doubles
-  // as the SVG id namespace below.
+  // Tag the wrapper with a stable id — the SVG id namespace below.
   const wrapperId = nextWrapperId++;
-  mermaidSources.set(wrapperId, { source: content, options });
-  const attributes = wrapperAttributes(options, wrapperId);
+  const attributes = wrapperAttributes(options);
 
   if (cached === ERROR || cached === undefined) {
     const escaped = escapeHtml(content);
@@ -680,7 +659,6 @@ export function renderMermaid(
 
 export function clearMermaidCache(): void {
   svgCache.clear();
-  mermaidSources.clear();
   initialized = false;
   lastInitKey = "";
   nextRenderId = 0;
@@ -743,40 +721,6 @@ export async function renderMermaidSvgForExport(
 }
 
 /**
- * Render a Mermaid diagram for the PDF print clone (macOS capture path).
- *
- * Same pipeline as {@link renderMermaidSvgForExport} (per-call id
- * namespacing, explicit width/height), but the render variant keeps the
- * viewer's theme and `font-family: inherit` — the clone is a live HTML
- * document, so `inherit` resolves against the viewer styles exactly like
- * the on-screen diagram — and fonts are deliberately NOT materialized.
- *
- * The point of this variant is the label shape: the viewer's HTML labels
- * are converted to `<text>/<tspan>` (plus icons/images) by
- * `convertForeignObjectLabels`, so the output has no `<foreignObject>`.
- * WebKit's CSS `zoom` handling mis-scales SVG (font-size in
- * `<foreignObject>` gets the zoom factor applied twice —
- * webkit.org/show_bug.cgi?id=279041 — and SVG geometry/markers distort
- * under zoom on older WebKit), so the print clone swaps these
- * foreignObject-free SVGs in before the capture.
- *
- * @throws If Mermaid fails to load or render the source.
- */
-export async function renderMermaidSvgForPrint(
-  content: string,
-  options: Record<string, unknown> = {},
-): Promise<string> {
-  return renderMermaidSvgForVariant(content, options, {
-    theme: getAppTheme(),
-    variant: "print",
-    renderIdPrefix: "mmd-print-",
-    namespacePrefix: "mmd-print-",
-    materializeFonts: false,
-    materializePaint: false,
-  });
-}
-
-/**
  * Render a Mermaid diagram for the typeset PDF export (plan §5.5).
  *
  * Same pipeline as {@link renderMermaidSvgForExport} — label conversion
@@ -817,11 +761,9 @@ export async function renderMermaidSvgForTypst(
  * The raw SVG (labels already converted) is cached under the variant's key
  * so it is never mixed up with the viewer's foreignObject output. A cached
  * ERROR is retried — each caller has its own per-diagram fallback (ODT
- * exports the source code; the print clone keeps the viewer SVG) — while a
- * failed render sweeps the temp containers, caches ERROR, and throws a
- * normalized Error. The variants also differ in the ink baked into captured
- * label math: the theme's for export, the viewer's for print
- * ({@link postProcessSvg}).
+ * exports the source code) — while a failed render sweeps the temp
+ * containers, caches ERROR, and throws a normalized Error. Captured label
+ * math bakes in the diagram theme's ink ({@link postProcessSvg}).
  *
  * Load and initialize deliberately run OUTSIDE the guarded region: a load or
  * init failure propagates to the caller uncached and is retried on the next
@@ -834,7 +776,7 @@ async function renderMermaidSvgForVariant(
   options: Record<string, unknown>,
   cfg: {
     theme: AppThemeInfo;
-    variant: "export" | "print" | "typst";
+    variant: "export" | "typst";
     /** Prefix of this render's Mermaid render id (`mmd-export-` / `mmd-print-`). */
     renderIdPrefix: string;
     /** Prefix of the per-call id namespace (`mmd-exp-` / `mmd-print-`). */
@@ -870,12 +812,6 @@ async function renderMermaidSvgForVariant(
         content,
         renderId: `${cfg.renderIdPrefix}${nextRenderId++}`,
         labelPass: "convert",
-        // Export bakes label math in the *theme's* ink (its diagrams are
-        // always light-themed); print stays in the viewer's theme and ink.
-        labelInk:
-          cfg.variant === "export" || cfg.variant === "typst"
-            ? "theme"
-            : "viewer",
         darkTheme: cfg.variant !== "export" && cfg.theme.type === "dark",
       });
       svgCache.set(key, raw);
@@ -898,48 +834,6 @@ async function renderMermaidSvgForVariant(
     namespaceSvgIds(painted, `${cfg.namespacePrefix}${nextWrapperId++}`),
   );
   return cfg.materializeFonts ? materializeSvgFonts(svg) : svg;
-}
-
-/**
- * Swap every Mermaid diagram inside `root` for its foreignObject-free print
- * variant (see {@link renderMermaidSvgForPrint}). Used by the PDF exporter on
- * macOS before the WKWebView capture.
- *
- * Walks `.mermaid-block` wrappers tagged by `renderMermaid` with
- * `data-mermaid-id`, re-renders each diagram source in the print variant at
- * the same width the viewer built it for (the host options are stashed next
- * to the source), and replaces the wrapper's inner SVG — preserving the
- * wrapper markup (data-align / --mermaid-max-width / data-line) and the
- * `.mermaid-scroll-content` inner wrapper on `fitToWidth=false` blocks so
- * the print styles keep applying unchanged. Error blocks are left as-is,
- * and a block whose source is unknown (e.g. after a reload) keeps its
- * current SVG — the capture then behaves like today's viewer output.
- *
- * Rendering is sequential and cached, so a document with N diagrams costs
- * at most one Mermaid render per distinct source.
- */
-export async function prepareMermaidForPrint(root: HTMLElement): Promise<void> {
-  const blocks = root.querySelectorAll<HTMLElement>(
-    ".mermaid-block[data-mermaid-id]",
-  );
-  for (const block of blocks) {
-    if (block.classList.contains("mermaid-error-block")) continue;
-    const record = mermaidSources.get(Number(block.dataset.mermaidId));
-    if (record === undefined) continue;
-
-    let svg: string;
-    try {
-      svg = await renderMermaidSvgForPrint(record.source, record.options);
-    } catch {
-      // Keep the viewer SVG rather than failing the whole export.
-      continue;
-    }
-
-    block.innerHTML =
-      block.dataset.fitToWidth === "false"
-        ? `<div class="mermaid-scroll-content">${svg}</div>`
-        : svg;
-  }
 }
 
 /**
@@ -992,10 +886,7 @@ function resolveFenceOptions(
   return mergeOptions(schema, directiveOptions, fenceOptions);
 }
 
-function wrapperAttributes(
-  options: Record<string, unknown>,
-  wrapperId: number,
-): string {
+function wrapperAttributes(options: Record<string, unknown>): string {
   const align =
     options.align === "left" ||
     options.align === "right" ||
@@ -1008,7 +899,7 @@ function wrapperAttributes(
     : DEFAULT_MAX_WIDTH_PX;
   const fitToWidth = options.fitToWidth !== false;
   const fitAttribute = fitToWidth ? "" : ' data-fit-to-width="false"';
-  return ` data-mermaid-id="${wrapperId}" data-align="${align}"${fitAttribute} style="--mermaid-max-width: ${maxWidth}px"`;
+  return ` data-align="${align}"${fitAttribute} style="--mermaid-max-width: ${maxWidth}px"`;
 }
 
 function namespaceSvgIds(svg: string, namespace: string): string {

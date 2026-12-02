@@ -22,7 +22,7 @@ import { resolveImageHref } from "./image-hrefs";
  * fail on the localimg protocol, leaving an empty or broken href (the
  * broken-image glyph bug). So local images are read at render time and
  * returned as `data:` URIs — which round-trip through every engine, need
- * no CORS, and make the chart self-contained in the viewer, print clone,
+ * no CORS, and make the chart self-contained in the viewer,
  * and every export. Remote (http/https) and inline (data/blob) hrefs pass
  * through untouched, matching the markdown image policy. `crossOrigin` is
  * explicitly cleared so remote preloads are plain requests too.

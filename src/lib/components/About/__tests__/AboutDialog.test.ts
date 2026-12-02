@@ -78,29 +78,26 @@ describe("AboutDialog", () => {
     // and derives from metadata rather than a hand-copied string.
     clearCommands();
     registerCommands(
-      buildPageCommands(
-        {
-          handleNew: vi.fn(),
-          handleOpen: vi.fn(),
-          handleSave: vi.fn(),
-          handleSaveAs: vi.fn(),
-          handleReload: vi.fn(),
-          handleExit: vi.fn(),
-          handlePrint: vi.fn(),
-          togglePalette: vi.fn(),
-          cycleViewMode: vi.fn(),
-          nextTab: vi.fn(),
-          prevTab: vi.fn(),
-          zoomIn: vi.fn(),
-          zoomOut: vi.fn(),
-          resetZoom: vi.fn(),
-          handleFormatDocument: vi.fn(),
-          handleFormatParagraph: vi.fn(),
-          handleAbout: vi.fn(),
-          handleFormat: vi.fn(),
-        },
-        { exportOnly: false },
-      ),
+      buildPageCommands({
+        handleNew: vi.fn(),
+        handleOpen: vi.fn(),
+        handleSave: vi.fn(),
+        handleSaveAs: vi.fn(),
+        handleReload: vi.fn(),
+        handleExit: vi.fn(),
+        handlePrint: vi.fn(),
+        togglePalette: vi.fn(),
+        cycleViewMode: vi.fn(),
+        nextTab: vi.fn(),
+        prevTab: vi.fn(),
+        zoomIn: vi.fn(),
+        zoomOut: vi.fn(),
+        resetZoom: vi.fn(),
+        handleFormatDocument: vi.fn(),
+        handleFormatParagraph: vi.fn(),
+        handleAbout: vi.fn(),
+        handleFormat: vi.fn(),
+      }),
     );
     render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
     await fireEvent.click(

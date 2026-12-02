@@ -51,11 +51,11 @@ describe("exporter registry", () => {
     ).rejects.toThrow("Unknown exporter: nope");
   });
 
-  it("ensureExporters registers html and pdf", async () => {
+  it("ensureExporters registers html and typst-pdf", async () => {
     await ensureExporters();
     const ids = listExporters().map((e) => e.id);
     expect(ids).toContain("html");
-    expect(ids).toContain("pdf");
+    expect(ids).toContain("typst-pdf");
   }, 15000);
 
   it("ensureExporters is safe to call concurrently and repeatedly", async () => {
@@ -63,7 +63,7 @@ describe("exporter registry", () => {
     await ensureExporters();
     const ids = listExporters().map((e) => e.id);
     expect(ids).toEqual([...new Set(ids)]);
-    for (const id of ["html", "html-bundle", "pdf", "odt", "docx"]) {
+    for (const id of ["html", "html-bundle", "typst-pdf", "odt", "docx"]) {
       expect(ids).toContain(id);
     }
   }, 15000);
@@ -113,23 +113,5 @@ describe("html exporter", () => {
     });
     expect(result.savedPath).toBeUndefined();
     expect(invoke).not.toHaveBeenCalled();
-  });
-});
-
-describe("pdf export (exportPdf, not in the registry)", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
-
-  it("on non-macOS, calls window.print() and returns", async () => {
-    const { exportPdf } = await import("../exporters/pdf");
-    const printSpy = vi.spyOn(window, "print").mockImplementation(() => {
-      window.dispatchEvent(new Event("afterprint"));
-    });
-    // jsdom navigator.userAgent is not Macintosh.
-    const result = await exportPdf("<p>x</p>", "d");
-    expect(printSpy).toHaveBeenCalled();
-    expect(result.savedPath).toBeUndefined();
-    printSpy.mockRestore();
   });
 });

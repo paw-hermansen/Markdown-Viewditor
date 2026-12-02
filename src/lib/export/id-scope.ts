@@ -1,13 +1,12 @@
 /**
- * ID scoping for cloned content (the PDF/print clone, see
- * exporters/pdf.ts).
+ * ID scoping for content that shares one document with other id-bearing
+ * content — e.g. several exported SVGs embedded side by side in a
+ * standalone HTML export. (Historically also the retired webview print
+ * clone, which copied the viewer's markup into the same document.)
  *
- * The print clone is a copy of the live viewer's markup inserted into the
- * same document while the original stays in the DOM (hidden with
- * `display: none` inside the app shell at capture time). Every SVG id the
- * clone carries — Mermaid's `<defs><marker id="…">` in particular — therefore
- * exists twice in the document, and `url(#…)` references resolve to the
- * *first* element in document order: the copy inside the hidden, unlaid-out
+ * Every duplicate SVG id — Mermaid's `<defs><marker id="…">` in
+ * particular — makes `url(#…)` references resolve to the *first* element
+ * in document order: the copy inside an unlaid-out
  * viewer. Blink (Windows/WebView2) does not paint SVG resource references
  * (`marker-end: url(#…)`, `fill: url(#…)`) whose target sits under a
  * `display: none` ancestor, so Mermaid's arrowheads silently vanish from the

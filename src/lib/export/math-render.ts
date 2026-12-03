@@ -7,6 +7,10 @@ import katex from "katex";
 import "katex/contrib/mhchem";
 import { base64ToBytes } from "$lib/utils/base64";
 import { currentZoom } from "$lib/stores/zoom.svelte";
+import {
+  resolveMathAlign,
+  type MathAlign,
+} from "$lib/extensions/katex/renderer";
 
 // Re-export the directive extractor for use by the export pipeline.
 export { extractMathDirectives } from "$lib/extensions/directives";
@@ -76,9 +80,12 @@ function sanitizeKaTeXMathml(mathml: string): string {
 
 /**
  * Options for MathML rendering. These mirror the KaTeX options that
- * affect rendering output and can be set via directives.
+ * affect rendering output and can be set via directives. `align` is a
+ * host-level paragraph property (it does not change the MathML); it
+ * travels here so exporters can place the formula accordingly.
  */
 export interface MathmlRenderOptions {
+  align?: MathAlign;
   leqno?: boolean;
   fleqn?: boolean;
   fontsize?: number;
@@ -223,6 +230,10 @@ export interface MathPngOptions {
   matchDomInk?: boolean;
 
   // Directive-based KaTeX options (affect rendering output).
+  /** Display-math alignment. `left`/`right` change the bitmap (the
+   * formula's position inside the page-like display box is baked in);
+   * `fleqn` is an alias for `left` (see `resolveMathAlign`). */
+  align?: MathAlign;
   leqno?: boolean;
   fleqn?: boolean;
   fontsize?: number;
@@ -492,12 +503,17 @@ function rasterNow(): number {
 
 /**
  * Host rules injected alongside the wrapper: the `--katex-font-scale`
- * multiplier and the fleqn+leqno tag fix (KaTeX CSS has no combined rule,
+ * multiplier and the tag-placement fixes (KaTeX CSS has no combined rule,
  * so the tag would overlap the formula when both options are active).
+ * The `[data-align="right"]` rules mirror the viewer's
+ * `.katex-block[data-align="right"]` rules in markdown.css — the capture
+ * host lives outside `.viewer-content`, so they are restated here.
  * Shared by the single and batch capture paths.
  */
 const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
-.katex-display.fleqn.leqno > .katex > .katex-html > .tag { left: -2em; }`;
+.katex-display.fleqn.leqno > .katex > .katex-html > .tag { left: -2em; }
+[data-align="right"] .katex-display > .katex { text-align: right; }
+[data-align="right"] .katex-display:not(.leqno) > .katex > .katex-html > .tag { position: static; margin-left: 1em; }`;
 
 /** Per-formula output of the option/KaTeX preparation stage — shared by
  * `renderMathToPng` and `renderMathToPngBatch` so both paths render and
@@ -536,12 +552,16 @@ function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
   }
 
   const katexRenderStart = rasterNow();
+  // Alignment is baked into the capture (the formula's position inside the
+  // page-like display box): display bitmaps span the layout width so the
+  // equation tag lands at the page edge. `fleqn` is the alias for left.
+  const align = resolveMathAlign({ align: opts.align, fleqn: opts.fleqn });
   const katexHtml = katex.renderToString(opts.tex, {
     output: "html",
     throwOnError: false,
     displayMode: opts.displayMode,
     leqno: opts.leqno,
-    fleqn: opts.fleqn,
+    fleqn: align === "left",
   });
   const katexRenderMs = rasterNow() - katexRenderStart;
   const hasDisplayTag =
@@ -575,6 +595,9 @@ function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
   const wrapperStyle = opts.displayMode
     ? `display:block;padding:${BUFFER_PX}px 0;`
     : "display:inline-block;";
+  // `data-align` drives the CAPTURE_HOST_STYLE alignment rules (display
+  // math only — inline math shrink-wraps and is placed by its host text).
+  const alignAttr = opts.displayMode ? ` data-align="${align}"` : "";
   const colorStyle = opts.color ? `color:${opts.color};` : "";
   const inlineBaselineProbe = opts.displayMode
     ? ""
@@ -590,7 +613,7 @@ function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
     // wrapper a stable baseline even when KaTeX's positioned descendants
     // have no useful line-box rectangle. It is hidden and has no area, so
     // it cannot affect visual-bounds scanning.
-    wrapperHtml: `<div style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
+    wrapperHtml: `<div${alignAttr} style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
     katexRenderMs,
   };
 }
@@ -1610,6 +1633,7 @@ export function mathPngCacheKey(opts: MathPngOptions): string {
     opts.matchDomInk === true,
     opts.leqno ?? null,
     opts.fleqn ?? null,
+    opts.align ?? null,
     opts.fontsize ?? null,
   ]);
 }

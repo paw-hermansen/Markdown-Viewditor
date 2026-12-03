@@ -125,6 +125,24 @@ E = mc^2 \tag{1}
 \int_0^1 f(x)\,dx = F(1) - F(0)\tag{2}
 ```
 
+### Right Alignment (align=right, number stays right)
+
+```math {align=right}
+\frac{x^2}{y^2} = \left(\frac{x}{y}\right)^2 \tag{4}
+```
+
+### Right Alignment with Left-side Equation Number (align=right leqno)
+
+```math {align=right leqno}
+\int_0^1 f(x)\,dx = F(1) - F(0) \tag{5}
+```
+
+### Right Alignment, Untagged
+
+```math {align=right}
+e^{i\pi} + 1 = 0
+```
+
 ### Combined Attributes (leqno + fontsize)
 
 ```math {leqno fontsize=1.5}

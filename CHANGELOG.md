@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
+## [Unreleased]
+
+- feat(math): `align=left|center|right` for display math (fence attributes + `<!-- math: -->` directives), carried through the HTML, ODT, DOCX and Typst exports. `fleqn` stays as an alias for `align=left`.
+
 ## [1.7.1] - 2026-11-26
 
 - fix(ci): make Snap publish retry-safe and idempotent (#203) (8c6e6f9)

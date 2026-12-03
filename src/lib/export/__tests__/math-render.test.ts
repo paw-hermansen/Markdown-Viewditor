@@ -1938,6 +1938,7 @@ describe("renderMathToPngBatch and the warm cache", () => {
       { ...base, matchDomInk: true },
       { ...base, leqno: true },
       { ...base, fleqn: true },
+      { ...base, align: "right" },
       { ...base, fontsize: 2 },
     ];
     const keys = new Set(variants.map((v) => mathPngCacheKey(v)));

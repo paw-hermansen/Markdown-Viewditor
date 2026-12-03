@@ -99,6 +99,18 @@ describe("math rasterization contract", () => {
     );
   });
 
+  it("passes align from fence attributes and directives", async () => {
+    await generateTypst(md.parse("```math {align=right}\nx\n```", {}));
+    expect(mockRenderMathToPng).toHaveBeenCalledWith(
+      expect.objectContaining({ align: "right", displayMode: true }),
+    );
+    const src = "<!-- math: align=left -->\n\n$$y$$";
+    await generateTypst(md.parse(src, {}), { markdown: src });
+    expect(mockRenderMathToPng).toHaveBeenCalledWith(
+      expect.objectContaining({ align: "left" }),
+    );
+  });
+
   it("passes math directives at the formula's source line", async () => {
     const src = "<!-- math: leqno fontsize=1.3 -->\n\n$$x$$";
     await generateTypst(md.parse(src, {}), { markdown: src });
@@ -126,6 +138,12 @@ describe("math rasterization contract", () => {
     expect(mockRenderMathToPng).toHaveBeenCalledTimes(2);
   });
 
+  it("caches per math alignment (align=right changes the bitmap)", async () => {
+    await generateTypst(md.parse("$$x$$", {}));
+    await generateTypst(md.parse("```math {align=right}\nx\n```", {}));
+    expect(mockRenderMathToPng).toHaveBeenCalledTimes(2);
+  });
+
   it("targets the viewer's math size (KaTeX's 1.21em does the rest)", () => {
     // Viewer parity: the displayed KaTeX base is 1.21 × targetFontSize,
     // and the viewer's is 1.21 × body — so the target IS the body size.
@@ -149,6 +167,15 @@ describe("math markup", () => {
     const doc = await generateTypst(md.parse("$$E = mc^2$$", {}));
     expect(doc.main).toBe(
       '#align(center, image("math0.png", width: 24.00pt, alt: "E = mc^2"))',
+    );
+  });
+
+  it("emits display math aligned per the align option", async () => {
+    const doc = await generateTypst(
+      md.parse("```math {align=right}\nE = mc^2\n```", {}),
+    );
+    expect(doc.main).toBe(
+      '#align(right, image("math0.png", width: 24.00pt, alt: "E = mc^2"))',
     );
   });
 

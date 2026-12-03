@@ -153,7 +153,7 @@ Fenced block:
 
 ## Math Attributes for Chemistry
 
-Chemistry formulas support the same [math attributes](Math.md) as regular math — `fontsize`, `leqno`, and `fleqn`.
+Chemistry formulas support the same [math attributes](Math.md) as regular math — `align`, `fontsize`, `leqno`, and `fleqn`.
 
 Fenced block with a larger font:
 

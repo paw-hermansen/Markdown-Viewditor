@@ -26,6 +26,10 @@
 import { mergeOptions } from "$lib/extensions/directive-merge";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
+import {
+  resolveMathAlign,
+  type MathAlign,
+} from "$lib/extensions/katex/renderer";
 import type Token from "markdown-it/lib/token.mjs";
 import { fitFrameToPage, inlineMathShiftPx } from "../dimensions";
 import { renderMathToPng, type MathPngOptions } from "../math-render";
@@ -51,6 +55,7 @@ export function resolveMathOptions(
   const dirState = lookupDirectiveState(ctx.mathDirectiveStateMap, sourceLine);
   const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
   const opts: MathRenderOptions = {};
+  opts.align = resolveMathAlign(merged);
   if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
   if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
   if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0) {
@@ -62,6 +67,7 @@ export function resolveMathOptions(
 /** Directive/fence math options (KaTeX render options — plan §5.4). */
 export interface MathRenderOptions {
   fontsize?: number;
+  align?: MathAlign;
   leqno?: boolean;
   fleqn?: boolean;
 }
@@ -104,6 +110,7 @@ export function toMathPngOptions(
     matchDomInk: true,
     color: ctx.mathColor,
     fontsize: opts.fontsize,
+    align: opts.align,
     leqno: opts.leqno,
     fleqn: opts.fleqn,
     ...(displayMode ? { layoutWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX } : {}),
@@ -209,6 +216,7 @@ function rasterKey(
     ctx.mathTargetFontSizePx,
     ctx.mathColor,
     opts.fontsize ?? null,
+    opts.align ?? null,
     opts.leqno ?? null,
     opts.fleqn ?? null,
   ]);
@@ -279,7 +287,7 @@ export async function renderMathInline(
   return `#box(baseline: ${baseline.toFixed(2)}pt, ${imageCall(name, source, widthPx, heightPx)})`;
 }
 
-/** Display `$$…$$` — a centered block, clamped to the page content width. */
+/** Display `$$…$$` — an aligned block, clamped to the page content width. */
 export async function renderMathBlock(
   tex: string,
   ctx: TypstBuildContext,
@@ -288,5 +296,6 @@ export async function renderMathBlock(
   const source = tex.trimEnd();
   const { name, widthPx, heightPx } = await embedMath(source, true, opts, ctx);
   const frame = fitFrameToPage(TYPST_PAGE_CONTENT_WIDTH_PX, widthPx, heightPx);
-  return `#align(center, ${imageCall(name, source, frame.frameWidthPx)})`;
+  const align = opts.align ?? "center";
+  return `#align(${align}, ${imageCall(name, source, frame.frameWidthPx)})`;
 }

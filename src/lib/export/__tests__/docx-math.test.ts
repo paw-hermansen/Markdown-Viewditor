@@ -3,7 +3,7 @@
  * `docx.rasterizeMath`, raster failure → OMML, converter gap → TeX source +
  * warning (**no automatic PNG fallback** — explicit decision).
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 
 const { mockRenderMathToPng, mockMathmlToOmml } = vi.hoisted(() => ({
   mockRenderMathToPng: vi.fn(async () => ({
@@ -45,6 +45,14 @@ import {
   exportToZip,
   zipText,
 } from "./docx-harness";
+import { registerExtensionSchema } from "$lib/extensions/registry";
+import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
+
+beforeAll(() => {
+  // Directive parsing needs the extension schema registered (production
+  // gets this from registerBuiltinExtensions at startup).
+  registerExtensionSchema("math", KATEX_OPTIONS_SCHEMA);
+});
 
 beforeEach(() => {
   // mockClear only — the factory-set converter delegation must survive.
@@ -140,5 +148,35 @@ describe("docx math: converter gaps degrade to TeX (no PNG fallback)", () => {
     expect(xml).toContain('<w:rStyle w:val="Code"/>');
     expect(xml).toContain("x &lt; y");
     expect(xml).not.toContain("<w:drawing>"); // no silent PNG fallback
+  });
+});
+
+describe("docx math: display alignment", () => {
+  it("places display math paragraphs per the math align option", async () => {
+    const center = await getMathDocumentXml("$$x^2$$");
+    expect(center).toContain(
+      '<w:p><w:pPr><w:jc w:val="center"/></w:pPr><m:oMathPara>',
+    );
+    const right = await getMathDocumentXml(
+      "<!-- math: align=right -->\n\n$$x^2$$",
+    );
+    expect(right).toContain(
+      '<w:p><w:pPr><w:jc w:val="right"/></w:pPr><m:oMathPara>',
+    );
+    const left = await getMathDocumentXml(
+      "<!-- math: align=left -->\n\n$$x^2$$",
+    );
+    expect(left).toContain(
+      '<w:p><w:pPr><w:jc w:val="left"/></w:pPr><m:oMathPara>',
+    );
+  });
+
+  it("places raster display math drawings per the math align option", async () => {
+    const xml = await getMathDocumentXml("```math {align=right}\nx^2\n```", {
+      "docx.rasterizeMath": true,
+    });
+    expect(xml).toMatch(/<w:pPr><w:jc w:val="right"\/><\/w:pPr>/);
+    expect(xml).toContain("<w:drawing>");
+    expect(xml).not.toContain('<w:jc w:val="center"/>');
   });
 });

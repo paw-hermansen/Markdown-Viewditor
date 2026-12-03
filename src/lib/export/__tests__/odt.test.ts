@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 
 // Mock the rasterization helpers so tests don't need a real DOM/canvas.
 // Tests that exercise rasterization override these with their own behavior.
@@ -69,6 +69,8 @@ import footnote from "markdown-it-footnote";
 import taskLists from "markdown-it-task-lists";
 import { odtExporter } from "../exporters/odt";
 import type { ExportContext } from "../types";
+import { registerExtensionSchema } from "$lib/extensions/registry";
+import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
 import {
   getContentXml,
   getContentXmlWithMark,
@@ -84,6 +86,12 @@ import {
 } from "./odt-harness";
 
 describe("odtExporter", () => {
+  beforeAll(() => {
+    // Directive parsing needs the extension schema registered (production
+    // gets this from registerBuiltinExtensions at startup).
+    registerExtensionSchema("math", KATEX_OPTIONS_SCHEMA);
+  });
+
   beforeEach(() => {
     vi.clearAllMocks();
   });
@@ -904,6 +912,37 @@ After list`;
     expect(xml).toMatch(/<text:p[^>]*text:style-name="Math_20_Display"/);
     expect(xml).not.toMatch(
       /<text:p[^>]*text:style-name="Text_20_body"[^>]*>[^<]*<draw:frame[^>]*<draw:object/,
+    );
+  });
+
+  it("aligns native MathML block formulas per the math align option", async () => {
+    // align=right/center map to the Math_20_Display_* paragraph styles
+    // (the same pattern as Diagram_20_Display_*); align=left is fleqn's
+    // alias and maps to the left-flush style.
+    const right = await getMathContentXml(
+      "<!-- math: align=right -->\n\n$$\nx^2\n$$",
+    );
+    expect(right).toMatch(
+      /<text:p[^>]*text:style-name="Math_20_Display_20_Right"/,
+    );
+    const left = await getMathContentXml(
+      "<!-- math: align=left -->\n\n$$\nx^2\n$$",
+    );
+    expect(left).toMatch(
+      /<text:p[^>]*text:style-name="Math_20_Display_20_Left"/,
+    );
+    const center = await getMathContentXml("$$\nx^2\n$$");
+    expect(center).toMatch(/<text:p[^>]*text:style-name="Math_20_Display"/);
+    expect(center).not.toMatch(/text:style-name="Math_20_Display_20_/);
+  });
+
+  it("declares left/right math display paragraph styles in styles.xml", async () => {
+    const styles = await getStylesXml("$$x^2$$");
+    expect(styles).toMatch(
+      /<style:style[^>]*style:name="Math_20_Display_20_Right"[\s\S]*?fo:text-align="right"[\s\S]*?<\/style:style>/,
+    );
+    expect(styles).toMatch(
+      /<style:style[^>]*style:name="Math_20_Display_20_Left"[\s\S]*?fo:text-align="left"[\s\S]*?<\/style:style>/,
     );
   });
 

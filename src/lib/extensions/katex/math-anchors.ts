@@ -8,7 +8,7 @@ import {
   parseAttrString,
   validateExplicitFenceOptions,
 } from "../fence-options";
-import { KATEX_OPTIONS_SCHEMA } from "./renderer";
+import { KATEX_OPTIONS_SCHEMA, resolveMathAlign } from "./renderer";
 import { injectDataLine } from "$lib/utils/data-line";
 
 /**
@@ -131,43 +131,46 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
 }
 
 /**
- * Render a math block with per-block options. Applies fontsize via CSS
- * variable on a wrapper span.
+ * Render a math block with per-block options. Wraps the KaTeX output in
+ * the same `<p class="katex-block">` the default renderer emits, carrying
+ * `data-align` (the viewer CSS right-flushes `align=right`, mirroring
+ * KaTeX's own `fleqn` flush-left rule) and, when non-default, a
+ * `--katex-font-scale` CSS variable for fontsize.
  */
 function renderMathBlockWithOptions(
   latex: string,
   displayMode: boolean,
   options: Record<string, unknown>,
 ): string {
+  const align = resolveMathAlign(options);
   const leqno = options.leqno === true;
-  const fleqn = options.fleqn === true;
   const fontsize = typeof options.fontsize === "number" ? options.fontsize : 1;
 
   const katexOpts: katex.KatexOptions = {
     displayMode,
     leqno,
-    fleqn,
+    fleqn: align === "left",
     throwOnError: false,
     errorColor: "#cc0000",
   };
 
   const html = memoizedKatex.renderToString(latex, katexOpts);
 
-  if (fontsize !== 1) {
-    return `<span class="katex-block" style="--katex-font-scale: ${fontsize}">${html}</span>`;
-  }
-  return html;
+  const fontScaleStyle =
+    fontsize !== 1 ? ` style="--katex-font-scale: ${fontsize}"` : "";
+  return `<p class="katex-block" data-align="${align}"${fontScaleStyle}>${html}</p>`;
 }
 
 /**
- * Render inline math with per-block options.
+ * Render inline math with per-block options. Alignment is display-only
+ * and ignored here (like `leqno`/`fleqn`); fontsize applies via CSS.
  */
 function renderMathInlineWithOptions(
   latex: string,
   options: Record<string, unknown>,
 ): string {
   const leqno = options.leqno === true;
-  const fleqn = options.fleqn === true;
+  const fleqn = resolveMathAlign(options) === "left";
   const fontsize = typeof options.fontsize === "number" ? options.fontsize : 1;
 
   const katexOpts: katex.KatexOptions = {

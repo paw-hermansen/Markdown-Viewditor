@@ -133,11 +133,24 @@ $\KaTeX$ rendering can be customized per-block with fence attributes or per-docu
 
 Fence attributes are placed in `{...}` after the `math` language identifier. They apply only to that block.
 
-| Attribute  | Type    | Default | Values    | Description                                     |
-| ---------- | ------- | ------- | --------- | ----------------------------------------------- |
-| `leqno`    | boolean | `false` |           | Place equation numbers on the left side         |
-| `fleqn`    | boolean | `false` |           | Flush-left display math (instead of centered)   |
-| `fontsize` | number  | `1.0`   | 0.3 – 5.0 | Font size scaling factor (multiplies base size) |
+| Attribute  | Type    | Default  | Values                | Description                                          |
+| ---------- | ------- | -------- | --------------------- | ---------------------------------------------------- |
+| `align`    | string  | `center` | `left` `center` `right` | Display math alignment (same semantics as the diagram blocks) |
+| `leqno`    | boolean | `false`  |                       | Place equation numbers on the left side              |
+| `fleqn`    | boolean | `false`  |                       | Flush-left display math (alias for `align=left`)     |
+| `fontsize` | number  | `1.0`    | 0.3 – 5.0             | Font size scaling factor (multiplies base size)      |
+
+Alignment notes:
+
+- `align=left` is an alias for `fleqn` — both flush the display math left.
+  If `align` and `fleqn` disagree, a non-center `align` wins
+  (`align=right` right-aligns even with `fleqn` set).
+- With `align=right`, equation numbers stay on the right unless `leqno`
+  is set: the number sits just after the formula at the right margin.
+  With `align=left`, numbers stay at the right margin (the usual `fleqn`
+  look).
+- Formulas wider than the column scroll horizontally regardless of
+  alignment.
 
 Examples:
 
@@ -169,6 +182,16 @@ f(x) = \int_{-\infty}^\infty \hat{f}(\xi)\,e^{2 \pi i \xi x}\,d\xi \tag{2}
 
 ```math {fleqn leqno fontsize=1.5}
 f(x) = \int_{-\infty}^\infty \hat{f}(\xi)\,e^{2 \pi i \xi x}\,d\xi \tag{2}
+```
+
+````
+```math {align=right}
+E = mc^2 \tag{3}
+```
+````
+
+```math {align=right}
+E = mc^2 \tag{3}
 ```
 
 ### HTML Comment Directives (document-level)

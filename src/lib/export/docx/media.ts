@@ -13,7 +13,10 @@ import {
 } from "../math-render";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { mergeOptions } from "$lib/extensions/directive-merge";
-import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
+import {
+  KATEX_OPTIONS_SCHEMA,
+  resolveMathAlign,
+} from "$lib/extensions/katex/renderer";
 import { rasterizeSvg } from "../svg-rasterize";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
 import { SMILES_OPTIONS_SCHEMA } from "$lib/extensions/smiles/schema";
@@ -330,6 +333,7 @@ export function buildMathRenderOpts(
   const dirState = lookupDirectiveState(ctx.directiveStateMap, sourceLine);
   const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
   const opts: MathmlRenderOptions = {};
+  opts.align = resolveMathAlign(merged);
   if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
   if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
   if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0)
@@ -362,10 +366,16 @@ export async function renderMath(
 ): Promise<string> {
   const display = kind === "block";
   const label = display ? "Block" : "Inline";
+  // Display math is placed by its paragraph alignment (the math `align`
+  // option); Word aligns oMathPara and drawings through `w:jc`.
+  const jc =
+    renderOpts.align === "left"
+      ? "left"
+      : renderOpts.align === "right"
+        ? "right"
+        : "center";
   const wrapBlock = (inner: string): string =>
-    display
-      ? `<w:p><w:pPr><w:jc w:val="center"/></w:pPr>${inner}</w:p>`
-      : inner;
+    display ? `<w:p><w:pPr><w:jc w:val="${jc}"/></w:pPr>${inner}</w:p>` : inner;
 
   if (ctx.rasterizeMath) {
     try {

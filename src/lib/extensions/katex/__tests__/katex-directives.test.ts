@@ -195,4 +195,52 @@ describe("KaTeX directive rendering", () => {
     expect(r.html).toContain("leqno");
     expect(r.html).toContain("--katex-font-scale: 2");
   });
+
+  it("applies align=right directive to block math", async () => {
+    const r = await renderMarkdown("<!-- math: align=right -->\n\n$$\nx^2\n$$");
+    expect(r.html).toContain("katex");
+    expect(r.html).toContain('data-align="right"');
+  });
+
+  it("renders ```math {align=right} with right alignment", async () => {
+    const r = await renderMarkdown("```math {align=right}\nx^2\n```");
+    expect(r.html).toContain('data-align="right"');
+  });
+
+  it("align=left is an alias for fleqn", async () => {
+    const r = await renderMarkdown("<!-- math: align=left -->\n\n$$\nx^2\n$$");
+    expect(r.html).toContain("fleqn");
+    expect(r.html).toContain('data-align="left"');
+  });
+
+  it("fleqn implies align=left", async () => {
+    const r = await renderMarkdown("<!-- math: fleqn -->\n\n$$\nx^2\n$$");
+    expect(r.html).toContain('data-align="left"');
+    expect(r.html).toContain("fleqn");
+  });
+
+  it("align=right overrides fleqn", async () => {
+    const r = await renderMarkdown(
+      "<!-- math: fleqn -->\n\n```math {align=right}\nx^2\n```",
+    );
+    expect(r.html).toContain('data-align="right"');
+    expect(r.html).not.toContain("fleqn");
+  });
+
+  it("resets align with !align", async () => {
+    const src =
+      "<!-- math: align=right -->\n\n$$\na\n$$\n\n<!-- math: !align -->\n\n$$\nb\n$$";
+    const r = await renderMarkdown(src);
+    const rights = r.html.match(/data-align="right"/g) || [];
+    expect(rights.length).toBe(1);
+    expect(r.html).toContain('data-align="center"');
+  });
+
+  it("align=right keeps leqno tag placement", async () => {
+    const r = await renderMarkdown(
+      "<!-- math: align=right leqno -->\n\n$$\nx^2 \\tag{1}\n$$",
+    );
+    expect(r.html).toContain('data-align="right"');
+    expect(r.html).toContain("leqno");
+  });
 });

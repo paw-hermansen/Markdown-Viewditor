@@ -254,6 +254,30 @@
   left: -2em;
 }
 
+/* align=right display math (data-align on the .katex-block wrapper):
+   exact mirror of KaTeX's .fleqn flush-left rule. Over-wide formulas
+   overflow to the right (scrollable) the same way centered math already
+   does — text-align only positions formulas that fit. */
+.viewer-content .katex-block[data-align="right"] .katex-display > .katex {
+  text-align: right;
+}
+
+/* align=right keeps the equation tag on the right unless leqno is given.
+   KaTeX absolutely positions .tag at the display's right edge, where a
+   right-flush formula would run under it, so let the tag join the line
+   box: the formula then ends just before it (the tag's strut keeps it
+   baseline-aligned, like the absolute placement). leqno keeps its
+   absolute left-edge placement and needs no rule. */
+.viewer-content
+  .katex-block[data-align="right"]
+  .katex-display:not(.leqno)
+  > .katex
+  > .katex-html
+  > .tag {
+  position: static;
+  margin-left: 1em;
+}
+
 .viewer-content .katex-error {
   display: inline-block;
   min-height: 1.2em;

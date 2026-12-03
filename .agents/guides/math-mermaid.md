@@ -60,6 +60,16 @@ tests only pin API shape.
 - Each formula's capture root carries `counter-reset: katexEqnNo
 mmlEqnNo` — equation numbers restart per formula exactly as in single
   captures (a shared batch canvas cannot inherit the host reset).
+- **Alignment is baked into the capture.** Display bitmaps span the layout
+  width so `\tag{}` lands at the page edge; the formula's flush direction
+  is part of the pixels. `prepareMathPng` stamps `data-align` on the
+  wrapper and `CAPTURE_HOST_STYLE` carries `[data-align="right"]` rules
+  that mirror the viewer's `.katex-block[data-align="right"]` rules in
+  markdown.css (the capture host is outside `.viewer-content`) — keep the
+  two in sync (pinned by `katex/__tests__/align-styles.test.ts`). The
+  right-side tag joins the line box (`position: static`, `:not(.leqno)`)
+  so the right-flush formula ends before it. `mathPngCacheKey` keys on
+  `align` for exactly this reason.
 - **`warmMathRasterCache(items)`** pre-renders a formula set (batched) so
   sequential per-formula calls hit the cache; entries land in the
   **cross-export PNG cache** (Phase 5): a session LRU keyed on the

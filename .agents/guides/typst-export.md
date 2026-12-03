@@ -51,7 +51,9 @@ each. Batched captures (`renderMathToPngBatch`) carry the reset on every
 formula's capture root inside the batch container: a shared batch canvas
 cannot inherit the host reset per formula. The leqno/fleqn directives are
 layout options, not numbering state; both are honored (flush-left equations,
-left tags) per the viewer.
+left tags) per the viewer, and `align` places the display block (its flush
+direction is baked into the raster — see the math raster contract in
+math-mermaid.md).
 
 ### 3. Text fidelity = browser-oracle baking + compile-side book pass
 

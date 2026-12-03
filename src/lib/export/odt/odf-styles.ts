@@ -26,7 +26,12 @@ export const S = {
       : align === "right"
         ? "Table_20_Heading_20_Right"
         : "Table_20_Heading",
-  mathDisplay: "Math_20_Display",
+  mathDisplay: (align: string): string =>
+    align === "left"
+      ? "Math_20_Display_20_Left"
+      : align === "right"
+        ? "Math_20_Display_20_Right"
+        : "Math_20_Display",
   diagramDisplay: (align: string): string =>
     align === "left"
       ? "Diagram_20_Display_20_Left"
@@ -197,8 +202,14 @@ export function generateStylesXml(): string {
     <style:style style:name="${S.body}" style:family="paragraph" style:class="text">
       <style:paragraph-properties fo:margin-top="0.08in" fo:margin-bottom="0.08in"/>
     </style:style>
-    <style:style style:name="${S.mathDisplay}" style:family="paragraph" style:class="text">
+    <style:style style:name="${S.mathDisplay("center")}" style:family="paragraph" style:class="text">
       <style:paragraph-properties fo:text-align="center" fo:margin-top="0.16in" fo:margin-bottom="0.16in"/>
+    </style:style>
+    <style:style style:name="${S.mathDisplay("left")}" style:family="paragraph" style:class="text">
+      <style:paragraph-properties fo:text-align="left" fo:margin-top="0.16in" fo:margin-bottom="0.16in"/>
+    </style:style>
+    <style:style style:name="${S.mathDisplay("right")}" style:family="paragraph" style:class="text">
+      <style:paragraph-properties fo:text-align="right" fo:margin-top="0.16in" fo:margin-bottom="0.16in"/>
     </style:style>
     <style:style style:name="${S.diagramDisplay("left")}" style:family="paragraph" style:class="text">
       <style:paragraph-properties fo:text-align="left" fo:margin-top="0.16in" fo:margin-bottom="0.16in"/>

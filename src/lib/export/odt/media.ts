@@ -5,7 +5,10 @@ import {
 } from "../math-render";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { mergeOptions } from "$lib/extensions/directive-merge";
-import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
+import {
+  KATEX_OPTIONS_SCHEMA,
+  resolveMathAlign,
+} from "$lib/extensions/katex/renderer";
 import { rasterizeSvg } from "../svg-rasterize";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
 import { SMILES_OPTIONS_SCHEMA } from "$lib/extensions/smiles/schema";
@@ -37,6 +40,7 @@ export function buildMathRenderOpts(
   const dirState = lookupDirectiveState(ctx.directiveStateMap, sourceLine);
   const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
   const opts: MathmlRenderOptions = {};
+  opts.align = resolveMathAlign(merged);
   if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
   if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
   if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0)
@@ -199,9 +203,10 @@ export async function renderMathObject(
 ): Promise<string> {
   const display = kind === "block";
   const label = display ? "Block" : "Inline";
+  const mathParagraphStyle = S.mathDisplay(renderOpts.align ?? "center");
   const frameOf = (frame: string): string =>
     display
-      ? `      <text:p text:style-name="${S.mathDisplay}">${frame}</text:p>`
+      ? `      <text:p text:style-name="${mathParagraphStyle}">${frame}</text:p>`
       : frame;
 
   if (ctx.rasterizeMath) {
@@ -215,7 +220,8 @@ export async function renderMathObject(
       });
       const { frameWidthPx, frameHeightPx } = fitFrameToPage(widthPx, heightPx);
       // "Formula" centers inline frames vertically; "fr1" leaves block
-      // frames to the centered Math_20_Display paragraph.
+      // frames to the Math_20_Display paragraph (aligned per the math
+      // `align` option).
       return frameOf(
         addRasterImage(
           ctx,

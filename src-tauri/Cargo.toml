@@ -59,6 +59,31 @@ fontdb = "0.24"
 resvg = "0.48"
 usvg = "0.48"
 tiny-skia = "0.12"
+# System print dialog via xdg-desktop-portal Print (commands/print_dialog.rs).
+# Default features (the `tokio` runtime) match Tauri's async runtime. The
+# parent-window identifier is X11-xid-only on purpose — the Wayland export
+# future is `!Send` (see `parent_window` in print_dialog.rs).
+ashpd = { version = "0.14", features = ["print"] }
+raw-window-handle = "0.6"
+
+# PDFKit drives the system print dialog (NSPrintPanel via an NSPrintOperation
+# over PDFDocument) for the Print button's `print_pdf` command
+# (commands/print_dialog.rs; plan: .opencode/plans/print-system-dialog.md §6).
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-foundation = "0.3"
+objc2-app-kit = { version = "0.3", features = ["NSPrintInfo", "NSPrintOperation", "NSPrintPanel", "NSResponder", "NSView", "NSWindow"] }
+objc2-pdf-kit = { version = "0.3", features = ["PDFDocument", "PDFPage", "objc2-app-kit"] }
+
+# WebView2 print dialog for the Print button's `print_pdf` command
+# (commands/print_dialog.rs; plan §7): ICoreWebView2_16::ShowPrintUI plus
+# NavigationCompleted / WebMessageReceived event sinks (the load guard and
+# the afterprint close signal). Version-pinned to the webview2-com / windows
+# crates wry links (see Cargo.lock) — a version skew splits the COM interface
+# types across crate versions and the casts fail to compile.
+[target.'cfg(target_os = "windows")'.dependencies]
+webview2-com = "0.38"
+windows = "0.61"
 
 [dev-dependencies]
 tempfile = "3"

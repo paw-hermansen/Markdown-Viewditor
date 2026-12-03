@@ -1,15 +1,21 @@
 /**
- * Print button → typeset PDF + open in the system's default PDF viewer.
+ * Print button → typeset PDF → system print dialog (fallback: the system's
+ * default PDF viewer).
  *
- * Phase 2 of the Typst PDF migration replaces the webview print stack
- * entirely: printing a document *is* generating its PDF and handing it to
- * the OS viewer (whose own Print dialog does the rest). No save dialog —
- * the preview goes to a fixed path in the app cache dir (Flatpak/Snap-safe;
- * never /tmp), opens with the opener plugin, and is swept Rust-side on
- * exit (`sweep_print_preview` in src-tauri/src/commands/typst_export.rs —
- * keep the path constants in sync: the file holds document content and
- * must not outlive the session).
+ * Phase 2 of the Typst PDF migration makes printing a document *be*
+ * generating its PDF (plan `.opencode/plans/print-system-dialog.md`): the
+ * preview goes to a fixed path in the app cache dir (Flatpak/Snap-safe;
+ * never /tmp) and `print_pdf` (src-tauri/src/commands/print_dialog.rs)
+ * hands it to the OS print dialog — xdg-desktop-portal on Linux, PDFKit's
+ * NSPrintPanel on macOS, WebView2's print preview on Windows. When no
+ * dialog can be shown, {@link printPreview} falls back to opening the PDF
+ * in the system viewer instead — printing never dead-ends on an error.
+ * Leftover previews are swept Rust-side on exit (`sweep_print_preview` in
+ * src-tauri/src/commands/typst_export.rs — keep the path constants in
+ * sync: the file holds document content and must not outlive the
+ * session).
  */
+import { invoke } from "@tauri-apps/api/core";
 import { cacheDir } from "@tauri-apps/api/path";
 import { openPath } from "@tauri-apps/plugin-opener";
 import type { ExportContext, ExportResult } from "./types";
@@ -35,9 +41,38 @@ export async function preparePrintPreview(
 }
 
 /**
- * Hand the preview to the system's default PDF viewer. Called separately
- * from {@link preparePrintPreview} so the caller can surface warnings
- * first — the viewer takes focus and would bury anything shown after.
+ * Hand the preview to the system print dialog. Falls back to
+ * {@link openPrintPreview} (system PDF viewer) whenever the dialog cannot
+ * be shown — `print_pdf` reports that as an error, and any error takes the
+ * fallback (plan §3: printing never dead-ends). Called separately from
+ * {@link preparePrintPreview} so the caller can surface warnings first —
+ * the dialog takes focus and would bury anything shown after.
+ *
+ * Resolves `"printed"` when the dialog was shown (the command resolves at
+ * dialog completion on Linux/macOS and at dialog *open* on Windows — the
+ * WebView2 API is fire-and-forget) and `"fallback"` when the PDF was
+ * opened in the viewer instead.
+ */
+export async function printPreview(
+  savePath: string,
+): Promise<"printed" | "fallback"> {
+  try {
+    await invoke("print_pdf", { path: savePath });
+    return "printed";
+  } catch (e) {
+    console.warn(
+      "Print dialog unavailable, opening the PDF viewer instead:",
+      e,
+    );
+    await openPrintPreview(savePath);
+    return "fallback";
+  }
+}
+
+/**
+ * Hand the preview to the system's default PDF viewer — the fallback of
+ * {@link printPreview}, still a first-class path on mobile where no print
+ * dialog exists.
  */
 export async function openPrintPreview(savePath: string): Promise<void> {
   await openPath(savePath);

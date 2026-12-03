@@ -477,11 +477,11 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   }
 
   /**
-   * Print: generate the document's typeset PDF and open it in the system's
-   * default viewer (Phase 2 of the Typst PDF migration — printing IS the
-   * PDF; the viewer's own Print dialog does the rest). No save dialog: the
-   * preview goes to a fixed cache path (see export/print-preview.ts) and is
-   * swept on exit.
+   * Print: generate the document's typeset PDF and hand it to the system
+   * print dialog (Linux: xdg-desktop-portal, macOS: NSPrintPanel, Windows:
+   * the WebView2 print preview — see export/print-preview.ts), falling
+   * back to the system's PDF viewer where no dialog can be shown. No save
+   * dialog: the preview goes to a fixed cache path and is swept on exit.
    */
   async function handlePrint() {
     // Bail out before any dialog when the viewer pane is not mounted (e.g.
@@ -545,7 +545,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     // Lazy: pulls the Typst export pipeline into its own chunk. The entry
     // bundle must not statically import exporter implementations — see
     // export/option-ids.ts.
-    const { preparePrintPreview, openPrintPreview } = await import(
+    const { preparePrintPreview, printPreview } = await import(
       "$lib/export/print-preview"
     );
 
@@ -586,8 +586,12 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       await showWarningDialog(result.warnings, "");
     }
     try {
-      await openPrintPreview(result.savedPath);
-      toast.info("PDF opened for printing");
+      const outcome = await printPreview(result.savedPath);
+      toast.info(
+        outcome === "printed"
+          ? "Print dialog opened"
+          : "Print dialog unavailable — PDF opened in the viewer instead",
+      );
     } catch (e) {
       console.error("Print failed:", e);
       toast.error("Print failed", String(e));

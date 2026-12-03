@@ -16,8 +16,6 @@
     setTheme(settingsState.viewerTheme);
     await applyTheme(settingsState.viewerTheme);
     await applySavedZoom();
-    // Resolve the print/PDF output route (macOS version probe) before any
-    // UI renders, so toolbar/palette labels never flip after mount.
 
     ready = true;
 

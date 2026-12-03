@@ -9,7 +9,7 @@ export interface ExportConfirmRequest {
   themeLabel: string;
   /** Action label on the primary button ("Export", "Print", "Save", …). */
   actionLabel: string;
-  /** Whether the PDF path is capture-only (macOS < 15: exports, but has no print dialog — changes title copy). */
+  /** Whether the dialog is export-only (changes the theme-line and settings copy: "Exports…" vs "Exports and prints…"). */
   exportOnly: boolean;
   /** Per-exporter option groups. Empty array = "no options for this export". */
   optionGroups: OptionGroup[];

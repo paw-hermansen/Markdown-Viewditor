@@ -11,9 +11,15 @@
 //!   driven through `NSPrintOperation` + `NSPrintPanel` (never the
 //!   synchronous `runOperation`, which deadlocks the run loop — the retired
 //!   webview print stack learned this; see git `64f5efd^`).
-//! - **Windows** (§7): WebView2 `ShowPrintUI` (Chromium print preview) in a
-//!   small visible print window, with a navigation-success load guard and an
-//!   `afterprint` close signal.
+//! - **Windows** (§7): The PDF viewer's own `window.print()` (Chromium print preview) in a
+//!   small visible print window, with a navigation-success load guard. No
+//!   dialog-close signal exists for PDF documents (the viewer's async
+//!   `window.print()` override returns immediately and Chromium never
+//!   fires `afterprint` on PDF pages), so the window is deliberately kept
+//!   open after the dialog — the preview and reprint surface — and its
+//!   close button deletes the preview. Never signal from the page with a
+//!   web message — wry's IPC handler panics on messages from `file://`
+//!   documents (wry#1255).
 //! - **Everything else** (Android/iOS): `AppError::Unsupported` — the
 //!   frontend falls back to opening the PDF in the system viewer.
 //!
@@ -321,11 +327,8 @@ mod platform {
     use std::time::Duration;
 
     use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
-    use webview2_com::Microsoft::Web::WebView2::Win32::{
-        COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER, ICoreWebView2_16,
-    };
-    use webview2_com::{NavigationCompletedEventHandler, WebMessageReceivedEventHandler};
-    use windows::core::{BOOL, Interface, PWSTR};
+    use webview2_com::{ExecuteScriptCompletedHandler, NavigationCompletedEventHandler};
+    use windows::core::{BOOL, PCWSTR, PWSTR};
 
     use super::delete_preview;
     use crate::error::AppError;
@@ -334,23 +337,37 @@ mod platform {
     /// webview must never navigate away from the app.
     const PRINT_WINDOW_LABEL: &str = "print";
 
-    /// Marker of the `afterprint` close message (WebView2Feedback#3266's
-    /// pattern: the page posts, the host closes the print window).
-    const PRINT_DONE_MESSAGE: &str = "print-done";
-
-    /// Installed into every document of the print window; when the print
-    /// preview closes (printed or cancelled) Chromium fires `afterprint`.
-    /// Best-effort by design: it may not fire for the PDF-viewer document
-    /// (plan §11) — the window's close button is the backstop.
-    const AFTERPRINT_SCRIPT: &str = r#"
-window.addEventListener('afterprint', () => {
-  try { window.chrome.webview.postMessage('print-done'); } catch (e) {}
-});
-"#;
-
     /// How long the PDF load may take before we declare the dialog
     /// unavailable (plan §7 step 3).
     const LOAD_TIMEOUT: Duration = Duration::from_secs(15);
+
+    /// The print entry: the PAGE-driven one — `window.print()`, what Edge
+    /// runs for Ctrl+P on a PDF — routed through the PDF viewer's own print
+    /// routine. Never the host-driven `ICoreWebView2_16::ShowPrintUI`: that
+    /// bypasses the viewer's print routine and prints the viewer's *shell*
+    /// document instead of the PDF's pages — its preview and output are a
+    /// single empty page (spike Q1 of the print plan failed; the same print
+    /// pipeline carries WebView2Feedback#5577's blank-PDF-print regression).
+    ///
+    /// `window.print()` BLOCKS until the dialog closes per the HTML spec —
+    /// but NOT in this document: the PDF viewer overrides it with its own
+    /// (asynchronous) print routine and the call returns immediately. And
+    /// no dialog-close *event* exists either: Chromium never fires
+    /// `afterprint` on PDF pages ("It's just a bug in Chrome — PDF pages
+    /// behave differently because of the way the PDF viewer is
+    /// implemented", chromium-extensions), and a web message would be
+    /// fatal: wry's IPC handler builds an `http::Request` from the posting
+    /// document's URL and `.unwrap()`s it (wry 0.55.1
+    /// `src/webview2/mod.rs`), and a `file://` document — our preview PDF —
+    /// parses as `InvalidUri(InvalidFormat)`, aborting the process from
+    /// inside the WebView2 callback (wry#1255, fixed upstream in wry >=
+    /// 0.56.1 — stays pinned here until the Tauri stack moves). So the
+    /// print window is deliberately kept open after the dialog (see
+    /// `print_pdf`): it is the preview and reprint surface — its viewer's
+    /// print button opens the dialog again — and its close button deletes
+    /// the preview, matching how every Windows app leaves its window up
+    /// after the print dialog closes.
+    const PRINT_SCRIPT: &str = "window.print()";
 
     pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<(), AppError> {
         let url = file_url(path)?;
@@ -371,33 +388,35 @@ window.addEventListener('afterprint', () => {
         // The window is created on `about:blank`: the load guard must be
         // registered *before* the PDF navigation starts, or it races the
         // load and the timeout false-fires (plan §7 step 2/3).
-        let window = WebviewWindowBuilder::new(
+        // Owned by the main window so the print window (and the dialog it
+        // hosts) stays above the app — the WebView2 print dialog's own
+        // top-level belongs to the browser process and its z-order is
+        // unreliable (WebView2Feedback#5743).
+        let mut builder = WebviewWindowBuilder::new(
             app,
             PRINT_WINDOW_LABEL,
             WebviewUrl::External("about:blank".parse().expect("about:blank URL")),
         )
         .title(&title)
         .inner_size(900.0, 700.0)
-        .focused(true)
-        .build()
-        .map_err(|e| AppError::Unsupported(format!("print window unavailable: {e}")))?;
+        .focused(true);
+        if let Some(main) = app.get_webview_window("main") {
+            builder = builder
+                .owner(&main)
+                .map_err(|e| AppError::Unsupported(format!("print window unavailable: {e}")))?;
+        }
+        let window = builder
+            .build()
+            .map_err(|e| AppError::Unsupported(format!("print window unavailable: {e}")))?;
 
-        // Preview cleanup when the window goes away (printed, cancelled, or
-        // closed manually). `ShowPrintUI` is fire-and-forget — this is the
-        // only "the dialog interaction is over" signal we get; the exit
-        // sweep covers the crash path.
-        let cleanup_path = path.to_string();
-        window.on_window_event(move |event| {
-            if let tauri::WindowEvent::Destroyed = event {
-                delete_preview(&cleanup_path);
-            }
-        });
+        // Preview cleanup when the window goes away is armed only after the
+        // dialog has opened (below): on every failure path the file must
+        // stay behind for the open-in-viewer fallback (`print-preview.ts`).
 
-        // Load guard + `afterprint` close signal, registered before the
+        // Load guard, registered before the
         // navigation (Tauri surfaces neither: `on_page_load` fires even for
         // failed loads, and there is no web-message event — plan §7 step 3).
         let (nav_tx, nav_rx) = mpsc::channel::<Result<(), String>>();
-        let close_app = app.clone();
         window
             .with_webview(move |wv| unsafe {
                 let Ok(webview) = wv.controller().CoreWebView2() else {
@@ -432,27 +451,6 @@ window.addEventListener('afterprint', () => {
                     })),
                     &mut token,
                 );
-
-                // Close signal from the page's `afterprint` handler.
-                let _ = webview.add_WebMessageReceived(
-                    &WebMessageReceivedEventHandler::create(Box::new(move |_sender, args| {
-                        let Some(args) = args else {
-                            return Ok(());
-                        };
-                        let mut message = PWSTR::null();
-                        if args.TryGetWebMessageAsString(&mut message).is_err() {
-                            return Ok(());
-                        }
-                        let text = webview2_com::take_pwstr(message);
-                        if text == PRINT_DONE_MESSAGE {
-                            if let Some(win) = close_app.get_webview_window(PRINT_WINDOW_LABEL) {
-                                let _ = win.destroy();
-                            }
-                        }
-                        Ok(())
-                    })),
-                    &mut token,
-                );
             })
             .map_err(|e| AppError::Unsupported(format!("print window unavailable: {e}")))?;
 
@@ -481,24 +479,79 @@ window.addEventListener('afterprint', () => {
             }
         }
 
-        // `afterprint` → close signal, then the dialog itself (BROWSER
-        // kind: the Chromium print preview with live pages — spike Q5).
-        let _ = window.eval(AFTERPRINT_SCRIPT);
+        // The dialog itself through the PAGE-driven print entry (see
+        // PRINT_SCRIPT). Focus first: the dialog attaches to the host
+        // window and has been observed opening behind an unfocused one
+        // (WebView2Feedback#5743).
+        let _ = window.set_focus();
+        if let Err(e) = run_print(&window).await {
+            // No cleanup handler armed: the failure path must leave the
+            // preview for the open-in-viewer fallback (`print-preview.ts`)
+            // and the exit sweep is its backstop.
+            let _ = window.destroy();
+            return Err(e);
+        }
+
+        // The dialog is open (the print call returned immediately — the
+        // PDF viewer's override is async, see PRINT_SCRIPT) and the window
+        // is deliberately left open: no dialog-close signal exists for PDF
+        // documents (PRINT_SCRIPT), and the window is the preview and
+        // reprint surface — its viewer's print button opens the dialog
+        // again, e.g. for a second copy to another destination. Closing it
+        // deletes the preview; the exit sweep is the backstop.
+        let cleanup_path = path.to_string();
+        window.on_window_event(move |event| {
+            if let tauri::WindowEvent::Destroyed = event {
+                delete_preview(&cleanup_path);
+            }
+        });
+        Ok(())
+    }
+
+    /// Issue the print call; resolve once it has been issued. The completion
+    /// callback only reports the script's own result — the PDF viewer's
+    /// `window.print()` override returns immediately (see PRINT_SCRIPT), so
+    /// this is "the dialog opened", not "the dialog closed". The outcome
+    /// travels through a channel — `with_webview` runs the closure on the UI
+    /// thread and returns nothing.
+    async fn run_print(window: &tauri::WebviewWindow) -> Result<(), AppError> {
+        let (tx, rx) = mpsc::channel::<Result<(), String>>();
         window
             .with_webview(move |wv| unsafe {
                 let Ok(webview) = wv.controller().CoreWebView2() else {
+                    let _ = tx.send(Err("no WebView2".to_string()));
                     return;
                 };
-                let Ok(v16) = webview.cast::<ICoreWebView2_16>() else {
-                    return;
-                };
-                let _ = v16.ShowPrintUI(COREWEBVIEW2_PRINT_DIALOG_KIND_BROWSER);
+                let wide: Vec<u16> = format!("{PRINT_SCRIPT}\0").encode_utf16().collect();
+                let done = tx.clone();
+                let started = webview.ExecuteScript(
+                    PCWSTR::from_raw(wide.as_ptr()),
+                    &ExecuteScriptCompletedHandler::create(Box::new(move |hr, _json| {
+                        let _ = done.send(if hr.is_ok() {
+                            Ok(())
+                        } else {
+                            Err(format!("the print call failed: {hr:?}"))
+                        });
+                        Ok(())
+                    })),
+                );
+                if started.is_err() {
+                    // The completion callback will never run then.
+                    let _ = tx.send(Err("the print call could not be started".to_string()));
+                }
             })
             .map_err(|e| AppError::Unsupported(format!("print dialog unavailable: {e}")))?;
 
-        // Resolved at dialog *open* — `ShowPrintUI` reports nothing back
-        // (plan §3, "IPC shape"); the window's Destroyed event cleans up.
-        Ok(())
+        let outcome = tauri::async_runtime::spawn_blocking(move || rx.recv())
+            .await
+            .map_err(|_| AppError::Unsupported("the print call never completed".to_string()))?;
+        match outcome {
+            Ok(Ok(())) => Ok(()),
+            // The completion handler went away with the webview (dialog
+            // aborted) — cancellation is Ok (plan §3).
+            Err(_) => Ok(()),
+            Ok(Err(msg)) => Err(AppError::Unsupported(msg)),
+        }
     }
 
     /// `file://` URL for the preview PDF (dunce-canonicalized: WebView2

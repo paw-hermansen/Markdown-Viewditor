@@ -76,9 +76,13 @@ objc2-app-kit = { version = "0.3", features = ["NSPrintInfo", "NSPrintOperation"
 objc2-pdf-kit = { version = "0.3", features = ["PDFDocument", "PDFPage", "objc2-app-kit"] }
 
 # WebView2 print dialog for the Print button's `print_pdf` command
-# (commands/print_dialog.rs; plan §7): ICoreWebView2_16::ShowPrintUI plus
-# NavigationCompleted / WebMessageReceived event sinks (the load guard and
-# the afterprint close signal). Version-pinned to the webview2-com / windows
+# (commands/print_dialog.rs; plan §7): the page-driven window.print() entry (NOT the host-driven
+# ICoreWebView2_16::ShowPrintUI: that prints the PDF viewer shell as one
+# empty page) plus
+# NavigationCompleted sink (the load guard) and ExecuteScript for the
+# page-driven window.print() call; never a web message from the file://
+# preview document - wry's IPC handler panics on it (wry#1255).
+# Version-pinned to the webview2-com / windows
 # crates wry links (see Cargo.lock) — a version skew splits the COM interface
 # types across crate versions and the casts fail to compile.
 [target.'cfg(target_os = "windows")'.dependencies]

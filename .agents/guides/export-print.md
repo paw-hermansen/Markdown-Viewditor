@@ -15,8 +15,17 @@ this guide used to document retired in Phase 2 of that migration.
   `handleExport`), so the export pipeline — jszip, the export math
   pipeline, the diagram exporters — stays out of the startup bundle.
   The Print button is _not_ an exporter entry: it generates the typeset
-  PDF to a fixed cache path and opens the system viewer
-  (`export/print-preview.ts`). A future file format (EPUB) = one file + one
+  PDF to a fixed cache path and hands it to the system print dialog,
+  falling back to the system viewer when no dialog can be shown
+  (`export/print-preview.ts` -> `print_pdf` in `commands/print_dialog.rs`;
+  Windows drives the dialog with the page-driven `window.print()` — the
+  host-driven `ShowPrintUI` prints the PDF viewer shell as one empty page —
+  and keeps the print window open after the dialog (no dialog-close signal
+  exists for PDF documents — Chromium never fires `afterprint` on PDF
+  pages): it doubles as preview and reprint surface and closing it deletes
+  the preview. Never signal from the page with a web message: wry's IPC
+  handler panics on messages from `file://` documents, wry#1255). A
+  future file format (EPUB) = one file + one
   `registerExporter` call; the toolbar shows a single button when there's
   one exporter and a dropdown when there are 2+. New exporters must also
   touch the hardcoded `titleMap` / `isNeutral` in `+page.svelte` and add

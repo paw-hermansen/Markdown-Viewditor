@@ -281,7 +281,7 @@
                 <tr><td>Save As</td><td>{@render keys('file.save-as')}</td></tr>
                 <tr><td>Reload from Disk</td><td>{@render keys('file.reload')}</td></tr>
                 <tr><td>Quit</td><td>{@render keys('file.quit')}</td></tr>
-                <tr><td>Print / Create PDF</td><td>{@render keys('file.print')}</td></tr>
+                <tr><td>Print</td><td>{@render keys('file.print')}</td></tr>
               </tbody>
             </table>
           </section>

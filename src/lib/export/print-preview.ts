@@ -7,7 +7,9 @@
  * preview goes to a fixed path in the app cache dir (Flatpak/Snap-safe;
  * never /tmp) and `print_pdf` (src-tauri/src/commands/print_dialog.rs)
  * hands it to the OS print dialog — xdg-desktop-portal on Linux, PDFKit's
- * NSPrintPanel on macOS, WebView2's print preview on Windows. When no
+ * NSPrintPanel on macOS, WebView2's print preview on Windows (fed by the
+ * PDF viewer's own `window.print()` routine; its print window doubles as
+ * the preview/reprint surface — see commands/print_dialog.rs). When no
  * dialog can be shown, {@link printPreview} falls back to opening the PDF
  * in the system viewer instead — printing never dead-ends on an error.
  * Leftover previews are swept Rust-side on exit (`sweep_print_preview` in

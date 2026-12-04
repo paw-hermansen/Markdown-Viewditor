@@ -20,13 +20,32 @@ describe("printPreview", () => {
     vi.mocked(openPath).mockResolvedValue(undefined);
   });
 
-  it("resolves 'printed' when the dialog opens", async () => {
-    vi.mocked(invoke).mockResolvedValue(undefined);
+  it("resolves 'printed' when the dialog completes", async () => {
+    vi.mocked(invoke).mockResolvedValue("printed");
 
     const outcome = await printPreview(SAVE_PATH);
 
     expect(outcome).toBe("printed");
     expect(invoke).toHaveBeenCalledWith("print_pdf", { path: SAVE_PATH });
+    expect(openPath).not.toHaveBeenCalled();
+  });
+
+  it("resolves 'opened' without opening the viewer (Windows fire-and-forget)", async () => {
+    vi.mocked(invoke).mockResolvedValue("opened");
+
+    const outcome = await printPreview(SAVE_PATH);
+
+    expect(outcome).toBe("opened");
+    expect(openPath).not.toHaveBeenCalled();
+  });
+
+  it("resolves 'cancelled' on user dismissal — never falls back to the viewer", async () => {
+    vi.mocked(invoke).mockResolvedValue("cancelled");
+
+    const outcome = await printPreview(SAVE_PATH);
+
+    // Cancel is the user's decision (plan §3): no viewer, no fallback.
+    expect(outcome).toBe("cancelled");
     expect(openPath).not.toHaveBeenCalled();
   });
 

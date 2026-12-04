@@ -16,7 +16,10 @@ this guide used to document retired in Phase 2 of that migration.
   pipeline, the diagram exporters — stays out of the startup bundle.
   The Print button is _not_ an exporter entry: it generates the typeset
   PDF to a fixed cache path and hands it to the system print dialog,
-  falling back to the system viewer when no dialog can be shown
+  falling back to the system viewer when no dialog can be shown — never
+  on the user's own cancel of the dialog (cancel is an outcome, not a
+  failure: `printPreview` resolves `"printed" | "cancelled" | "opened" |
+  "fallback"`)
   (`export/print-preview.ts` -> `print_pdf` in `commands/print_dialog.rs`;
   Windows drives the dialog with the page-driven `window.print()` — the
   host-driven `ShowPrintUI` prints the PDF viewer shell as one empty page —

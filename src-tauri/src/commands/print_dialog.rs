@@ -26,7 +26,9 @@
 //! Fallback contract (plan §3): whenever the dialog cannot be shown this
 //! returns `AppError::Unsupported` (or an IO error for a missing file) and
 //! the frontend (`print-preview.ts#printPreview`) falls back to
-//! open-in-viewer — printing must never dead-end on an error.
+//! open-in-viewer — printing must never dead-end on an error. A user's
+//! deliberate *cancellation* is not a failure: it is returned as the
+//! [`OUTCOME_CANCELLED`] outcome and never falls back to the viewer.
 //!
 //! Preview-file lifetime (plan §3): the preview PDF the caller compiled is
 //! deleted here once the dialog interaction has finished *successfully* —
@@ -35,14 +37,27 @@
 
 use crate::error::AppError;
 
+/// Outcomes the frontend maps to its toast (or no-op) copy. A user's
+/// deliberate dismissal is an outcome, never an error: cancelling the
+/// dialog must not trigger the open-in-viewer fallback (plan §3).
+pub const OUTCOME_PRINTED: &str = "printed";
+pub const OUTCOME_CANCELLED: &str = "cancelled";
+pub const OUTCOME_OPENED: &str = "opened";
+
 /// Hand the PDF at `path` to the system print dialog.
 ///
-/// Resolves when the dialog interaction completes (printed, saved to file
-/// from inside the dialog, or cancelled — cancellation is `Ok`). On Windows
-/// the API is fire-and-forget and the command resolves once the dialog has
-/// opened (plan §3, "IPC shape").
+/// Returns [`OUTCOME_PRINTED`] (printed or saved from inside the dialog),
+/// [`OUTCOME_CANCELLED`] (the user dismissed the dialog — nothing else
+/// happens) or [`OUTCOME_OPENED`] (Windows: the dialog has been issued but
+/// reports nothing back). Resolves when the dialog interaction completes on
+/// Linux/macOS; on Windows the API is fire-and-forget and the command
+/// resolves once the dialog has opened (plan §3, "IPC shape").
+///
+/// `AppError::Unsupported` means "no dialog could be shown" and only then
+/// does the frontend fall back to the PDF viewer — user cancellation never
+/// falls back.
 #[tauri::command]
-pub async fn print_pdf(app: tauri::AppHandle, path: String) -> Result<(), AppError> {
+pub async fn print_pdf(app: tauri::AppHandle, path: String) -> Result<String, AppError> {
     // A missing file is a caller error on every platform — fail before any
     // dialog so the frontend's error toast is truthful (the fallback would
     // only fail the same way).
@@ -63,10 +78,10 @@ mod platform {
     use ashpd::WindowIdentifier;
     use tauri::Manager;
 
-    use super::delete_preview;
+    use super::{delete_preview, OUTCOME_CANCELLED, OUTCOME_PRINTED};
     use crate::error::AppError;
 
-    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<(), AppError> {
+    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
         let proxy = PrintProxy::new().await.map_err(unavailable)?;
 
         let file = std::fs::File::open(path).map_err(AppError::Io)?;
@@ -76,7 +91,7 @@ mod platform {
         // spans the whole dialog: ashpd resolves the request future when
         // the portal's Response signal arrives (printed / print-to-file /
         // cancelled).
-        let request = proxy
+        let outcome = proxy
             .print(
                 parent_window(app).as_ref(),
                 "Print",
@@ -84,11 +99,38 @@ mod platform {
                 PrintOptions::default().set_modal(true),
             )
             .await
-            .map_err(unavailable)?;
-        request.response().map_err(unavailable)?;
+            .and_then(|request| request.response());
+        match outcome {
+            Ok(()) => {
+                delete_preview(path);
+                Ok(OUTCOME_PRINTED.to_string())
+            }
+            // Cancel is the user's decision, not a dialog failure: no
+            // fallback and no viewer — just clean up the preview (nothing
+            // will use it) and let the caller show nothing.
+            Err(e) if is_user_dismissal(&e) => {
+                delete_preview(path);
+                Ok(OUTCOME_CANCELLED.to_string())
+            }
+            Err(e) => Err(unavailable(e)),
+        }
+    }
 
-        delete_preview(path);
-        Ok(())
+    /// A user's deliberate dismissal of the dialog. Never mapped to
+    /// "dialog unavailable": cancelling must not open the PDF in the
+    /// viewer (plan §3). `ResponseError::Other` ("something else
+    /// happened") is deliberately *not* dismissal — a portal that cannot
+    /// say what happened does not get to claim the user cancelled.
+    fn is_user_dismissal(e: &ashpd::Error) -> bool {
+        use ashpd::desktop::ResponseError;
+        use ashpd::{Error, PortalError};
+
+        matches!(
+            e,
+            Error::Response(ResponseError::Cancelled)
+                | Error::Portal(PortalError::Cancelled(_))
+                | Error::Portal(PortalError::WindowDestroyed(_))
+        )
     }
 
     /// Parent-window identifier so the portal dialog attaches to the main
@@ -116,6 +158,52 @@ mod platform {
     fn unavailable(e: ashpd::Error) -> AppError {
         AppError::Unsupported(format!("print dialog unavailable: {e}"))
     }
+
+    #[cfg(test)]
+    mod tests {
+        use ashpd::desktop::ResponseError;
+        use ashpd::{Error, PortalError};
+
+        use super::is_user_dismissal;
+
+        #[test]
+        fn cancelled_response_is_user_dismissal() {
+            assert!(is_user_dismissal(&Error::Response(
+                ResponseError::Cancelled
+            )));
+        }
+
+        #[test]
+        fn cancelled_portal_errors_are_user_dismissal() {
+            assert!(is_user_dismissal(&Error::Portal(PortalError::Cancelled(
+                "user".into()
+            ))));
+            assert!(is_user_dismissal(&Error::Portal(
+                PortalError::WindowDestroyed("window gone".into())
+            )));
+        }
+
+        #[test]
+        fn ambiguous_or_infrastructure_errors_are_not_user_dismissal() {
+            // "something else happened" does not get to claim the user
+            // cancelled — it falls back to the viewer like any failure.
+            assert!(!is_user_dismissal(&Error::Response(
+                ResponseError::Other
+            )));
+            assert!(!is_user_dismissal(&Error::Portal(PortalError::Failed(
+                "spooler jammed".into()
+            ))));
+            assert!(!is_user_dismissal(&Error::Portal(PortalError::NotFound(
+                "no such printer".into()
+            ))));
+            assert!(!is_user_dismissal(&Error::PortalNotFound(
+                ashpd::zbus::names::OwnedInterfaceName::try_from(
+                    "org.freedesktop.portal.Print",
+                )
+                .unwrap()
+            )));
+        }
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -127,13 +215,14 @@ mod platform {
     use objc2::runtime::{AnyObject, NSObject};
     use objc2::{define_class, sel, AnyThread, DefinedClass, MainThreadMarker};
     use objc2_app_kit::{
-        NSPrintInfo, NSPrintPanel, NSPrintPanelOptions, NSPrintingPaginationMode, NSWindow,
+        NSPrintCancelJob, NSPrintInfo, NSPrintOperation, NSPrintPanel, NSPrintPanelOptions,
+        NSPrintingPaginationMode, NSWindow,
     };
     use objc2_foundation::{NSObjectProtocol, NSSize, NSString, NSURL};
     use objc2_pdf_kit::{PDFDisplayBox, PDFDocument, PDFPrintScalingMode};
     use tauri::Manager;
 
-    use super::delete_preview;
+    use super::{delete_preview, OUTCOME_CANCELLED, OUTCOME_PRINTED};
     use crate::error::AppError;
 
     /// A4 sheet in points — the fallback paper size when the document's
@@ -141,12 +230,20 @@ mod platform {
     const A4_WIDTH_PT: f64 = 210.0 / 25.4 * 72.0;
     const A4_HEIGHT_PT: f64 = 297.0 / 25.4 * 72.0;
 
+    /// What the print operation ended in. `success` alone cannot tell the
+    /// user's cancel from a spool failure — the panel's job disposition
+    /// can (see the delegate).
+    enum PrintOutcome {
+        Printed,
+        Cancelled,
+    }
+
     /// Completion delegate for the print operation. AppKit sends
     /// `printOperationDidRun:success:contextInfo:` exactly once when the
     /// operation finishes (printed, saved as PDF from the panel, or
     /// cancelled); the result travels to `print_pdf` through the channel.
     pub struct PrintRunDelegateIvars {
-        sender: mpsc::Sender<Result<(), String>>,
+        sender: mpsc::Sender<Result<PrintOutcome, String>>,
     }
 
     define_class!(
@@ -162,12 +259,35 @@ mod platform {
             #[unsafe(method(printOperationDidRun:success:contextInfo:))]
             fn print_operation_did_run(
                 &self,
-                _operation: *mut AnyObject,
+                operation: *mut AnyObject,
                 success: bool,
                 _context_info: *mut c_void,
             ) {
-                let _ = self.ivars().sender.send(if success {
-                    Ok(())
+                if success {
+                    // Printed, or saved as PDF from the panel.
+                    let _ = self.ivars().sender.send(Ok(PrintOutcome::Printed));
+                    return;
+                }
+                // `success == false` is either the user cancelling or a
+                // real spool failure. The panel records a cancel as the
+                // operation's job disposition (NSPrintCancelJob) — read the
+                // operation's *own* printInfo (NSPrintOperation copies the
+                // printInfo it is given; the panel mutates the copy). Where
+                // the disposition cannot be read, prefer silence over the
+                // fallback: a missed failure beats opening the viewer after
+                // a deliberate cancel.
+                let cancelled = unsafe {
+                    operation
+                        .cast::<NSPrintOperation>()
+                        .as_ref()
+                        .map(|op| {
+                            let disposition = op.printInfo().jobDisposition();
+                            *disposition == *NSPrintCancelJob
+                        })
+                        .unwrap_or(true)
+                };
+                let _ = self.ivars().sender.send(if cancelled {
+                    Ok(PrintOutcome::Cancelled)
                 } else {
                     Err("the print operation failed".to_string())
                 });
@@ -176,7 +296,7 @@ mod platform {
     );
 
     impl PrintRunDelegate {
-        fn new(sender: mpsc::Sender<Result<(), String>>) -> Retained<Self> {
+        fn new(sender: mpsc::Sender<Result<PrintOutcome, String>>) -> Retained<Self> {
             let delegate = Self::alloc().set_ivars(PrintRunDelegateIvars { sender });
             let delegate: Retained<Self> = unsafe { objc2::msg_send![super(delegate), init] };
             // AppKit stores the delegate unretained and the completion
@@ -190,12 +310,12 @@ mod platform {
         }
     }
 
-    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<(), AppError> {
+    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
         let webview_window = app
             .get_webview_window("main")
             .ok_or_else(|| AppError::NotFound("main window".into()))?;
 
-        let (tx, rx) = mpsc::channel::<Result<(), String>>();
+        let (tx, rx) = mpsc::channel::<Result<PrintOutcome, String>>();
         let owned_path = path.to_string();
 
         // AppKit (and the PDFKit print operation) must run on the main
@@ -210,9 +330,15 @@ mod platform {
             .map_err(|_| AppError::Unsupported("print operation never completed".into()))?;
 
         match outcome {
-            Ok(()) => {
+            Ok(PrintOutcome::Printed) => {
                 delete_preview(path);
-                Ok(())
+                Ok(OUTCOME_PRINTED.to_string())
+            }
+            // The user dismissed the panel: no fallback, no viewer — just
+            // clean up the preview (plan §3).
+            Ok(PrintOutcome::Cancelled) => {
+                delete_preview(path);
+                Ok(OUTCOME_CANCELLED.to_string())
             }
             // A failed operation is not "dialog unavailable", but the
             // fallback contract treats every print failure the same way
@@ -227,7 +353,7 @@ mod platform {
     fn run_print_operation(
         path: &str,
         webview_window: &tauri::WebviewWindow,
-        tx: mpsc::Sender<Result<(), String>>,
+        tx: mpsc::Sender<Result<PrintOutcome, String>>,
     ) {
         unsafe {
             let Some(mtm) = MainThreadMarker::new() else {
@@ -330,7 +456,7 @@ mod platform {
     use webview2_com::{ExecuteScriptCompletedHandler, NavigationCompletedEventHandler};
     use windows::core::{BOOL, PCWSTR, PWSTR};
 
-    use super::delete_preview;
+    use super::{delete_preview, OUTCOME_OPENED};
     use crate::error::AppError;
 
     /// Label of the transient print window. A second webview — the main
@@ -369,7 +495,7 @@ mod platform {
     /// after the print dialog closes.
     const PRINT_SCRIPT: &str = "window.print()";
 
-    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<(), AppError> {
+    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
         let url = file_url(path)?;
         let expected = url.to_string();
 
@@ -505,7 +631,7 @@ mod platform {
                 delete_preview(&cleanup_path);
             }
         });
-        Ok(())
+        Ok(OUTCOME_OPENED.to_string())
     }
 
     /// Issue the print call; resolve once it has been issued. The completion
@@ -567,7 +693,7 @@ mod platform {
 mod platform {
     use crate::error::AppError;
 
-    pub async fn print_pdf(_app: &tauri::AppHandle, _path: &str) -> Result<(), AppError> {
+    pub async fn print_pdf(_app: &tauri::AppHandle, _path: &str) -> Result<String, AppError> {
         Err(AppError::Unsupported(
             "no system print dialog on this platform".to_string(),
         ))

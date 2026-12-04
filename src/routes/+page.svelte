@@ -607,11 +607,15 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       await showWarningDialog(result.warnings, "");
     }
     const outcome = await printPreview(result.savedPath);
-    toast.info(
-      outcome === "printed"
-        ? "Print dialog opened"
-        : "Print dialog unavailable — PDF opened in the viewer instead",
-    );
+    if (outcome === "printed") {
+      toast.info("Printed");
+    } else if (outcome === "opened") {
+      // Windows: the command resolves at dialog open (fire-and-forget).
+      toast.info("Print dialog opened");
+    } else if (outcome === "fallback") {
+      toast.info("Print dialog unavailable — PDF opened in the viewer instead");
+    }
+    // "cancelled": the user dismissed the dialog on purpose — no feedback.
   }
 
   /**

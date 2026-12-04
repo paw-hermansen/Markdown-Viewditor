@@ -46,21 +46,28 @@ export async function preparePrintPreview(
  * Hand the preview to the system print dialog. Falls back to
  * {@link openPrintPreview} (system PDF viewer) whenever the dialog cannot
  * be shown — `print_pdf` reports that as an error, and any error takes the
- * fallback (plan §3: printing never dead-ends). Called separately from
- * {@link preparePrintPreview} so the caller can surface warnings first —
- * the dialog takes focus and would bury anything shown after.
+ * fallback (plan §3: printing never dead-ends). A user's deliberate
+ * *cancellation* is never a failure and never falls back: it is its own
+ * outcome and the caller shows nothing.
  *
- * Resolves `"printed"` when the dialog was shown (the command resolves at
- * dialog completion on Linux/macOS and at dialog *open* on Windows — the
- * WebView2 API is fire-and-forget) and `"fallback"` when the PDF was
- * opened in the viewer instead.
+ * Called separately from {@link preparePrintPreview} so the caller can
+ * surface warnings first — the dialog takes focus and would bury anything
+ * shown after.
+ *
+ * Outcomes: `"printed"` (printed or saved from inside the dialog),
+ * `"cancelled"` (the user dismissed the dialog),
+ * `"opened"` (Windows: the dialog was issued but reports nothing back —
+ * the command resolves at dialog *open*), `"fallback"` (no dialog could be
+ * shown; the PDF was opened in the viewer instead).
  */
-export async function printPreview(
-  savePath: string,
-): Promise<"printed" | "fallback"> {
+export type PrintOutcome = "printed" | "cancelled" | "opened" | "fallback";
+
+export async function printPreview(savePath: string): Promise<PrintOutcome> {
   try {
-    await invoke("print_pdf", { path: savePath });
-    return "printed";
+    const outcome = await invoke<string>("print_pdf", { path: savePath });
+    return outcome === "cancelled" || outcome === "opened"
+      ? outcome
+      : "printed";
   } catch (e) {
     console.warn(
       "Print dialog unavailable, opening the PDF viewer instead:",

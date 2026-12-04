@@ -173,9 +173,9 @@ fn rasterize_svg_sync(svg: &str, width: u32, height: u32, scale: u32) -> Result<
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (svg, width, height, scale);
-        return Err(AppError::Svg(
+        Err(AppError::Svg(
             "SVG rasterization unavailable on this platform".to_string(),
-        ));
+        ))
     }
 
     #[cfg(target_os = "linux")]

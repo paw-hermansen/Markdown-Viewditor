@@ -7,21 +7,9 @@ vi.mock("@tauri-apps/api/path", () => ({
 }));
 vi.mock("../exporters/typst-pdf", () => ({ compileTypstPdfToPath: vi.fn() }));
 
-import { printPreview, openPrintPreview } from "../print-preview";
+import { printPreview } from "../print-preview";
 
 const SAVE_PATH = "/cache/markdown-viewditor/print-preview-1.pdf";
-
-/** Routes the two commands the module invokes. */
-function mockInvoke(handlers: {
-  print_pdf?: () => Promise<unknown>;
-  open_with_default_app?: () => Promise<unknown>;
-}) {
-  vi.mocked(invoke).mockImplementation(async (cmd: string) => {
-    const handler = handlers[cmd as keyof typeof handlers];
-    if (!handler) throw new Error(`unexpected invoke: ${cmd}`);
-    return handler();
-  });
-}
 
 describe("printPreview", () => {
   beforeEach(() => {
@@ -29,99 +17,47 @@ describe("printPreview", () => {
   });
 
   it("resolves 'printed' when the dialog completes", async () => {
-    mockInvoke({ print_pdf: async () => "printed" });
+    vi.mocked(invoke).mockResolvedValue("printed");
 
     const outcome = await printPreview(SAVE_PATH);
 
     expect(outcome).toBe("printed");
     expect(invoke).toHaveBeenCalledWith("print_pdf", { path: SAVE_PATH });
-    expect(invoke).not.toHaveBeenCalledWith("open_with_default_app", {
-      path: SAVE_PATH,
-    });
   });
 
-  it("resolves 'opened' without opening the viewer (Windows fire-and-forget)", async () => {
-    mockInvoke({ print_pdf: async () => "opened" });
+  it("resolves 'opened' (Windows fire-and-forget, resolves at dialog open)", async () => {
+    vi.mocked(invoke).mockResolvedValue("opened");
 
-    const outcome = await printPreview(SAVE_PATH);
-
-    expect(outcome).toBe("opened");
-    expect(invoke).not.toHaveBeenCalledWith("open_with_default_app", {
-      path: SAVE_PATH,
-    });
+    expect(await printPreview(SAVE_PATH)).toBe("opened");
   });
 
-  it("resolves 'cancelled' on user dismissal — never falls back to the viewer", async () => {
-    mockInvoke({ print_pdf: async () => "cancelled" });
+  it("resolves 'cancelled' on user dismissal", async () => {
+    vi.mocked(invoke).mockResolvedValue("cancelled");
 
-    const outcome = await printPreview(SAVE_PATH);
-
-    // Cancel is the user's decision (plan §3): no viewer, no fallback.
-    expect(outcome).toBe("cancelled");
-    expect(invoke).not.toHaveBeenCalledWith("open_with_default_app", {
-      path: SAVE_PATH,
-    });
+    // Cancel is the user's decision (plan §3): an outcome of its own.
+    expect(await printPreview(SAVE_PATH)).toBe("cancelled");
   });
 
-  it("falls back to the system viewer when the dialog is unavailable", async () => {
-    mockInvoke({
-      print_pdf: async () => {
-        throw new Error("dialog unavailable");
-      },
-      open_with_default_app: async () => undefined,
-    });
+  it("passes the Windows/mobile viewer fallback through as 'fallback'", async () => {
+    vi.mocked(invoke).mockResolvedValue("fallback");
 
-    const outcome = await printPreview(SAVE_PATH);
-
-    // The fallback contract (plan §3): a dialog error opens the PDF in the
-    // system viewer instead of dead-ending the print.
-    expect(outcome).toBe("fallback");
-    expect(invoke).toHaveBeenCalledWith("open_with_default_app", {
-      path: SAVE_PATH,
-    });
+    // The fallback decision lives Rust-side (plan §3): only Windows and
+    // mobile produce it, and the frontend just maps the toast.
+    expect(await printPreview(SAVE_PATH)).toBe("fallback");
   });
 
-  it("surfaces the error with the file path when even the fallback fails", async () => {
-    mockInvoke({
-      print_pdf: async () => {
-        throw new Error("dialog unavailable");
-      },
-      open_with_default_app: async () => {
-        throw new Error("no viewer");
-      },
-    });
+  it("rejects on error and never improvises an open", async () => {
+    vi.mocked(invoke).mockRejectedValue(
+      new Error("Unsupported: print dialog unavailable: no portal"),
+    );
 
-    // Never dead-end silently: the error names where the PDF is.
+    // Linux/macOS policy (plan §3): a failed dialog is an honest warning —
+    // no viewer, no path shown. The error carries the cause to the
+    // caller's error surface; the preview is deleted Rust-side.
     await expect(printPreview(SAVE_PATH)).rejects.toThrow(
-      `the PDF is at ${SAVE_PATH}`,
+      "print dialog unavailable",
     );
-    await expect(printPreview(SAVE_PATH)).rejects.toThrow("no viewer");
-  });
-});
-
-describe("openPrintPreview", () => {
-  beforeEach(() => {
-    vi.mocked(invoke).mockReset();
-  });
-
-  it("opens the preview path with the system handler", async () => {
-    mockInvoke({ open_with_default_app: async () => undefined });
-
-    await openPrintPreview(SAVE_PATH);
-    expect(invoke).toHaveBeenCalledWith("open_with_default_app", {
-      path: SAVE_PATH,
-    });
-  });
-
-  it("wraps a failed open with the file path", async () => {
-    mockInvoke({
-      open_with_default_app: async () => {
-        throw new Error("no handler registered");
-      },
-    });
-
-    await expect(openPrintPreview(SAVE_PATH)).rejects.toThrow(
-      `Couldn't open a PDF viewer — the PDF is at ${SAVE_PATH}`,
-    );
+    expect(invoke).toHaveBeenCalledTimes(1);
+    expect(invoke).toHaveBeenCalledWith("print_pdf", { path: SAVE_PATH });
   });
 });

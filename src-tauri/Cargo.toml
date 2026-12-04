@@ -32,10 +32,11 @@ base64 = "0.22"
 dunce = "1.0.5"
 
 # Opening the print preview with the system's default handler — the
-# *verified* fallback leg of the print contract (commands/print_dialog.rs):
-# `open::that` reports the launch result (the opener plugin's detached
-# variant cannot, so a failed launch silently lied). Same crate the
-# tauri-plugin-opener links transitively; no size cost.
+# *verified* viewer fallback of the print contract, Windows/mobile only
+# (commands/print_dialog.rs): `open::that` reports the launch result (the
+# opener plugin's detached variant cannot, so a failed launch silently
+# lied). Same crate the tauri-plugin-opener links transitively; no size
+# cost.
 open = "5"
 
 # Typeset PDF export (frontend generator lives in src/lib/export/typst/).

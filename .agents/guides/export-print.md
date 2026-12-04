@@ -15,15 +15,15 @@ this guide used to document retired in Phase 2 of that migration.
   `handleExport`), so the export pipeline — jszip, the export math
   pipeline, the diagram exporters — stays out of the startup bundle.
   The Print button is _not_ an exporter entry: it generates the typeset
-  PDF to a fixed cache path and hands it to the system print dialog,
-  falling back to the system viewer when no dialog can be shown, and
-  never on the user's own cancel of the dialog (cancel is an outcome,
-  not a failure). `printPreview` resolves one of `"printed"`,
-  `"cancelled"`, `"opened"`, `"fallback"`; the fallback open is
-  _verified_ (`open_with_default_app` observes the launch) and a failed
-  launch toasts the file path instead of claiming an open that did not
-  happen (`export/print-preview.ts` -> `print_pdf` /
-  `open_with_default_app` in `commands/print_dialog.rs`;
+  PDF to a fixed cache path and hands it to the system print dialog. On
+  Windows/mobile it falls back to the system viewer when no dialog can
+  be shown (their dialog is viewer-based or absent — in-kind, and the
+  launch is _verified_); on Linux/macOS a missing dialog is an honest
+  warning (cause shown, preview deleted, nothing opened — Export as PDF
+  is the way to keep a file). Cancel never falls back: it is an
+  outcome, not a failure. `printPreview` resolves one of `"printed"`,
+  `"cancelled"`, `"opened"`, `"fallback"`
+  (`export/print-preview.ts` -> `print_pdf` in `commands/print_dialog.rs`;
   Windows drives the dialog with the page-driven `window.print()` — the
   host-driven `ShowPrintUI` prints the PDF viewer shell as one empty page —
   and keeps the print window open after the dialog (no dialog-close signal

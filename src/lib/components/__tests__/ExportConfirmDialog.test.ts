@@ -88,6 +88,38 @@ describe("export-confirm-dialog store", () => {
     expect(result.confirmed).toBe(false);
   });
 
+  it("a superseded pending dialog resolves as not confirmed", async () => {
+    const first = showExportConfirmDialog({
+      title: "Export HTML",
+      themeKind: "viewer",
+      themeLabel: "GitHub Dark",
+      actionLabel: "Export",
+      exportOnly: true,
+      optionGroups: [],
+      currentOptions: {},
+    });
+    const second = showExportConfirmDialog({
+      title: "Print / PDF",
+      themeKind: "viewer",
+      themeLabel: "Monokai",
+      actionLabel: "Print",
+      exportOnly: false,
+      optionGroups: [],
+      currentOptions: {},
+    });
+
+    // The displaced waiter resolves instead of hanging forever; the second
+    // request is the dialog now on screen.
+    const firstResult = await first;
+    expect(firstResult.confirmed).toBe(false);
+    expect(exportConfirmState.current!.title).toBe("Print / PDF");
+
+    resolveExportConfirm({ confirmed: true });
+    const secondResult = await second;
+    expect(secondResult.confirmed).toBe(true);
+    expect(exportConfirmState.current).toBeNull();
+  });
+
   it("stores platform-specific action label", async () => {
     const promise = showExportConfirmDialog({
       title: "Print / PDF",

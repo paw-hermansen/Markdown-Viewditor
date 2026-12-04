@@ -38,6 +38,10 @@ export function showExportConfirmDialog(
   opts: Omit<ExportConfirmRequest, "resolve">,
 ): Promise<ExportConfirmResult> {
   return new Promise((resolve) => {
+    // A superseded, still-open dialog resolves too — never leak waiters
+    // (same contract as showWarningDialog): replacing the pending request
+    // without resolving it would wedge its caller forever.
+    exportConfirmState.current?.resolve({ confirmed: false });
     exportConfirmState.current = { ...opts, resolve };
   });
 }

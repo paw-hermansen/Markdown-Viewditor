@@ -483,14 +483,39 @@ import { buildPageCommands } from "$lib/commands/page-commands";
    * back to the system's PDF viewer where no dialog can be shown. No save
    * dialog: the preview goes to a fixed cache path and is swept on exit.
    */
+  let printInFlight = false;
   async function handlePrint() {
+    // One print flow at a time: a second trigger (key repeat, double click)
+    // while a dialog or the compile is up must not start a competing flow —
+    // it would supersede the confirm dialog's pending request and wedge the
+    // first flow. And one error surface for everything below: a print
+    // failure must toast, never vanish (`void handlePrint()` and the toolbar
+    // handler swallow rejections).
+    if (printInFlight) return;
+    printInFlight = true;
+    try {
+      await handlePrintBody();
+    } catch (e) {
+      console.error("Print failed:", e);
+      toast.error("Print failed", String(e));
+    } finally {
+      printInFlight = false;
+    }
+  }
+
+  async function handlePrintBody() {
     // Bail out before any dialog when the viewer pane is not mounted (e.g.
     // editor-only mode) — there is nothing to print, and the confirmation
     // dialog's hint points at the Export as… menu, which is only rendered
     // alongside the viewer. Mirrors handleExport's up-front guard.
     await viewerComponent?.waitForRender();
     const viewerContent = viewerComponent?.getViewerContentElement();
-    if (!viewerContent) return;
+    if (!viewerContent) {
+      // Still loud, not silent: the keyboard shortcut and command palette
+      // reach here in editor-only mode where there is nothing to print.
+      toast.info("Nothing to print — switch to Split or View mode");
+      return;
+    }
 
     // Render markdown to detect frontmatter for the option dialog.
     const { html, frontmatter, tokens } = await renderMarkdown(
@@ -569,10 +594,6 @@ import { buildPageCommands } from "$lib/commands/page-commands";
           options: { [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter },
         }),
       );
-    } catch (e) {
-      console.error("Print failed:", e);
-      toast.error("Print failed", String(e));
-      return;
     } finally {
       stopExporting();
     }
@@ -585,17 +606,12 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       // temp file, so the dialog's "Exported to" line is left out.
       await showWarningDialog(result.warnings, "");
     }
-    try {
-      const outcome = await printPreview(result.savedPath);
-      toast.info(
-        outcome === "printed"
-          ? "Print dialog opened"
-          : "Print dialog unavailable — PDF opened in the viewer instead",
-      );
-    } catch (e) {
-      console.error("Print failed:", e);
-      toast.error("Print failed", String(e));
-    }
+    const outcome = await printPreview(result.savedPath);
+    toast.info(
+      outcome === "printed"
+        ? "Print dialog opened"
+        : "Print dialog unavailable — PDF opened in the viewer instead",
+    );
   }
 
   /**

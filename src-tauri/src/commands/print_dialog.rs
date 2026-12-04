@@ -40,8 +40,15 @@ use crate::error::AppError;
 /// Outcomes the frontend maps to its toast (or no-op) copy. A user's
 /// deliberate dismissal is an outcome, never an error: cancelling the
 /// dialog must not trigger the open-in-viewer fallback (plan §3).
+///
+/// `allow(dead_code)`: each platform reports a subset — Windows only
+/// `"opened"` (fire-and-forget), Linux/macOS only `"printed"`/`"cancelled"`
+/// — so on every target exactly one of these is unused.
+#[allow(dead_code)]
 pub const OUTCOME_PRINTED: &str = "printed";
+#[allow(dead_code)]
 pub const OUTCOME_CANCELLED: &str = "cancelled";
+#[allow(dead_code)]
 pub const OUTCOME_OPENED: &str = "opened";
 
 /// Hand the PDF at `path` to the system print dialog.

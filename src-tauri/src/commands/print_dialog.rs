@@ -77,6 +77,70 @@ fn delete_preview(path: &str) {
     let _ = std::fs::remove_file(path);
 }
 
+/// How long a launcher may run before its survival counts as success.
+/// Launchers fail fast — `xdg-open` exits 2..4 in well under a second when
+/// no handler is registered or the launch breaks — while one that outlived
+/// this window has usually `exec`'d the viewer and is waiting on its UI.
+const OPEN_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Open `path` with the system's default application and *observe* the
+/// launch — the open-in-viewer fallback may only claim success when the
+/// launch was confirmed (plan §3, "checked fallback open"). Errors carry
+/// the platform's cause; the frontend adds the file path.
+///
+/// This is the fallback leg of the print contract (`print-preview.ts`),
+/// and still first-class on mobile where no print dialog exists.
+#[tauri::command]
+pub async fn open_with_default_app(path: String) -> Result<(), AppError> {
+    checked_open(&path).await
+}
+
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+async fn checked_open(path: &str) -> Result<(), AppError> {
+    use std::sync::mpsc;
+
+    // `open::that` blocks until the launcher exits (and `xdg-open` may
+    // `exec` the viewer), so it runs on its own thread while we wait with
+    // the grace window off the async workers.
+    let (tx, rx) = mpsc::channel::<std::io::Result<()>>();
+    let owned = path.to_string();
+    std::thread::spawn(move || {
+        let _ = tx.send(open::that(&owned));
+    });
+
+    let waited = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(OPEN_GRACE))
+        .await
+        .map_err(|_| AppError::Unsupported("the open never completed".to_string()))?;
+    classify_open_wait(waited).map_err(AppError::Unsupported)
+}
+
+/// Map the grace-window wait to the result the fallback may claim (pure —
+/// unit-tested below). A waiter still running at the deadline counts as
+/// *opened*: launchers fail fast or stay alive on the viewer. Silence
+/// beats a success claim: a waiter that died without reporting is a
+/// failure.
+#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
+fn classify_open_wait(
+    waited: Result<Result<(), std::io::Error>, std::sync::mpsc::RecvTimeoutError>,
+) -> Result<(), String> {
+    use std::sync::mpsc::RecvTimeoutError;
+    match waited {
+        Ok(Ok(())) => Ok(()),
+        Ok(Err(e)) => Err(format!("no viewer opened the file: {e}")),
+        Err(RecvTimeoutError::Timeout) => Ok(()),
+        Err(RecvTimeoutError::Disconnected) => {
+            Err("the open did not complete".to_string())
+        }
+    }
+}
+
+#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
+async fn checked_open(path: &str) -> Result<(), AppError> {
+    // Mobile: no launch result to observe — best-effort, as before.
+    open::that_detached(path)
+        .map_err(|e| AppError::Unsupported(format!("no viewer opened the file: {e}")))
+}
+
 #[cfg(target_os = "linux")]
 mod platform {
     use std::os::fd::AsFd;
@@ -704,5 +768,40 @@ mod platform {
         Err(AppError::Unsupported(
             "no system print dialog on this platform".to_string(),
         ))
+    }
+}
+
+#[cfg(all(
+    test,
+    any(target_os = "linux", target_os = "macos", target_os = "windows")
+))]
+mod tests {
+    use std::sync::mpsc::RecvTimeoutError;
+
+    use super::classify_open_wait;
+
+    #[test]
+    fn launcher_reported_success_is_opened() {
+        assert_eq!(classify_open_wait(Ok(Ok(()))), Ok(()));
+    }
+
+    #[test]
+    fn launcher_reported_failure_is_a_failure_with_cause() {
+        let err = std::io::Error::new(std::io::ErrorKind::NotFound, "no handler");
+        let result = classify_open_wait(Ok(Err(err)));
+        assert!(result.unwrap_err().contains("no handler"));
+    }
+
+    #[test]
+    fn launcher_alive_past_the_grace_window_counts_as_opened() {
+        // Launchers fail fast or wait on the viewer (xdg-open may exec it);
+        // survival past the deadline is the "launched" signal.
+        assert_eq!(classify_open_wait(Err(RecvTimeoutError::Timeout)), Ok(()));
+    }
+
+    #[test]
+    fn waiter_died_without_reporting_is_a_failure() {
+        // Silence beats a success claim nothing backs.
+        assert!(classify_open_wait(Err(RecvTimeoutError::Disconnected)).is_err());
     }
 }

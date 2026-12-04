@@ -3135,6 +3135,7 @@ dependencies = [
  "objc2-app-kit",
  "objc2-foundation",
  "objc2-pdf-kit",
+ "open",
  "percent-encoding",
  "raw-window-handle",
  "resvg 0.48.1",

@@ -19,7 +19,6 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { cacheDir } from "@tauri-apps/api/path";
-import { openPath } from "@tauri-apps/plugin-opener";
 import type { ExportContext, ExportResult } from "./types";
 import { compileTypstPdfToPath } from "./exporters/typst-pdf";
 
@@ -79,10 +78,22 @@ export async function printPreview(savePath: string): Promise<PrintOutcome> {
 }
 
 /**
- * Hand the preview to the system's default PDF viewer — the fallback of
+ * Hand the preview to the system's default PDF handler — the fallback of
  * {@link printPreview}, still a first-class path on mobile where no print
  * dialog exists.
+ *
+ * The launch is *observed* (`open_with_default_app` in
+ * commands/print_dialog.rs): when nothing opened the file this throws
+ * with the path in the message, so the caller's toast can tell the user
+ * where the PDF is — the fallback may only claim "opened in the viewer"
+ * when it is true.
  */
 export async function openPrintPreview(savePath: string): Promise<void> {
-  await openPath(savePath);
+  try {
+    await invoke("open_with_default_app", { path: savePath });
+  } catch (e) {
+    throw new Error(
+      `Couldn't open a PDF viewer — the PDF is at ${savePath} (${String(e)})`,
+    );
+  }
 }

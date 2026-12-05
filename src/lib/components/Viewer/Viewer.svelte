@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tick } from 'svelte';
+  import { tick, untrack } from 'svelte';
   import { renderMarkdown, syncViewerBackground } from '$lib/utils/markdown';
   import { resolveLink } from '$lib/utils/path';
   import { viewerState } from '$lib/stores/viewer.svelte';
@@ -11,6 +11,10 @@
     restoreScrollPosition,
     waitForImages
   } from '$lib/utils/scroll-restore';
+  import {
+    restoreViewerAnchor,
+    type ViewportAnchor
+  } from '$lib/utils/zoom-scroll-anchor';
   import { openUrl, openPath } from '@tauri-apps/plugin-opener';
   import type { Frontmatter } from '$lib/types';
   import '$lib/styles/markdown.css';
@@ -23,11 +27,19 @@
   interface Props {
     content: string;
     loading?: boolean;
+    /** Editor-only view mode: the pane is hidden and renders are deferred. */
+    hidden?: boolean;
     onViewerReady?: (element: HTMLDivElement) => void;
     onLocalMarkdownOpen?: (path: string) => void;
   }
 
-  let { content, loading = false, onViewerReady, onLocalMarkdownOpen }: Props = $props();
+  let {
+    content,
+    loading = false,
+    hidden = false,
+    onViewerReady,
+    onLocalMarkdownOpen
+  }: Props = $props();
 
   let html = $state('');
   let frontmatter: Frontmatter | null = $state(null);
@@ -43,12 +55,37 @@
   // effect can tell a theme change (a major, cache-missing re-render) from a
   // routine content change. null = nothing rendered yet.
   let lastRenderedTheme: string | null = null;
+  // Non-reactive: the content of the last completed render, so the render
+  // guard can tell "already on screen" from "deferred while the pane was
+  // hidden" (see ensureRendered). null = nothing rendered yet.
+  let lastRenderedContent: string | null = null;
 
   // Ghosted busy overlay ("Rendering…") semantics — major renders
   // only, synchronous raise, drop-on-DOM, per-request ownership — live in
   // the render scheduler (see $lib/stores/render-scheduler.svelte.ts and
   // .agents/guides/zoom-theme-ui.md "Render busy overlay").
   const scheduler = createRenderScheduler();
+
+  /** The shared render body: render `currentContent` and commit it to the DOM. */
+  function makeRenderTask(currentContent: string, theme: string) {
+    return async (generation: number, clearBusy: () => void) => {
+      // The pane may have been hidden after this render was scheduled (the
+      // editor-only render guard): defer the work to ensureRendered()
+      // instead of rendering into a hidden pane.
+      if (untrack(() => hidden)) return;
+      const result = await renderMarkdown(currentContent, fileState.currentFile);
+      if (!scheduler.isCurrent(generation)) return;
+      html = result.html;
+      frontmatter = result.frontmatter;
+      lastRenderedContent = currentContent;
+      lastRenderedTheme = theme;
+      hasRenderedOnce = true;
+      await tick();
+      // Drop the overlay once the new content is actually on screen; the
+      // request's finish() clears it as a fallback for early returns.
+      clearBusy();
+    };
+  }
 
   $effect(() => {
     const currentContent = content;
@@ -57,21 +94,20 @@
     // theme-keyed) — the expensive case the busy overlay exists for. The
     // first render of a document counts as major too (lazy extension init).
     const major = !hasRenderedOnce || theme !== lastRenderedTheme;
+    // Render guard: while the pane is hidden (editor-only mode) the render
+    // work is deferred to ensureRendered() once the pane is shown again.
+    // `hidden` is read through untrack so showing/hiding does not re-run
+    // this effect — that would re-render unchanged content on every
+    // view-mode switch, the cost the mounted panes are meant to avoid.
+    if (untrack(() => hidden)) return;
     // Major renders (first render of a document, theme change) start
     // immediately — they are discrete actions, not typing. Routine content
     // changes keep the 150 ms debounce.
-    const request = scheduler.requestRender(async (generation, clearBusy) => {
-      const result = await renderMarkdown(currentContent, fileState.currentFile);
-      if (!scheduler.isCurrent(generation)) return;
-      html = result.html;
-      frontmatter = result.frontmatter;
-      lastRenderedTheme = theme;
-      hasRenderedOnce = true;
-      await tick();
-      // Drop the overlay once the new content is actually on screen; the
-      // request's finish() clears it as a fallback for early returns.
-      clearBusy();
-    }, major ? 0 : 150, major);
+    const request = scheduler.requestRender(
+      makeRenderTask(currentContent, theme),
+      major ? 0 : 150,
+      major
+    );
 
     return request.cancel;
   });
@@ -324,6 +360,43 @@
     return scheduler.waitForRender();
   }
 
+  /**
+   * Render the current content now if it is not on screen yet. The render
+   * guard defers renders while the pane is hidden (editor-only mode), so
+   * callers show the pane first and await this before trusting the DOM.
+   * No-ops when the last render already covers the current content.
+   */
+  export async function ensureRendered(): Promise<void> {
+    // Land pending prop changes before judging staleness.
+    await tick();
+    const theme = viewerState.theme;
+    if (content !== lastRenderedContent || theme !== lastRenderedTheme) {
+      const major = !hasRenderedOnce || theme !== lastRenderedTheme;
+      scheduler.requestRender(makeRenderTask(content, theme), 0, major);
+    }
+    await scheduler.waitForRender();
+  }
+
+  /**
+   * Put the remembered document position (`anchor`, see
+   * utils/zoom-scroll-anchor.ts) at the viewport middle. The first restore
+   * runs synchronously; recreated images load asynchronously and shift the
+   * layout, so the anchor is re-asserted once they settle — never yanking
+   * the view back if the user scrolled in the meantime (the same contract
+   * as forceRender's scroll restore).
+   */
+  export async function restoreViewportAnchor(
+    anchor: ViewportAnchor | null
+  ): Promise<void> {
+    if (!anchor || !viewerElement) return;
+    restoreViewerAnchor(viewerElement, anchor);
+    const afterRestore = viewerElement.scrollTop;
+    await waitForImages(viewerContentElement);
+    if (viewerElement && viewerElement.scrollTop === afterRestore) {
+      restoreViewerAnchor(viewerElement, anchor);
+    }
+  }
+
   let activeForceRender: Promise<void> | null = null;
 
   /** Reset `hasRenderedOnce` so the next content change uses 0ms debounce. */
@@ -354,6 +427,9 @@
       renderKey += 1;
       html = bustImageCache(result.html, renderKey);
       frontmatter = result.frontmatter;
+      lastRenderedContent = currentContent;
+      lastRenderedTheme = viewerState.theme;
+      hasRenderedOnce = true;
       await tick();
       // Reload is a major render: drop the overlay once the refreshed DOM is
       // on screen; scroll restore + image settling continue below.

@@ -9,6 +9,7 @@ import {
 } from "$lib/stores/editor.svelte";
 import { fileState } from "$lib/stores/file.svelte";
 import { samePath } from "$lib/utils/path";
+import type { ViewportAnchor } from "$lib/utils/zoom-scroll-anchor";
 import {
   settingsState,
   updateLastOpenedFile,
@@ -44,6 +45,12 @@ export interface DocTab {
   file: FileSnapshot;
   /** CodeMirror state (undo history, selection); absent → fresh state. */
   cm?: CmState;
+  /**
+   * Scroll position at parking time (the source line at the viewport
+   * middle — see utils/zoom-scroll-anchor.ts). Session-only: nothing is
+   * persisted across restarts. Absent/null → fall back to top on return.
+   */
+  anchor?: ViewportAnchor | null;
   /** Restored from settings; the file is read on first activation. */
   pending?: boolean;
 }
@@ -124,13 +131,18 @@ export function removeTab(id: number): void {
 }
 
 /** Copy the live stores into the active tab. */
-export function parkActive(viewMode: ViewMode, cm?: CmState): void {
+export function parkActive(
+  viewMode: ViewMode,
+  cm?: CmState,
+  anchor?: ViewportAnchor | null,
+): void {
   const tab = activeTab();
   tab.content = editorState.content;
   tab.saved = getSavedContent();
   tab.viewMode = viewMode;
   tab.splitRatio = settingsState.splitRatio;
   tab.cm = cm;
+  tab.anchor = anchor ?? null;
   for (const k of FILE_KEYS)
     (tab.file as Record<string, unknown>)[k] = fileState[k];
 }

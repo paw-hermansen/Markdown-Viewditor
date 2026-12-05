@@ -358,9 +358,15 @@
   /**
    * Swap documents on a tab switch: install `next` (or, when absent or stale,
    * a fresh history-free state holding `doc`) and return the outgoing state,
-   * so each tab keeps its own undo history and selection.
+   * so each tab keeps its own undo history and selection. `centerCursor:
+   * false` skips the cursor-centering scroll — the caller restores a
+   * remembered scroll position instead (see utils/zoom-scroll-anchor.ts).
    */
-  export function swapState(doc: string, next?: EditorState): EditorState | undefined {
+  export function swapState(
+    doc: string,
+    next?: EditorState,
+    opts?: { centerCursor?: boolean },
+  ): EditorState | undefined {
     if (!editorView) return undefined;
     const prev = editorView.state;
     editorView.setState(
@@ -377,7 +383,9 @@
         themeCompartment.reconfigure(getThemeExtension()),
         lineNumbersCompartment.reconfigure(settingsState.editorLineNumbers ? [] : lineNumbers()),
         wordWrapCompartment.reconfigure(settingsState.editorWordWrap ? EditorView.lineWrapping : []),
-        EditorView.scrollIntoView(editorView.state.selection.main.head, { y: 'center' })
+        ...(opts?.centerCursor === false
+          ? []
+          : [EditorView.scrollIntoView(editorView.state.selection.main.head, { y: 'center' })])
       ]
     });
     return prev;

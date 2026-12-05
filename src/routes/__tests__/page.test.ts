@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
-import { render, waitFor, fireEvent } from "@testing-library/svelte";
+import { render, screen, waitFor, fireEvent } from "@testing-library/svelte";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import Page from "../+page.svelte";
 import { hasUnsavedChanges, getSavedContent } from "$lib/stores/editor.svelte";
 import { settingsState } from "$lib/stores/settings.svelte";
 import { tabPath, tabsState } from "$lib/stores/tabs.svelte";
 import { MSG } from "$lib/constants/messages";
+import { clearCommands } from "$lib/commands/registry.svelte";
+import { editorStub, resetEditorStub } from "./EditorStub.svelte";
+import { viewerStub, resetViewerStub } from "./ViewerStub.svelte";
 
 const {
   mockInvoke,
@@ -212,15 +215,17 @@ vi.mock("$lib/utils/theme-css", () => ({
 vi.mock("$lib/utils/scroll-sync", () => ({
   createScrollSync: vi.fn(() => ({
     destroy: vi.fn(),
+    pause: vi.fn(),
+    resume: vi.fn(),
     updateViewerElement: vi.fn(),
   })),
 }));
 
-vi.mock("$lib/components/Editor/Editor.svelte", () => ({
-  default: () => "Editor",
+vi.mock("$lib/components/Editor/Editor.svelte", async () => ({
+  default: (await import("./EditorStub.svelte")).default,
 }));
-vi.mock("$lib/components/Viewer/Viewer.svelte", () => ({
-  default: () => "Viewer",
+vi.mock("$lib/components/Viewer/Viewer.svelte", async () => ({
+  default: (await import("./ViewerStub.svelte")).default,
 }));
 vi.mock("$lib/components/Editor/EditorToolbar.svelte", () => ({
   default: () => "EditorToolbar",
@@ -247,6 +252,12 @@ vi.mock("$lib/components/Toaster.svelte", () => ({
 describe("+page.svelte", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetEditorStub();
+    resetViewerStub();
+    // The command registry appends and getCommand takes the first match:
+    // without clearing, keyboard commands would keep firing the previous
+    // test's (unmounted) page instance.
+    clearCommands();
     mockInvoke.mockImplementation(defaultInvoke);
     mockReadFile.mockImplementation(async (path: string) => {
       mockFileState.currentFile = path;
@@ -409,6 +420,70 @@ describe("+page.svelte", () => {
       ]),
     );
     mockReadFile.mockResolvedValue(null);
+  });
+
+  it("parks a scroll anchor per tab and restores it on return", async () => {
+    render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(2));
+
+    // The outgoing tab is parked with the anchor captured from the visible
+    // pane; a fresh tab has none and starts at the top.
+    const parkedAnchor = tabsState.tabs[0].anchor;
+    expect(parkedAnchor).toEqual({
+      line: expect.any(Number),
+      fraction: expect.any(Number),
+    });
+    expect(viewerStub.calls.map((c) => c.name)).toContain("scrollToTop");
+    const swapCalls = () =>
+      editorStub.calls.filter((c) => c.name === "swapState");
+    expect(swapCalls()[0]?.args[2]).toBeUndefined();
+
+    // Returning to it restores the parked anchor instead of re-centering.
+    await fireEvent.click(screen.getAllByRole("tab")[0]);
+    await waitFor(() => expect(tabsState.activeId).toBe(tabsState.tabs[0].id));
+    await waitFor(() =>
+      expect(
+        viewerStub.calls.some(
+          (c) => c.name === "restoreViewportAnchor" && c.args[0] != null,
+        ),
+      ).toBe(true),
+    );
+    const restore = viewerStub.calls.find(
+      (c) => c.name === "restoreViewportAnchor",
+    );
+    expect(restore?.args[0]).toEqual(parkedAnchor);
+    expect(swapCalls().at(-1)?.args[2]).toEqual({ centerCursor: false });
+  });
+
+  it("repositions the pane that becomes visible on a view-mode switch", async () => {
+    render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+
+    // split -> viewer -> editor -> split: the viewer becomes visible again
+    // on the last switch and must be repositioned to match the editor, not
+    // left stale at the top.
+    for (let i = 0; i < 3; i++) {
+      await fireEvent.keyDown(window, {
+        code: "KeyV",
+        ctrlKey: true,
+        shiftKey: true,
+      });
+    }
+
+    await waitFor(() =>
+      expect(viewerStub.calls.some((c) => c.name === "ensureRendered")).toBe(
+        true,
+      ),
+    );
+    const restore = viewerStub.calls.find(
+      (c) => c.name === "restoreViewportAnchor",
+    );
+    expect(restore?.args[0]).toEqual({
+      line: expect.any(Number),
+      fraction: expect.any(Number),
+    });
   });
 
   it("asks about every tab with unsaved changes on Quit", async () => {

@@ -25,7 +25,13 @@ vi.mock("$lib/stores/file.svelte", () => ({
   },
 }));
 
-import { tabsState, createTab, findTabByPath } from "../tabs.svelte";
+import {
+  tabsState,
+  createTab,
+  findTabByPath,
+  tabById,
+  parkActive,
+} from "../tabs.svelte";
 import { fileState } from "$lib/stores/file.svelte";
 
 // `tabsState` is a deep `$state` proxy: reads return reactive copies of the
@@ -104,6 +110,31 @@ describe("tabs store", () => {
 
       expectFound("C:/Users/paw/current.md", tab.id);
       expect(findTabByPath("C:/Users/paw/stale.md")).toBeUndefined();
+    });
+  });
+
+  describe("parkActive", () => {
+    it("records the parked scroll anchor and view mode", () => {
+      const tab = createTab("split", 50);
+      tabsState.tabs = [tab];
+      tabsState.activeId = tab.id;
+      const anchor = { line: 12, fraction: 0.25 };
+
+      parkActive("viewer", undefined, anchor);
+
+      const parked = tabById(tab.id);
+      expect(parked.anchor).toEqual(anchor);
+      expect(parked.viewMode).toBe("viewer");
+    });
+
+    it("stores a null anchor when capture failed", () => {
+      const tab = createTab("split", 50);
+      tabsState.tabs = [tab];
+      tabsState.activeId = tab.id;
+
+      parkActive("split");
+
+      expect(tabById(tab.id).anchor).toBeNull();
     });
   });
 });

@@ -45,9 +45,12 @@ and a tab switch is `parkActive()` + `loadTab()`.
   instead of a second global — a tab switch would drop it.
 - A tab's own fields are only meaningful while it is inactive; read the
   active document's path/dirty state via `tabPath()` / `tabDirty()`.
-- Each tab carries its own view mode, split ratio, undo history and
-  selection. Tabs (with their paths) persist across restarts and each file
-  is read on first activation. Open and the command line accept several
+- Each tab carries its own view mode, split ratio, undo history,
+  selection and scroll position. Tabs (with their paths) persist across
+  restarts and each file is read on first activation. The scroll position
+  is parked as a `ViewportAnchor` and restored on return — session-only,
+  not part of `PersistedTab` (see zoom-theme-ui.md "Scroll position across
+  tabs and view modes"). Open and the command line accept several
   files; an already-open file switches to its tab. Closing a tab or quitting
   prompts Save/Discard/Cancel per unsaved tab. `Ctrl+Tab` / `Ctrl+Shift+Tab`
   switch tabs.

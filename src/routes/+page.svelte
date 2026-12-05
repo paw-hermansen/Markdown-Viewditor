@@ -62,8 +62,12 @@
     registerZoomScrollAnchor,
   } from "$lib/stores/zoom.svelte";
   import {
+    captureEditorAnchor,
+    captureViewerAnchor,
     createEditorScrollAnchor,
     createViewerScrollAnchor,
+    restoreEditorAnchor,
+    type ViewportAnchor,
   } from "$lib/utils/zoom-scroll-anchor";
   import { viewerState } from "$lib/stores/viewer.svelte";
   import {
@@ -85,7 +89,7 @@
   import { getCurrentWindow } from "@tauri-apps/api/window";
   import { listen } from "@tauri-apps/api/event";
   import { createScrollSync } from "$lib/utils/scroll-sync";
-  import { onMount, onDestroy } from "svelte";
+  import { onMount, onDestroy, tick } from "svelte";
   import { renderMarkdown } from "$lib/utils/markdown";
 import {
   registerCommands,
@@ -203,20 +207,55 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   /**
    * Switch to `tab`: park the live document in the active tab and load
    * `tab` into the live stores (see stores/tabs.svelte.ts). A tab restored
-   * from settings reads its file on first activation.
+   * from settings reads its file on first activation. The scroll position
+   * is parked and restored per tab (session-only): each tab remembers the
+   * document anchor it was left at and both panes are positioned from it.
    */
   async function activateTab(tab: DocTab) {
     // While a file loads, it must land in the tab that requested it.
     if (tab.id === tabsState.activeId || fileState.isLoadingContent) return;
-    scrollSync?.pause();
+    // Capture while the outgoing document is still on screen — the editor
+    // installs the incoming document in swapState below.
+    const anchor = captureViewportAnchor();
+    const gen = pauseScrollSync();
     try {
-      parkActive(viewMode, editorComponent?.swapState(tab.content, tab.cm));
+      parkActive(
+        viewMode,
+        editorComponent?.swapState(
+          tab.content,
+          tab.cm,
+          tab.anchor ? { centerCursor: false } : undefined,
+        ),
+        anchor,
+      );
       loadTab(tab);
       viewMode = tab.viewMode;
       viewerComponent?.resetRenderState();
-      viewerComponent?.scrollToTop();
+      const tabAnchor = tab.anchor;
+      if (tabAnchor) {
+        // Return to the remembered position instead of the top. Only the
+        // panes this tab shows take part: a hidden pane is stale by
+        // definition and is repositioned from its sibling when shown.
+        const restores: Promise<unknown>[] = [];
+        if (tab.viewMode !== "viewer") {
+          restores.push(
+            restoreEditorAnchor(editorComponent?.getEditorView(), tabAnchor),
+          );
+        }
+        if (tab.viewMode !== "editor") {
+          restores.push(
+            (async () => {
+              await viewerComponent?.ensureRendered();
+              void viewerComponent?.restoreViewportAnchor(tabAnchor);
+            })(),
+          );
+        }
+        await Promise.all(restores);
+      } else {
+        viewerComponent?.scrollToTop();
+      }
     } finally {
-      scrollSync?.resume();
+      resumeScrollSync(gen);
     }
     if (tab.pending && tab.file.currentFile) {
       tab.pending = false;
@@ -466,14 +505,48 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     }
   }
 
-  function handleViewModeChange(mode: ViewMode) {
-    viewMode = mode;
-    updateViewMode(mode);
+  /**
+   * Switch view mode. The panes stay mounted across switches (see the
+   * template), so the editor keeps its undo history and the viewer its
+   * rendered DOM. What does not survive is scroll position: `display: none`
+   * resets it, and the hidden pane went stale while the other was being
+   * scrolled. So the anchor of the visible pane is captured before the
+   * switch and restored into any pane that becomes visible — which puts
+   * editor and view back in sync immediately, not on the next scroll.
+   */
+  async function handleViewModeChange(mode: ViewMode) {
+    if (mode === viewMode) return;
+    const prev = viewMode;
+    const editorShown = mode !== "viewer" && prev === "viewer";
+    const viewerShown = mode !== "editor" && prev === "editor";
+    if (!editorShown && !viewerShown) {
+      // Nothing hidden becomes visible: both panes keep their positions.
+      viewMode = mode;
+      updateViewMode(mode);
+      return;
+    }
+    const anchor = captureViewportAnchor();
+    const gen = pauseScrollSync();
+    try {
+      viewMode = mode;
+      updateViewMode(mode);
+      // Let the show/hide take effect before measuring anything.
+      await tick();
+      if (editorShown) editorComponent?.getEditorView()?.requestMeasure();
+      // The viewer may have deferred renders while hidden.
+      if (viewerShown) await viewerComponent?.ensureRendered();
+      if (editorShown) {
+        await restoreEditorAnchor(editorComponent?.getEditorView(), anchor);
+      }
+      if (viewerShown) void viewerComponent?.restoreViewportAnchor(anchor);
+    } finally {
+      resumeScrollSync(gen);
+    }
   }
 
   function cycleViewMode() {
     const next: ViewMode = viewMode === 'editor' ? 'split' : viewMode === 'split' ? 'viewer' : 'editor';
-    handleViewModeChange(next);
+    void handleViewModeChange(next);
   }
 
   /**
@@ -504,18 +577,18 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   }
 
   async function handlePrintBody() {
-    // Bail out before any dialog when the viewer pane is not mounted (e.g.
-    // editor-only mode) — there is nothing to print, and the confirmation
-    // dialog's hint points at the Export as… menu, which is only rendered
-    // alongside the viewer. Mirrors handleExport's up-front guard.
-    await viewerComponent?.waitForRender();
-    const viewerContent = viewerComponent?.getViewerContentElement();
-    if (!viewerContent) {
+    // Bail out before any dialog in editor-only mode — there is nothing to
+    // print, and the confirmation dialog's hint points at the Export as…
+    // menu, which is only rendered alongside the viewer. Mirrors
+    // handleExport's up-front guard. (The panes are always mounted, so the
+    // presence of the viewer element says nothing about the view mode.)
+    if (viewMode === "editor") {
       // Still loud, not silent: the keyboard shortcut and command palette
       // reach here in editor-only mode where there is nothing to print.
       toast.info("Nothing to print — switch to Split or View mode");
       return;
     }
+    await viewerComponent?.waitForRender();
 
     // Render markdown to detect frontmatter for the option dialog.
     const { html, frontmatter, tokens } = await renderMarkdown(
@@ -625,8 +698,10 @@ import { buildPageCommands } from "$lib/commands/page-commands";
    * per-export options dialog.
    */
   async function handleExport(id: string) {
-    const viewerContent = viewerComponent?.getViewerContentElement();
-    if (!viewerContent) return;
+    // Editor-only mode: no viewer to export alongside — mirrors
+    // handlePrintBody's up-front guard. (The panes are always mounted, so
+    // the presence of the viewer element says nothing about the view mode.)
+    if (viewMode === "editor") return;
 
     // The exporters load lazily on first use (keeps the export pipeline
     // out of the startup bundle) — make sure they are there before the
@@ -759,6 +834,43 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   function handleViewerReady(element: HTMLDivElement) {
     viewerElement = element;
     initScrollSync();
+  }
+
+  // Scroll-sync pause bookkeeping. Mode switches and tab switches await
+  // renders and measure passes, so a second switch can begin before the
+  // first one reaches its resume — only the latest switch may resume.
+  let scrollPauseGen = 0;
+
+  function pauseScrollSync(): number {
+    const gen = ++scrollPauseGen;
+    scrollSync?.pause();
+    return gen;
+  }
+
+  /** Resume once the deferred restore writes have settled (two frames). */
+  function resumeScrollSync(gen: number): void {
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        if (gen === scrollPauseGen) scrollSync?.resume();
+      }),
+    );
+  }
+
+  /**
+   * The document position at the viewport middle of whichever pane is
+   * showing (see utils/zoom-scroll-anchor.ts). Shared by tab parking and
+   * view-mode switches: both panes are restored from one anchor, so they
+   * come back mutually consistent and scroll-sync resumes cleanly. Null
+   * when nothing measurable is mounted.
+   */
+  function captureViewportAnchor(): ViewportAnchor | null {
+    if (viewMode !== "viewer") {
+      return (
+        captureEditorAnchor(editorComponent?.getEditorView()) ??
+        captureViewerAnchor(viewerElement)
+      );
+    }
+    return captureViewerAnchor(viewerElement);
   }
 
   $effect(() => {
@@ -981,25 +1093,25 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       onClose={(id) => void closeTab(id)}
     />
   {/snippet}
-  {#if viewMode === "split" || viewMode === "editor"}
-    <div class="editor-pane">
-      <EditorToolbar onFormat={handleFormat} />
-      <Editor bind:this={editorComponent} content={editorState.content} />
-    </div>
-  {/if}
+  <!-- Both panes stay mounted across view-mode switches (AppLayout's CSS
+       shows/hides them): remounting would rebuild the editor (undo history,
+       selection, scroll) and re-render the whole document on every switch. -->
+  <div class="editor-pane">
+    <EditorToolbar onFormat={handleFormat} />
+    <Editor bind:this={editorComponent} content={editorState.content} />
+  </div>
 
-  {#if viewMode === "split" || viewMode === "viewer"}
-    <div class="viewer-pane">
-      <ViewerToolbar onPrint={handlePrint} onExport={handleExport} />
-      <Viewer
-        bind:this={viewerComponent}
-        content={editorState.content}
-        loading={fileState.isLoadingContent}
-        onViewerReady={handleViewerReady}
-        onLocalMarkdownOpen={openFile}
-      />
-    </div>
-  {/if}
+  <div class="viewer-pane">
+    <ViewerToolbar onPrint={handlePrint} onExport={handleExport} />
+    <Viewer
+      bind:this={viewerComponent}
+      content={editorState.content}
+      loading={fileState.isLoadingContent}
+      hidden={viewMode === "editor"}
+      onViewerReady={handleViewerReady}
+      onLocalMarkdownOpen={openFile}
+    />
+  </div>
 </AppLayout>
 
 <AboutDialog open={showAbout} onClose={handleCloseAbout} />

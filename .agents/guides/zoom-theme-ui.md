@@ -86,6 +86,41 @@ Mermaid/KaTeX/tables uniformly. The `zoomLevel` setting persists in
   fit-to-width), so an unanchored view jumps. `+page.svelte` registers the
   composite anchor and pauses scroll-sync for the capture/restore window.
 
+## Scroll position across tabs and view modes
+
+`ViewportAnchor` (`utils/zoom-scroll-anchor.ts`) — the source line at the
+viewport middle plus a fraction within its line/block — is the shared
+coordinate for keeping scroll positions across state swaps, not just zoom:
+
+- **Tab switches**: `activateTab` captures the anchor of the outgoing
+  document and `parkActive()` records it on the parked `DocTab`
+  (session-only: `PersistedTab` is unchanged, nothing survives a restart).
+  The incoming tab restores both panes it shows from its anchor
+  (`swapState(..., { centerCursor: false })` + `restoreEditorAnchor`,
+  `Viewer.ensureRendered()` + `Viewer.restoreViewportAnchor`). A tab
+  without an anchor falls back to the legacy behavior (viewer top,
+  cursor-centered editor).
+- **View-mode switches**: both panes stay mounted (`AppLayout`'s CSS shows
+  and hides them) — remounting would rebuild the editor (undo history,
+  selection) and re-render math-heavy documents on every switch. What does
+  not survive hiding is scroll: `display: none` resets it, and the hidden
+  pane goes stale while the other pane is scrolled. `handleViewModeChange`
+  therefore captures the anchor from the pane visible before the switch and
+  restores it into any pane that becomes visible (after
+  `EditorView.requestMeasure()` / `Viewer.ensureRendered()`), so editor and
+  view are in sync the moment the mode changes. Scroll-sync is paused for
+  the whole capture/restore window (generation-guarded: a second switch may
+  begin before the first one resumes).
+- **Render guard**: while the viewer is hidden (`hidden` prop) the render
+  effect defers `renderMarkdown` instead of rendering into a hidden pane —
+  checked both at schedule time and at task start, and read through
+  `untrack`, or merely showing/hiding the pane would re-run the effect and
+  re-render unchanged content (the cost the mounted panes exist to avoid).
+  `Viewer.ensureRendered()` runs the deferred work when the pane is shown
+  and no-ops when the last render already covers the current content.
+- The panes are always in the DOM, so the presence of the viewer element is
+  **not** a view-mode check: print/export guard on `viewMode === "editor"`.
+
 ## Theme background (`--viewer-bg`)
 
 Theme CSS scopes its colors to `#viewer-content`, and the app-wide background

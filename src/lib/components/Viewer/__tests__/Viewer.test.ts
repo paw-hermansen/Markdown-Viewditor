@@ -369,6 +369,92 @@ describe("Viewer", () => {
     expect(container.scrollTop).toBe(123);
   });
 
+  it("defers renders while hidden and flushes once the pane is shown", async () => {
+    const view = render(Viewer, {
+      props: { content: "initial", hidden: true },
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(mockRenderMarkdown).not.toHaveBeenCalled();
+
+    view.rerender({ content: "initial", hidden: false });
+    await view.component.ensureRendered();
+    expect(mockRenderMarkdown).toHaveBeenCalledTimes(1);
+
+    // Already on screen: ensureRendered must not re-render unchanged content.
+    await view.component.ensureRendered();
+    expect(mockRenderMarkdown).toHaveBeenCalledTimes(1);
+  });
+
+  it("renders content that changed while hidden when the pane is shown", async () => {
+    const view = render(Viewer, {
+      props: { content: "initial", hidden: true },
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    view.rerender({ content: "updated", hidden: true });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(mockRenderMarkdown).not.toHaveBeenCalled();
+
+    view.rerender({ content: "updated", hidden: false });
+    await view.component.ensureRendered();
+    expect(mockRenderMarkdown).toHaveBeenCalledWith(
+      "updated",
+      "/home/user/test.md",
+    );
+  });
+
+  it("drops a debounced render when the pane is hidden before it fires", async () => {
+    const view = render(Viewer, { props: { content: "initial" } });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(mockRenderMarkdown).toHaveBeenCalledTimes(1);
+
+    view.rerender({ content: "updated" });
+    await vi.advanceTimersByTimeAsync(50);
+    view.rerender({ content: "updated", hidden: true });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(mockRenderMarkdown).toHaveBeenCalledTimes(1);
+
+    view.rerender({ content: "updated", hidden: false });
+    await view.component.ensureRendered();
+    expect(mockRenderMarkdown).toHaveBeenCalledTimes(2);
+  });
+
+  it("restoreViewportAnchor puts the anchored block at the viewport middle", async () => {
+    mockRenderMarkdown.mockResolvedValue({
+      html: '<p data-line="5">Anchor</p><p data-line="9">Tail</p>',
+      frontmatter: null,
+    });
+    const view = render(Viewer, { props: { content: "anchor" } });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const container = document.querySelector(
+      ".viewer-container",
+    ) as HTMLDivElement;
+    Object.defineProperty(container, "clientHeight", { get: () => 100 });
+    Object.defineProperty(container, "scrollHeight", { get: () => 500 });
+    // Block data-line 5 sits at content offset 200 wherever the view is
+    // scrolled (screen top = container top + content top - scrollTop).
+    stubAnchorRects(() => 300 - container.scrollTop);
+
+    await view.component.restoreViewportAnchor({ line: 5, fraction: 0 });
+
+    // block top 200 + 0 - 100/2 = 150
+    expect(container.scrollTop).toBe(150);
+  });
+
+  it("restoreViewportAnchor leaves the scroll alone without an anchor", async () => {
+    const view = render(Viewer, { props: { content: "initial" } });
+    await vi.advanceTimersByTimeAsync(0);
+
+    const container = document.querySelector(
+      ".viewer-container",
+    ) as HTMLDivElement;
+    container.scrollTop = 42;
+
+    await view.component.restoreViewportAnchor(null);
+
+    expect(container.scrollTop).toBe(42);
+  });
+
   it("never shows the busy overlay for routine content re-renders", async () => {
     const view = render(Viewer, { props: { content: "initial" } });
     await vi.advanceTimersByTimeAsync(0);

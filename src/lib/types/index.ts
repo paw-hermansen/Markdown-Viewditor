@@ -16,6 +16,13 @@ export type DocxRasterResolution = 1 | 2 | 3 | 4;
  */
 export type PdfOutputStyle = "theme" | "neutral-dark" | "neutral-always";
 
+/**
+ * Header/footer furniture of PDF output (print + Export PDF, shared):
+ * none, footer page numbers, or full (header title + date + footer page
+ * numbers). See `$lib/export/header-footer.ts`.
+ */
+export type PdfHeaderFooterMode = "none" | "pages" | "full";
+
 export interface FileInfo {
   path: string;
   name: string;
@@ -63,6 +70,8 @@ export interface Settings {
   pdfIncludeFrontmatter: boolean;
   /** Last-chosen PDF output style (print + Export PDF dialog). */
   pdfOutputStyle: PdfOutputStyle;
+  /** Last-chosen PDF header/footer mode (print + Export PDF dialog). */
+  pdfHeaderFooter: PdfHeaderFooterMode;
   /** Include frontmatter/skill card in ODT exports. */
   odtIncludeFrontmatter: boolean;
   /** Render math formulas as PNG images instead of native OMML equations. */

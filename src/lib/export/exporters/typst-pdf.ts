@@ -14,8 +14,16 @@ import { fileState } from "$lib/stores/file.svelte";
 import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
 import type { InvokeImpl } from "../assets";
 import { deriveTitle, formatValue } from "../frontmatter-card";
-import { TYPST_PDF_OPTION_ID, TYPST_PDF_STYLE_OPTION_ID } from "../option-ids";
+import {
+  TYPST_PDF_OPTION_ID,
+  TYPST_PDF_STYLE_OPTION_ID,
+  TYPST_PDF_HEADER_FOOTER_OPTION_ID,
+} from "../option-ids";
 import { DEFAULT_PDF_STYLE, usesNeutralStyle } from "../output-style";
+import {
+  DEFAULT_PDF_HEADER_FOOTER,
+  isPdfHeaderFooterValue,
+} from "../header-footer";
 import type {
   ExportContext,
   Exporter,
@@ -62,13 +70,18 @@ export async function compileTypstPdfToPath(
   const author = ctx.frontmatter?.author
     ? formatValue(ctx.frontmatter.author)
     : undefined;
+  const title = deriveTitle(ctx.frontmatter, ctx.fileName);
+  const headerFooterValue = ctx.options?.[TYPST_PDF_HEADER_FOOTER_OPTION_ID];
+  const headerFooter = isPdfHeaderFooterValue(headerFooterValue)
+    ? headerFooterValue
+    : DEFAULT_PDF_HEADER_FOOTER;
   // The app's parser, for markdown inside raw html blocks (<details>
   // bodies) — headings there must keep their labels for anchor links.
   const parser = await initMarkdownIt();
   const doc = await generateTypst(ctx.tokens, {
     invokeImpl,
     warnings,
-    preamble: buildPreamble(sample),
+    preamble: buildPreamble(sample, { headerFooter, title }),
     math: { color: sample.textFill, bodyTextSizePx: sample.textSizePx },
     code: {
       color: sample.codeBlockColor,
@@ -98,7 +111,7 @@ export async function compileTypstPdfToPath(
       badgeFill: sample.cardBadgeFill,
       badgeInk: sample.cardBadgeInk,
     },
-    title: deriveTitle(ctx.frontmatter, ctx.fileName),
+    title,
     author,
   });
 
@@ -159,6 +172,24 @@ export function typstPdfOptionGroups(ctx: ExportContext): OptionGroup[] {
             { value: "theme", label: "Current theme" },
             { value: "neutral-dark", label: "Neutral when dark" },
             { value: "neutral-always", label: "Always neutral" },
+          ],
+        },
+      ],
+    },
+    {
+      id: "headerFooter",
+      label: "Header & footer",
+      options: [
+        {
+          id: TYPST_PDF_HEADER_FOOTER_OPTION_ID,
+          label: "Header & footer",
+          hint: "Printed page furniture: page numbers in the footer; the full variant adds the document title and date to the header.",
+          kind: "select",
+          value: DEFAULT_PDF_HEADER_FOOTER,
+          choices: [
+            { value: "none", label: "None" },
+            { value: "pages", label: "Page numbers" },
+            { value: "full", label: "Full (title + date + pages)" },
           ],
         },
       ],

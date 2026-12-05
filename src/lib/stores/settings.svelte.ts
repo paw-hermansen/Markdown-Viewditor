@@ -30,6 +30,7 @@ const DEFAULT_SETTINGS: Settings = {
   htmlBundleIncludeFrontmatter: true,
   pdfIncludeFrontmatter: true,
   pdfOutputStyle: "neutral-dark",
+  pdfHeaderFooter: "pages",
   odtIncludeFrontmatter: true,
   docxRasterizeMath: false,
   docxRasterizeSvg: true,

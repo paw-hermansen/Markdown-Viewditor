@@ -32,8 +32,10 @@ import {
   OPTION_RASTERIZE_SVG,
   TYPST_PDF_OPTION_ID,
   TYPST_PDF_STYLE_OPTION_ID,
+  TYPST_PDF_HEADER_FOOTER_OPTION_ID,
 } from "./option-ids";
 import { isPdfStyleValue } from "./output-style";
+import { isPdfHeaderFooterValue } from "./header-footer";
 
 export interface OptionSetting {
   /** The remembered value, or the option's declared default when unset. */
@@ -95,6 +97,15 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
     get: () => settingsState.pdfOutputStyle,
     set: (value) => {
       if (isPdfStyleValue(value)) updateSetting("pdfOutputStyle", value);
+    },
+  },
+  // Shared by the print dialog and the Export PDF dialog (same page
+  // furniture — see header-footer.ts).
+  [TYPST_PDF_HEADER_FOOTER_OPTION_ID]: {
+    get: () => settingsState.pdfHeaderFooter,
+    set: (value) => {
+      if (isPdfHeaderFooterValue(value))
+        updateSetting("pdfHeaderFooter", value);
     },
   },
 };

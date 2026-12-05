@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MarkdownIt from "markdown-it";
 
 interface CompileArgs {
@@ -35,7 +35,11 @@ vi.mock("$lib/styles/highlight/printer-friendly.css?raw", () => ({
 
 import { exportTypstPdf, typstPdfExporter } from "../exporters/typst-pdf";
 import { OPTION_SETTING } from "../option-settings";
-import { TYPST_PDF_OPTION_ID, TYPST_PDF_STYLE_OPTION_ID } from "../option-ids";
+import {
+  TYPST_PDF_OPTION_ID,
+  TYPST_PDF_STYLE_OPTION_ID,
+  TYPST_PDF_HEADER_FOOTER_OPTION_ID,
+} from "../option-ids";
 import type { ExportContext } from "../types";
 
 const md = new MarkdownIt({ html: true });
@@ -81,7 +85,11 @@ describe("exportTypstPdf", () => {
     expect(args.savePath).toBe("/tmp/out.pdf");
     expect(args.files).toEqual([]);
     expect(args.main).toContain('#set document(title: "Doc", author: "Ann")');
-    expect(args.main).toContain('#set page(paper: "a4", margin: 10mm');
+    // Page numbers are the default furniture ("pages" mode).
+    expect(args.main).toContain(
+      '#set page(paper: "a4", margin: (x: 10mm, top: 10mm, bottom: 16mm)',
+    );
+    expect(args.main).toContain("footer: context align(center");
     expect(args.main).toContain('= #"T" <t>');
     expect(args.main).toContain('#"Hello"');
   });
@@ -158,9 +166,7 @@ describe("PDF output style (dark-background ink guard)", () => {
   it("defaults to the neutral style when the page background is dark", async () => {
     mountViewerWithTheme("rgb(13, 17, 23)", "rgb(201, 209, 217)");
     await exportTypstPdf(ctxFor("body"));
-    expect(lastMain()).toContain(
-      '#set page(paper: "a4", margin: 10mm, fill: rgb(255, 255, 255))',
-    );
+    expect(lastMain()).toContain("fill: rgb(255, 255, 255)");
     expect(lastMain()).toContain("fill: rgb(31, 35, 40)"); // neutral ink
     // The live theme is intact after the neutral sample.
     expect(document.getElementById("hljs-theme")).not.toBeNull();
@@ -171,18 +177,14 @@ describe("PDF output style (dark-background ink guard)", () => {
     await exportTypstPdf(
       ctxFor("body", { options: { [TYPST_PDF_STYLE_OPTION_ID]: "theme" } }),
     );
-    expect(lastMain()).toContain(
-      '#set page(paper: "a4", margin: 10mm, fill: rgb(13, 17, 23))',
-    );
+    expect(lastMain()).toContain("fill: rgb(13, 17, 23)");
     expect(lastMain()).toContain("fill: rgb(201, 209, 217)");
   });
 
   it("keeps light themes as-is under the default policy", async () => {
     mountViewerWithTheme("rgb(246, 248, 250)", "rgb(31, 35, 40)");
     await exportTypstPdf(ctxFor("body"));
-    expect(lastMain()).toContain(
-      '#set page(paper: "a4", margin: 10mm, fill: rgb(246, 248, 250))',
-    );
+    expect(lastMain()).toContain("fill: rgb(246, 248, 250)");
   });
 
   it("neutral-always neutralizes light themes too", async () => {
@@ -192,9 +194,7 @@ describe("PDF output style (dark-background ink guard)", () => {
         options: { [TYPST_PDF_STYLE_OPTION_ID]: "neutral-always" },
       }),
     );
-    expect(lastMain()).toContain(
-      '#set page(paper: "a4", margin: 10mm, fill: rgb(255, 255, 255))',
-    );
+    expect(lastMain()).toContain("fill: rgb(255, 255, 255)");
   });
 
   it("falls back to the default policy on unknown style values", async () => {
@@ -214,6 +214,57 @@ describe("PDF output style (dark-background ink guard)", () => {
       "theme",
       "neutral-dark",
       "neutral-always",
+    ]);
+  });
+});
+
+describe("PDF header/footer furniture", () => {
+  function lastMain(): string {
+    return invokeArgs(mocks.invoke.mock.calls.length - 1).main;
+  }
+
+  it("renders page numbers in the footer by default", async () => {
+    await exportTypstPdf(ctxFor("body"));
+    const main = lastMain();
+    expect(main).toContain("footer: context align(center");
+    expect(main).toContain("#counter(page).final().first()");
+    expect(main).not.toContain("header: context grid");
+  });
+
+  it("emits a bare page when the mode is none", async () => {
+    await exportTypstPdf(
+      ctxFor("body", {
+        options: { [TYPST_PDF_HEADER_FOOTER_OPTION_ID]: "none" },
+      }),
+    );
+    const main = lastMain();
+    expect(main).toContain('#set page(paper: "a4", margin: 10mm, fill:');
+    expect(main).not.toContain("footer: context");
+    expect(main).not.toContain("header: context");
+  });
+
+  it("adds the title/date header in full mode", async () => {
+    await exportTypstPdf(
+      ctxFor("body", {
+        options: { [TYPST_PDF_HEADER_FOOTER_OPTION_ID]: "full" },
+      }),
+    );
+    const main = lastMain();
+    expect(main).toContain("header: context grid(columns: (1fr, auto)");
+    expect(main).toContain('[#"Doc"]'); // deriveTitle(frontmatter.title)
+    expect(main).toContain('#datetime.today().display("[year]-[month]-[day]")');
+    expect(main).toContain("footer: context align(center");
+    expect(main).toContain("margin: (x: 10mm, top: 18mm, bottom: 16mm)");
+  });
+
+  it("declares the header/footer option with the three documented modes", () => {
+    const groups = typstPdfExporter.optionGroups?.(ctxFor("x")) ?? [];
+    const group = groups.find((g) => g.id === "headerFooter");
+    expect(group?.options[0].id).toBe(TYPST_PDF_HEADER_FOOTER_OPTION_ID);
+    expect(group?.options[0].choices?.map((c) => c.value)).toEqual([
+      "none",
+      "pages",
+      "full",
     ]);
   });
 });

@@ -286,6 +286,48 @@ describe("buildPreamble", () => {
     expect(preamble).not.toContain("raw.where(block: false): it => box");
     expect(preamble).not.toContain("raw.where(block: true): it => block");
   });
+
+  it("keeps the bare page for headerFooter none (the default)", () => {
+    const preamble = buildPreamble(DEFAULT_THEME);
+    expect(preamble).toContain(
+      '#set page(paper: "a4", margin: 10mm, fill: rgb("#ffffff"))',
+    );
+  });
+
+  it("emits the page-number footer for headerFooter pages", () => {
+    const preamble = buildPreamble(DEFAULT_THEME, { headerFooter: "pages" });
+    expect(preamble).toContain(
+      '#set page(paper: "a4", margin: (x: 10mm, top: 10mm, bottom: 16mm)',
+    );
+    expect(preamble).toContain(
+      'footer: context align(center, text(size: 8pt, fill: rgb("#000000"))[#counter(page).display() / #counter(page).final().first()])',
+    );
+    expect(preamble).not.toContain("header: context");
+  });
+
+  it("emits the title/date header and page numbers for headerFooter full", () => {
+    const preamble = buildPreamble(DEFAULT_THEME, {
+      headerFooter: "full",
+      title: 'Say "hi"',
+    });
+    expect(preamble).toContain("margin: (x: 10mm, top: 18mm, bottom: 16mm)");
+    // The title is a string literal (contract §1) — quotes escaped.
+    expect(preamble).toContain('[#"Say \\"hi\\""]');
+    // The date goes through the injectable clock (contract §6).
+    expect(preamble).toContain(
+      '#datetime.today().display("[year]-[month]-[day]")',
+    );
+    expect(preamble).toContain("header: context grid(columns: (1fr, auto)");
+    expect(preamble).toContain("footer: context align(center");
+    // Furniture ink follows the theme text fill.
+    const dark: ThemeSample = {
+      ...DEFAULT_THEME,
+      textFill: "rgb(201, 209, 217)",
+    };
+    expect(buildPreamble(dark, { headerFooter: "full", title: "T" })).toContain(
+      "text(size: 8pt, fill: rgb(201, 209, 217))",
+    );
+  });
 });
 
 describe("generateTypst preamble composition", () => {

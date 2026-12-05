@@ -101,9 +101,11 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   import {
     TYPST_PDF_OPTION_ID,
     TYPST_PDF_STYLE_OPTION_ID,
+    TYPST_PDF_HEADER_FOOTER_OPTION_ID,
   } from "$lib/export/option-ids";
   import { OPTION_SETTING } from "$lib/export/option-settings";
   import { DEFAULT_PDF_STYLE } from "$lib/export/output-style";
+  import { DEFAULT_PDF_HEADER_FOOTER } from "$lib/export/header-footer";
   import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
   import { getThemeLabel } from "$lib/utils/themes";
   import { showExportConfirmDialog } from "$lib/stores/export-confirm-dialog.svelte";
@@ -562,6 +564,24 @@ import { buildPageCommands } from "$lib/commands/page-commands";
           },
         ],
       },
+      {
+        id: "headerFooter",
+        label: "Header & footer",
+        options: [
+          {
+            id: TYPST_PDF_HEADER_FOOTER_OPTION_ID,
+            label: "Header & footer",
+            hint: "Printed page furniture: page numbers in the footer; the full variant adds the document title and date to the header.",
+            kind: "select" as const,
+            value: DEFAULT_PDF_HEADER_FOOTER,
+            choices: [
+              { value: "none", label: "None" },
+              { value: "pages", label: "Page numbers" },
+              { value: "full", label: "Full (title + date + pages)" },
+            ],
+          },
+        ],
+      },
     ];
 
     let resolvedIncludeFrontmatter = Boolean(
@@ -569,11 +589,15 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     );
     let resolvedStyle: unknown =
       OPTION_SETTING[TYPST_PDF_STYLE_OPTION_ID]?.get() ?? DEFAULT_PDF_STYLE;
+    let resolvedHeaderFooter: unknown =
+      OPTION_SETTING[TYPST_PDF_HEADER_FOOTER_OPTION_ID]?.get() ??
+      DEFAULT_PDF_HEADER_FOOTER;
 
     if (!settingsState.exportConfirmDismissed) {
       const currentOptions: Record<string, unknown> = {
         [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter,
         [TYPST_PDF_STYLE_OPTION_ID]: resolvedStyle,
+        [TYPST_PDF_HEADER_FOOTER_OPTION_ID]: resolvedHeaderFooter,
       };
       const result = await showExportConfirmDialog({
         title: 'Print',
@@ -593,6 +617,10 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         );
         resolvedStyle = result.options[TYPST_PDF_STYLE_OPTION_ID];
         OPTION_SETTING[TYPST_PDF_STYLE_OPTION_ID]?.set(resolvedStyle);
+        resolvedHeaderFooter = result.options[TYPST_PDF_HEADER_FOOTER_OPTION_ID];
+        OPTION_SETTING[TYPST_PDF_HEADER_FOOTER_OPTION_ID]?.set(
+          resolvedHeaderFooter,
+        );
       }
     }
 
@@ -623,6 +651,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
           options: {
             [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter,
             [TYPST_PDF_STYLE_OPTION_ID]: resolvedStyle,
+            [TYPST_PDF_HEADER_FOOTER_OPTION_ID]: resolvedHeaderFooter,
           },
         }),
       );

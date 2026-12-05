@@ -381,40 +381,66 @@ describe("renderInline — footnotes", () => {
 describe("renderTokens — tables", () => {
   it("maps tables with a repeating header row", async () => {
     expect(await render("| A | B |\n| - | - |\n| 1 | 2 |")).toBe(
-      '#table(\n  columns: (5fr, 5fr),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
+      '#table(\n  columns: (1fr, 1fr),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
     );
   });
 
   it("weights fractional columns by content length", async () => {
     // Full page width (fractional tracks) with content-weighted columns —
-    // Typst 0.15 has no table `width`; `fr` tracks fill the line.
+    // Typst 0.15 has no table `width`; `fr` tracks fill the line. The
+    // weights are the css-tables-3 used widths (see ../typst/blocks.ts),
+    // normalized to the smallest column.
     expect(await render("| A | BBBBBB |\n| - | - |\n| 1 | 2 |")).toContain(
-      "columns: (5fr, 10fr)",
+      "columns: (1fr, 3.33fr)",
     );
   });
 
   it("maps column alignment from the delimiter row", async () => {
     expect(await render("| A | B |\n| :-: | --: |\n| 1 | 2 |")).toBe(
-      '#table(\n  columns: (5fr, 5fr),\n  stroke: 0.75pt + rgb("#808080"),\n  align: (center, end),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
+      '#table(\n  columns: (1fr, 1fr),\n  stroke: 0.75pt + rgb("#808080"),\n  align: (center, end),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [#"2"],\n)',
     );
   });
 
   it("uses a scalar align for single-column tables", async () => {
     expect(await render("| A |\n| :-: |\n| 1 |")).toBe(
-      '#table(\n  columns: (5fr,),\n  stroke: 0.75pt + rgb("#808080"),\n  align: center,\n  table.header(\n    [#"A"],\n  ),\n  [#"1"],\n)',
+      '#table(\n  columns: (1fr,),\n  stroke: 0.75pt + rgb("#808080"),\n  align: center,\n  table.header(\n    [#"A"],\n  ),\n  [#"1"],\n)',
     );
   });
 
   it("pads ragged rows to the column count", async () => {
     expect(await render("| A | B |\n| - | - |\n| 1 |")).toBe(
-      '#table(\n  columns: (5fr, 5fr),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [],\n)',
+      '#table(\n  columns: (1fr, 1fr),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n    [#"B"],\n  ),\n  [#"1"],\n  [],\n)',
     );
   });
 
   it("renders styled cell content", async () => {
     expect(await render("| A |\n| - |\n| *x* |")).toBe(
-      '#table(\n  columns: (5fr,),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n  ),\n  [#emph[#"x"]],\n)',
+      '#table(\n  columns: (1fr,),\n  stroke: 0.75pt + rgb("#808080"),\n  table.header(\n    [#"A"],\n  ),\n  [#emph[#"x"]],\n)',
     );
+  });
+
+  it("fits code identifiers in their columns (Smiles attribute table)", async () => {
+    // The docs/Smiles.md "All Settable Attributes" table: char-count
+    // weights squeezed `explicitHydrogens` into a 63px track and the
+    // word overlapped the next column. The css-tables-3 model floors
+    // every column at its widest unbreakable run.
+    const out = await render(
+      "| Attribute | Type | Default | Values | Description |\n" +
+        "| --- | --- | --- | --- | --- |\n" +
+        "| `explicitHydrogens` | boolean | `true` | `true`, `false` | Show explicit hydrogen atoms |\n" +
+        "| `theme` | string | `auto` | `auto`, `light`, `solarized-dark`, `gruvbox-dark` | Color theme (`auto` follows the app theme) |\n" +
+        "| `fitToWidth` | boolean | `true` | `true`, `false` | Scale down to the viewer width (`false` keeps the scaled size, scrollable) |",
+    );
+    const weights = [
+      ...(out.match(/columns: \(([^)]*)\)/)?.[1] ?? "").matchAll(/([\d.]+)fr/g),
+    ].map((m) => Number(m[1]));
+    expect(weights.length).toBe(5);
+    const total = weights.reduce((a, b) => a + b, 0);
+    const widthPx = (w: number) => (w / total) * 718.11;
+    // `explicitHydrogens` (17 chars) and `default` (7 chars) at the
+    // real DejaVu Sans Mono advance (0.602em) of a 16px body.
+    expect(widthPx(weights[0])).toBeGreaterThanOrEqual(17 * 0.602 * 16);
+    expect(widthPx(weights[2])).toBeGreaterThanOrEqual(7 * 0.602 * 16);
   });
 
   it("shades the header row from the theme sample", async () => {

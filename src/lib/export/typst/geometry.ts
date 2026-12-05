@@ -14,3 +14,15 @@ export const TYPST_PAGE_CONTENT_WIDTH_PX = ((210 - 2 * 10) / 25.4) * 96;
 export function pxToPt(px: number): number {
   return px * 0.75;
 }
+
+/** PDF points (72dpi) → CSS px (96dpi). */
+export function ptToPx(pt: number): number {
+  return pt / 0.75;
+}
+
+/**
+ * Horizontal cell chrome of a Typst table cell, px: the `table` default
+ * inset is `0% + 5pt` per side (no gutter). The table width model
+ * (`../table-widths.ts`) adds this to both column measures.
+ */
+export const TYPST_TABLE_CELL_CHROME_PX = ptToPx(2 * 5);

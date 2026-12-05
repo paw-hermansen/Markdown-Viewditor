@@ -366,6 +366,32 @@ describe("docxExporter content mapping", () => {
     expect(xml).not.toContain('w:val="solid"');
   });
 
+  it("fits code identifiers in their columns (Smiles attribute table)", async () => {
+    // Regression: char-count weights squeezed `explicitHydrogens` into
+    // ~737 twips — narrower than the word — so it overlapped the next
+    // column. The css-tables-3 model floors every column at its widest
+    // unbreakable run.
+    const xml = await getDocumentXml(
+      "| Attribute | Type | Default | Values | Description |\n" +
+        "| --- | --- | --- | --- | --- |\n" +
+        "| `explicitHydrogens` | boolean | `true` | `true`, `false` | Show explicit hydrogen atoms |\n" +
+        "| `theme` | string | `auto` | `auto`, `light`, `solarized-dark`, `gruvbox-dark` | Color theme (`auto` follows the app theme) |\n" +
+        "| `fitToWidth` | boolean | `true` | `true`, `false` | Scale down to the viewer width (`false` keeps the scaled size, scrollable) |",
+    );
+    const widths = [...xml.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map((m) =>
+      Number(m[1]),
+    );
+    expect(widths.length).toBe(5);
+    // `explicitHydrogens` (17 chars) at the real Consolas advance
+    // (0.55em) of the 10pt Code style.
+    expect(widths[0]).toBeGreaterThanOrEqual(
+      ((17 * 0.55 * (10 * 96)) / 72) * 15,
+    );
+    // Explicit cell margins, so every viewer lays the grid out at the
+    // widths `columnTwips` computed.
+    expect(xml).toContain('<w:tblCellMar><w:top w:w="0" w:type="dxa"/>');
+  });
+
   it("maps aligned columns to cell paragraph justification", async () => {
     const xml = await getDocumentXml(
       "| a | b | c |\n| :-- | :-: | --: |\n| 1 | 2 | 3 |",

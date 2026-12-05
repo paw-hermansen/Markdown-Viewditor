@@ -169,6 +169,26 @@ close land in separate html blocks (the card wraps at the close). The
 body re-parses as markdown when the exporter supplies `parseBlocks`, so
 headings inside keep labels and in-body anchors resolve.
 
+## Tables
+
+Tables are full-width with content-weighted columns, like the viewer's
+CSS auto layout. The used widths come from the shared
+`src/lib/export/table-widths.ts` — a TS implementation of css-tables-3
+§3.8–§3.9 (auto columns only; GFM tables carry no width constraints):
+every column is floored at its widest unbreakable run (code spans count
+as atomic — the theme preamble wraps inline `raw` in a `box()`), space
+between the min-content and max-content sizing-guesses grows columns
+toward their max-content in proportion to demand, and any excess beyond
+all columns' max-content is distributed in proportion to max-content.
+One deliberate deviation: when the min-contents cannot fit the page the
+columns shrink proportionally (§3.9.1 widens the table past its
+container instead — a page edge is a hard bound). The tracks are
+emitted as `fr` weights normalized to the smallest column. Model chrome
+is the `table` default inset (`0% + 5pt` per side) plus one stroke
+width. Pinned by the `table-widths.test.ts` model tests and the "fits
+code identifiers" regression in `typst.test.ts` (the docs/Smiles.md
+attribute table — the columns whose code identifiers used to overlap).
+
 ## SVG ink traps (`svg-normalize.ts`)
 
 Raw Mermaid SVG relies on browser leniency that usvg does not share:

@@ -193,6 +193,7 @@ export async function generateTypst(
     warnings: opts.warnings ?? [],
     mathColor: opts.math?.color ?? "#000000",
     mathTargetFontSizePx: mathTargetFontSizePx(opts.math?.bodyTextSizePx ?? 16),
+    bodyTextSizePx: opts.math?.bodyTextSizePx ?? 16,
     tableStroke: opts.table?.stroke ?? "#808080",
     tableStrokeWidthPx: opts.table?.strokeWidthPx ?? 1,
     tableHeaderFill: opts.table?.headerFill ?? "rgba(0, 0, 0, 0)",

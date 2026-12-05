@@ -45,6 +45,8 @@ export interface TypstBuildContext {
   mathColor: string;
   /** KaTeX base size (px) matching the body text (raster targetFontSize). */
   mathTargetFontSizePx: number;
+  /** Body text size (px) — the em base for table width estimates. */
+  bodyTextSizePx: number;
   /** Raster cache key → asset name, so repeated formulas share one image. */
   mathNames: Map<string, string>;
   /** Table rules + header shading (theme). */
@@ -90,6 +92,7 @@ export function createBuildContext(
     usedFootnotes: new Set(),
     mathColor: "#000000",
     mathTargetFontSizePx: mathTargetFontSizePx(16),
+    bodyTextSizePx: 16,
     mathNames: new Map(),
     tableStroke: "#808080",
     tableStrokeWidthPx: 1,

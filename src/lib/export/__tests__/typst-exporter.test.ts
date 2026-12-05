@@ -39,6 +39,9 @@ import {
   TYPST_PDF_OPTION_ID,
   TYPST_PDF_STYLE_OPTION_ID,
   TYPST_PDF_HEADER_FOOTER_OPTION_ID,
+  PRINT_STYLE_OPTION_ID,
+  PRINT_FRONTMATTER_OPTION_ID,
+  PRINT_HEADER_FOOTER_OPTION_ID,
 } from "../option-ids";
 import type { ExportContext } from "../types";
 
@@ -266,5 +269,29 @@ describe("PDF header/footer furniture", () => {
       "pages",
       "full",
     ]);
+  });
+});
+
+describe("Print dialog option ids", () => {
+  function lastMain(): string {
+    return invokeArgs(mocks.invoke.mock.calls.length - 1).main;
+  }
+
+  it("accepts the Print dialog's ids for all three options", async () => {
+    // The Print dialog's choices are persisted under their own ids —
+    // same value semantics, the compile takes either.
+    await exportTypstPdf(
+      ctxFor("body", {
+        options: {
+          [PRINT_FRONTMATTER_OPTION_ID]: false,
+          [PRINT_HEADER_FOOTER_OPTION_ID]: "none",
+          [PRINT_STYLE_OPTION_ID]: "theme",
+        },
+      }),
+    );
+    const main = lastMain();
+    expect(main).not.toContain("radius: 6pt"); // frontmatter card off
+    expect(main).toContain('#set page(paper: "a4", margin: 10mm, fill:');
+    expect(main).not.toContain("footer: context"); // header/footer none
   });
 });

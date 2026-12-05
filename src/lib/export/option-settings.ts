@@ -33,6 +33,8 @@ import {
   TYPST_PDF_OPTION_ID,
   TYPST_PDF_STYLE_OPTION_ID,
   PRINT_STYLE_OPTION_ID,
+  PRINT_FRONTMATTER_OPTION_ID,
+  PRINT_HEADER_FOOTER_OPTION_ID,
   TYPST_PDF_HEADER_FOOTER_OPTION_ID,
 } from "./option-ids";
 import { isPdfStyleValue } from "./output-style";
@@ -113,6 +115,34 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
     },
     set: (value) => {
       if (isPdfStyleValue(value)) updateSetting("printOutputStyle", value);
+    },
+  },
+  // The Print dialog remembers its frontmatter-card choice separately —
+  // same seeding from the Export PDF value as the Theme choice above.
+  [PRINT_FRONTMATTER_OPTION_ID]: {
+    get: () => {
+      if (settingsState.printIncludeFrontmatter === undefined) {
+        updateSetting(
+          "printIncludeFrontmatter",
+          settingsState.pdfIncludeFrontmatter,
+        );
+      }
+      return settingsState.printIncludeFrontmatter;
+    },
+    set: (value) => updateSetting("printIncludeFrontmatter", !!value),
+  },
+  // The Print dialog remembers its header/footer choice separately —
+  // same seeding from the Export PDF value as the Theme choice above.
+  [PRINT_HEADER_FOOTER_OPTION_ID]: {
+    get: () => {
+      if (settingsState.printHeaderFooter === undefined) {
+        updateSetting("printHeaderFooter", settingsState.pdfHeaderFooter);
+      }
+      return settingsState.printHeaderFooter;
+    },
+    set: (value) => {
+      if (isPdfHeaderFooterValue(value))
+        updateSetting("printHeaderFooter", value);
     },
   },
   // Shared by the print dialog and the Export PDF dialog (same page

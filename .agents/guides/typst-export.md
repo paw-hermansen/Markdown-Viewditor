@@ -215,9 +215,10 @@ attribute table — the columns whose code identifiers used to overlap).
 
 ## Page furniture (header & footer)
 
-The "Header & footer" option (`export/header-footer.ts`, shared by Print
-and Export PDF; persisted `pdfHeaderFooter`, default `"pages"`) bakes page
-furniture into the PDF — system print dialogs add none of their own to a
+The "Header & footer" option (`export/header-footer.ts`, in both the
+Print and Export PDF dialogs; each remembers its own choice —
+`pdfHeaderFooter` / `printHeaderFooter`, seeded from the export value on
+first use; default `"pages"`) bakes page furniture into the PDF — system print dialogs add none of their own to a
 ready-made PDF (the portal/GTK dialogs have no such feature, macOS's
 `NSPrintHeaderAndFooter` is an app-side NSView-printing feature the PDFKit
 panel does not expose, Chromium's "Headers and footers" is generated for

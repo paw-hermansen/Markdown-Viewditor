@@ -77,6 +77,10 @@ export interface Settings {
    * use — see `option-settings.ts`).
    */
   printOutputStyle?: PdfOutputStyle;
+  /** Print dialog's frontmatter-card choice — seeded from `pdfIncludeFrontmatter` on first use. */
+  printIncludeFrontmatter?: boolean;
+  /** Print dialog's header/footer choice — seeded from `pdfHeaderFooter` on first use. */
+  printHeaderFooter?: PdfHeaderFooterMode;
   /** Last-chosen PDF header/footer mode (print + Export PDF dialog). */
   pdfHeaderFooter: PdfHeaderFooterMode;
   /** Include frontmatter/skill card in ODT exports. */

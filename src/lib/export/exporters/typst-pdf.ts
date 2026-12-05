@@ -18,6 +18,8 @@ import {
   TYPST_PDF_OPTION_ID,
   TYPST_PDF_STYLE_OPTION_ID,
   PRINT_STYLE_OPTION_ID,
+  PRINT_FRONTMATTER_OPTION_ID,
+  PRINT_HEADER_FOOTER_OPTION_ID,
   TYPST_PDF_HEADER_FOOTER_OPTION_ID,
 } from "../option-ids";
 import { DEFAULT_PDF_STYLE, usesNeutralStyle } from "../output-style";
@@ -53,6 +55,13 @@ export async function compileTypstPdfToPath(
 ): Promise<ExportResult> {
   const warnings: string[] = [];
 
+  // Options may arrive under the caller dialog's own ids: the Print
+  // button's choices are persisted separately from Export PDF's
+  // (`print.*` vs `typst-pdf.*`) — same value semantics, either id is
+  // accepted here.
+  const opt = (exportId: string, printId: string): unknown =>
+    ctx.options?.[exportId] ?? ctx.options?.[printId];
+
   // Theme colors come from the live viewer (the resolve-from-live-viewer
   // contract shared with the print exporter's resolvePageBackground) —
   // except when the output-style policy resolves to the neutral Printer
@@ -60,14 +69,8 @@ export async function compileTypstPdfToPath(
   // neutral style without touching the app's theme.
   const el = document.getElementById("viewer-content");
   const viewerEl = el instanceof HTMLElement ? el : undefined;
-  // The Theme value arrives under the caller's own option id: the Print
-  // dialog remembers its choice separately from Export PDF (`print.style`
-  // vs `typst-pdf.style` — same value semantics).
-  const styleValue =
-    ctx.options?.[TYPST_PDF_STYLE_OPTION_ID] ??
-    ctx.options?.[PRINT_STYLE_OPTION_ID];
   const neutral = usesNeutralStyle(
-    styleValue,
+    opt(TYPST_PDF_STYLE_OPTION_ID, PRINT_STYLE_OPTION_ID),
     isDarkColor(resolveViewerPageFill(viewerEl)),
   );
   const sample = neutral
@@ -78,7 +81,10 @@ export async function compileTypstPdfToPath(
     ? formatValue(ctx.frontmatter.author)
     : undefined;
   const title = deriveTitle(ctx.frontmatter, ctx.fileName);
-  const headerFooterValue = ctx.options?.[TYPST_PDF_HEADER_FOOTER_OPTION_ID];
+  const headerFooterValue = opt(
+    TYPST_PDF_HEADER_FOOTER_OPTION_ID,
+    PRINT_HEADER_FOOTER_OPTION_ID,
+  );
   const headerFooter = isPdfHeaderFooterValue(headerFooterValue)
     ? headerFooterValue
     : DEFAULT_PDF_HEADER_FOOTER;
@@ -111,7 +117,8 @@ export async function compileTypstPdfToPath(
     markdown: ctx.markdown,
     baseFile: fileState.currentFile,
     frontmatter: ctx.frontmatter,
-    includeFrontmatterCard: ctx.options?.[TYPST_PDF_OPTION_ID] !== false,
+    includeFrontmatterCard:
+      opt(TYPST_PDF_OPTION_ID, PRINT_FRONTMATTER_OPTION_ID) !== false,
     card: {
       fill: sample.cardFill,
       stroke: sample.cardStroke,

@@ -32,6 +32,17 @@ export const TYPST_PDF_STYLE_OPTION_ID = "typst-pdf.style";
  */
 export const PRINT_STYLE_OPTION_ID = "print.style";
 /**
+ * The Print button's frontmatter-card option — its own persisted setting
+ * (`printIncludeFrontmatter`), seeded from the Export PDF value on first
+ * use.
+ */
+export const PRINT_FRONTMATTER_OPTION_ID = `print.${OPTION_INCLUDE_FRONTMATTER}`;
+/**
+ * The Print button's header/footer option — its own persisted setting
+ * (`printHeaderFooter`), seeded from the Export PDF value on first use.
+ */
+export const PRINT_HEADER_FOOTER_OPTION_ID = "print.headerFooter";
+/**
  * Every id the Theme control can carry (one per dialog context). The
  * confirm dialog resolves its live "Output theme" line through whichever
  * is present.
@@ -42,13 +53,20 @@ export const THEME_OPTION_IDS = [
 ] as const;
 /**
  * Option ids declared by the Print button's dialog only (not by any
- * exporter). `option-settings.test.ts` extends its completeness
- * contract with this list so these stay mapped to persisted settings too.
+ * exporter): its choices are remembered separately from the Export PDF
+ * dialog's. `option-settings.test.ts` extends its completeness contract
+ * with this list so these stay mapped to persisted settings too (each
+ * seeded from the corresponding export setting on first use).
  */
-export const PRINT_ONLY_OPTION_IDS = [PRINT_STYLE_OPTION_ID] as const;
+export const PRINT_ONLY_OPTION_IDS = [
+  PRINT_STYLE_OPTION_ID,
+  PRINT_FRONTMATTER_OPTION_ID,
+  PRINT_HEADER_FOOTER_OPTION_ID,
+] as const;
 /**
- * The PDF header/footer mode — shared by the Export PDF dialog and the
- * Print button's dialog (same setting).
+ * The PDF header/footer mode — the Export PDF dialog's option. Print
+ * carries its own option id and setting (above): the two remember their
+ * choice separately.
  */
 export const TYPST_PDF_HEADER_FOOTER_OPTION_ID = "typst-pdf.headerFooter";
 

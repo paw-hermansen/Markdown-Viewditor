@@ -122,6 +122,22 @@ describe("OPTION_SETTING", () => {
     expect(OPTION_SETTING["print.style"].get()).toBe("theme");
   });
 
+  it("seeds the print frontmatter and header/footer choices the same way", () => {
+    settingsState.pdfIncludeFrontmatter = false;
+    settingsState.pdfHeaderFooter = "full";
+    settingsState.printIncludeFrontmatter = undefined;
+    settingsState.printHeaderFooter = undefined;
+    expect(OPTION_SETTING["print.includeFrontmatter"].get()).toBe(false);
+    expect(settingsState.printIncludeFrontmatter).toBe(false);
+    expect(OPTION_SETTING["print.headerFooter"].get()).toBe("full");
+    expect(settingsState.printHeaderFooter).toBe("full");
+    // Later export-side changes no longer leak into print.
+    OPTION_SETTING["typst-pdf.includeFrontmatter"].set(true);
+    OPTION_SETTING["typst-pdf.headerFooter"].set("none");
+    expect(OPTION_SETTING["print.includeFrontmatter"].get()).toBe(false);
+    expect(OPTION_SETTING["print.headerFooter"].get()).toBe("full");
+  });
+
   it("keeps the two Theme choices independent once print has its own", () => {
     settingsState.printOutputStyle = "neutral-always";
     OPTION_SETTING["typst-pdf.style"].set("theme");
@@ -133,5 +149,13 @@ describe("OPTION_SETTING", () => {
     // Unknown values keep the old value, like the other choosers.
     OPTION_SETTING["print.style"].set("bogus");
     expect(settingsState.printOutputStyle).toBe("neutral-dark");
+  });
+
+  it("coerces the print frontmatter toggle to booleans on write", () => {
+    settingsState.printIncludeFrontmatter = true;
+    OPTION_SETTING["print.includeFrontmatter"].set(0);
+    expect(settingsState.printIncludeFrontmatter).toBe(false);
+    OPTION_SETTING["print.includeFrontmatter"].set(1);
+    expect(settingsState.printIncludeFrontmatter).toBe(true);
   });
 });

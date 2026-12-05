@@ -42,8 +42,18 @@ import {
   computeMermaidFrameDims,
   computeVegaLiteFrameDims,
   fitDrawingToPage,
+  BODY_TEXT_SIZE_PX,
+  CELL_CHROME_PX,
+  CONTENT_WIDTH_PX,
   CONTENT_WIDTH_TWIPS,
 } from "./dimensions";
+import {
+  columnWidths,
+  measureCell,
+  type CellMeasure,
+  type TextRun,
+  type WidthMetrics,
+} from "../table-widths";
 import { S } from "./styles";
 
 export function paragraphStyle(ctx: DocxBuildContext): string {
@@ -329,20 +339,28 @@ export function countTableColumns(tokens: Token[]): number {
   return 1;
 }
 
+/** Cell runs for the width model: text pieces, mono for `Code` style. */
+function docxCellRuns(pieces: Piece[]): TextRun[] {
+  const runs: TextRun[] = [];
+  for (const piece of pieces) {
+    if (piece.kind !== "text" || !piece.text) continue;
+    // Word wraps code runs at spaces, so they are not atomic.
+    runs.push({ text: piece.text, mono: piece.props.style === "Code" });
+  }
+  return runs;
+}
+
 /**
- * Column widths in twips from content heuristics, normalized so the widths
- * sum **exactly** to the content width (rule 4 — Google Docs needs DXA widths
- * that add up).
+ * Column widths in twips from the shared css-tables-3 width model
+ * (`../table-widths.ts`), normalized so the widths sum **exactly** to
+ * the content width (rule 4 — Google Docs needs DXA widths that add
+ * up). The last column absorbs the flooring remainder.
  */
-export function columnTwips(textLens: number[], colCount: number): number[] {
-  const weights = Array.from({ length: colCount }, (_, c) =>
-    Math.max(4, textLens[c] ?? 0),
+export function columnTwips(measures: CellMeasure[]): number[] {
+  const widths = columnWidths(measures, CONTENT_WIDTH_PX).map(
+    (w) => Math.floor(w * 15), // 1 px = 15 twips
   );
-  const total = weights.reduce((a, b) => a + b, 0);
-  const widths = weights.map((w) =>
-    Math.floor((CONTENT_WIDTH_TWIPS * w) / total),
-  );
-  widths[colCount - 1] +=
+  widths[widths.length - 1] +=
     CONTENT_WIDTH_TWIPS - widths.reduce((a, b) => a + b, 0);
   return widths;
 }
@@ -406,19 +424,24 @@ async function renderTable(
     i++;
   }
 
-  // Content heuristics for widths: longest plain text per column.
-  const textLens = rows.map((row) =>
-    row.map((cell) =>
-      cell.pieces.reduce(
-        (n, p) => (p.kind === "text" ? n + p.text.length : n),
-        0,
-      ),
-    ),
-  );
-  const colLens = Array.from({ length: colCount }, (_, c) =>
-    Math.max(0, ...textLens.map((row) => row[c] ?? 0)),
-  );
-  const widths = columnTwips(colLens, colCount);
+  // Column widths from the shared css-tables-3 width model
+  // (`../table-widths.ts`): per column the max cell min/max-content
+  // measure, distributed over the content width. Chrome is the explicit
+  // `w:tblCellMar` emitted with the table properties below.
+  const widthMetrics: WidthMetrics = {
+    textPx: BODY_TEXT_SIZE_PX,
+    chromePx: CELL_CHROME_PX,
+  };
+  const measures = Array.from({ length: colCount }, (_, c) => {
+    const measure: CellMeasure = { min: 0, pref: 0 };
+    for (const row of rows) {
+      const m = measureCell(docxCellRuns(row[c]?.pieces ?? []), widthMetrics);
+      measure.min = Math.max(measure.min, m.min);
+      measure.pref = Math.max(measure.pref, m.pref);
+    }
+    return measure;
+  });
+  const widths = columnTwips(measures);
 
   const grid = widths.map((w) => `<w:gridCol w:w="${w}"/>`).join("");
   const rowsXml: string[] = [];
@@ -474,6 +497,8 @@ async function renderTable(
       .join("") +
     "</w:tblBorders>" +
     '<w:tblLayout w:type="fixed"/>' +
+    '<w:tblCellMar><w:top w:w="0" w:type="dxa"/><w:left w:w="108" w:type="dxa"/>' +
+    '<w:bottom w:w="0" w:type="dxa"/><w:right w:w="108" w:type="dxa"/></w:tblCellMar>' +
     '<w:tblLook w:val="04A0" w:firstRow="1" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="0" w:noVBand="1"/>' +
     "</w:tblPr>" +
     `<w:tblGrid>${grid}</w:tblGrid>` +

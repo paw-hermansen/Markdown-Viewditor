@@ -21,10 +21,20 @@ import {
   imageMarkup,
   isTransparent,
   numericAttrFromTag,
-  plainText,
   renderInline,
 } from "./inline";
-import { pxToPt } from "./geometry";
+import {
+  TYPST_PAGE_CONTENT_WIDTH_PX,
+  TYPST_TABLE_CELL_CHROME_PX,
+  pxToPt,
+} from "./geometry";
+import {
+  columnWidths,
+  measureCell,
+  type CellMeasure,
+  type TextRun,
+  type WidthMetrics,
+} from "../table-widths";
 import { renderDiagramFence } from "./diagrams";
 import { renderCodeBlock } from "./highlight";
 import {
@@ -181,7 +191,6 @@ async function renderList(
   return `${ordered ? "#enum" : "#list"}(\n  ${args.join(",\n  ")},\n)`;
 }
 
-/** Render one `#table(...)` from a table body (rows of `th`/`td` cells). */
 /** Math options for a formula: fence `{…}` attrs + directive state. */
 function mathOpts(
   ctx: TypstBuildContext,
@@ -191,6 +200,7 @@ function mathOpts(
   return resolveTokenMathOptions(ctx, sourceLine, language);
 }
 
+/** Render one `#table(...)` from a table body (rows of `th`/`td` cells). */
 async function renderTable(
   body: Token[],
   ctx: TypstBuildContext,
@@ -198,9 +208,16 @@ async function renderTable(
   interface Cell {
     content: string;
     align: "start" | "center" | "end" | null;
-    /** Plain-text length — weights the fractional column tracks. */
-    weight: number;
+    /** Min/max-content widths feeding the column measures. */
+    measure: CellMeasure;
   }
+  // Column widths come from the shared css-tables-3 model
+  // (`../table-widths.ts`); chrome is the `table` default cell inset
+  // (`0% + 5pt` per side) plus one stroke width of slack.
+  const widthMetrics: WidthMetrics = {
+    textPx: ctx.bodyTextSizePx,
+    chromePx: TYPST_TABLE_CELL_CHROME_PX + ctx.tableStrokeWidthPx,
+  };
   const rows: Array<{ header: boolean; cells: Cell[] }> = [];
   let inHeader = false;
 
@@ -227,7 +244,10 @@ async function renderTable(
           row.push({
             content,
             align: cellAlign(cell),
-            weight: plainText(next?.children ?? []).length,
+            measure: measureCell(
+              typstCellRuns(next?.children ?? []),
+              widthMetrics,
+            ),
           });
         }
         if (row.length > 0) rows.push({ header: inHeader, cells: row });
@@ -253,7 +273,7 @@ async function renderTable(
   const cellRow = (cells: Cell[], pad: string): string => {
     const padded = [...cells];
     while (padded.length < colCount) {
-      padded.push({ content: "", align: null, weight: 0 });
+      padded.push({ content: "", align: null, measure: { min: 0, pref: 0 } });
     }
     return padded
       .map((cell) => (cell.content ? `[${cell.content}]` : "[]"))
@@ -262,15 +282,26 @@ async function renderTable(
 
   // The app renders tables full-width with content-weighted columns
   // (CSS auto layout). Typst 0.15 tables have no `width` parameter, so
-  // fractional tracks fill the line and the weights (plain-text length
-  // per column + a padding allowance) approximate the auto layout.
-  const weights = Array.from({ length: colCount }, (_, c) =>
-    Math.max(
-      1,
-      rows.reduce((n, row) => Math.max(n, row.cells[c]?.weight ?? 0), 0) + 4,
+  // fractional tracks fill the line and the weights — the css-tables-3
+  // used widths per column (`../table-widths.ts`), normalized to the
+  // smallest — approximate the auto layout. The min-content floors
+  // keep every column at least as wide as its longest unbreakable run.
+  const measures = Array.from({ length: colCount }, (_, c) =>
+    rows.reduce<CellMeasure>(
+      (acc, row) => {
+        const m = row.cells[c]?.measure ?? { min: 0, pref: 0 };
+        return {
+          min: Math.max(acc.min, m.min),
+          pref: Math.max(acc.pref, m.pref),
+        };
+      },
+      { min: 0, pref: 0 },
     ),
   );
-  const tracks = weights.map((w) => `${w}fr`).join(", ");
+  const widths = columnWidths(measures, TYPST_PAGE_CONTENT_WIDTH_PX);
+  const positives = widths.filter((w) => w > 0);
+  const scale = positives.length ? Math.min(...positives) : 1;
+  const tracks = widths.map((w) => `${frWeight(w / scale)}fr`).join(", ");
   const args: string[] = [`columns: (${tracks}${colCount === 1 ? "," : ""})`];
   const stroke = cssColorToTypst(ctx.tableStroke);
   if (stroke && !isTransparent(ctx.tableStroke)) {
@@ -307,6 +338,38 @@ function cellAlign(token: Token): "start" | "center" | "end" | null {
     : match[1].toLowerCase() === "right"
       ? "end"
       : "start";
+}
+
+/**
+ * Break opportunities for the width model: plain text wraps at spaces,
+ * while `#raw` spans stay whole — the theme preamble's inline-code rule
+ * wraps them in a `box()`, and Typst never hyphenates them. Unknown
+ * inline content (math, images) contributes no width; the chrome floor
+ * covers it.
+ */
+function typstCellRuns(children: Token[]): TextRun[] {
+  const runs: TextRun[] = [];
+  const walk = (tokens: Token[]): void => {
+    for (const token of tokens) {
+      if (token.type === "text") {
+        runs.push({ text: token.content });
+      } else if (token.type === "code_inline") {
+        runs.push({ text: token.content, mono: true, atomic: true });
+      } else if (token.type === "softbreak" || token.type === "hardbreak") {
+        runs.push({ text: " " });
+      } else if (token.children?.length) {
+        walk(token.children);
+      }
+    }
+  };
+  walk(children);
+  return runs;
+}
+
+/** Compact fixed-point for `fr` weights: `1`, `2.26`. */
+function frWeight(ratio: number): string {
+  const s = ratio.toFixed(2);
+  return s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s;
 }
 
 export async function renderTokens(

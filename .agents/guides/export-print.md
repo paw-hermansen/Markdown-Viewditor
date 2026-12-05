@@ -128,7 +128,11 @@ The load-bearing ones:
   the ordered builders in `runs.ts`/`styles.ts`, never string concatenation.
 - **DXA table widths only** (`w:tblW`/`w:gridCol`/`w:tcW` summing exactly to
   the content width — `columnTwips()`), `w:tblLayout fixed`. PERCENTAGE
-  widths break in Google Docs.
+  widths break in Google Docs. Column proportions come from the shared
+  `src/lib/export/table-widths.ts` (css-tables-3 auto model — the same
+  widths the PDF gets; see the Typst guide's "Tables" section), and
+  `w:tblCellMar` is emitted explicitly (108 twips left/right) so every
+  viewer lays the grid out exactly as measured.
 - **Shading is `w:val="clear"`** + `w:fill` — `solid` renders black in some
   viewers. List markers come from `numbering.xml`, never literal glyphs.
 - **Inline drawings only** (`wp:inline`); images PNG/JPEG/GIF. SVG is

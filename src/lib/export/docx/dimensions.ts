@@ -29,6 +29,21 @@ export const CONTENT_WIDTH_TWIPS = PAGE_WIDTH_TWIPS - 2 * MARGIN_TWIPS; // 9638
 /** Content width in CSS px at 96 DPI — the drawing clamp target. */
 export const CONTENT_WIDTH_PX = (CONTENT_WIDTH_TWIPS / 1440) * 96; // ≈ 642.5
 
+/**
+ * Body text size (11pt — `w:sz` 22 in `styles.ts` docDefaults) as CSS
+ * px at 96 DPI: the em base for the table width model
+ * (`../table-widths.ts`).
+ */
+export const BODY_TEXT_SIZE_PX = (11 * 96) / 72; // ≈ 14.67
+
+/**
+ * Horizontal cell chrome for the table width model, px: the explicit
+ * `w:tblCellMar` left/right margins (108 twips per side — Word's
+ * default cell margin, now emitted explicitly so every viewer lays the
+ * grid out at the widths `columnTwips` computed).
+ */
+export const CELL_CHROME_PX = (2 * 108) / 15; // 14.4
+
 /** Scale from viewer layout px to page px (mirrors `odt/dimensions.ts`). */
 export const VIEWER_TO_PAGE_SCALE = viewerToPageScale(CONTENT_WIDTH_PX);
 

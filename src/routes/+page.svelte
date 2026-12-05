@@ -477,20 +477,45 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   }
 
   /**
-   * Print: generate the document's typeset PDF and open it in the system's
-   * default viewer (Phase 2 of the Typst PDF migration — printing IS the
-   * PDF; the viewer's own Print dialog does the rest). No save dialog: the
-   * preview goes to a fixed cache path (see export/print-preview.ts) and is
-   * swept on exit.
+   * Print: generate the document's typeset PDF and hand it to the system
+   * print dialog (Linux: xdg-desktop-portal, macOS: NSPrintPanel, Windows:
+   * the WebView2 print preview — see export/print-preview.ts), falling
+   * back to the system's PDF viewer where no dialog can be shown. No save
+   * dialog: the preview goes to a fixed cache path and is swept on exit.
    */
+  let printInFlight = false;
   async function handlePrint() {
+    // One print flow at a time: a second trigger (key repeat, double click)
+    // while a dialog or the compile is up must not start a competing flow —
+    // it would supersede the confirm dialog's pending request and wedge the
+    // first flow. And one error surface for everything below: a print
+    // failure must toast, never vanish (`void handlePrint()` and the toolbar
+    // handler swallow rejections).
+    if (printInFlight) return;
+    printInFlight = true;
+    try {
+      await handlePrintBody();
+    } catch (e) {
+      console.error("Print failed:", e);
+      toast.error("Print failed", String(e));
+    } finally {
+      printInFlight = false;
+    }
+  }
+
+  async function handlePrintBody() {
     // Bail out before any dialog when the viewer pane is not mounted (e.g.
     // editor-only mode) — there is nothing to print, and the confirmation
     // dialog's hint points at the Export as… menu, which is only rendered
     // alongside the viewer. Mirrors handleExport's up-front guard.
     await viewerComponent?.waitForRender();
     const viewerContent = viewerComponent?.getViewerContentElement();
-    if (!viewerContent) return;
+    if (!viewerContent) {
+      // Still loud, not silent: the keyboard shortcut and command palette
+      // reach here in editor-only mode where there is nothing to print.
+      toast.info("Nothing to print — switch to Split or View mode");
+      return;
+    }
 
     // Render markdown to detect frontmatter for the option dialog.
     const { html, frontmatter, tokens } = await renderMarkdown(
@@ -545,7 +570,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     // Lazy: pulls the Typst export pipeline into its own chunk. The entry
     // bundle must not statically import exporter implementations — see
     // export/option-ids.ts.
-    const { preparePrintPreview, openPrintPreview } = await import(
+    const { preparePrintPreview, printPreview } = await import(
       "$lib/export/print-preview"
     );
 
@@ -569,10 +594,6 @@ import { buildPageCommands } from "$lib/commands/page-commands";
           options: { [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter },
         }),
       );
-    } catch (e) {
-      console.error("Print failed:", e);
-      toast.error("Print failed", String(e));
-      return;
     } finally {
       stopExporting();
     }
@@ -585,13 +606,16 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       // temp file, so the dialog's "Exported to" line is left out.
       await showWarningDialog(result.warnings, "");
     }
-    try {
-      await openPrintPreview(result.savedPath);
-      toast.info("PDF opened for printing");
-    } catch (e) {
-      console.error("Print failed:", e);
-      toast.error("Print failed", String(e));
+    const outcome = await printPreview(result.savedPath);
+    if (outcome === "printed") {
+      toast.info("Printed");
+    } else if (outcome === "opened") {
+      // Windows: the command resolves at dialog open (fire-and-forget).
+      toast.info("Print dialog opened");
+    } else if (outcome === "fallback") {
+      toast.info("Print dialog unavailable — PDF opened in the viewer instead");
     }
+    // "cancelled": the user dismissed the dialog on purpose — no feedback.
   }
 
   /**

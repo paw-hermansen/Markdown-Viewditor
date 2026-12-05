@@ -1,17 +1,29 @@
 /**
- * Print button → typeset PDF + open in the system's default PDF viewer.
+ * Print button → typeset PDF → system print dialog.
  *
- * Phase 2 of the Typst PDF migration replaces the webview print stack
- * entirely: printing a document *is* generating its PDF and handing it to
- * the OS viewer (whose own Print dialog does the rest). No save dialog —
- * the preview goes to a fixed path in the app cache dir (Flatpak/Snap-safe;
- * never /tmp), opens with the opener plugin, and is swept Rust-side on
- * exit (`sweep_print_preview` in src-tauri/src/commands/typst_export.rs —
+ * Phase 2 of the Typst PDF migration makes printing a document *be*
+ * generating its PDF (plan `.opencode/plans/print-system-dialog.md`): the
+ * preview goes to a fixed path in the app cache dir (Flatpak/Snap-safe;
+ * never /tmp) and `print_pdf` (src-tauri/src/commands/print_dialog.rs)
+ * hands it to the OS print dialog — xdg-desktop-portal on Linux, PDFKit's
+ * NSPrintPanel on macOS, WebView2's print preview on Windows (fed by the
+ * PDF viewer's own `window.print()` routine; its print window doubles as
+ * the preview/reprint surface — see commands/print_dialog.rs).
+ *
+ * Fallback contract (plan §3): Linux/macOS never improvise — when the
+ * dialog cannot be shown, `print_pdf` errors with the cause and the
+ * preview is deleted Rust-side; the caller's error surface shows the
+ * honest warning and nothing is opened (Export as PDF is the way to keep
+ * a file). Windows and mobile hand the PDF to the system viewer instead
+ * (`"fallback"` outcome — their dialog is viewer-based or absent), and
+ * user *cancellation* is an outcome of its own on every platform, never
+ * an error. Leftover previews are swept Rust-side on exit
+ * (`sweep_print_preview` in src-tauri/src/commands/typst_export.rs —
  * keep the path constants in sync: the file holds document content and
  * must not outlive the session).
  */
+import { invoke } from "@tauri-apps/api/core";
 import { cacheDir } from "@tauri-apps/api/path";
-import { openPath } from "@tauri-apps/plugin-opener";
 import type { ExportContext, ExportResult } from "./types";
 import { compileTypstPdfToPath } from "./exporters/typst-pdf";
 
@@ -34,11 +46,30 @@ export async function preparePrintPreview(
   return compileTypstPdfToPath(ctx, savePath);
 }
 
+/** What happened when the print dialog was handed the preview. */
+export type PrintOutcome = "printed" | "cancelled" | "opened" | "fallback";
+
 /**
- * Hand the preview to the system's default PDF viewer. Called separately
- * from {@link preparePrintPreview} so the caller can surface warnings
- * first — the viewer takes focus and would bury anything shown after.
+ * Hand the preview to the system print dialog. Called separately from
+ * {@link preparePrintPreview} so the caller can surface warnings first —
+ * the dialog takes focus and would bury anything shown after.
+ *
+ * Outcomes: `"printed"` (printed or saved from inside the dialog),
+ * `"cancelled"` (the user dismissed the dialog — the caller shows
+ * nothing), `"opened"` (Windows: the dialog was issued but reports
+ * nothing back — the command resolves at dialog *open*), `"fallback"`
+ * (Windows/mobile only: no dialog, the PDF was opened in the system
+ * viewer instead).
+ *
+ * Errors are *not* mapped to a fallback here: on Linux/macOS a failed
+ * dialog rejects with the cause (the preview is already deleted
+ * Rust-side) and the caller's error surface shows the honest warning.
  */
-export async function openPrintPreview(savePath: string): Promise<void> {
-  await openPath(savePath);
+export async function printPreview(savePath: string): Promise<PrintOutcome> {
+  const outcome = await invoke<string>("print_pdf", { path: savePath });
+  return outcome === "cancelled" ||
+    outcome === "opened" ||
+    outcome === "fallback"
+    ? outcome
+    : "printed";
 }

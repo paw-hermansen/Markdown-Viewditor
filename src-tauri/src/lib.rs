@@ -11,6 +11,7 @@ use commands::file::{
     canonicalize_paths, create_file, delete_file, get_file_info, get_file_mtime, is_file_writable,
     list_files, opened_urls, read_file, read_file_as_base64, write_file, write_file_binary,
 };
+use commands::print_dialog::print_pdf;
 use commands::svg::rasterize_svg;
 use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
 use commands::window::{
@@ -144,6 +145,7 @@ pub fn run() {
             force_close_window,
             rasterize_svg,
             compile_typst_pdf,
+            print_pdf,
             is_updater_enabled
         ])
         .setup(|app| {

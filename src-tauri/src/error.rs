@@ -16,6 +16,11 @@ pub enum AppError {
     Encoding(String),
     #[error("SVG error: {0}")]
     Svg(String),
+    /// The requested operation is not available on this platform or session
+    /// (e.g. no system print dialog). The frontend maps this to its fallback
+    /// path (print → open the PDF in the system viewer instead).
+    #[error("Unsupported: {0}")]
+    Unsupported(String),
 }
 
 impl Serialize for AppError {
@@ -97,5 +102,18 @@ mod tests {
         let err = AppError::AlreadyExists("/e".to_string());
         let json = serde_json::to_string(&err).unwrap();
         assert_eq!(json, "\"File already exists: /e\"");
+    }
+
+    #[test]
+    fn unsupported_error_displays_message() {
+        let err = AppError::Unsupported("no print dialog".to_string());
+        assert_eq!(err.to_string(), "Unsupported: no print dialog");
+    }
+
+    #[test]
+    fn unsupported_error_serializes_to_string() {
+        let err = AppError::Unsupported("no print dialog".to_string());
+        let json = serde_json::to_string(&err).unwrap();
+        assert_eq!(json, "\"Unsupported: no print dialog\"");
     }
 }

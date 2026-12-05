@@ -98,8 +98,13 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     getExporter,
     listExporters,
   } from "$lib/export/registry.svelte";
-  import { TYPST_PDF_OPTION_ID } from "$lib/export/option-ids";
+  import {
+    TYPST_PDF_OPTION_ID,
+    TYPST_PDF_STYLE_OPTION_ID,
+  } from "$lib/export/option-ids";
   import { OPTION_SETTING } from "$lib/export/option-settings";
+  import { DEFAULT_PDF_STYLE } from "$lib/export/output-style";
+  import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
   import { getThemeLabel } from "$lib/utils/themes";
   import { showExportConfirmDialog } from "$lib/stores/export-confirm-dialog.svelte";
   import { checkForUpdates, updaterState, initUpdaterEnabled } from "$lib/stores/update.svelte";
@@ -539,15 +544,36 @@ import { buildPageCommands } from "$lib/commands/page-commands";
           },
         ],
       },
+      {
+        id: "style",
+        label: "Style",
+        options: [
+          {
+            id: TYPST_PDF_STYLE_OPTION_ID,
+            label: "Output style",
+            hint: "The neutral style saves a lot of ink on dark backgrounds; the current theme keeps the on-screen look.",
+            kind: "select" as const,
+            value: DEFAULT_PDF_STYLE,
+            choices: [
+              { value: "theme", label: "Current theme" },
+              { value: "neutral-dark", label: "Neutral when dark" },
+              { value: "neutral-always", label: "Always neutral" },
+            ],
+          },
+        ],
+      },
     ];
 
     let resolvedIncludeFrontmatter = Boolean(
       OPTION_SETTING[TYPST_PDF_OPTION_ID]?.get() ?? true,
     );
+    let resolvedStyle: unknown =
+      OPTION_SETTING[TYPST_PDF_STYLE_OPTION_ID]?.get() ?? DEFAULT_PDF_STYLE;
 
     if (!settingsState.exportConfirmDismissed) {
       const currentOptions: Record<string, unknown> = {
         [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter,
+        [TYPST_PDF_STYLE_OPTION_ID]: resolvedStyle,
       };
       const result = await showExportConfirmDialog({
         title: 'Print',
@@ -557,6 +583,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         exportOnly: false,
         optionGroups: pdfOptionGroups,
         currentOptions,
+        darkBackground: isDarkColor(resolveViewerPageFill(viewerContent)),
       });
       if (!result.confirmed) return;
       if (result.options) {
@@ -564,6 +591,8 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         OPTION_SETTING[TYPST_PDF_OPTION_ID]?.set(
           result.options[TYPST_PDF_OPTION_ID],
         );
+        resolvedStyle = result.options[TYPST_PDF_STYLE_OPTION_ID];
+        OPTION_SETTING[TYPST_PDF_STYLE_OPTION_ID]?.set(resolvedStyle);
       }
     }
 
@@ -591,7 +620,10 @@ import { buildPageCommands } from "$lib/commands/page-commands";
           frontmatter,
           fileName,
           tokens,
-          options: { [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter },
+          options: {
+            [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter,
+            [TYPST_PDF_STYLE_OPTION_ID]: resolvedStyle,
+          },
         }),
       );
     } finally {
@@ -687,6 +719,12 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         exportOnly: true,
         optionGroups,
         currentOptions,
+        // Same dark-background ink check as the Print dialog (the PDF is
+        // usually printed — the ink risk is identical).
+        darkBackground:
+          id === "typst-pdf"
+            ? isDarkColor(resolveViewerPageFill(viewerContent))
+            : false,
       });
       if (!result.confirmed) return;
       // Persist the chosen option values so future exports reflect the

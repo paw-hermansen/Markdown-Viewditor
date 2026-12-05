@@ -15,6 +15,12 @@ export interface ExportConfirmRequest {
   optionGroups: OptionGroup[];
   /** Current values for each option id (read from settings or defaults). */
   currentOptions: Record<string, unknown>;
+  /**
+   * The document's page background is dark (dark-background ink check —
+   * `utils/color.ts`). The dialog shows the short ink warning when the
+   * current output style would carry that dark background to paper.
+   */
+  darkBackground?: boolean;
   /** Resolve callback registered by the dialog component. */
   resolve: (value: ExportConfirmResult) => void;
 }

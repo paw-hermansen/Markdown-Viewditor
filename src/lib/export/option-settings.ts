@@ -31,7 +31,9 @@ import {
   OPTION_RASTERIZE_MATH,
   OPTION_RASTERIZE_SVG,
   TYPST_PDF_OPTION_ID,
+  TYPST_PDF_STYLE_OPTION_ID,
 } from "./option-ids";
+import { isPdfStyleValue } from "./output-style";
 
 export interface OptionSetting {
   /** The remembered value, or the option's declared default when unset. */
@@ -86,4 +88,13 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
   [HTML_BUNDLE_OPTION_ID]: booleanSetting("htmlBundleIncludeFrontmatter"),
   // Shared toggle setting, own option id (ids are unique per exporter).
   [TYPST_PDF_OPTION_ID]: booleanSetting("pdfIncludeFrontmatter"),
+  // Shared by the print dialog and the Export PDF dialog (same style
+  // policy — see output-style.ts). Unknown values keep the old value,
+  // like the resolution settings above.
+  [TYPST_PDF_STYLE_OPTION_ID]: {
+    get: () => settingsState.pdfOutputStyle,
+    set: (value) => {
+      if (isPdfStyleValue(value)) updateSetting("pdfOutputStyle", value);
+    },
+  },
 };

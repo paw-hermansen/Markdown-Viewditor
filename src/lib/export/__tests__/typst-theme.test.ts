@@ -1,12 +1,23 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateTypst } from "../typst/generate";
 import {
   DEFAULT_THEME,
   buildPreamble,
+  sampleNeutralTheme,
   sampleTheme,
   type ThemeSample,
 } from "../typst/theme";
+
+// vitest's CSS transform returns empty for `*.css?raw` (the production
+// Vite pipeline returns the file text — `utils/themes.ts` relies on that
+// for theme injection). The neutral-sampling *mechanism* is what these
+// tests pin, so the raw module is mocked with the neutral theme's key
+// rules (white page, dark ink).
+vi.mock("$lib/styles/highlight/printer-friendly.css?raw", () => ({
+  default: `#viewer-content { background: #ffffff; color: #1f2328; }
+#viewer-content h1 { color: #111111; }`,
+}));
 
 /** A sparse viewer with a theme stylesheet — no blockquote/code/etc. */
 function mountViewer(css: string): HTMLElement {
@@ -161,6 +172,71 @@ describe("sampleTheme", () => {
   it("keeps transparent code backgrounds as transparent", () => {
     const viewer = mountViewer("");
     expect(sampleTheme(viewer).codeBlockFill).toBe("rgba(0, 0, 0, 0)");
+  });
+});
+
+describe("sampleNeutralTheme", () => {
+  /** The live theme stylesheet (utils/theme-css.ts injects id="hljs-theme"). */
+  function mountLiveTheme(css: string): HTMLStyleElement {
+    const style = document.createElement("style");
+    style.id = "hljs-theme";
+    style.textContent = css;
+    document.head.appendChild(style);
+    return style;
+  }
+
+  const DARK_THEME = `
+    #viewer-content { background-color: rgb(13, 17, 23); }
+    #viewer-content p { color: rgb(201, 209, 217); }
+    #viewer-content h1 { color: rgb(230, 237, 243); }
+  `;
+
+  it("samples the neutral look although the live theme is dark", async () => {
+    mountLiveTheme(DARK_THEME);
+    const viewer = mountViewer("");
+    const sample = await sampleNeutralTheme(viewer);
+    // Printer Friendly / Neutral: white page, dark ink — the dark live
+    // theme must not leak into the sample.
+    expect(sample.pageFill).toBe("rgb(255, 255, 255)");
+    expect(sample.textFill).toBe("rgb(31, 35, 40)");
+    expect(sample.headingFills[0]).not.toBe("rgb(230, 237, 243)");
+  });
+
+  it("restores the live theme afterwards (same position, no leftover override)", async () => {
+    const before = document.createElement("style");
+    before.textContent = "body { color: red; }";
+    document.head.appendChild(before);
+    const live = mountLiveTheme(DARK_THEME);
+    const after = document.createElement("style");
+    after.textContent = "body { color: blue; }";
+    document.head.appendChild(after);
+
+    const viewer = mountViewer("");
+    await sampleNeutralTheme(viewer);
+    expect(document.getElementById("typst-neutral-sample")).toBeNull();
+    // Re-inserted at its exact cascade position: before the sheet that
+    // followed it.
+    expect(live.nextElementSibling).toBe(after);
+    // The live theme is in effect again: the next sample is dark.
+    expect(sampleTheme(viewer).pageFill).toBe("rgb(13, 17, 23)");
+  });
+
+  it("leaves other head content untouched when there is no live theme", async () => {
+    const other = document.createElement("style");
+    other.textContent = "body { color: red; }";
+    document.head.appendChild(other);
+    const viewer = mountViewer("");
+    await sampleNeutralTheme(viewer);
+    expect(document.head.contains(other)).toBe(true);
+    expect(document.getElementById("hljs-theme")).toBeNull();
+    expect(document.getElementById("typst-neutral-sample")).toBeNull();
+  });
+
+  it("works without a live theme stylesheet at all", async () => {
+    const viewer = mountViewer("");
+    const sample = await sampleNeutralTheme(viewer);
+    expect(sample.pageFill).toBe("rgb(255, 255, 255)");
+    expect(document.getElementById("typst-neutral-sample")).toBeNull();
   });
 });
 

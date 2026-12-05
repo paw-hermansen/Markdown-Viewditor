@@ -11,9 +11,11 @@
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { fileState } from "$lib/stores/file.svelte";
+import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
 import type { InvokeImpl } from "../assets";
 import { deriveTitle, formatValue } from "../frontmatter-card";
-import { TYPST_PDF_OPTION_ID } from "../option-ids";
+import { TYPST_PDF_OPTION_ID, TYPST_PDF_STYLE_OPTION_ID } from "../option-ids";
+import { DEFAULT_PDF_STYLE, usesNeutralStyle } from "../output-style";
 import type {
   ExportContext,
   Exporter,
@@ -22,7 +24,12 @@ import type {
 } from "../types";
 import { initMarkdownIt } from "$lib/utils/markdown-it-setup";
 import { generateTypst } from "../typst/generate";
-import { buildPreamble, fontNames, sampleTheme } from "../typst/theme";
+import {
+  buildPreamble,
+  fontNames,
+  sampleNeutralTheme,
+  sampleTheme,
+} from "../typst/theme";
 
 const invokeImpl: InvokeImpl = (cmd, args) => invoke(cmd, args);
 
@@ -38,9 +45,19 @@ export async function compileTypstPdfToPath(
   const warnings: string[] = [];
 
   // Theme colors come from the live viewer (the resolve-from-live-viewer
-  // contract shared with the print exporter's resolvePageBackground).
+  // contract shared with the print exporter's resolvePageBackground) —
+  // except when the output-style policy resolves to the neutral Printer
+  // Friendly look (the dark-background ink guard), which samples the
+  // neutral style without touching the app's theme.
   const el = document.getElementById("viewer-content");
-  const sample = sampleTheme(el instanceof HTMLElement ? el : undefined);
+  const viewerEl = el instanceof HTMLElement ? el : undefined;
+  const neutral = usesNeutralStyle(
+    ctx.options?.[TYPST_PDF_STYLE_OPTION_ID],
+    isDarkColor(resolveViewerPageFill(viewerEl)),
+  );
+  const sample = neutral
+    ? await sampleNeutralTheme(viewerEl)
+    : sampleTheme(viewerEl);
 
   const author = ctx.frontmatter?.author
     ? formatValue(ctx.frontmatter.author)
@@ -69,6 +86,7 @@ export async function compileTypstPdfToPath(
       fill: sample.quoteBarFill,
       widthPx: sample.quoteBarWidthPx,
     },
+    neutralStyle: neutral,
     parseBlocks: (source) => parser.parse(source, {}),
     markdown: ctx.markdown,
     baseFile: fileState.currentFile,
@@ -124,6 +142,24 @@ export function typstPdfOptionGroups(ctx: ExportContext): OptionGroup[] {
           kind: "toggle",
           value: true,
           disabledWhen: () => ctx.frontmatter === null,
+        },
+      ],
+    },
+    {
+      id: "style",
+      label: "Style",
+      options: [
+        {
+          id: TYPST_PDF_STYLE_OPTION_ID,
+          label: "Output style",
+          hint: "The neutral style saves a lot of ink on dark backgrounds; the current theme keeps the on-screen look.",
+          kind: "select",
+          value: DEFAULT_PDF_STYLE,
+          choices: [
+            { value: "theme", label: "Current theme" },
+            { value: "neutral-dark", label: "Neutral when dark" },
+            { value: "neutral-always", label: "Always neutral" },
+          ],
         },
       ],
     },

@@ -8,6 +8,14 @@ export type OdtRasterResolution = 1 | 2 | 3 | 4;
 /** Image resolution multiplier for rasterized DOCX outputs (math/diagrams/SVG fallbacks). */
 export type DocxRasterResolution = 1 | 2 | 3 | 4;
 
+/**
+ * Visual style of PDF output (print + Export PDF, shared): the current
+ * viewer theme, or the neutral Printer Friendly style — always, or only
+ * when the viewer's page background is dark. See
+ * `$lib/export/output-style.ts`.
+ */
+export type PdfOutputStyle = "theme" | "neutral-dark" | "neutral-always";
+
 export interface FileInfo {
   path: string;
   name: string;
@@ -53,6 +61,8 @@ export interface Settings {
   htmlBundleIncludeFrontmatter: boolean;
   /** Include frontmatter/skill card in PDF exports. */
   pdfIncludeFrontmatter: boolean;
+  /** Last-chosen PDF output style (print + Export PDF dialog). */
+  pdfOutputStyle: PdfOutputStyle;
   /** Include frontmatter/skill card in ODT exports. */
   odtIncludeFrontmatter: boolean;
   /** Render math formulas as PNG images instead of native OMML equations. */

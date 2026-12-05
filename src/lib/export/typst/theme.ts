@@ -21,6 +21,7 @@
 import { HLJS_COLORS } from "../highlight";
 import { GenericResolver, resolveFontFamily } from "../svg-fonts";
 import { cssColorToTypst, isTransparent } from "./inline";
+import { resolveViewerPageFill } from "$lib/utils/color";
 import { pxToPt } from "./geometry";
 
 export interface ThemeSample {
@@ -165,17 +166,9 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
 
     // Page fill: the viewer content's painted background, falling back to
     // the app shell's body background (what the user sees around the
-    // column), then white — the resolvePageBackground() contract.
-    const contentCs = viewerContent
-      ? window.getComputedStyle(viewerContent)
-      : null;
-    const bodyCs = window.getComputedStyle(document.body);
-    const pageFill =
-      (contentCs &&
-        !isTransparent(contentCs.backgroundColor) &&
-        contentCs.backgroundColor) ||
-      (!isTransparent(bodyCs.backgroundColor) && bodyCs.backgroundColor) ||
-      DEFAULT_THEME.pageFill;
+    // column), then white — the resolvePageBackground() contract (shared
+    // implementation with the dark-background ink check).
+    const pageFill = resolveViewerPageFill(viewerContent);
 
     const headingSizesPx: number[] = [];
     const headingFills: string[] = [];
@@ -284,6 +277,46 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
     };
   } finally {
     probe.remove();
+  }
+}
+
+/**
+ * Sample the neutral Printer Friendly / Neutral style without switching
+ * the app's theme. Used for the PDF output-style policy (`neutral-dark` /
+ * `neutral-always` — see `$lib/export/output-style.ts`).
+ *
+ * The live theme is one `<style id="hljs-theme">` in `document.head`
+ * (`utils/theme-css.ts`); the neutral theme file carries the same
+ * selectors. For the duration of the synchronous sample the live sheet is
+ * out of the DOM (removed and re-inserted at its exact position
+ * afterwards — an `media="not all"` disable is ignored by some engines'
+ * style resolution) and the neutral CSS is injected after the remaining
+ * sheets. No style change is ever painted (one task, no awaits between
+ * removal and restore), the viewer never re-renders, and the app's theme
+ * state is untouched.
+ */
+export async function sampleNeutralTheme(
+  viewerContent?: HTMLElement,
+): Promise<ThemeSample> {
+  const mod = await import("$lib/styles/highlight/printer-friendly.css?raw");
+  const liveTheme = document.getElementById("hljs-theme");
+  const liveNext = liveTheme?.nextSibling ?? null;
+  liveTheme?.remove();
+  const override = document.createElement("style");
+  override.id = "typst-neutral-sample";
+  override.textContent = mod.default;
+  document.head.appendChild(override);
+  try {
+    return sampleTheme(viewerContent);
+  } finally {
+    override.remove();
+    if (liveTheme) {
+      if (liveNext && liveNext.parentNode === document.head) {
+        document.head.insertBefore(liveTheme, liveNext);
+      } else {
+        document.head.appendChild(liveTheme);
+      }
+    }
   }
 }
 

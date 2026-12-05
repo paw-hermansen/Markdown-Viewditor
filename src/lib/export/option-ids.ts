@@ -19,6 +19,11 @@ export const HTML_BUNDLE_OPTION_ID = `html-bundle.${OPTION_INCLUDE_FRONTMATTER}`
  * `pdfIncludeFrontmatter` setting.
  */
 export const TYPST_PDF_OPTION_ID = `typst-pdf.${OPTION_INCLUDE_FRONTMATTER}`;
+/**
+ * The PDF output style (theme vs neutral) — shared by the Export PDF
+ * dialog and the Print button's dialog (same setting).
+ */
+export const TYPST_PDF_STYLE_OPTION_ID = "typst-pdf.style";
 
 // The rasterization options live with their exporters' `readOptions`
 // helpers; re-exported so every id can be imported from one place.

@@ -67,6 +67,11 @@ export interface GenerateOptions {
   /** `<mark>` ink/fill and the blockquote left rule (theme sample). */
   mark?: { fill?: string; ink?: string };
   quoteBar?: { fill?: string; widthPx?: number };
+  /**
+   * Neutral printer-friendly output (PDF output-style policy): diagrams
+   * pin `theme=auto` → light instead of following the viewer theme.
+   */
+  neutralStyle?: boolean;
   /** Code block ink/fill, per-token colors, and font stack (theme sample). */
   code?: {
     color?: string;
@@ -201,6 +206,7 @@ export async function generateTypst(
     markInk: opts.mark?.ink ?? "#000000",
     quoteBarFill: opts.quoteBar?.fill ?? "#808080",
     quoteBarWidthPx: opts.quoteBar?.widthPx ?? 4,
+    neutralStyle: opts.neutralStyle ?? false,
     cardStyle: opts.card ?? DEFAULT_CARD_STYLE,
     codeFont: opts.code?.font ?? ["DejaVu Sans Mono"],
     codeBlockColor: opts.code?.color ?? "#000000",

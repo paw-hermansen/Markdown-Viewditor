@@ -4,6 +4,8 @@
     resolveExportConfirm,
   } from '$lib/stores/export-confirm-dialog.svelte';
   import { exportConfirmSettingLabel } from '$lib/stores/settings.svelte';
+  import { TYPST_PDF_STYLE_OPTION_ID } from '$lib/export/option-ids';
+  import { usesNeutralStyle } from '$lib/export/output-style';
   import type { OptionGroup } from '$lib/export/types';
   import { focusTrap } from '$lib/utils/focus-trap';
   import SelectField from '$lib/components/SelectField.svelte';
@@ -87,6 +89,15 @@
         <p class="theme-line">Current theme: <strong>{req.themeLabel}</strong></p>
         <p class="hint">
           To export with a neutral style, select "Printer Friendly / Neutral" in the theme selector before exporting.
+        </p>
+      {/if}
+
+      <!-- Dark-background ink warning: only when the resolved output
+           style would carry the dark background to paper. -->
+      {#if req.darkBackground && !usesNeutralStyle(currentOptions[TYPST_PDF_STYLE_OPTION_ID], true)}
+        <p class="ink-warning">
+          <span class="ink-warning-icon" aria-hidden="true">{'\u26A0'}</span>
+          <span>Dark background — prints dark and uses a lot of ink.</span>
         </p>
       {/if}
 
@@ -245,6 +256,25 @@
     color: var(--text-secondary);
     margin: 0 0 16px 28px;
     font-style: italic;
+  }
+
+  .ink-warning {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--text-primary);
+    margin: 0 0 16px 28px;
+    padding: 8px 10px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--accent-warning, #f59e0b);
+    border-radius: 6px;
+  }
+
+  .ink-warning-icon {
+    color: var(--accent-warning, #f59e0b);
+    flex-shrink: 0;
   }
 
   .options {

@@ -51,8 +51,10 @@ export type PrintOutcome = "printed" | "cancelled" | "opened" | "fallback";
 
 /**
  * Hand the preview to the system print dialog. Called separately from
- * {@link preparePrintPreview} so the caller can surface warnings first —
- * the dialog takes focus and would bury anything shown after.
+ * {@link preparePrintPreview} so the caller can settle its own outcome
+ * reporting first; warnings never interrupt this flow (they surface as a
+ * toast and land in the "latest warnings" log — the dialog takes focus
+ * and would bury anything shown after).
  *
  * Outcomes: `"printed"` (printed or saved from inside the dialog),
  * `"cancelled"` (the user dismissed the dialog — the caller shows

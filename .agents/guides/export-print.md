@@ -21,7 +21,11 @@ this guide used to document retired in Phase 2 of that migration.
   launch is _verified_); on Linux/macOS a missing dialog is an honest
   warning (cause shown, preview deleted, nothing opened — Export as PDF
   is the way to keep a file). Cancel never falls back: it is an
-  outcome, not a failure. `printPreview` resolves one of `"printed"`,
+  outcome, not a failure. Compile warnings never interrupt the flow:
+  one toast plus an entry in the [latest-warnings
+  log](#warnings--the-latest-warnings-log) (never a modal — the old
+  mid-flow warning dialog sat between the compile and the print dialog).
+  `printPreview` resolves one of `"printed"`,
   `"cancelled"`, `"opened"`, `"fallback"`
   (`export/print-preview.ts` -> `print_pdf` in `commands/print_dialog.rs`;
   Windows drives the dialog with the page-driven `window.print()` — the
@@ -43,7 +47,10 @@ this guide used to document retired in Phase 2 of that migration.
   pipeline into the startup chunk and defeats the registry's lazy
   `import()`s (Vite reports it as "dynamic import will not move module
   into another chunk"). An eslint `no-restricted-imports` rule guards this
-  boundary.
+  boundary. Two more dependency-free leaves carry the PDF dialog policies
+  the entry bundle needs: `output-style.ts` (theme vs neutral — see
+  [Typst Export](typst-export.md) "Theme sampling") and `header-footer.ts`
+  (the page-furniture modes).
 - `document.ts` — `buildStandaloneHtml()` collects same-origin stylesheets,
   inlines `url()` fonts and `localimg://` images to data URIs (via
   `assets.ts`), and wraps the body in `.viewer-content`.
@@ -114,6 +121,20 @@ this guide used to document retired in Phase 2 of that migration.
     clipping, and forcing `none` on them flattens the curves — keep the
     exact-match gate. Regression: `__tests__/math-render.test.ts`
     ("stabilizeSvgForRaster"), TEST-PLAN S7.5.
+
+## Warnings & the latest-warnings log
+
+Non-fatal export/print warnings and failed operations (print/export
+failures, files not found at startup) surface as a toast **and** land in
+the "latest warnings" log (`stores/warnings-log.svelte.ts`, persisted in
+its own `warnings.json` — data, not settings; pruned to 24 h and 50
+entries, newest first). No modal ever interrupts the print flow. The ⚠
+indicator in the main toolbar (`Layout/WarningsIndicator.svelte`, left of
+the update-ready/About icons, hidden while empty, count badge) opens the
+entry list (datetime · file · action · preview); a row opens the shared
+`WarningDialog` with the entry's context header — the dialog doubles as
+the log's detail view. "Clear" empties the log. The CommandPalette's
+"Latest Warnings" command (`view.warnings`) opens the same panel.
 
 ## DOCX Export Contract
 

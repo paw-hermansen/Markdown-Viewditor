@@ -33,6 +33,7 @@ function makeHandlers() {
     handleFormatDocument: vi.fn(),
     handleFormatParagraph: vi.fn(),
     handleAbout: vi.fn(),
+    handleShowWarnings: vi.fn(),
     handleFormat: vi.fn(),
   } satisfies PageCommandHandlers;
 }

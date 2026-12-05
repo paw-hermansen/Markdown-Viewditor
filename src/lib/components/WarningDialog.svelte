@@ -8,6 +8,10 @@
   function handleBackdropClick(e: MouseEvent) {
     if (e.target === e.currentTarget) dismissWarningDialog();
   }
+
+  function formatTime(at: number): string {
+    return new Date(at).toLocaleString();
+  }
 </script>
 
 {#if warningDialogState.current}
@@ -17,20 +21,25 @@
       class="dialog"
       role="alertdialog"
       aria-modal="true"
-      aria-label="Export Warnings"
+      aria-label="Warnings"
       aria-describedby="warning-dialog-message"
       tabindex="-1"
       use:focusTrap={{ onEscape: () => dismissWarningDialog() }}
     >
       <div class="icon-row">
         <span class="icon" aria-hidden="true">{'\u26A0'}</span>
-        <h2 class="title">Export Warnings</h2>
+        <h2 class="title">Warnings</h2>
       </div>
+      {#if req.context}
+        <p class="context-line">
+          {req.context.action} · {req.context.fileName ?? 'Untitled'} · {formatTime(req.context.at)}
+        </p>
+      {/if}
       {#if req.savedPath}
         <p class="saved-path">Exported to: {req.savedPath}</p>
       {/if}
       <p id="warning-dialog-message" class="sr-only">
-        {req.warnings.length} warning{req.warnings.length !== 1 ? 's' : ''} occurred during export.
+        {req.warnings.length} warning{req.warnings.length !== 1 ? 's' : ''} occurred.
       </p>
       <ul class="warning-list">
         {#each req.warnings as warning}
@@ -115,6 +124,13 @@
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     border: 0;
+  }
+
+  .context-line {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin: 0 0 12px 28px;
+    word-break: break-word;
   }
 
   .saved-path {

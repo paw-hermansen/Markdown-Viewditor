@@ -73,7 +73,10 @@
     confirmOk,
   } from "$lib/stores/confirm.svelte";
   import { tabLabels, UNTITLED } from "$lib/utils/tab-labels";
-  import { showWarningDialog } from "$lib/stores/warning-dialog.svelte";
+  import {
+    recordWarningEvent,
+    warningsLogState,
+  } from "$lib/stores/warnings-log.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import {
     startExporting,
@@ -504,6 +507,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       await handlePrintBody();
     } catch (e) {
       console.error("Print failed:", e);
+      reportFailure("Print", e);
       toast.error("Print failed", String(e));
     } finally {
       printInFlight = false;
@@ -631,11 +635,10 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       "$lib/export/print-preview"
     );
 
-    // The wait overlay covers ONLY the compile — everything after needs
-    // the user (the warning dialog) or another app (the system viewer).
-    // Showing the dialog under the overlay would freeze it: the overlay's
-    // backdrop (z-index 260) sits above the dialog (250) and swallows
-    // every click.
+    // The wait overlay covers ONLY the compile — after it the print
+    // dialog (another app) takes over directly. Showing any of our own
+    // UI under the overlay would freeze it: the overlay's backdrop
+    // (z-index 260) sits above dialogs (250) and swallows every click.
     let result;
     startExporting();
     try {
@@ -661,11 +664,10 @@ import { buildPageCommands } from "$lib/commands/page-commands";
 
     if (!result.savedPath) return;
     if (result.warnings.length > 0) {
-      // Warnings surface like every other export — one dialog, the full
-      // list — and the PDF opens after dismissal: the system viewer
-      // takes focus and would bury per-warning toasts. The preview is a
-      // temp file, so the dialog's "Exported to" line is left out.
-      await showWarningDialog(result.warnings, "");
+      // Never a modal mid-flow: warnings are a toast now and land in the
+      // "latest warnings" log (⚠ in the toolbar) where the full list is
+      // one click away. The preview is a temp file — no "Exported to".
+      reportWarnings("Print", result.warnings);
     }
     const outcome = await printPreview(result.savedPath);
     if (outcome === "printed") {
@@ -677,6 +679,43 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       toast.info("Print dialog unavailable — PDF opened in the viewer instead");
     }
     // "cancelled": the user dismissed the dialog on purpose — no feedback.
+  }
+
+  /**
+   * Non-fatal warnings: one toast (never a modal — the mid-flow warning
+   * dialog is gone) plus an entry in the "latest warnings" log (⚠ in the
+   * toolbar), where the full list is one click away even after the toast
+   * has expired.
+   */
+  function reportWarnings(
+    action: string,
+    warnings: string[],
+    savedPath?: string | null,
+  ) {
+    if (warnings.length === 0) return;
+    recordWarningEvent({
+      action,
+      fileName: fileName || null,
+      kind: "warning",
+      warnings,
+      savedPath: savedPath ?? null,
+    });
+    const n = warnings.length;
+    const detail = warnings[0] + (n > 1 ? `\n…and ${n - 1} more (⚠ in the toolbar)` : "");
+    toast.warning(
+      `${n} ${n === 1 ? "warning" : "warnings"} during ${action}`,
+      savedPath ? `Exported to: ${savedPath}\n${detail}` : detail,
+    );
+  }
+
+  /** A failed operation: the toast stays the signal, the log keeps it. */
+  function reportFailure(action: string, error: unknown) {
+    recordWarningEvent({
+      action,
+      fileName: fileName || null,
+      kind: "error",
+      warnings: [String(error)],
+    });
   }
 
   /**
@@ -696,6 +735,8 @@ import { buildPageCommands } from "$lib/commands/page-commands";
 
     const exporter = getExporter(id);
     if (!exporter) return;
+
+    const titleMap: Record<string, string> = { html: 'Export HTML', 'html-bundle': 'Export HTML Bundle', odt: 'Export ODT', docx: 'Export DOCX', 'typst-pdf': 'Export PDF' };
 
     // Render markdown early so frontmatter is available for option groups.
     const { html, frontmatter, tokens } = await renderMarkdown(
@@ -739,7 +780,6 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         }
       }
       const isNeutral = id === 'odt' || id === 'docx';
-      const titleMap: Record<string, string> = { html: 'Export HTML', 'html-bundle': 'Export HTML Bundle', odt: 'Export ODT', docx: 'Export DOCX', 'typst-pdf': 'Export PDF' };
       const result = await showExportConfirmDialog({
         title: titleMap[id] ?? 'Export',
         themeKind: isNeutral ? 'neutral' : 'viewer',
@@ -781,12 +821,17 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         }),
       );
       if (result.warnings.length > 0) {
-        showWarningDialog(result.warnings, result.savedPath ?? "");
+        reportWarnings(
+          titleMap[id] ?? "Export",
+          result.warnings,
+          result.savedPath,
+        );
       } else if (result.savedPath) {
         toast.info("Exported", result.savedPath);
       }
     } catch (e) {
       console.error("Export failed:", e);
+      reportFailure(titleMap[id] ?? "Export", e);
       toast.error("Export failed", String(e));
     } finally {
       stopExporting();
@@ -875,6 +920,11 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         handleFormatParagraph: () => { void handleFormatParagraph(); },
         handleAbout: () => { void handleAbout(); },
         handleFormat,
+        handleShowWarnings: () => {
+          // Opens the toolbar ⚠ indicator's popover (bounded by its
+          // entries: the indicator hides when the log is empty).
+          warningsLogState.panelOpen = true;
+        },
       },
     ),
   );
@@ -1007,7 +1057,14 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     if (primary) await activateTab(primary);
     if (missing.length > 0) {
       // Files the app was asked to open but could not find. Reported as one
-      // list; the rest of the startup went through regardless.
+      // list; the rest of the startup went through regardless. Also kept in
+      // the "latest warnings" log — the toast is easy to miss.
+      recordWarningEvent({
+        action: "Open at startup",
+        fileName: null,
+        kind: "error",
+        warnings: missing,
+      });
       toast.error(
         missing.length === 1 ? MSG.fileNotFound : MSG.filesNotFound,
         missing.join("\n"),

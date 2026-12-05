@@ -552,12 +552,11 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       },
       {
         id: "style",
-        label: "Style",
+        label: "Theme",
         options: [
           {
             id: TYPST_PDF_STYLE_OPTION_ID,
-            label: "Output style",
-            hint: "The neutral style saves a lot of ink on dark backgrounds; the current theme keeps the on-screen look.",
+            label: "Theme",
             kind: "select" as const,
             value: DEFAULT_PDF_STYLE,
             choices: [

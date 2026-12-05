@@ -89,7 +89,7 @@ fidelity bar is "looks like the app on this machine". DejaVu Sans Mono
 
 Mermaid (and the other diagram families) render through the shared variant
 chain (`renderMermaidSvgForTypst`, `bakeTextStyles` cfg) — same geometry as the
-viewer, theme-aware paint. In **neutral output** (the "Style" option —
+viewer, theme-aware paint. In **neutral output** (the "Theme" option —
 §7) the families switch to their neutral export variants
 (`renderMermaidSvgForExport`, `renderVegaLiteSvgForExport`) and
 `theme=auto` pins to light — the ODT/DOCX neutral contract; an
@@ -155,7 +155,7 @@ no `body.print-friendly` special case (the export-print guide's old claim is
 stale). Prose is always dark ink on the light Printer Friendly page, same as
 the ODT/DOCX printer-friendly contract.
 
-**Output style (the "Style" option, `export/output-style.ts`).** Print and
+**Output theme (the "Theme" option, `export/output-style.ts`).** Print and
 Export PDF carry a persisted style policy: `"theme"` (the viewer's look),
 `"neutral-dark"` (default — the neutral Printer Friendly look when the
 viewer's page background is dark, theme otherwise) and `"neutral-always"`.

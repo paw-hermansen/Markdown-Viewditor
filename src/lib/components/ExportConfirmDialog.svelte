@@ -7,6 +7,7 @@
   import { TYPST_PDF_STYLE_OPTION_ID } from '$lib/export/option-ids';
   import { usesNeutralStyle } from '$lib/export/output-style';
   import type { OptionGroup } from '$lib/export/types';
+  import { getThemeById } from '$lib/utils/themes';
   import { focusTrap } from '$lib/utils/focus-trap';
   import SelectField from '$lib/components/SelectField.svelte';
 
@@ -16,6 +17,41 @@
   let optionGroups = $state<OptionGroup[]>([]);
   /** Action button — bound to the dialog so the focus trap can land on it. */
   let confirmButton: HTMLButtonElement | undefined = $state(undefined);
+
+  /**
+   * The name of the neutral theme — straight from the theme registry so
+   * it can never drift from the theme selector's spelling.
+   */
+  const NEUTRAL_THEME_LABEL =
+    getThemeById('printer-friendly')?.label ?? 'Printer Friendly / Neutral';
+
+  /** The dialog carries the Theme option (print / Export PDF). */
+  let hasThemeOption = $derived(
+    optionGroups.some((g) =>
+      g.options.some((o) => o.id === TYPST_PDF_STYLE_OPTION_ID),
+    ),
+  );
+
+  /**
+   * Whether this output will use the neutral theme: the Theme option's
+   * live resolution (its dark-background policy), or — without the
+   * option — the exporter's fixed rule (`themeKind`).
+   */
+  let outputUsesNeutral = $derived(
+    hasThemeOption
+      ? usesNeutralStyle(
+          currentOptions[TYPST_PDF_STYLE_OPTION_ID],
+          Boolean(exportConfirmState.current?.darkBackground),
+        )
+      : exportConfirmState.current?.themeKind === 'neutral',
+  );
+
+  /** The theme this output will actually use — updates with the select. */
+  let outputThemeName = $derived(
+    outputUsesNeutral
+      ? NEUTRAL_THEME_LABEL
+      : (exportConfirmState.current?.themeLabel ?? ''),
+  );
 
   function disabledFor(group: OptionGroup): boolean {
     return group.options.every((opt) => {
@@ -75,26 +111,15 @@
         <h2 class="title">{req.title}</h2>
       </div>
 
-      <!-- Theme description -->
-      <p id="export-confirm-message" class="message">
-        {#if req.themeKind === 'neutral'}
-          This export always uses a neutral, printer-friendly style.
-        {:else if req.exportOnly}
-          Exports use the current viewer theme.
-        {:else}
-          Exports and prints use the current viewer theme.
-        {/if}
+      <!-- The theme this output will actually use — re-derived live when
+           the Theme option below changes. -->
+      <p id="export-confirm-message" class="theme-line">
+        Output theme: <strong>{outputThemeName}</strong>
       </p>
-      {#if req.themeKind === 'viewer'}
-        <p class="theme-line">Current theme: <strong>{req.themeLabel}</strong></p>
-        <p class="hint">
-          To export with a neutral style, select "Printer Friendly / Neutral" in the theme selector before exporting.
-        </p>
-      {/if}
 
       <!-- Dark-background ink warning: only when the resolved output
-           style would carry the dark background to paper. -->
-      {#if req.darkBackground && !usesNeutralStyle(currentOptions[TYPST_PDF_STYLE_OPTION_ID], true)}
+           would carry the dark background to paper. -->
+      {#if req.darkBackground && !outputUsesNeutral}
         <p class="ink-warning">
           <span class="ink-warning-icon" aria-hidden="true">{'\u26A0'}</span>
           <span>Dark background — prints dark and uses a lot of ink.</span>
@@ -236,26 +261,11 @@
     margin: 0;
   }
 
-  .message {
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-primary);
-    margin: 0 0 8px 28px;
-  }
-
   .theme-line {
     font-size: 13px;
     line-height: 1.5;
     color: var(--text-primary);
-    margin: 0 0 12px 28px;
-  }
-
-  .hint {
-    font-size: 12px;
-    line-height: 1.5;
-    color: var(--text-secondary);
     margin: 0 0 16px 28px;
-    font-style: italic;
   }
 
   .ink-warning {

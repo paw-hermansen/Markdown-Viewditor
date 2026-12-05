@@ -68,8 +68,15 @@ export interface Settings {
   htmlBundleIncludeFrontmatter: boolean;
   /** Include frontmatter/skill card in PDF exports. */
   pdfIncludeFrontmatter: boolean;
-  /** Last-chosen PDF output style (print + Export PDF dialog). */
+  /** Last-chosen PDF output style (Export PDF dialog). */
   pdfOutputStyle: PdfOutputStyle;
+  /**
+   * Last-chosen output style of the Print dialog — remembered separately
+   * from the Export PDF choice. Unset = not chosen yet: it then follows
+   * `pdfOutputStyle` (seeded and persisted under its own name on first
+   * use — see `option-settings.ts`).
+   */
+  printOutputStyle?: PdfOutputStyle;
   /** Last-chosen PDF header/footer mode (print + Export PDF dialog). */
   pdfHeaderFooter: PdfHeaderFooterMode;
   /** Include frontmatter/skill card in ODT exports. */

@@ -103,7 +103,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   } from "$lib/export/registry.svelte";
   import {
     TYPST_PDF_OPTION_ID,
-    TYPST_PDF_STYLE_OPTION_ID,
+    PRINT_STYLE_OPTION_ID,
     TYPST_PDF_HEADER_FOOTER_OPTION_ID,
   } from "$lib/export/option-ids";
   import { OPTION_SETTING } from "$lib/export/option-settings";
@@ -555,7 +555,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         label: "Theme",
         options: [
           {
-            id: TYPST_PDF_STYLE_OPTION_ID,
+            id: PRINT_STYLE_OPTION_ID,
             label: "Theme",
             kind: "select" as const,
             value: DEFAULT_PDF_STYLE,
@@ -591,7 +591,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       OPTION_SETTING[TYPST_PDF_OPTION_ID]?.get() ?? true,
     );
     let resolvedStyle: unknown =
-      OPTION_SETTING[TYPST_PDF_STYLE_OPTION_ID]?.get() ?? DEFAULT_PDF_STYLE;
+      OPTION_SETTING[PRINT_STYLE_OPTION_ID]?.get() ?? DEFAULT_PDF_STYLE;
     let resolvedHeaderFooter: unknown =
       OPTION_SETTING[TYPST_PDF_HEADER_FOOTER_OPTION_ID]?.get() ??
       DEFAULT_PDF_HEADER_FOOTER;
@@ -599,7 +599,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     if (!settingsState.exportConfirmDismissed) {
       const currentOptions: Record<string, unknown> = {
         [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter,
-        [TYPST_PDF_STYLE_OPTION_ID]: resolvedStyle,
+        [PRINT_STYLE_OPTION_ID]: resolvedStyle,
         [TYPST_PDF_HEADER_FOOTER_OPTION_ID]: resolvedHeaderFooter,
       };
       const result = await showExportConfirmDialog({
@@ -618,8 +618,8 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         OPTION_SETTING[TYPST_PDF_OPTION_ID]?.set(
           result.options[TYPST_PDF_OPTION_ID],
         );
-        resolvedStyle = result.options[TYPST_PDF_STYLE_OPTION_ID];
-        OPTION_SETTING[TYPST_PDF_STYLE_OPTION_ID]?.set(resolvedStyle);
+        resolvedStyle = result.options[PRINT_STYLE_OPTION_ID];
+        OPTION_SETTING[PRINT_STYLE_OPTION_ID]?.set(resolvedStyle);
         resolvedHeaderFooter = result.options[TYPST_PDF_HEADER_FOOTER_OPTION_ID];
         OPTION_SETTING[TYPST_PDF_HEADER_FOOTER_OPTION_ID]?.set(
           resolvedHeaderFooter,
@@ -652,7 +652,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
           tokens,
           options: {
             [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter,
-            [TYPST_PDF_STYLE_OPTION_ID]: resolvedStyle,
+            [PRINT_STYLE_OPTION_ID]: resolvedStyle,
             [TYPST_PDF_HEADER_FOOTER_OPTION_ID]: resolvedHeaderFooter,
           },
         }),

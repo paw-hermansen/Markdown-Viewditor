@@ -50,7 +50,10 @@ this guide used to document retired in Phase 2 of that migration.
   boundary. Two more dependency-free leaves carry the PDF dialog policies
   the entry bundle needs: `output-style.ts` (theme vs neutral — see
   [Typst Export](typst-export.md) "Theme sampling") and `header-footer.ts`
-  (the page-furniture modes).
+  (the page-furniture modes). The Print dialog's Theme choice is persisted
+  separately from Export PDF's (`PRINT_STYLE_OPTION_ID` →
+  `printOutputStyle`, seeded from the export value on first use — the ids
+  a dialog declares are listed in `PRINT_ONLY_OPTION_IDS`).
 - `document.ts` — `buildStandaloneHtml()` collects same-origin stylesheets,
   inlines `url()` fonts and `localimg://` images to data URIs (via
   `assets.ts`), and wraps the body in `.viewer-content`.

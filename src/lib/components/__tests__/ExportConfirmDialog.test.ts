@@ -5,7 +5,10 @@ import { tick } from "svelte";
 import { checkA11y } from "$lib/utils/__tests__/a11y-helper";
 import ExportConfirmDialog from "$lib/components/ExportConfirmDialog.svelte";
 import type { OptionGroup } from "$lib/export/types";
-import { TYPST_PDF_STYLE_OPTION_ID } from "$lib/export/option-ids";
+import {
+  TYPST_PDF_STYLE_OPTION_ID,
+  PRINT_STYLE_OPTION_ID,
+} from "$lib/export/option-ids";
 
 import {
   exportConfirmState,
@@ -514,6 +517,69 @@ describe("export-confirm-dialog output theme line", () => {
       ),
     ).toBeNull();
     expect(screen.queryByText(/neutral, printer-friendly style/)).toBeNull();
+    resolveExportConfirm({ confirmed: false });
+    await promise;
+  });
+});
+
+describe("export-confirm-dialog Theme option ids", () => {
+  beforeEach(() => {
+    exportConfirmState.current = null;
+  });
+
+  function styleGroupFor(id: string): OptionGroup[] {
+    return [
+      {
+        id: "style",
+        label: "Theme",
+        options: [
+          {
+            id,
+            label: "Theme",
+            kind: "select",
+            value: "theme",
+            choices: [
+              { value: "theme", label: "Current theme" },
+              { value: "neutral-dark", label: "Neutral when dark" },
+            ],
+          },
+        ],
+      },
+    ];
+  }
+
+  it("resolves the live line through the Print dialog's own Theme id", async () => {
+    // The Print dialog remembers its Theme choice separately, so its
+    // control carries `print.style` — the line must resolve through it
+    // exactly like the exporter's `typst-pdf.style`.
+    const promise = showExportConfirmDialog({
+      title: "Print",
+      themeKind: "viewer",
+      themeLabel: "GitHub Dark",
+      actionLabel: "Print",
+      exportOnly: false,
+      optionGroups: styleGroupFor(PRINT_STYLE_OPTION_ID),
+      currentOptions: { [PRINT_STYLE_OPTION_ID]: "theme" },
+      darkBackground: true,
+    });
+    render(ExportConfirmDialog);
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      "Output theme: GitHub Dark",
+    );
+    expect(screen.getByText(/Dark background/)).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    await tick();
+    await fireEvent.click(
+      screen.getByRole("option", { name: "Neutral when dark" }),
+    );
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      "Output theme: Printer Friendly / Neutral",
+    );
+    expect(screen.queryByText(/Dark background/)).toBeNull();
+
     resolveExportConfirm({ confirmed: false });
     await promise;
   });

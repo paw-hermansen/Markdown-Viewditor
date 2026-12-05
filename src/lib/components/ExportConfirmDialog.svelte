@@ -4,7 +4,7 @@
     resolveExportConfirm,
   } from '$lib/stores/export-confirm-dialog.svelte';
   import { exportConfirmSettingLabel } from '$lib/stores/settings.svelte';
-  import { TYPST_PDF_STYLE_OPTION_ID } from '$lib/export/option-ids';
+  import { THEME_OPTION_IDS } from '$lib/export/option-ids';
   import { usesNeutralStyle } from '$lib/export/output-style';
   import type { OptionGroup } from '$lib/export/types';
   import { getThemeById } from '$lib/utils/themes';
@@ -25,11 +25,11 @@
   const NEUTRAL_THEME_LABEL =
     getThemeById('printer-friendly')?.label ?? 'Printer Friendly / Neutral';
 
-  /** The dialog carries the Theme option (print / Export PDF). */
-  let hasThemeOption = $derived(
-    optionGroups.some((g) =>
-      g.options.some((o) => o.id === TYPST_PDF_STYLE_OPTION_ID),
-    ),
+  /** The id of the Theme control in this dialog — one per context (`typst-pdf.style` for Export PDF, `print.style` for Print) — or null when the exporter has no Theme option. */
+  let themeOptionId = $derived(
+    THEME_OPTION_IDS.find((id) =>
+      optionGroups.some((g) => g.options.some((o) => o.id === id)),
+    ) ?? null,
   );
 
   /**
@@ -38,9 +38,9 @@
    * option — the exporter's fixed rule (`themeKind`).
    */
   let outputUsesNeutral = $derived(
-    hasThemeOption
+    themeOptionId
       ? usesNeutralStyle(
-          currentOptions[TYPST_PDF_STYLE_OPTION_ID],
+          currentOptions[themeOptionId],
           Boolean(exportConfirmState.current?.darkBackground),
         )
       : exportConfirmState.current?.themeKind === 'neutral',

@@ -159,6 +159,10 @@ the ODT/DOCX printer-friendly contract.
 Export PDF carry a persisted style policy: `"theme"` (the viewer's look),
 `"neutral-dark"` (default — the neutral Printer Friendly look when the
 viewer's page background is dark, theme otherwise) and `"neutral-always"`.
+Each dialog remembers its choice under its own option id and setting
+(`typst-pdf.style` → `pdfOutputStyle`; `print.style` → `printOutputStyle`,
+seeded from the export value and persisted under its own name on first
+print — `option-settings.ts`).
 The dark check is `utils/color.ts` (`resolveViewerPageFill` — the same
 resolution order this section's page fill uses — plus WCAG luminance; the
 dialog's ink warning and the PDF's page fill can never disagree).

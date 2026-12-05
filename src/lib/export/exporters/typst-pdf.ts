@@ -17,6 +17,7 @@ import { deriveTitle, formatValue } from "../frontmatter-card";
 import {
   TYPST_PDF_OPTION_ID,
   TYPST_PDF_STYLE_OPTION_ID,
+  PRINT_STYLE_OPTION_ID,
   TYPST_PDF_HEADER_FOOTER_OPTION_ID,
 } from "../option-ids";
 import { DEFAULT_PDF_STYLE, usesNeutralStyle } from "../output-style";
@@ -59,8 +60,14 @@ export async function compileTypstPdfToPath(
   // neutral style without touching the app's theme.
   const el = document.getElementById("viewer-content");
   const viewerEl = el instanceof HTMLElement ? el : undefined;
+  // The Theme value arrives under the caller's own option id: the Print
+  // dialog remembers its choice separately from Export PDF (`print.style`
+  // vs `typst-pdf.style` — same value semantics).
+  const styleValue =
+    ctx.options?.[TYPST_PDF_STYLE_OPTION_ID] ??
+    ctx.options?.[PRINT_STYLE_OPTION_ID];
   const neutral = usesNeutralStyle(
-    ctx.options?.[TYPST_PDF_STYLE_OPTION_ID],
+    styleValue,
     isDarkColor(resolveViewerPageFill(viewerEl)),
   );
   const sample = neutral

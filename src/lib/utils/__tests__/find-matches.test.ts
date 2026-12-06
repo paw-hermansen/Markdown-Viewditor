@@ -1,7 +1,11 @@
 import MarkdownIt from "markdown-it";
 import { describe, expect, it } from "vitest";
 
-import { findMatches, type FindOptions } from "$lib/utils/find-matches";
+import {
+  expandReplacement,
+  findMatches,
+  type FindOptions,
+} from "$lib/utils/find-matches";
 import {
   buildVisibleProjection,
   type VisibleProjection,
@@ -163,5 +167,24 @@ describe("findMatches — replace-span expansion", () => {
     // the whole escape so replace can never orphan a backslash.
     expect([m.from, m.to]).toEqual([4, 9]);
     expect([m.expandFrom, m.expandTo]).toEqual([4, 10]);
+  });
+});
+
+describe("expandReplacement", () => {
+  it("returns the template unchanged without captures", () => {
+    expect(expandReplacement("$1 rocks")).toBe("$1 rocks");
+  });
+
+  it("substitutes capture groups, the whole match, and $$", () => {
+    const captures = ["some** ~~words", "some", "words"];
+    expect(expandReplacement("$1 & $2", captures)).toBe("some & words");
+    expect(expandReplacement("[$&]", captures)).toBe("[some** ~~words]");
+    expect(expandReplacement("$$2 is literal", captures)).toBe("$2 is literal");
+  });
+
+  it("empties unmatched groups but keeps out-of-range refs", () => {
+    const captures = ["ab", "a", undefined];
+    expect(expandReplacement("x$1y$2z", captures)).toBe("xayz");
+    expect(expandReplacement("$4 stays", captures)).toBe("$4 stays");
   });
 });

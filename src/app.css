@@ -25,6 +25,10 @@
   --viewer-bg: var(--bg-primary);
   --toolbar-highlight: #b8860b;
 
+  /* Find-in-document highlights: editor marks and viewer match painting. */
+  --find-hit-bg: rgba(255, 200, 60, 0.35);
+  --find-hit-active-bg: rgba(255, 130, 60, 0.55);
+
   /* Scrollbar thumbs derive from the active theme's text colors. The old
      thumb used --bg-tertiary, which is nearly invisible against --bg-primary
      in light themes (~1.1:1). --text-secondary/--text-primary are part of
@@ -48,6 +52,8 @@
   --accent-snap: #16a34a;
   --border: #e5e7eb;
   --toolbar-highlight: #fde68a;
+  --find-hit-bg: rgba(250, 190, 40, 0.45);
+  --find-hit-active-bg: rgba(245, 130, 40, 0.6);
 }
 
 .sr-only {

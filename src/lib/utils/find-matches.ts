@@ -189,6 +189,27 @@ function overlapsAny(kept: Candidate[], c: Candidate): boolean {
 }
 
 /**
+ * Expand a replacement template against a regex match's captures: `$&` is
+ * the whole match, `$1`–`$9` capture groups (an unmatched group becomes
+ * empty), `$$` a literal `$`. Without captures the template is returned
+ * unchanged. Replace spans come from `expandSpan`, so the template is
+ * written over the whole span.
+ */
+export function expandReplacement(
+  template: string,
+  captures?: Array<string | undefined>,
+): string {
+  if (!captures) return template;
+  return template.replace(/\$(\$|&|\d)/g, (whole, ref: string) => {
+    if (ref === "$") return "$";
+    if (ref === "&") return captures[0] ?? "";
+    const index = Number(ref);
+    if (index >= captures.length) return whole;
+    return captures[index] ?? "";
+  });
+}
+
+/**
  * Find every match of `query` in `source`. `projection` is optional but
  * required for "text" matches and for expand-span semantics; callers that
  * need consistent results across view modes must pass one (see

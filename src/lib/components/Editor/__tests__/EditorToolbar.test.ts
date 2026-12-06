@@ -30,6 +30,10 @@ describe("EditorToolbar", () => {
         handleFormatDocument: vi.fn(),
         handleFormatParagraph: vi.fn(),
         handleAbout: vi.fn(),
+        handleFind: vi.fn(),
+        handleReplace: vi.fn(),
+        handleFindNext: vi.fn(),
+        handleFindPrev: vi.fn(),
         handleFormat: vi.fn(),
       }),
     );

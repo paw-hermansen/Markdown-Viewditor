@@ -18,9 +18,12 @@ import { updateStatus } from '$lib/stores/update.svelte';
     children: Snippet;
     /** Rendered full-width between the toolbar and the editor/viewer panes. */
     tabBar?: Snippet;
+    /** The app-wide find bar, overlaid top-right of the panes. */
+    findBar?: Snippet;
   }
 
-  let { viewMode, onViewModeChange, children, tabBar }: Props = $props();
+  let { viewMode, onViewModeChange, children, tabBar, findBar }: Props =
+    $props();
 
   // State read directly from stores (StatusBar precedent).
   const isModified = $derived(hasUnsavedChanges());
@@ -235,6 +238,11 @@ import { updateStatus } from '$lib/stores/update.svelte';
 
   <main id="main-content" class="content" class:split={viewMode === 'split'} class:editor-only={viewMode === 'editor'} class:viewer-only={viewMode === 'viewer'} style="--split-ratio: {displayRatio}">
     {@render children()}
+    {#if findBar}
+      <div class="find-bar-slot">
+        {@render findBar()}
+      </div>
+    {/if}
     <button
       class="resize-handle"
       class:dragging={isDragging}
@@ -383,6 +391,14 @@ import { updateStatus } from '$lib/stores/update.svelte';
     display: flex;
     overflow: hidden;
     position: relative;
+  }
+
+  .find-bar-slot {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    z-index: 30;
+    width: min(420px, calc(100% - 24px));
   }
 
   .content.split > :global(.editor-pane) {

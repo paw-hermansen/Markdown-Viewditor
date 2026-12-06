@@ -21,7 +21,7 @@ export interface CommandShortcut {
 export interface Command {
   id: string;
   title: string;
-  category: "File" | "View" | "Format" | "Export" | "Help";
+  category: "File" | "View" | "Edit" | "Format" | "Export" | "Help";
   shortcut?: CommandShortcut;
   run: () => void | Promise<void>;
   enabled?: () => boolean;

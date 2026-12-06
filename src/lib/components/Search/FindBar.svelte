@@ -1,0 +1,279 @@
+<script lang="ts">
+  import {
+    closeFind,
+    findNext,
+    findPrev,
+    findState,
+    replaceActive,
+    replaceAll,
+    setOption,
+  } from "$lib/stores/find.svelte";
+  import { editorState } from "$lib/stores/editor.svelte";
+
+  let queryInput = $state<HTMLInputElement | undefined>();
+  let replaceInput = $state<HTMLInputElement | undefined>();
+
+  const counter = $derived(
+    !findState.query
+      ? ""
+      : findState.invalidRegex
+        ? "Invalid pattern"
+        : findState.matches.length === 0
+          ? findState.searching
+            ? "Searching\u2026"
+            : "No results"
+          : `${findState.activeIndex + 1} of ${findState.matches.length}`,
+  );
+
+  /**
+   * The chip names matches the panes cannot show as text, and shows what a
+   * replace would overwrite when it consumes markdown formatting.
+   */
+  const chip = $derived.by(() => {
+    const match = findState.matches[findState.activeIndex];
+    if (!match) return null;
+    const content = editorState.content;
+    if (match.kind !== "text") {
+      return {
+        label: "matched in source",
+        code: content.slice(match.from, match.to),
+      };
+    }
+    if (match.expandFrom !== match.from || match.expandTo !== match.to) {
+      return {
+        label: "replaces",
+        code: content.slice(match.expandFrom, match.expandTo),
+      };
+    }
+    return null;
+  });
+
+  $effect(() => {
+    void findState.focusToken;
+    const target =
+      findState.focusField === "replace" ? replaceInput : queryInput;
+    target?.focus();
+    target?.select();
+  });
+
+  function handleQueryKeydown(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (e.shiftKey) findPrev();
+      else findNext();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeFind();
+    }
+  }
+
+  function handleReplaceKeydown(e: KeyboardEvent) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      replaceActive();
+    } else if (e.key === "Escape") {
+      e.preventDefault();
+      closeFind();
+    }
+  }
+</script>
+
+<div class="find-bar" role="search" aria-label="Find and replace">
+  <div class="find-row">
+    <input
+      class="find-input"
+      type="text"
+      bind:value={findState.query}
+      bind:this={queryInput}
+      placeholder="Find"
+      aria-label="Find in document"
+      spellcheck="false"
+      onkeydown={handleQueryKeydown}
+    />
+    <span class="find-count" aria-live="polite">{counter}</span>
+    <button
+      class="find-btn"
+      type="button"
+      title="Previous match (Shift+Enter)"
+      aria-label="Previous match"
+      disabled={findState.matches.length === 0}
+      onclick={() => findPrev()}>‹</button
+    >
+    <button
+      class="find-btn"
+      type="button"
+      title="Next match (Enter)"
+      aria-label="Next match"
+      disabled={findState.matches.length === 0}
+      onclick={() => findNext()}>›</button
+    >
+    <button
+      class="find-btn toggle"
+      class:active={findState.caseSensitive}
+      type="button"
+      title="Match case"
+      aria-label="Match case"
+      aria-pressed={findState.caseSensitive}
+      onclick={() => setOption("caseSensitive", !findState.caseSensitive)}
+      >Aa</button
+    >
+    <button
+      class="find-btn toggle"
+      class:active={findState.wholeWord}
+      type="button"
+      title="Whole word"
+      aria-label="Whole word"
+      aria-pressed={findState.wholeWord}
+      onclick={() => setOption("wholeWord", !findState.wholeWord)}>W|</button
+    >
+    <button
+      class="find-btn toggle"
+      class:active={findState.regexp}
+      type="button"
+      title="Regular expression"
+      aria-label="Regular expression"
+      aria-pressed={findState.regexp}
+      onclick={() => setOption("regexp", !findState.regexp)}>.*</button
+    >
+    <button
+      class="find-btn"
+      type="button"
+      title="Close (Esc)"
+      aria-label="Close find"
+      onclick={() => closeFind()}>✕</button
+    >
+  </div>
+
+  {#if findState.showReplace}
+    <div class="find-row">
+      <input
+        class="find-input"
+        type="text"
+        bind:value={findState.replaceQuery}
+        bind:this={replaceInput}
+        placeholder="Replace"
+        aria-label="Replace with"
+        spellcheck="false"
+        onkeydown={handleReplaceKeydown}
+      />
+      <button
+        class="find-btn wide"
+        type="button"
+        title="Replace (Enter)"
+        disabled={findState.activeIndex < 0}
+        onclick={() => replaceActive()}>Replace</button
+      >
+      <button
+        class="find-btn wide"
+        type="button"
+        title="Replace all"
+        disabled={findState.matches.length === 0}
+        onclick={() => replaceAll()}>Replace All</button
+      >
+    </div>
+  {/if}
+
+  {#if chip}
+    <div class="find-chip">
+      <span class="chip-label">{chip.label}</span>
+      <code class="chip-code">{chip.code}</code>
+    </div>
+  {/if}
+</div>
+
+<style>
+  .find-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 8px;
+    background: var(--bg-secondary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    color: var(--text-primary);
+  }
+
+  .find-row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .find-input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 8px;
+    font-size: 13px;
+    font-family: var(--font-sans);
+    color: var(--text-primary);
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+  }
+
+  .find-input:focus {
+    outline: 2px solid var(--accent-tint);
+    border-color: var(--accent);
+  }
+
+  .find-count {
+    min-width: 64px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    text-align: right;
+    white-space: nowrap;
+  }
+
+  .find-btn {
+    padding: 4px 7px;
+    font-size: 12px;
+    line-height: 1;
+    color: var(--text-secondary);
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+  }
+
+  .find-btn:hover:not(:disabled) {
+    background: var(--bg-hover);
+    color: var(--text-primary);
+  }
+
+  .find-btn:disabled {
+    opacity: 0.4;
+    cursor: default;
+  }
+
+  .find-btn.wide {
+    padding: 4px 10px;
+  }
+
+  .find-btn.toggle.active {
+    color: var(--text-primary);
+    background: var(--accent-tint);
+    border-color: var(--accent);
+  }
+
+  .find-chip {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    min-width: 0;
+    font-size: 11px;
+    color: var(--text-secondary);
+  }
+
+  .chip-label {
+    flex: none;
+  }
+
+  .chip-code {
+    overflow: hidden;
+    font-family: var(--font-mono);
+    color: var(--text-primary);
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+</style>

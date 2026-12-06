@@ -33,6 +33,10 @@ function makeHandlers() {
     handleFormatDocument: vi.fn(),
     handleFormatParagraph: vi.fn(),
     handleAbout: vi.fn(),
+    handleFind: vi.fn(),
+    handleReplace: vi.fn(),
+    handleFindNext: vi.fn(),
+    handleFindPrev: vi.fn(),
     handleFormat: vi.fn(),
   } satisfies PageCommandHandlers;
 }
@@ -127,6 +131,28 @@ describe("keyboard matrix", () => {
     expect(h.cycleViewMode).not.toHaveBeenCalled();
     press({ code: "KeyV", ctrlKey: true, shiftKey: true });
     expect(h.cycleViewMode).toHaveBeenCalledTimes(1);
+  });
+
+  it("find and replace split on Mod+F / Mod+H, and neither takes Shift", () => {
+    const h = setup();
+    press({ code: "KeyF", ctrlKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1);
+    press({ code: "KeyF", ctrlKey: true, shiftKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1); // not again
+    press({ code: "KeyH", ctrlKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    press({ code: "KeyH", ctrlKey: true, shiftKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1); // not again
+  });
+
+  it("find next / previous split on Shift+F3", () => {
+    const h = setup();
+    press({ code: "F3" });
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+    expect(h.handleFindPrev).not.toHaveBeenCalled();
+    press({ code: "F3", shiftKey: true });
+    expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
   });
 
   it("zoom matches e.key symbols, not codes", () => {

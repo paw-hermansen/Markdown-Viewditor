@@ -8,6 +8,7 @@
   import ViewerToolbar from "$lib/components/Viewer/ViewerToolbar.svelte";
   import AboutDialog from "$lib/components/About/AboutDialog.svelte";
   import CommandPalette from "$lib/components/CommandPalette/CommandPalette.svelte";
+  import FindBar from "$lib/components/Search/FindBar.svelte";
   import ConfirmDialog from "$lib/components/ConfirmDialog.svelte";
   import WarningDialog from "$lib/components/WarningDialog.svelte";
   import ExportConfirmDialog from "$lib/components/ExportConfirmDialog.svelte";
@@ -96,6 +97,14 @@ import {
   handleGlobalKeydown as registryHandleGlobalKeydown,
 } from "$lib/commands/registry.svelte";
 import { buildPageCommands } from "$lib/commands/page-commands";
+import {
+  findNext,
+  findPrev,
+  findState,
+  openFind,
+  registerFindExecutor,
+  startFindWatcher,
+} from "$lib/stores/find.svelte";
   import {
     runExporter,
     ensureExporters,
@@ -898,6 +907,36 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     updateSetting("activeTab", active);
   });
 
+  // ── Find & replace (app-wide: one session, same matches in every mode) ──
+  let findReturnFocus: HTMLElement | null = null;
+  let stopFindWatcher: (() => void) | undefined;
+
+  /**
+   * Mod-F / Mod-H: seed the query from the editor selection (single-line
+   * only — the find field is one line) and remember where focus was, so
+   * closing the bar drops the user back where they were.
+   */
+  function handleFind(replace: boolean) {
+    const view = editorComponent?.getEditorView();
+    const sel = view?.state.selection.main;
+    const selected =
+      view && sel && !sel.empty ? view.state.sliceDoc(sel.from, sel.to) : "";
+    findReturnFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    openFind({
+      replace,
+      seed: selected && !selected.includes("\n") ? selected : undefined,
+    });
+  }
+
+  $effect(() => {
+    if (findState.open) return;
+    findReturnFocus?.focus();
+    findReturnFocus = null;
+  });
+
   // Register app commands once.
   registerCommands(
     buildPageCommands(
@@ -919,6 +958,10 @@ import { buildPageCommands } from "$lib/commands/page-commands";
         handleFormatDocument: () => { void handleFormatDocument(); },
         handleFormatParagraph: () => { void handleFormatParagraph(); },
         handleAbout: () => { void handleAbout(); },
+        handleFind: () => handleFind(false),
+        handleReplace: () => handleFind(true),
+        handleFindNext: () => findNext(),
+        handleFindPrev: () => findPrev(),
         handleFormat,
       },
     ),
@@ -948,6 +991,16 @@ import { buildPageCommands } from "$lib/commands/page-commands";
     // Ctrl/Cmd+wheel (and macOS trackpad pinch) zoom. The listener must be
     // non-passive so handleZoomWheel can preventDefault the page gesture.
     window.addEventListener("wheel", handleZoomWheel, { passive: false });
+
+    // Find session side effects: the DOM-free store drives the panes through
+    // this executor (marks, reveal, replace edits).
+    registerFindExecutor({
+      highlight: (matches, activeIndex) =>
+        editorComponent?.setFindHighlight(matches, activeIndex),
+      reveal: (match) => editorComponent?.revealMatch(match),
+      applyEdits: (edits) => editorComponent?.applyFindEdits(edits),
+    });
+    stopFindWatcher = startFindWatcher();
 
     // Keep the visible line anchored across zoom changes (the content above
     // it re-flows: line wrapping, diagram fit). Scroll-sync is paused for the
@@ -1068,6 +1121,8 @@ import { buildPageCommands } from "$lib/commands/page-commands";
   });
 
   onDestroy(() => {
+    stopFindWatcher?.();
+    registerFindExecutor(null);
     unlistenCloseRequested?.();
     unlistenFocusChanged?.();
     unlistenOpenFile?.();
@@ -1092,6 +1147,11 @@ import { buildPageCommands } from "$lib/commands/page-commands";
       onSelect={(id) => void activateTab(tabById(id))}
       onClose={(id) => void closeTab(id)}
     />
+  {/snippet}
+  {#snippet findBar()}
+    {#if findState.open}
+      <FindBar />
+    {/if}
   {/snippet}
   <!-- Both panes stay mounted across view-mode switches (AppLayout's CSS
        shows/hides them): remounting would rebuild the editor (undo history,

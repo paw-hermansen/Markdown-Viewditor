@@ -25,6 +25,11 @@ export interface PageCommandHandlers {
   handleFormatDocument: () => void;
   handleFormatParagraph: () => void;
   handleAbout: () => void;
+  /** Find & replace in the active document (any view mode). */
+  handleFind: () => void;
+  handleReplace: () => void;
+  handleFindNext: () => void;
+  handleFindPrev: () => void;
   /** Editor formatting (CodeMirror handles the actual key). */
   handleFormat: (format: string) => void;
 }
@@ -130,6 +135,34 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
       category: "View",
       shortcut: { keys: ["0"], code: "Numpad0", mod: true, shift: "any" },
       run: h.resetZoom,
+    },
+    {
+      id: "edit.find",
+      title: "Find in Document",
+      category: "Edit",
+      shortcut: { code: "KeyF", mod: true, shift: false },
+      run: h.handleFind,
+    },
+    {
+      id: "edit.replace",
+      title: "Replace in Document",
+      category: "Edit",
+      shortcut: { code: "KeyH", mod: true, shift: false },
+      run: h.handleReplace,
+    },
+    {
+      id: "edit.find-next",
+      title: "Find Next",
+      category: "Edit",
+      shortcut: { code: "F3", shift: false },
+      run: h.handleFindNext,
+    },
+    {
+      id: "edit.find-prev",
+      title: "Find Previous",
+      category: "Edit",
+      shortcut: { code: "F3", shift: true },
+      run: h.handleFindPrev,
     },
     {
       id: "format.document",

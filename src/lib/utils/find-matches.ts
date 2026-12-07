@@ -161,6 +161,23 @@ export function expandSpan(
   let a = floorBoundary(bounds, from);
   let b = ceilBoundary(bounds, to);
 
+  // Clamp to the segment holding the match: a replace must never cross a
+  // block boundary, whatever gaps the projection holds (safety net for
+  // dropped runs — an unclamped snap once leapt 3000 chars and deleted
+  // everything in between). Outside any modeled segment (raw HTML blocks,
+  // generated content) there is nothing to reason about: replace exactly
+  // what matched.
+  const region = projection.regions.find(
+    (r) => from >= r.start && from <= r.end,
+  );
+  if (!region) return { start: from, end: to };
+  const clamp = (): void => {
+    if (!region) return;
+    a = Math.max(a, region.start);
+    b = Math.min(b, region.end);
+  };
+  clamp();
+
   for (;;) {
     let changed = false;
     for (const pair of projection.pairs) {
@@ -180,6 +197,7 @@ export function expandSpan(
     if (!changed) break;
   }
 
+  clamp();
   return { start: a, end: b };
 }
 

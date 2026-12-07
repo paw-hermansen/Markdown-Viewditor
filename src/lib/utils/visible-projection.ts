@@ -60,6 +60,8 @@ export interface VisibleProjection {
   /** One source extent per `text` char; monotonic, non-overlapping. */
   spans: SourceSpan[];
   pairs: ProjectionPair[];
+  /** Source region of every segment; a span must never cross these. */
+  regions: SourceSpan[];
 }
 
 /** Char placed between segments; queries can never contain it. */
@@ -258,13 +260,14 @@ function scanRun(
   source: string,
   state: ScanState,
   code: boolean,
+  limit: number = source.length,
 ): RawChar[] {
   const out: RawChar[] = [];
 
   const scanFrom = (start: number): void => {
     let i = start;
     let j = 0;
-    while (j < content.length) {
+    while (j < content.length && i < limit) {
       const c = content[j];
       const at = source[i];
 
@@ -323,9 +326,16 @@ function scanRun(
   if (out.length === 0 && content.length > 0) {
     // First char did not line up: the run starts after markup (block
     // prefix, checkbox, …). Probe for its opening chunk nearby.
+    // Resync only within a short window AND inside the segment's region:
+    // a blind document-wide indexOf lands on earlier duplicate text (a
+    // frontmatter title, another cell) and poisons every segment after it.
     const probe = content.slice(0, RESYNC_PROBE);
     const at = source.indexOf(probe, state.cursor);
-    if (at >= 0 && at - state.cursor <= RESYNC_WINDOW) {
+    if (
+      at >= 0 &&
+      at - state.cursor <= RESYNC_WINDOW &&
+      at + probe.length <= limit
+    ) {
       scanFrom(at);
     }
   }
@@ -373,6 +383,12 @@ function buildInlineSegment(
   const segStart = token.map
     ? Math.max(state.cursor, starts[token.map[0]] ?? state.cursor)
     : state.cursor;
+  // The segment owns its source region: anchor the scan there (never at a
+  // stale cursor) and keep resyncs inside it.
+  const limit = token.map
+    ? (starts[token.map[1]] ?? source.length)
+    : source.length;
+  state.cursor = segStart;
 
   const stack: number[] = [];
   const noteChar = (index: number): void => {
@@ -383,7 +399,7 @@ function buildInlineSegment(
     }
   };
   const emit = (content: string): void => {
-    for (const ch of scanRun(content, source, state, false)) {
+    for (const ch of scanRun(content, source, state, false, limit)) {
       noteChar(chars.length);
       chars.push(ch);
     }
@@ -483,7 +499,11 @@ function buildCodeSegment(
   const segStart = token.map
     ? Math.max(state.cursor, starts[token.map[0]] ?? state.cursor)
     : state.cursor;
-  const chars = scanRun(token.content, source, state, true);
+  const limit = token.map
+    ? (starts[token.map[1]] ?? source.length)
+    : source.length;
+  state.cursor = segStart;
+  const chars = scanRun(token.content, source, state, true, limit);
   if (chars.length === 0) return null;
   const segEnd = Math.max(
     chars[chars.length - 1].end,
@@ -543,10 +563,12 @@ export function buildVisibleProjection(
   const text: string[] = [];
   const spans: SourceSpan[] = [];
   const pairs: ProjectionPair[] = [];
+  const regions: SourceSpan[] = [];
   let inFootnotes = false;
 
   const appendSegment = (seg: SegmentData | null): void => {
     if (!seg) return;
+    regions.push({ start: seg.segStart, end: seg.segEnd });
 
     // Collapse whitespace runs in prose (the Viewer collapses them too);
     // code content stays verbatim. Elements track raw indices, so map each
@@ -619,7 +641,7 @@ export function buildVisibleProjection(
     }
   }
 
-  return { text: text.join(""), spans, pairs };
+  return { text: text.join(""), spans, pairs, regions };
 }
 
 /**

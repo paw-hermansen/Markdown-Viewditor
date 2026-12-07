@@ -86,6 +86,7 @@ describe("findMatches — literal source pass", () => {
         { start: 2, end: 3 },
       ],
       pairs: [],
+      regions: [{ start: 0, end: 3 }],
     };
     const r = findMatches("aab", projection, "ab");
     expect(r.matches).toHaveLength(1);

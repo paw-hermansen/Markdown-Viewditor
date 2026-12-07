@@ -2,12 +2,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
+  buildReplaceAllEdits,
   closeFind,
   findNext,
   findPrev,
   findState,
   openFind,
   registerFindExecutor,
+  resetFindSession,
   replaceActive,
   replaceAll,
   searchNow,
@@ -16,7 +18,7 @@ import {
   toggleReplace,
   type FindExecutor,
 } from "$lib/stores/find.svelte";
-import { updateContent } from "$lib/stores/editor.svelte";
+import { editorState, updateContent } from "$lib/stores/editor.svelte";
 import type { FindEdit } from "$lib/utils/editor-find";
 import type { FindMatch } from "$lib/utils/find-matches";
 
@@ -24,13 +26,33 @@ function fakeExecutor() {
   const highlights: Array<{ matches: FindMatch[]; activeIndex: number }> = [];
   const reveals: FindMatch[] = [];
   const edits: FindEdit[][] = [];
+  let auto = false;
+  const applyEdit = (batch: FindEdit[]): void => {
+    edits.push([...batch]);
+    if (!auto) return;
+    let content = editorState.content;
+    for (const e of [...batch].sort((x, y) => y.from - x.from)) {
+      content = content.slice(0, e.from) + e.insert + content.slice(e.to);
+    }
+    updateContent(content);
+  };
   const executor: FindExecutor = {
     highlight: (matches, activeIndex) =>
       highlights.push({ matches, activeIndex }),
     reveal: (match) => reveals.push(match),
-    applyEdits: (batch) => edits.push([...batch]),
+    applyEdits: applyEdit,
   };
-  return { executor, highlights, reveals, edits };
+  return {
+    executor,
+    highlights,
+    reveals,
+    edits,
+    applyEdit,
+    autoApply: () => {
+      auto = true;
+    },
+    content: () => editorState.content,
+  };
 }
 
 function injectedMatch(
@@ -54,16 +76,7 @@ describe("find session", () => {
   beforeEach(() => {
     harness = fakeExecutor();
     registerFindExecutor(harness.executor);
-    findState.open = false;
-    findState.query = "";
-    findState.replaceQuery = "";
-    findState.showReplace = false;
-    findState.caseSensitive = false;
-    findState.wholeWord = false;
-    findState.regexp = false;
-    findState.matches = [];
-    findState.activeIndex = -1;
-    findState.invalidRegex = undefined;
+    resetFindSession();
   });
 
   it("computes one match list (the 'some words' case)", async () => {
@@ -97,12 +110,49 @@ describe("find session", () => {
     expect(findState.activeIndex).toBe(1);
   });
 
+  it("replaces at live offsets even when the match list is stale", async () => {
+    updateContent("alpha alpha alpha");
+    openFind({ seed: "alpha", replace: true });
+    findState.replaceQuery = "other text"; // longer: the document grows
+    await searchNow();
+
+    await replaceActive();
+    updateContent("other text alpha alpha"); // the page applies the edit
+    // A second click lands before the debounced re-search commits: the
+    // list in the store still describes the pre-replace document.
+    expect(findState.matches[0].from).toBe(0);
+
+    await replaceActive();
+
+    // The edit must target the live document's second match…
+    expect(harness.edits[1]).toEqual([
+      { from: 11, to: 16, insert: "other text" },
+    ]);
+    // …not the stale span, which would eat the text in between.
+    expect(harness.edits[1][0].from).toBeGreaterThan(10);
+  });
+
+  it("rapid replaces step through the matches in order", async () => {
+    updateContent("alpha alpha alpha");
+    openFind({ seed: "alpha", replace: true });
+    findState.replaceQuery = "X";
+    await searchNow();
+
+    // Two clicks in flight at once; the fake executor applies each edit to
+    // the document like the editor does.
+    harness.autoApply();
+    await Promise.all([replaceActive(), replaceActive()]);
+
+    expect(harness.edits.map((b) => b[0].from)).toEqual([0, 2]);
+    expect(harness.content()).toBe("X X alpha");
+  });
+
   it("replaceActive writes over the expanded span and moves on", async () => {
     updateContent("alpha alpha alpha");
     openFind({ seed: "alpha", replace: true });
     findState.replaceQuery = "x";
     await searchNow();
-    replaceActive();
+    await replaceActive();
 
     expect(harness.edits).toHaveLength(1);
     expect(harness.edits[0][0]).toEqual({ from: 0, to: 5, insert: "x" });
@@ -119,7 +169,7 @@ describe("find session", () => {
     findState.replaceQuery = "$3/$2/$1";
     setOption("regexp", true);
     await searchNow();
-    replaceActive();
+    await replaceActive();
 
     expect(harness.edits[0][0]).toEqual({
       from: 0,
@@ -133,7 +183,7 @@ describe("find session", () => {
     openFind({ seed: "alpha", replace: true });
     findState.replaceQuery = "omega";
     await searchNow();
-    replaceAll();
+    await replaceAll();
 
     expect(harness.edits).toHaveLength(1);
     expect(harness.edits[0]).toEqual([
@@ -143,19 +193,13 @@ describe("find session", () => {
   });
 
   it("replaceAll leaves colliding replace spans to the user", () => {
-    updateContent("**x** y **x** y");
     // Two matches whose expanded spans overlap (a replace that consumes
     // formatting): only the earlier one is replaced.
-    findState.matches = [
-      injectedMatch(2, 7, [0, 7]),
-      injectedMatch(6, 9, [6, 9]),
-    ];
-    findState.activeIndex = 0;
-    findState.replaceQuery = "X";
-    replaceAll();
-
-    expect(harness.edits).toHaveLength(1);
-    expect(harness.edits[0]).toEqual([{ from: 0, to: 7, insert: "X" }]);
+    const edits = buildReplaceAllEdits(
+      [injectedMatch(2, 7, [0, 7]), injectedMatch(6, 9, [6, 9])],
+      "X",
+    );
+    expect(edits).toEqual([{ from: 0, to: 7, insert: "X" }]);
   });
 
   it("closeFind clears the marks", async () => {
@@ -200,7 +244,7 @@ describe("find session", () => {
       await searchNow();
       harness.reveals.length = 0;
 
-      replaceActive();
+      await replaceActive();
       expect(harness.edits).toHaveLength(1);
       // The page applies the edit to the document; the watcher then
       // re-runs the search and reveals the next match.

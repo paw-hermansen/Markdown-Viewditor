@@ -4,7 +4,7 @@
  * the find store; matches come from find-matches.ts and the panes are
  * painted through the page's FindExecutor (faked here).
  */
-import { render, fireEvent, screen } from "@testing-library/svelte";
+import { render, fireEvent, screen, waitFor } from "@testing-library/svelte";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import FindBar from "../FindBar.svelte";
@@ -111,11 +111,14 @@ describe("FindBar", () => {
 
     expect(screen.getByLabelText("Replace with")).toBeInTheDocument();
     await fireEvent.click(screen.getByTitle("Replace (Enter)"));
-    expect(harness.edits[0][0]).toEqual({
-      from: 0,
-      to: 18,
-      insert: "other text",
-    });
+    // The replace computes against the live document asynchronously.
+    await waitFor(() =>
+      expect(harness.edits[0][0]).toEqual({
+        from: 0,
+        to: 18,
+        insert: "other text",
+      }),
+    );
   });
 
   it("the chip names matches that only exist in the source", async () => {

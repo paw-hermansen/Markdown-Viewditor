@@ -15,7 +15,7 @@
  * generation-guarded, so a slow parse can never overwrite a newer result.
  */
 import { expandReplacement, findMatches } from "$lib/utils/find-matches";
-import type { FindMatch } from "$lib/utils/find-matches";
+import type { FindMatch, FindResult } from "$lib/utils/find-matches";
 import type { FindEdit } from "$lib/utils/editor-find";
 import { projectVisible } from "$lib/utils/visible-projection";
 import type { VisibleProjection } from "$lib/utils/visible-projection";
@@ -87,6 +87,27 @@ export function registerFindExecutor(exec: FindExecutor | null): void {
 }
 
 /**
+ * Reset the whole session to its initial state. The replace bookkeeping
+ * (`selectFrom`, `revealOnContentChange`) is module state that outlives a
+ * close, so tests and any future "clear session" must reset it too.
+ */
+export function resetFindSession(): void {
+  findState.open = false;
+  findState.query = "";
+  findState.replaceQuery = "";
+  findState.showReplace = false;
+  findState.caseSensitive = false;
+  findState.wholeWord = false;
+  findState.regexp = false;
+  findState.matches = [];
+  findState.activeIndex = -1;
+  findState.invalidRegex = undefined;
+  findState.searching = false;
+  selectFrom = null;
+  revealOnContentChange = false;
+}
+
+/**
  * The visible projection the last search was computed from. The Viewer
  * painter (phase 4) maps matches to rendered text through it.
  */
@@ -114,22 +135,30 @@ function resolveActive(matches: FindMatch[], previousFrom: number): number {
   return next === -1 ? 0 : next;
 }
 
-async function runSearch(reveal: boolean): Promise<void> {
-  const gen = ++generation;
+async function computeSearch(): Promise<{
+  source: string;
+  projection: VisibleProjection;
+  result: FindResult;
+}> {
   const source = editorState.content;
-  findState.searching = true;
-  const built = await projectVisible(source);
-  if (gen !== generation) return;
-  projection = built;
-  searchedSource = source;
-  const result = findMatches(source, built, findState.query, {
+  const projection = await projectVisible(source);
+  const result = findMatches(source, projection, findState.query, {
     caseSensitive: findState.caseSensitive,
     wholeWord: findState.wholeWord,
     regexp: findState.regexp,
   });
-  if (gen !== generation) return;
+  return { source, projection, result };
+}
 
+function publishSearch(
+  source: string,
+  built: VisibleProjection,
+  result: FindResult,
+  reveal: boolean,
+): void {
   const previousFrom = findState.matches[findState.activeIndex]?.from ?? -1;
+  searchedSource = source;
+  projection = built;
   findState.matches = result.matches;
   findState.invalidRegex = result.invalidRegex;
   findState.activeIndex = resolveActive(result.matches, previousFrom);
@@ -139,6 +168,14 @@ async function runSearch(reveal: boolean): Promise<void> {
     const active = findState.matches[findState.activeIndex];
     if (active) executor?.reveal(active);
   }
+}
+
+async function runSearch(reveal: boolean): Promise<void> {
+  const gen = ++generation;
+  findState.searching = true;
+  const { source, projection, result } = await computeSearch();
+  if (gen !== generation) return;
+  publishSearch(source, projection, result, reveal);
 }
 
 function scheduleSearch(reveal: boolean): void {
@@ -231,42 +268,76 @@ export function findPrev(): void {
 }
 
 /**
- * Replace the active match over its expanded span (find-matches.ts
- * `expandSpan`: whole inline elements, never orphaned markers) and move to
- * the next one. The edit flows through the editor; the content watcher then
- * recomputes the list.
+ * Build the edit batch for Replace All: every match over its expanded span
+ * (find-matches.ts `expandSpan`), one list = one undo step. Expanded spans
+ * can overlap (a replace that consumes formatting); only the earlier one is
+ * replaced and the colliding match is left for the user.
  */
-export function replaceActive(): void {
+export function buildReplaceAllEdits(
+  matches: readonly FindMatch[],
+  replaceQuery: string,
+): FindEdit[] {
+  const edits: FindEdit[] = [];
+  let lastTo = -1;
+  for (const match of [...matches].sort(
+    (x, y) => x.expandFrom - y.expandFrom,
+  )) {
+    if (match.expandFrom < lastTo) continue;
+    lastTo = match.expandTo;
+    edits.push({
+      from: match.expandFrom,
+      to: match.expandTo,
+      insert: expandReplacement(replaceQuery, match.captures),
+    });
+  }
+  return edits;
+}
+
+/**
+ * Replaces chain and always compute against the live document. The store's
+ * match list goes stale the moment an edit lands (the re-search is
+ * debounced), so a second click inside that window would otherwise edit at
+ * the pre-replace offsets — eating the text that shifted. With fresh offsets
+ * each click steps through the matches in order, however fast they come.
+ */
+let replaceChain: Promise<void> = Promise.resolve();
+
+function enqueueReplace(task: () => Promise<void>): Promise<void> {
+  replaceChain = replaceChain.then(task).catch(() => undefined);
+  return replaceChain;
+}
+
+async function doReplaceActive(): Promise<void> {
+  if (!executor) return;
+  const { source, projection: built, result } = await computeSearch();
+  publishSearch(source, built, result, false);
   const match = findState.matches[findState.activeIndex];
-  if (!match || !executor) return;
+  if (!match) return;
   const insert = expandReplacement(findState.replaceQuery, match.captures);
   selectFrom = match.expandFrom + insert.length;
   revealOnContentChange = true;
   executor.applyEdits([{ from: match.expandFrom, to: match.expandTo, insert }]);
 }
 
-/** Replace every match in one undo step. */
-export function replaceAll(): void {
+async function doReplaceAll(): Promise<void> {
   if (!executor) return;
-  const edits: FindEdit[] = [];
-  let lastTo = -1;
-  for (const match of [...findState.matches].sort(
-    (x, y) => x.expandFrom - y.expandFrom,
-  )) {
-    // Expanded spans can overlap (a replace that consumes formatting).
-    // Replace the earlier one and leave the colliding match for the user.
-    if (match.expandFrom < lastTo) continue;
-    lastTo = match.expandTo;
-    edits.push({
-      from: match.expandFrom,
-      to: match.expandTo,
-      insert: expandReplacement(findState.replaceQuery, match.captures),
-    });
-  }
+  const { source, projection: built, result } = await computeSearch();
+  publishSearch(source, built, result, false);
+  const edits = buildReplaceAllEdits(findState.matches, findState.replaceQuery);
   if (edits.length === 0) return;
   selectFrom = null;
   revealOnContentChange = false;
   executor.applyEdits(edits);
+}
+
+/** Replace the active match and move on. Safe to fire repeatedly. */
+export function replaceActive(): Promise<void> {
+  return enqueueReplace(doReplaceActive);
+}
+
+/** Replace every match in one undo step. */
+export function replaceAll(): Promise<void> {
+  return enqueueReplace(doReplaceAll);
 }
 
 /**

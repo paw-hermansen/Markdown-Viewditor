@@ -31,6 +31,8 @@
     hidden?: boolean;
     onViewerReady?: (element: HTMLDivElement) => void;
     onLocalMarkdownOpen?: (path: string) => void;
+    /** Fired after each committed render (find marks repaint here). */
+    onRendered?: () => void;
   }
 
   let {
@@ -38,7 +40,8 @@
     loading = false,
     hidden = false,
     onViewerReady,
-    onLocalMarkdownOpen
+    onLocalMarkdownOpen,
+    onRendered
   }: Props = $props();
 
   let html = $state('');
@@ -81,6 +84,8 @@
       lastRenderedTheme = theme;
       hasRenderedOnce = true;
       await tick();
+      // The DOM is committed: anything that tracks it (find marks) repaints.
+      onRendered?.();
       // Drop the overlay once the new content is actually on screen; the
       // request's finish() clears it as a fallback for early returns.
       clearBusy();
@@ -431,6 +436,8 @@
       lastRenderedTheme = viewerState.theme;
       hasRenderedOnce = true;
       await tick();
+      // The DOM is committed: anything that tracks it (find marks) repaints.
+      onRendered?.();
       // Reload is a major render: drop the overlay once the refreshed DOM is
       // on screen; scroll restore + image settling continue below.
       clearBusy();

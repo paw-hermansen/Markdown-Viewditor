@@ -27,9 +27,10 @@
     hidden?: boolean;
     onViewerReady?: (element: HTMLDivElement) => void;
     onLocalMarkdownOpen?: (path: string) => void;
+    onRendered?: () => void;
   }
 
-  let { onViewerReady }: Props = $props();
+  let { onViewerReady, onRendered }: Props = $props();
 
   let container: HTMLDivElement | undefined = $state();
 
@@ -49,6 +50,12 @@
 
   export function getViewerContentElement(): HTMLDivElement | undefined {
     return container;
+  }
+
+  /** Simulate a render commit (the real Viewer fires onRendered per render). */
+  export function fireRendered(): void {
+    viewerStub.calls.push({ name: "onRendered", args: [] });
+    onRendered?.();
   }
 
   export function waitForRender(): Promise<void> {

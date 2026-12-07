@@ -72,6 +72,8 @@ const DEBOUNCE_MS = 120;
 let executor: FindExecutor | null = null;
 /** Projection of the last search; the Viewer painter maps through it. */
 let projection: VisibleProjection | null = null;
+/** The source the last search was computed against (offsets are its own). */
+let searchedSource = "";
 let generation = 0;
 let debounceTimer: ReturnType<typeof setTimeout> | null = null;
 let queuedReveal = true;
@@ -90,6 +92,11 @@ export function registerFindExecutor(exec: FindExecutor | null): void {
  */
 export function getFindProjection(): VisibleProjection | null {
   return projection;
+}
+
+/** The source the last search's match offsets refer to. */
+export function getFindSource(): string {
+  return searchedSource;
 }
 
 function resolveActive(matches: FindMatch[], previousFrom: number): number {
@@ -114,6 +121,7 @@ async function runSearch(reveal: boolean): Promise<void> {
   const built = await projectVisible(source);
   if (gen !== generation) return;
   projection = built;
+  searchedSource = source;
   const result = findMatches(source, built, findState.query, {
     caseSensitive: findState.caseSensitive,
     wholeWord: findState.wholeWord,
@@ -194,6 +202,10 @@ function revealActive(): void {
 }
 
 export function findNext(): void {
+  if (!findState.open) {
+    openFind();
+    return;
+  }
   if (findState.matches.length === 0) {
     if (findState.query) void searchNow();
     return;
@@ -204,6 +216,10 @@ export function findNext(): void {
 }
 
 export function findPrev(): void {
+  if (!findState.open) {
+    openFind();
+    return;
+  }
   if (findState.matches.length === 0) {
     if (findState.query) void searchNow();
     return;

@@ -101,10 +101,16 @@ import {
   findNext,
   findPrev,
   findState,
+  getFindProjection,
+  getFindSource,
   openFind,
   registerFindExecutor,
   startFindWatcher,
 } from "$lib/stores/find.svelte";
+import {
+  paintViewerFind,
+  revealViewerFind,
+} from "$lib/utils/viewer-find";
   import {
     runExporter,
     ensureExporters,
@@ -937,6 +943,22 @@ import {
     findReturnFocus = null;
   });
 
+  /**
+   * Paint the current find matches into the Viewer. Called by the find
+   * executor and after every committed render (the marks live in the DOM the
+   * render rebuilds).
+   */
+  function repaintViewerFind() {
+    const root = viewerComponent?.getViewerContentElement();
+    if (!root) return;
+    paintViewerFind(root, {
+      source: getFindSource(),
+      matches: findState.open ? findState.matches : [],
+      activeIndex: findState.activeIndex,
+      projection: getFindProjection(),
+    });
+  }
+
   // Register app commands once.
   registerCommands(
     buildPageCommands(
@@ -995,9 +1017,14 @@ import {
     // Find session side effects: the DOM-free store drives the panes through
     // this executor (marks, reveal, replace edits).
     registerFindExecutor({
-      highlight: (matches, activeIndex) =>
-        editorComponent?.setFindHighlight(matches, activeIndex),
-      reveal: (match) => editorComponent?.revealMatch(match),
+      highlight: (matches, activeIndex) => {
+        editorComponent?.setFindHighlight(matches, activeIndex);
+        repaintViewerFind();
+      },
+      reveal: (match) => {
+        editorComponent?.revealMatch(match);
+        if (viewerElement) revealViewerFind(viewerElement);
+      },
       applyEdits: (edits) => editorComponent?.applyFindEdits(edits),
     });
     stopFindWatcher = startFindWatcher();
@@ -1170,6 +1197,7 @@ import {
       hidden={viewMode === "editor"}
       onViewerReady={handleViewerReady}
       onLocalMarkdownOpen={openFile}
+      onRendered={repaintViewerFind}
     />
   </div>
 </AppLayout>

@@ -88,6 +88,30 @@ body {
   font-feature-settings: "kern" 1;
 }
 
+/* Find marks in the rendered document (utils/viewer-find.ts). Background
+   and outline only: no layout shift, so scroll-sync, anchors and the
+   diagram label measurement keep their geometry. */
+mark.viewer-find-hit,
+mark.viewer-find-hit-active {
+  background-color: var(--find-hit-bg);
+  color: inherit;
+  border-radius: 2px;
+}
+
+mark.viewer-find-hit-active {
+  background-color: var(--find-hit-active-bg);
+}
+
+.viewer-find-hit-block,
+.viewer-find-hit-block-active {
+  outline: 2px solid var(--find-hit-bg);
+  border-radius: var(--radius-sm);
+}
+
+.viewer-find-hit-block-active {
+  outline-color: var(--find-hit-active-bg);
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--scrollbar-thumb) transparent;

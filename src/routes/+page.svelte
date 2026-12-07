@@ -97,6 +97,7 @@ import {
   handleGlobalKeydown as registryHandleGlobalKeydown,
 } from "$lib/commands/registry.svelte";
 import { buildPageCommands } from "$lib/commands/page-commands";
+import { redo, undo } from "@codemirror/commands";
 import {
   findNext,
   findPrev,
@@ -944,6 +945,28 @@ import {
   });
 
   /**
+   * Mod-Z / Mod-Shift-Z undo and redo the active document wherever focus is
+   * — including the Viewer and the find bar's Replace. The editor's own
+   * history keys win when it has focus (the registry skips events another
+   * handler prevented) and text inputs keep their native undo.
+   */
+  function runHistory(action: "undo" | "redo") {
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      (active.tagName === "INPUT" ||
+        active.tagName === "TEXTAREA" ||
+        active.isContentEditable)
+    ) {
+      return;
+    }
+    const view = editorComponent?.getEditorView();
+    if (!view) return;
+    if (action === "undo") undo(view);
+    else redo(view);
+  }
+
+  /**
    * Paint the current find matches into the Viewer. Called by the find
    * executor and after every committed render (the marks live in the DOM the
    * render rebuilds).
@@ -984,6 +1007,8 @@ import {
         handleReplace: () => handleFind(true),
         handleFindNext: () => findNext(),
         handleFindPrev: () => findPrev(),
+        handleUndo: () => runHistory("undo"),
+        handleRedo: () => runHistory("redo"),
         handleFormat,
       },
     ),

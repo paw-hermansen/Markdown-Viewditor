@@ -300,6 +300,17 @@
           </section>
 
           <section>
+            <h2>Undo and Redo</h2>
+            <table class="ref-table">
+              <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+              <tbody>
+                <tr><td>Undo</td><td>{@render keys('edit.undo')}</td></tr>
+                <tr><td>Redo</td><td>{@render keys('edit.redo')} (or <kbd class="shortcut-key">{modLabel('Ctrl')}</kbd> + <kbd class="shortcut-key">Y</kbd>)</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section>
             <h2>Format</h2>
             <table class="ref-table">
               <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>

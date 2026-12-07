@@ -120,6 +120,10 @@ export function handleGlobalKeydown(
   guards: { isLoading?: boolean; exporting?: boolean } = {},
 ): boolean {
   if (guards.isLoading || guards.exporting) return false;
+  // Keys another handler already claimed (CodeMirror's keymap calls
+  // preventDefault on what it runs) must not also fire a command — Ctrl+Z
+  // with the editor focused is editor history, nothing more.
+  if (e.defaultPrevented) return false;
 
   const isMod = e.metaKey || e.ctrlKey;
 

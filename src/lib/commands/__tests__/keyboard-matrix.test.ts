@@ -37,6 +37,8 @@ function makeHandlers() {
     handleReplace: vi.fn(),
     handleFindNext: vi.fn(),
     handleFindPrev: vi.fn(),
+    handleUndo: vi.fn(),
+    handleRedo: vi.fn(),
     handleFormat: vi.fn(),
   } satisfies PageCommandHandlers;
 }
@@ -153,6 +155,20 @@ describe("keyboard matrix", () => {
     press({ code: "F3", shiftKey: true });
     expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
     expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("undo / redo split on Shift, and redo also takes Ctrl+Y", () => {
+    const h = setup();
+    press({ code: "KeyZ", key: "z", ctrlKey: true });
+    expect(h.handleUndo).toHaveBeenCalledTimes(1);
+    expect(h.handleRedo).not.toHaveBeenCalled();
+    press({ code: "KeyZ", key: "Z", ctrlKey: true, shiftKey: true });
+    expect(h.handleRedo).toHaveBeenCalledTimes(1);
+    expect(h.handleUndo).toHaveBeenCalledTimes(1);
+    press({ code: "KeyY", key: "y", ctrlKey: true });
+    expect(h.handleRedo).toHaveBeenCalledTimes(2);
+    press({ code: "KeyZ", key: "z" });
+    expect(h.handleUndo).toHaveBeenCalledTimes(1); // bare Z does nothing
   });
 
   it("zoom matches e.key symbols, not codes", () => {

@@ -30,6 +30,9 @@ export interface PageCommandHandlers {
   handleReplace: () => void;
   handleFindNext: () => void;
   handleFindPrev: () => void;
+  /** Document history (works whatever pane has focus). */
+  handleUndo: () => void;
+  handleRedo: () => void;
   /** Editor formatting (CodeMirror handles the actual key). */
   handleFormat: (format: string) => void;
 }
@@ -163,6 +166,25 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
       category: "Edit",
       shortcut: { code: "F3", shift: true },
       run: h.handleFindPrev,
+    },
+    {
+      id: "edit.undo",
+      title: "Undo",
+      category: "Edit",
+      note: "works in every view mode",
+      shortcut: { keys: ["z"], mod: true, shift: false },
+      run: h.handleUndo,
+    },
+    {
+      id: "edit.redo",
+      title: "Redo",
+      category: "Edit",
+      note: "or Ctrl+Y",
+      // Listed keys win over the code match so Mod+Y counts too; Mod+Z
+      // reaches this command only with Shift, since undo (above) takes the
+      // plain chord first.
+      shortcut: { code: "KeyZ", keys: ["y"], mod: true, shift: "any" },
+      run: h.handleRedo,
     },
     {
       id: "format.document",

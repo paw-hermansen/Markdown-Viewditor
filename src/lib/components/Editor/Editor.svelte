@@ -73,6 +73,7 @@
   const themeCompartment = new Compartment();
   const lineNumbersCompartment = new Compartment();
   const wordWrapCompartment = new Compartment();
+  const selectionMatchCompartment = new Compartment();
 
   const MAX_DIAGNOSTICS = 100;
 
@@ -132,7 +133,7 @@
     rectangularSelection(),
     crosshairCursor(),
     highlightActiveLine(),
-    highlightSelectionMatches(),
+    selectionMatchCompartment.of(highlightSelectionMatches()),
     keymap.of([
       ...closeBracketsKeymap,
       ...defaultKeymap,
@@ -550,7 +551,17 @@
   export function setFindHighlight(matches: FindMatch[], activeIndex: number) {
     if (!editorView) return;
     editorView.dispatch({
-      effects: setHighlightEffect.of({ matches, activeIndex })
+      effects: [
+        setHighlightEffect.of({ matches, activeIndex }),
+        // Selection-match highlighting tints other occurrences of the
+        // selected text with its own green — which, while the active match
+        // is selected, is every find match, painted over the find colors.
+        // Find already highlights each occurrence, so drop the layer while
+        // the find marks are up.
+        selectionMatchCompartment.reconfigure(
+          matches.length > 0 ? [] : highlightSelectionMatches()
+        )
+      ]
     });
   }
 

@@ -171,4 +171,25 @@ describe("Editor find marks", () => {
     mountWith("one\ntwo");
     expect(document.querySelector(".cm-lineNumbers")).not.toBeInTheDocument();
   });
+
+  it("drops selection-match highlighting while find marks are up", () => {
+    const { component, view } = mountWith("alpha beta alpha");
+    // The editor's own feature: other occurrences of the selection are
+    // tinted with .cm-selectionMatch — green, over the find colors.
+    view.dispatch({ selection: { anchor: 0, head: 5 } });
+    expect(
+      document.querySelectorAll(".cm-selectionMatch").length,
+    ).toBeGreaterThan(0);
+
+    // While find paints every occurrence itself, that layer must go.
+    component.setFindHighlight([match(0, 5), match(11, 16)], 0);
+    expect(document.querySelectorAll(".cm-selectionMatch")).toHaveLength(0);
+    expect(document.querySelectorAll(".cm-find-hit")).toHaveLength(2);
+
+    // Cleared: the selection-match feature comes back.
+    component.setFindHighlight([], -1);
+    expect(
+      document.querySelectorAll(".cm-selectionMatch").length,
+    ).toBeGreaterThan(0);
+  });
 });

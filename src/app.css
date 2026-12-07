@@ -25,9 +25,15 @@
   --viewer-bg: var(--bg-primary);
   --toolbar-highlight: #b8860b;
 
-  /* Find-in-document highlights: editor marks and viewer match painting. */
-  --find-hit-bg: rgba(255, 200, 60, 0.35);
-  --find-hit-active-bg: rgba(255, 130, 60, 0.55);
+  /* Find-in-document highlights: editor marks and viewer match painting.
+     OPAQUE on purpose: the editor's translucent marks composite with the
+     selection layer CodeMirror paints beneath them (making the active match
+     salmon) while the viewer's composite with the pane background (making it
+     orange) — the two panes drifted apart. These values are the colors the
+     editor showed, baked solid, so every pane and theme stack renders
+     identical pixels. */
+  --find-hit-bg: rgb(98, 81, 36);
+  --find-hit-active-bg: rgb(168, 102, 71);
 
   /* Scrollbar thumbs derive from the active theme's text colors. The old
      thumb used --bg-tertiary, which is nearly invisible against --bg-primary
@@ -52,8 +58,8 @@
   --accent-snap: #16a34a;
   --border: #e5e7eb;
   --toolbar-highlight: #fde68a;
-  --find-hit-bg: rgba(250, 190, 40, 0.45);
-  --find-hit-active-bg: rgba(245, 130, 40, 0.6);
+  --find-hit-bg: rgb(250, 223, 186);
+  --find-hit-active-bg: rgb(246, 164, 112);
 }
 
 .sr-only {

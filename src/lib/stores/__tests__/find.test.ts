@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -187,6 +188,32 @@ describe("find session", () => {
 
     toggleReplace();
     expect(findState.showReplace).toBe(false);
+  });
+
+  it("replaceActive ends up revealing the next match", async () => {
+    vi.useFakeTimers();
+    const stop = startFindWatcher();
+    try {
+      updateContent("alpha beta alpha");
+      openFind({ seed: "alpha", replace: true });
+      findState.replaceQuery = "x";
+      await searchNow();
+      harness.reveals.length = 0;
+
+      replaceActive();
+      expect(harness.edits).toHaveLength(1);
+      // The page applies the edit to the document; the watcher then
+      // re-runs the search and reveals the next match.
+      updateContent("x beta alpha");
+      await vi.advanceTimersByTimeAsync(250);
+
+      expect(findState.matches).toHaveLength(1);
+      expect(findState.activeIndex).toBe(0);
+      expect(harness.reveals.at(-1)?.from).toBe(7);
+    } finally {
+      stop();
+      vi.useRealTimers();
+    }
   });
 
   it("the watcher searches as the query changes", async () => {

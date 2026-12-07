@@ -112,6 +112,8 @@ import {
   paintViewerFind,
   revealViewerFind,
 } from "$lib/utils/viewer-find";
+import { createFindReveal } from "$lib/utils/find-reveal";
+import type { FindMatch } from "$lib/utils/find-matches";
   import {
     runExporter,
     ensureExporters,
@@ -1040,16 +1042,25 @@ import {
     window.addEventListener("wheel", handleZoomWheel, { passive: false });
 
     // Find session side effects: the DOM-free store drives the panes through
-    // this executor (marks, reveal, replace edits).
+    // this executor (marks, reveal, replace edits). Reveals wait for the
+    // viewer's pending render so a Replace's rebuild cannot scroll the next
+    // match back out of view (utils/find-reveal.ts).
+    const revealMatch = createFindReveal<FindMatch>({
+      revealEditor: (match) => editorComponent?.revealMatch(match),
+      revealViewer: () => {
+        if (viewerElement) revealViewerFind(viewerElement);
+      },
+      waitForRender: () =>
+        viewerComponent?.waitForRender() ?? Promise.resolve(),
+      pauseSync: () => scrollSync?.pause(),
+      resumeSync: () => scrollSync?.resume(),
+    });
     registerFindExecutor({
       highlight: (matches, activeIndex) => {
         editorComponent?.setFindHighlight(matches, activeIndex);
         repaintViewerFind();
       },
-      reveal: (match) => {
-        editorComponent?.revealMatch(match);
-        if (viewerElement) revealViewerFind(viewerElement);
-      },
+      reveal: (match) => revealMatch(match),
       applyEdits: (edits) => editorComponent?.applyFindEdits(edits),
     });
     stopFindWatcher = startFindWatcher();

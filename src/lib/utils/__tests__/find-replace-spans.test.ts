@@ -78,3 +78,54 @@ describe("matches outside modeled segments", () => {
     expect(source.slice(matches[0].from, matches[0].to)).toBe("char");
   });
 });
+
+describe("visible text stays searchable after transformations", () => {
+  it("keeps smart-quoted separators between formatted phrases", async () => {
+    // The separator run (\u201d and \u201c in the content, plain quotes in
+    // the source) used to be dropped: the resync probed with transformed
+    // content text and could never find it in the source.
+    const src = 'x "**more** ~~words~~" and "~~more~~ **words**" y';
+    const projection = await projectVisible(src);
+    expect(projection.text).toContain(" and ");
+    const { matches } = findMatches(src, projection, "more words");
+    expect(matches).toHaveLength(2);
+  });
+
+  it("keeps escapes and entities in the visible text", async () => {
+    const src = "a \\*star\\* &amp; **more** ~~words~~ and ~~more~~ **words**";
+    const projection = await projectVisible(src);
+    expect(projection.text).toContain("*star* & ");
+    const { matches } = findMatches(src, projection, "more words");
+    expect(matches).toHaveLength(2);
+  });
+});
+
+describe("duplicate text cannot hide later matches", () => {
+  it("finds both formatted phrases even when earlier text repeats them", async () => {
+    // The title repeats the phrase text; a run that resynced onto the wrong
+    // copy used to poison everything after it.
+    const src = [
+      "---",
+      "title: more words",
+      "---",
+      "",
+      "# more words",
+      "",
+      "filler **more** ~~words~~ filler",
+      "",
+      "~~more~~ **words**",
+    ].join("\n");
+    const projection = await projectVisible(src);
+    const { matches } = findMatches(src, projection, "more words");
+
+    const phrase2 = src.indexOf("~~more~~ **words**");
+    const phrase1 = src.indexOf("**more** ~~words~~");
+    // Both formatted phrases are matched (kind "text"), wherever they sit.
+    expect(
+      matches.some((m) => m.kind === "text" && m.from === phrase1 + 2),
+    ).toBe(true);
+    expect(
+      matches.some((m) => m.kind === "text" && m.from === phrase2 + 2),
+    ).toBe(true);
+  });
+});

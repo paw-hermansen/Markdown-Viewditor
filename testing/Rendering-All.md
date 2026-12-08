@@ -212,6 +212,7 @@ div::before {
   </body>
 </html>
 ```
+**some** ~~words~~
 
 ### JSON
 
@@ -267,6 +268,9 @@ HAVING total > 1
 ORDER BY u.name ASC;
 ```
 
+**more** ~~words~~
+
+
 ### Very Long Code Block (for scroll testing)
 
 ```javascript
@@ -277,7 +281,7 @@ function line03() { return 3; }
 function line04() { return 4; }
 function line05() { return 5; }
 function line06() { return 6; }
-function line07() { return 7; }
+function line07() { return "~~more~~ **words**"; }
 function line08() { return 8; }
 function line09() { return 9; }
 function line10() { return 10; }

@@ -181,8 +181,6 @@ const BLOCK_PREFIX_RE =
 
 /** How far past the scan cursor a run may resync to its source location. */
 const RESYNC_WINDOW = 32;
-/** Prefix length probed when resyncing a run to its source location. */
-const RESYNC_PROBE = 8;
 
 function isWhitespace(ch: string): boolean {
   return ch === " " || ch === "\t" || ch === "\n" || ch === "\r";
@@ -262,9 +260,9 @@ function scanRun(
   code: boolean,
   limit: number = source.length,
 ): RawChar[] {
-  const out: RawChar[] = [];
-
-  const scanFrom = (start: number): void => {
+  // Match `content`'s chars at/after `start`; every consumed content char
+  // pushes exactly one extent. Returns true when the whole run matched.
+  const scanFrom = (start: number, out: RawChar[]): boolean => {
     let i = start;
     let j = 0;
     while (j < content.length && i < limit) {
@@ -278,7 +276,7 @@ function scanRun(
           j += 1;
           continue;
         }
-        return;
+        return false;
       }
       const entity = decodeEntityAt(source, i);
       if (entity && entity.decoded[0] === c) {
@@ -288,7 +286,7 @@ function scanRun(
         // Multi-char decodes: the tail maps to a zero-width spot after the
         // entity so extents stay monotonic.
         for (let k = 1; k < entity.decoded.length; k++) {
-          if (content[j] !== entity.decoded[k]) return;
+          if (content[j] !== entity.decoded[k]) return false;
           out.push({ ch: content[j], start: i, end: i, code });
           j += 1;
         }
@@ -318,25 +316,26 @@ function scanRun(
         j += 1;
         continue;
       }
-      return;
+      return false;
     }
+    return j === content.length;
   };
 
-  scanFrom(state.cursor);
+  const out: RawChar[] = [];
+  scanFrom(state.cursor, out); // partial match keeps its prefix (truncation)
   if (out.length === 0 && content.length > 0) {
-    // First char did not line up: the run starts after markup (block
-    // prefix, checkbox, …). Probe for its opening chunk nearby.
-    // Resync only within a short window AND inside the segment's region:
-    // a blind document-wide indexOf lands on earlier duplicate text (a
-    // frontmatter title, another cell) and poisons every segment after it.
-    const probe = content.slice(0, RESYNC_PROBE);
-    const at = source.indexOf(probe, state.cursor);
-    if (
-      at >= 0 &&
-      at - state.cursor <= RESYNC_WINDOW &&
-      at + probe.length <= limit
-    ) {
-      scanFrom(at);
+    // The run starts after markup (block prefix, checkbox, …): try nearby
+    // starts. Trial matching replaces an indexOf probe of the content —
+    // which can never find runs whose text differs from the source (smart
+    // quotes, escapes, entities rewrite them), silently dropping the run
+    // and the matches the user can see in it.
+    const max = Math.min(state.cursor + RESYNC_WINDOW, limit);
+    for (let at = state.cursor + 1; at < max; at++) {
+      const trial: RawChar[] = [];
+      if (scanFrom(at, trial)) {
+        out.push(...trial);
+        break;
+      }
     }
   }
   if (out.length > 0) {

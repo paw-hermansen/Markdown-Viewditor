@@ -2,12 +2,13 @@
  * Viewer side of app-wide find: paints the shared match list
  * (find-matches.ts) into the rendered document and reveals the active match.
  *
- * Painting wraps matched text in `<mark class="viewer-find-hit">` (the
- * active one `-active`). Matches with no visible text — markdown syntax,
- * link destinations, generated content (KaTeX, Mermaid, …) — cannot be
- * wrapped, so their containing `[data-line]` block is outlined instead
- * (`viewer-find-hit-block`). Never wrong offsets: a match the text walk
- * cannot locate falls back to the block, never to a guessed position.
+ * Painting wraps the *visible footprint of the replace span* in
+ * `<mark class="viewer-find-hit">` (the active one `-active`) — the same
+ * region the Find bar's chip shows and Replace overwrites, so a match that
+ * cuts markup marks the whole element it cuts. Spans with no visible text
+ * (raw HTML blocks, generated content like KaTeX/Mermaid) or that the text
+ * walk cannot locate get the containing `[data-line]` block outlined
+ * instead (`viewer-find-hit-block`) — never a guessed position.
  *
  * Generated subtrees (`.katex`, diagrams, `svg`, …) are skipped entirely —
  * some of them measure their own DOM for label layout. The marks are
@@ -179,13 +180,16 @@ export function paintViewerFind(
   const hays = new Map<HTMLElement, Hay>();
   const resume = new Map<HTMLElement, number>();
 
+  // Paint the visible footprint of the REPLACE span: the marks, the Find
+  // bar's chip and Replace itself describe the same region (a match that
+  // cuts markup marks the whole element it cuts). A span with no visible
+  // text falls through to the block outline.
   const needles = matches.map((match) =>
-    match.kind === "text" &&
     projection &&
-    match.pFrom !== undefined &&
-    match.pTo !== undefined
-      ? projection.text.slice(match.pFrom, match.pTo)
-      : source.slice(match.from, match.to),
+    match.expandPFrom !== undefined &&
+    match.expandPTo !== undefined
+      ? projection.text.slice(match.expandPFrom, match.expandPTo)
+      : source.slice(match.expandFrom, match.expandTo),
   );
 
   const allPieces: Piece[][] = [];

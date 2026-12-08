@@ -172,6 +172,27 @@ describe("Editor find marks", () => {
     expect(document.querySelector(".cm-lineNumbers")).not.toBeInTheDocument();
   });
 
+  it("marks and selects the replace span, not just the matched text", () => {
+    const { component } = mountWith("**some** ~~words~~");
+    const cut: FindMatch = {
+      from: 2,
+      to: 16,
+      expandFrom: 0,
+      expandTo: 18,
+      kind: "text",
+      line: 1,
+    };
+    component.setFindHighlight([cut], 0);
+    // The mark covers the replace span — what Replace overwrites.
+    expect(document.querySelector(".cm-find-hit-active")?.textContent).toBe(
+      "**some** ~~words~~",
+    );
+
+    component.revealMatch(cut);
+    const sel = (component.getEditorView() as EditorView).state.selection.main;
+    expect([sel.from, sel.to]).toEqual([0, 18]);
+  });
+
   it("drops selection-match highlighting while find marks are up", () => {
     const { component, view } = mountWith("alpha beta alpha");
     // The editor's own feature: other occurrences of the selection are

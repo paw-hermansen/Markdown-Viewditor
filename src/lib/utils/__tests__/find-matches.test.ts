@@ -171,6 +171,42 @@ describe("findMatches — replace-span expansion", () => {
   });
 });
 
+describe("replace spans define what is marked", () => {
+  it("marks the whole element when the match cuts its markup", () => {
+    const src =
+      "This is a paragraph with **bold**, *italic*, ***bold-italic***, and ~~strikethrough~~ text.";
+    const projection = project(src);
+    const { matches } = findMatches(src, projection, " bold");
+    expect(matches).toHaveLength(2);
+
+    // " bold" cuts the ** opener of **bold**…
+    expect(src.slice(matches[0].expandFrom, matches[0].expandTo)).toBe(
+      " **bold**",
+    );
+    // …and the *** opener of ***bold-italic***.
+    expect(src.slice(matches[1].expandFrom, matches[1].expandTo)).toBe(
+      " ***bold-italic***",
+    );
+
+    // The Viewer paints each replace span's visible footprint.
+    const slice = (m: (typeof matches)[number]) =>
+      projection.text.slice(m.expandPFrom ?? 0, m.expandPTo ?? 0);
+    expect(slice(matches[0])).toBe(" bold");
+    expect(slice(matches[1])).toBe(" bold-italic");
+  });
+
+  it("keeps spans exact when the match cuts no markup", () => {
+    const src = "see **bold-italic** here";
+    const projection = project(src);
+    const { matches } = findMatches(src, projection, "bold-it");
+    expect(matches).toHaveLength(1);
+    expect([matches[0].expandFrom, matches[0].expandTo]).toEqual([
+      matches[0].from,
+      matches[0].to,
+    ]);
+  });
+});
+
 describe("expandReplacement", () => {
   it("returns the template unchanged without captures", () => {
     expect(expandReplacement("$1 rocks")).toBe("$1 rocks");

@@ -91,19 +91,56 @@ describe("paintViewerFind", () => {
     expect(marks[1].previousSibling?.textContent).toBe(" ");
   });
 
-  it("block-marks a match with no visible text", () => {
+  it("paints the visible footprint of a syntax-only match", () => {
     const { root } = paintFromMarkdown(
       "**bold**",
       '<p data-line="1"><strong>bold</strong></p>',
       "**bold**",
     );
+    // The query is source syntax; the replace span shows as "bold".
+    expect(
+      [...root.querySelectorAll("mark")].map((m) => m.textContent),
+    ).toEqual(["bold"]);
+    expect(root.querySelector(".viewer-find-hit-block")).toBeNull();
+    expect(root.textContent).toBe("bold");
+  });
+
+  it("block-marks a match whose span shows no text at all", () => {
+    // A heading's "# " prefix: pure source, no visible footprint.
+    const { root } = paintFromMarkdown(
+      "# Head",
+      '<h1 data-line="1">Head</h1>',
+      "# ",
+    );
     expect(root.querySelectorAll("mark")).toHaveLength(0);
     const block = root.querySelector(".viewer-find-hit-block");
-    expect(block?.tagName).toBe("P");
+    expect(block?.tagName).toBe("H1");
     expect(block?.classList.contains("viewer-find-hit-block-active")).toBe(
       true,
     );
-    expect(root.textContent).toBe("bold");
+    expect(root.textContent).toBe("Head");
+  });
+
+  it("marks the whole element when a match cuts its markup", () => {
+    const { root, matches } = paintFromMarkdown(
+      "with **bold**, *italic*, ***bold-italic*** here",
+      '<p data-line="1">with <strong>bold</strong>, <em>italic</em>, ' +
+        "<strong><em>bold-italic</em></strong> here</p>",
+      " bold",
+      1,
+    );
+    expect(matches).toHaveLength(2);
+    // Match 1 (" bold" in with **bold**) cuts the ** opener but adds only
+    // markup to its replace span: its footprint stays " bold". Match 2
+    // (" bold" in bold-italic) cuts the *** opener and its replace span
+    // swallows visible text too, so the mark covers " bold-italic".
+    const marks = [...root.querySelectorAll("mark")];
+    expect(marks.map((m) => m.textContent)).toEqual([
+      " ",
+      "bold",
+      " ",
+      "bold-italic",
+    ]);
   });
 
   it("finds relocated content wherever the Viewer shows it (footnotes)", () => {

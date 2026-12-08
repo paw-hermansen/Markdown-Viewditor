@@ -42,11 +42,12 @@ function buildDecorations(highlight: FindHighlight): DecorationSet {
   const ranges = [];
   for (let i = 0; i < highlight.matches.length; i++) {
     const match = highlight.matches[i];
-    if (match.to <= match.from) continue;
+    // Mark the replace span: what the chip shows and Replace overwrites.
+    if (match.expandTo <= match.expandFrom) continue;
     ranges.push(
       (i === highlight.activeIndex ? activeMark : hitMark).range(
-        match.from,
-        match.to,
+        match.expandFrom,
+        match.expandTo,
       ),
     );
   }
@@ -78,12 +79,16 @@ export const findHighlighter: Extension = [
   }),
 ];
 
-/** Select a match and center it in the editor. */
+/**
+ * Select a match and center it in the editor. The selection covers the
+ * replace span — the marked region — so typing over it behaves exactly like
+ * clicking Replace.
+ */
 export function revealMatch(view: EditorView, match: FindMatch): void {
   view.dispatch({
-    selection: { anchor: match.from, head: match.to },
+    selection: { anchor: match.expandFrom, head: match.expandTo },
     effects: EditorView.scrollIntoView(
-      EditorSelection.range(match.from, match.to),
+      EditorSelection.range(match.expandFrom, match.expandTo),
       { y: "center" },
     ),
   });

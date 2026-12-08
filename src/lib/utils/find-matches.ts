@@ -12,11 +12,14 @@
  * - "regex" — a regexp against the raw source only (the power-user escape
  *   hatch; `regexp: true` disables the other passes).
  *
- * Each match carries both its exact source span (highlighting, navigation)
- * and an expanded "replace" span covering the complete inline elements it
- * touches, so Replace can never leave orphaned `**`/`~~`/link markers —
- * at the cost of consuming that formatting (the caller shows what will be
- * overwritten).
+ * Each match carries its exact source span (what the query matched) and an
+ * expanded "replace" span covering the complete inline elements it touches,
+ * so Replace can never leave orphaned `**`/`~~`/link markers — at the cost
+ * of consuming that formatting. The replace span is the ONE span the UI
+ * shows: the marks in both panes, the Find bar's chip and Replace itself
+ * all describe the same region. When the match cuts no markup the two spans
+ * coincide and the marking stays exact; it grows only where a precise
+ * highlight would mislead.
  *
  * Mapping failures degrade to fewer "text" matches, never to wrong spans:
  * regions the projection could not map are found by the literal pass instead.
@@ -35,9 +38,12 @@ export interface FindMatch {
   kind: MatchKind;
   /** 1-based source line of `from` (Viewer block mapping via data-line). */
   line: number;
-  /** Projection offsets; only for kind "text" (the Viewer paints these). */
+  /** Projection offsets of the exact match; only for kind "text". */
   pFrom?: number;
   pTo?: number;
+  /** Projection offsets of the replace span — what the Viewer paints. */
+  expandPFrom?: number;
+  expandPTo?: number;
   /** Regex capture groups (exec array), for `$1`-style replacement. */
   captures?: Array<string | undefined>;
 }
@@ -109,6 +115,31 @@ function projectionSpan(
     start: projection.spans[pFrom].start,
     end: projection.spans[pTo - 1].end,
   };
+}
+
+/**
+ * Projection offsets of a source span: the visible text it covers (markup
+ * gaps and excluded regions contribute nothing). Spans are tile-aligned, so
+ * the mapping is exact; empty when the span shows no text at all.
+ */
+function projectionSlice(
+  projection: VisibleProjection,
+  from: number,
+  to: number,
+): { pFrom: number; pTo: number } | null {
+  const spans = projection.spans;
+  let pFrom = -1;
+  let pTo = -1;
+  for (let i = 0; i < spans.length; i++) {
+    const s = spans[i];
+    if (s.end <= from) continue;
+    if (s.start >= to) break;
+    if (s.end > s.start && s.start >= from && s.end <= to) {
+      if (pFrom < 0) pFrom = i;
+      pTo = i + 1;
+    }
+  }
+  return pFrom >= 0 ? { pFrom, pTo } : null;
 }
 
 /**
@@ -318,6 +349,9 @@ export function findMatches(
       projection && bounds
         ? expandSpan(projection, c.from, c.to, bounds)
         : { start: c.from, end: c.to };
+    const slice = projection
+      ? projectionSlice(projection, span.start, span.end)
+      : null;
     return {
       from: c.from,
       to: c.to,
@@ -326,6 +360,7 @@ export function findMatches(
       kind: c.kind,
       line: lineOf(starts, c.from),
       ...(c.pFrom !== undefined ? { pFrom: c.pFrom, pTo: c.pTo } : {}),
+      ...(slice ? { expandPFrom: slice.pFrom, expandPTo: slice.pTo } : {}),
       ...(c.captures ? { captures: c.captures } : {}),
     };
   });

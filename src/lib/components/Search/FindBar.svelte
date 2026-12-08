@@ -26,28 +26,23 @@
   );
 
   /**
-   * The chip names matches that are not plain visible text: matches only the
-   * source shows (syntax, link destinations) and matches whose text spans
-   * formatting. It always shows the match as it is written in the source —
-   * which is also the span a replace would rewrite.
+   * The chip, the marks in both panes and Replace all describe the same
+   * region: the match as written in the source (the replace span). It shows
+   * whenever that region is not just the query text — matches only the
+   * source shows (syntax, link destinations) and matches that cut markup.
    */
   const chip = $derived.by(() => {
     const match = findState.matches[findState.activeIndex];
     if (!match) return null;
-    const content = editorState.content;
-    if (match.kind !== "text") {
-      return {
-        label: "matched in source",
-        code: content.slice(match.from, match.to),
-      };
-    }
-    if (match.expandFrom !== match.from || match.expandTo !== match.to) {
-      return {
-        label: "matched in source",
-        code: content.slice(match.expandFrom, match.expandTo),
-      };
-    }
-    return null;
+    const plainText =
+      match.kind === "text" &&
+      match.expandFrom === match.from &&
+      match.expandTo === match.to;
+    if (plainText) return null;
+    return {
+      label: "matched in source",
+      code: editorState.content.slice(match.expandFrom, match.expandTo),
+    };
   });
 
   $effect(() => {

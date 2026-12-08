@@ -191,8 +191,14 @@
   .find-bar {
     display: flex;
     flex-direction: column;
+    max-width: 100%;
     gap: 8px;
     padding: 10px 12px;
+    /* Same convention as the app's dialogs: cap the height and scroll
+       inside it instead of growing past the window at high zoom. The slot
+       is bounded top-to-bottom in the pane area, so the cap is exact. */
+    max-height: 100%;
+    overflow-y: auto;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -221,11 +227,12 @@
 
   .find-input {
     /* Fixed, identical width for Find and Replace at every zoom level.
-       The rows wrap around it; it only gives way in an impossibly narrow
-       viewport (max-width), where both rows shrink identically. */
-    flex: 0 0 210px;
+       The rows wrap around it, so shrinking can only engage when the field
+       is alone on its line — where both rows shrink identically. */
+    flex: 0 1 210px;
     width: 210px;
     max-width: 100%;
+    min-width: 0;
     height: 32px;
     padding: 0 10px;
     font-size: 13px;

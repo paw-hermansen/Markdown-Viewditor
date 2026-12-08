@@ -397,7 +397,15 @@ import { updateStatus } from '$lib/stores/update.svelte';
     position: absolute;
     top: 8px;
     right: 12px;
+    /* Bounded on both edges so the bar's height cap can be a percentage of
+       the pane area — 100vh would ignore the toolbars above and push the
+       bar past the window at high zoom. */
+    bottom: 16px;
     z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-start;
     /* Hug the rows: the fields are fixed-width now, so the bar would
        otherwise trail empty space. */
     width: fit-content;

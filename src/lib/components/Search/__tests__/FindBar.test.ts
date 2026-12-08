@@ -132,14 +132,34 @@ describe("FindBar", () => {
     expect(screen.getByText("**bold**")).toBeInTheDocument();
   });
 
-  it("the chip shows what a formatting-spanning replace overwrites", async () => {
+  it("the chip names a formatting-spanning match in source terms", async () => {
     updateContent("**some** ~~words~~");
     openFind({ seed: "some words" });
     await searchNow();
     render(FindBar);
 
-    expect(screen.getByText("replaces")).toBeInTheDocument();
+    // Searching, not replacing: the chip just shows how the match is
+    // written in the source — which is also what a replace would rewrite.
+    expect(screen.getByText("matched in source")).toBeInTheDocument();
     expect(screen.getByText("**some** ~~words~~")).toBeInTheDocument();
+    expect(screen.queryByText("replaces")).not.toBeInTheDocument();
+  });
+
+  it("opening with Ctrl+F hides the replace row again", async () => {
+    updateContent("alpha");
+    openFind({ seed: "alpha", replace: true });
+    await searchNow();
+    render(FindBar);
+    expect(screen.getByLabelText("Replace with")).toBeInTheDocument();
+
+    closeFind();
+    openFind({ seed: "alpha" });
+    await searchNow();
+    await waitFor(() =>
+      expect(screen.queryByLabelText("Replace with")).not.toBeInTheDocument(),
+    );
+    // the typed replace text is remembered
+    expect(findState.replaceQuery).toBe("");
   });
 
   it("has no accessibility violations", async () => {

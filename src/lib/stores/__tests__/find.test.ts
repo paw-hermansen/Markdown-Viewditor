@@ -225,13 +225,21 @@ describe("find session", () => {
     expect(findState.invalidRegex).toBeTruthy();
   });
 
-  it("toggleReplace opens with the row and toggles it afterwards", () => {
-    toggleReplace();
+  it("the replace row follows how the bar is opened and Ctrl+H", () => {
+    toggleReplace(); // closed: opens with the row
     expect(findState.open).toBe(true);
     expect(findState.showReplace).toBe(true);
 
-    toggleReplace();
+    toggleReplace(); // open: removes it again
     expect(findState.showReplace).toBe(false);
+    toggleReplace(); // and brings it back
+    expect(findState.showReplace).toBe(true);
+
+    closeFind();
+    openFind(); // Ctrl+F: search only, whatever was shown before
+    expect(findState.showReplace).toBe(false);
+    openFind({ replace: true }); // Ctrl+H: with the row
+    expect(findState.showReplace).toBe(true);
   });
 
   it("replaceActive ends up revealing the next match", async () => {

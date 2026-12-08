@@ -102,6 +102,7 @@ import {
   findNext,
   findPrev,
   findState,
+  toggleReplace,
   getFindProjection,
   getFindSource,
   openFind,
@@ -1006,7 +1007,8 @@ import type { FindMatch } from "$lib/utils/find-matches";
         handleFormatParagraph: () => { void handleFormatParagraph(); },
         handleAbout: () => { void handleAbout(); },
         handleFind: () => handleFind(false),
-        handleReplace: () => handleFind(true),
+        handleReplace: () =>
+          findState.open ? toggleReplace() : handleFind(true),
         handleFindNext: () => findNext(),
         handleFindPrev: () => findPrev(),
         handleUndo: () => runHistory("undo"),

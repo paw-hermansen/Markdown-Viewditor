@@ -200,7 +200,9 @@ export function openFind(
   opts: { replace?: boolean; seed?: string } = {},
 ): void {
   findState.open = true;
-  if (opts.replace) findState.showReplace = true;
+  // The replace row follows how the bar was opened: Ctrl+F is search-only,
+  // Ctrl+H includes it. Query and replace text are kept either way.
+  findState.showReplace = opts.replace === true;
   if (opts.seed !== undefined) findState.query = opts.seed;
   findState.focusField = opts.replace ? "replace" : "query";
   findState.focusToken += 1;

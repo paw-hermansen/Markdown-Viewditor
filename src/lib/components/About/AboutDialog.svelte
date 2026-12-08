@@ -292,7 +292,7 @@
               <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
               <tbody>
                 <tr><td>Find in Document</td><td>{@render keys('edit.find')}</td></tr>
-                <tr><td>Replace in Document</td><td>{@render keys('edit.replace')}</td></tr>
+                <tr><td>Replace in Document</td><td>{@render keys('edit.replace')} (toggles the replace row)</td></tr>
                 <tr><td>Find Next</td><td>{@render keys('edit.find-next')} (or <kbd class="shortcut-key">Enter</kbd> in the find bar)</td></tr>
                 <tr><td>Find Previous</td><td>{@render keys('edit.find-prev')} (or <kbd class="shortcut-key">Shift</kbd> + <kbd class="shortcut-key">Enter</kbd>)</td></tr>
               </tbody>

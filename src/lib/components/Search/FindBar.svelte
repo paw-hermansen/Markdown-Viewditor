@@ -26,8 +26,10 @@
   );
 
   /**
-   * The chip names matches the panes cannot show as text, and shows what a
-   * replace would overwrite when it consumes markdown formatting.
+   * The chip names matches that are not plain visible text: matches only the
+   * source shows (syntax, link destinations) and matches whose text spans
+   * formatting. It always shows the match as it is written in the source —
+   * which is also the span a replace would rewrite.
    */
   const chip = $derived.by(() => {
     const match = findState.matches[findState.activeIndex];
@@ -41,7 +43,7 @@
     }
     if (match.expandFrom !== match.from || match.expandTo !== match.to) {
       return {
-        label: "replaces",
+        label: "matched in source",
         code: content.slice(match.expandFrom, match.expandTo),
       };
     }
@@ -92,7 +94,7 @@
     />
     <span class="find-count" aria-live="polite">{counter}</span>
     <button
-      class="find-btn"
+      class="find-btn nav"
       type="button"
       title="Previous match (Shift+Enter)"
       aria-label="Previous match"
@@ -100,7 +102,7 @@
       onclick={() => findPrev()}>‹</button
     >
     <button
-      class="find-btn"
+      class="find-btn nav"
       type="button"
       title="Next match (Enter)"
       aria-label="Next match"
@@ -185,8 +187,8 @@
   .find-bar {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 8px;
+    gap: 8px;
+    padding: 10px 12px;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
     border-radius: var(--radius-md);
@@ -197,13 +199,14 @@
   .find-row {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
   }
 
   .find-input {
     flex: 1;
     min-width: 0;
-    padding: 4px 8px;
+    height: 32px;
+    padding: 0 10px;
     font-size: 13px;
     font-family: var(--font-sans);
     color: var(--text-primary);
@@ -218,7 +221,7 @@
   }
 
   .find-count {
-    min-width: 64px;
+    min-width: 72px;
     font-size: 12px;
     color: var(--text-secondary);
     text-align: right;
@@ -226,8 +229,14 @@
   }
 
   .find-btn {
-    padding: 4px 7px;
-    font-size: 12px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 32px;
+    height: 32px;
+    padding: 0 11px;
+    font-size: 13px;
+    font-family: var(--font-sans);
     line-height: 1;
     color: var(--text-secondary);
     background: transparent;
@@ -246,8 +255,19 @@
     cursor: default;
   }
 
+  .find-btn.nav {
+    min-width: 34px;
+    font-size: 17px;
+  }
+
+  .find-btn.toggle {
+    min-width: 38px;
+    font-weight: 600;
+  }
+
   .find-btn.wide {
-    padding: 4px 10px;
+    padding: 0 16px;
+    border-color: var(--border);
   }
 
   .find-btn.toggle.active {
@@ -261,7 +281,7 @@
     align-items: baseline;
     gap: 6px;
     min-width: 0;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-secondary);
   }
 

@@ -80,7 +80,10 @@ export function commandTitle(id: string): string {
   const cmd = getCommand(id);
   const title = cmd?.title ?? id;
   const shortcut = formatShortcut(cmd?.shortcut);
-  const inner = [shortcut, cmd?.note].filter(Boolean).join(", ");
+  // The note may embed a modifier label (e.g. edit.redo's "or Ctrl+Y"); run it
+  // through `modLabel` so it localizes like the shortcut itself does.
+  const note = cmd?.note ? modLabel(cmd.note) : undefined;
+  const inner = [shortcut, note].filter(Boolean).join(", ");
   return inner ? `${title} (${inner})` : title;
 }
 

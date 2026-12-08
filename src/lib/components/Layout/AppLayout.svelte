@@ -398,7 +398,10 @@ import { updateStatus } from '$lib/stores/update.svelte';
     top: 8px;
     right: 12px;
     z-index: 30;
-    width: min(640px, calc(100% - 24px));
+    /* Hug the rows: the fields are fixed-width now, so the bar would
+       otherwise trail empty space. */
+    width: fit-content;
+    max-width: calc(100% - 24px);
   }
 
   .content.split > :global(.editor-pane) {

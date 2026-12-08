@@ -203,8 +203,11 @@
   }
 
   .find-input {
-    flex: 1;
-    min-width: 220px;
+    /* Fixed, identical width for Find and Replace (3/4 of the earlier
+       stretched width); the rows shrink it only when the window is narrow. */
+    flex: 0 1 210px;
+    width: 210px;
+    min-width: 0;
     height: 32px;
     padding: 0 10px;
     font-size: 13px;

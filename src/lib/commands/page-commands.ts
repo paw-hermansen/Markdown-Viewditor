@@ -1,4 +1,5 @@
-import type { Command } from "./registry.svelte";
+import type { Command, CommandShortcut } from "./registry.svelte";
+import { isMacPlatform } from "$lib/utils/keyboard";
 
 /**
  * The app's command table, extracted from `+page.svelte` so the keyboard
@@ -37,7 +38,22 @@ export interface PageCommandHandlers {
   handleFormat: (format: string) => void;
 }
 
-export function buildPageCommands(h: PageCommandHandlers): Command[] {
+export function buildPageCommands(
+  h: PageCommandHandlers,
+  mac: boolean = isMacPlatform(),
+): Command[] {
+  // macOS has its own conventions here — and its system owns the Windows
+  // chords: F3 is Mission Control, ⌘H is Hide. There, replace is ⌥⌘F and
+  // next/previous are ⌘G / ⇧⌘G (Xcode, VS Code, Safari).
+  const findReplaceShortcut: CommandShortcut = mac
+    ? { code: "KeyF", mod: true, alt: true }
+    : { code: "KeyH", mod: true, shift: false };
+  const findNextShortcut: CommandShortcut = mac
+    ? { keys: ["g"], code: "KeyG", mod: true, shift: false }
+    : { code: "F3", shift: false };
+  const findPrevShortcut: CommandShortcut = mac
+    ? { keys: ["g"], code: "KeyG", mod: true, shift: true }
+    : { code: "F3", shift: true };
   return [
     // ── app commands (matchable: the global keydown matcher fires these) ──
     {
@@ -143,28 +159,30 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
       id: "edit.find",
       title: "Find in Document",
       category: "Edit",
-      shortcut: { code: "KeyF", mod: true, shift: false },
+      // alt: false keeps ⌥⌘F for Replace on macOS.
+      shortcut: { code: "KeyF", mod: true, shift: false, alt: false },
       run: h.handleFind,
     },
     {
       id: "edit.replace",
       title: "Replace in Document",
       category: "Edit",
-      shortcut: { code: "KeyH", mod: true, shift: false },
+      note: "toggles the replace row",
+      shortcut: findReplaceShortcut,
       run: h.handleReplace,
     },
     {
       id: "edit.find-next",
       title: "Find Next",
       category: "Edit",
-      shortcut: { code: "F3", shift: false },
+      shortcut: findNextShortcut,
       run: h.handleFindNext,
     },
     {
       id: "edit.find-prev",
       title: "Find Previous",
       category: "Edit",
-      shortcut: { code: "F3", shift: true },
+      shortcut: findPrevShortcut,
       run: h.handleFindPrev,
     },
     {

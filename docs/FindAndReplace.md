@@ -30,6 +30,12 @@ whole document in one undo step.
 | `Enter` / `Shift+Enter` | Next / previous match (also `F3` / `Shift+F3`)  |
 | `Esc`                   | Close the dialog                                |
 
+On macOS the chords follow platform convention instead: `⌘F` finds,
+`⌥⌘F` replaces, `⌘G` / `⇧⌘G` step through matches (the `F3` and `⌘H`
+chords belong to Mission Control and Hide there). Throughout the app,
+including the About dialog's shortcut tables, `Ctrl` displays as `⌘`,
+`Shift` as `⇧` and `Alt` as `⌥` on macOS.
+
 - The replace row is added and removed with `Ctrl+H`. Opening with
   `Ctrl+F` always shows just the search field, whatever was open when
   you last closed.
@@ -107,7 +113,7 @@ The `***` are consumed with the match — nothing orphaned remains.
 - Replace edits the document itself: the viewer refreshes immediately,
   in every view mode.
 - `Ctrl+Z` / `Ctrl+Shift+Z` (or `Ctrl+Y`) undo and redo, wherever the
-  cursor is.
+  cursor is (`⌘Z` / `⇧⌘Z` on macOS).
 
 Because a replace may consume formatting (above), the chip previews the
 exact source that will be rewritten before you commit to it.

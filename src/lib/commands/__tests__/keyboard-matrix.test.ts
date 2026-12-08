@@ -45,10 +45,10 @@ function makeHandlers() {
 
 type H = ReturnType<typeof makeHandlers>;
 
-function setup(): H {
+function setup(mac = false): H {
   clearCommands();
   const h = makeHandlers();
-  registerCommands(buildPageCommands(h));
+  registerCommands(buildPageCommands(h, mac));
   return h;
 }
 
@@ -154,6 +154,26 @@ describe("keyboard matrix", () => {
     expect(h.handleFindPrev).not.toHaveBeenCalled();
     press({ code: "F3", shiftKey: true });
     expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("macOS uses its own find chords (F3 and Cmd+H are system keys)", () => {
+    const h = setup(true);
+    press({ code: "KeyF", ctrlKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1);
+    // replace is Option+Cmd+F (Xcode / VS Code convention)
+    press({ code: "KeyF", metaKey: true, altKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    expect(h.handleFind).toHaveBeenCalledTimes(1); // Cmd+F still finds
+    // next/previous are Cmd+G / Shift+Cmd+G
+    press({ code: "KeyG", metaKey: true });
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+    press({ code: "KeyG", metaKey: true, shiftKey: true });
+    expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
+    // the Windows/Linux chords stay unbound there
+    press({ code: "KeyH", metaKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    press({ code: "F3" });
     expect(h.handleFindNext).toHaveBeenCalledTimes(1);
   });
 

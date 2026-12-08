@@ -92,6 +92,7 @@
       spellcheck="false"
       onkeydown={handleQueryKeydown}
     />
+    <div class="find-controls">
     <span class="find-count" aria-live="polite">{counter}</span>
     <button
       class="find-btn nav"
@@ -144,6 +145,7 @@
       aria-label="Close find"
       onclick={() => closeFind()}>✕</button
     >
+    </div>
   </div>
 
   {#if findState.showReplace}
@@ -158,6 +160,7 @@
         spellcheck="false"
         onkeydown={handleReplaceKeydown}
       />
+      <div class="find-controls">
       <button
         class="find-btn wide"
         type="button"
@@ -172,6 +175,7 @@
         disabled={findState.matches.length === 0}
         onclick={() => replaceAll()}>Replace All</button
       >
+      </div>
     </div>
   {/if}
 
@@ -199,15 +203,29 @@
   .find-row {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  /* Controls wrap to their own line as a unit when space is tight —
+     at high app zoom the viewport holds fewer CSS pixels, and squeezing
+     the fields (or dropping buttons) is worse than a second line. */
+  .find-controls {
+    display: flex;
+    align-items: center;
+    flex: 0 0 auto;
+    flex-wrap: wrap;
+    max-width: 100%;
     gap: 6px;
   }
 
   .find-input {
-    /* Fixed, identical width for Find and Replace (3/4 of the earlier
-       stretched width); the rows shrink it only when the window is narrow. */
-    flex: 0 1 210px;
+    /* Fixed, identical width for Find and Replace at every zoom level.
+       The rows wrap around it; it only gives way in an impossibly narrow
+       viewport (max-width), where both rows shrink identically. */
+    flex: 0 0 210px;
     width: 210px;
-    min-width: 0;
+    max-width: 100%;
     height: 32px;
     padding: 0 10px;
     font-size: 13px;

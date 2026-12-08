@@ -18,9 +18,12 @@ import { updateStatus } from '$lib/stores/update.svelte';
     children: Snippet;
     /** Rendered full-width between the toolbar and the editor/viewer panes. */
     tabBar?: Snippet;
+    /** The app-wide find bar, overlaid top-right of the panes. */
+    findBar?: Snippet;
   }
 
-  let { viewMode, onViewModeChange, children, tabBar }: Props = $props();
+  let { viewMode, onViewModeChange, children, tabBar, findBar }: Props =
+    $props();
 
   // State read directly from stores (StatusBar precedent).
   const isModified = $derived(hasUnsavedChanges());
@@ -235,6 +238,11 @@ import { updateStatus } from '$lib/stores/update.svelte';
 
   <main id="main-content" class="content" class:split={viewMode === 'split'} class:editor-only={viewMode === 'editor'} class:viewer-only={viewMode === 'viewer'} style="--split-ratio: {displayRatio}">
     {@render children()}
+    {#if findBar}
+      <div class="find-bar-slot">
+        {@render findBar()}
+      </div>
+    {/if}
     <button
       class="resize-handle"
       class:dragging={isDragging}
@@ -383,6 +391,25 @@ import { updateStatus } from '$lib/stores/update.svelte';
     display: flex;
     overflow: hidden;
     position: relative;
+  }
+
+  .find-bar-slot {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    /* Bounded on both edges so the bar's height cap can be a percentage of
+       the pane area — 100vh would ignore the toolbars above and push the
+       bar past the window at high zoom. */
+    bottom: 16px;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: flex-start;
+    /* Hug the rows: the fields are fixed-width now, so the bar would
+       otherwise trail empty space. */
+    width: fit-content;
+    max-width: calc(100% - 24px);
   }
 
   .content.split > :global(.editor-pane) {

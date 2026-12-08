@@ -164,6 +164,39 @@ $effect(() => {
 `basicSetup` already pulls in `@codemirror/lint`'s gutter/tooltip support; we
 list it as an explicit dependency for stability.
 
+### Find and Replace (app-wide)
+
+One find session for the active document, identical in every view mode:
+`stores/find.svelte.ts` (session + search), `utils/find-matches.ts` and
+`utils/visible-projection.ts` (the match model), `utils/editor-find.ts` and
+`utils/viewer-find.ts` (painting), `components/Search/FindBar.svelte` (UI).
+
+- Matches are computed ONCE over the markdown source, never per pane: a
+  visible-text pass (the projection shows what the Viewer shows — `some
+words` matches `**some** ~~words~~`), a literal source pass (finds syntax
+  the rendered text hides, like `**bold**`), and an optional regex pass over
+  the raw source. The list, its order and the counter never depend on
+  `viewMode`; the mode only decides where marks are painted.
+- Replace writes over `expandFrom..expandTo`: the match expanded to whole
+  inline elements, so a replace can never leave orphaned `**`/`~~`/link
+  markers (formatting the match cuts through is consumed — the Find bar's
+  chip shows exactly what will be overwritten). Regex captures expand
+  `$1`-`$9`, `$&`, `$$`.
+- The session is UI state (like the CommandPalette query), not tab state: it
+  survives tab switches and re-runs against the newly active document. The
+  store is DOM-free; `+page.svelte` registers a `FindExecutor` (paint,
+  reveal, apply edits) and starts `startFindWatcher()` — the same
+  `$effect.root` pattern as the markdown-levels store.
+- Editor marks come from `editor-find.ts` (decorations fed the shared list,
+  never a second search). Viewer marks wrap matched text in
+  `<mark class="viewer-find-hit">` and outline the containing `[data-line]`
+  block for matches with no visible text. They repaint on the Viewer's
+  `onRendered` (every render rebuilds the DOM) and never touch generated
+  subtrees (KaTeX and diagrams measure their own DOM). Marks are
+  background/outline only — no layout shift, so scroll-sync and anchors stay
+  valid. They are safe because exports and print render from markdown
+  tokens, never from the live viewer DOM.
+
 ## Common Mistakes to Avoid
 
 | Mistake                                                               | Solution                                                                                                                      |

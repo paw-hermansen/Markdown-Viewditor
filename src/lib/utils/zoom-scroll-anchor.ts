@@ -159,7 +159,7 @@ function blockAtPosition(
 }
 
 /** The block whose `data-line` is closest to (but not after) `line`. */
-function blockForLine(
+export function blockForLine(
   viewer: HTMLElement,
   line: number,
 ): HTMLElement | undefined {

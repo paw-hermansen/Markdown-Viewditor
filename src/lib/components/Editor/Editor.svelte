@@ -1,11 +1,37 @@
 <script lang="ts">
   import { onMount, onDestroy } from 'svelte';
-  import { EditorView, basicSetup } from 'codemirror';
   import { markdown } from '@codemirror/lang-markdown';
   import { EditorState, Compartment, Prec, Transaction } from '@codemirror/state';
-  import { keymap, lineNumbers, type ViewUpdate } from '@codemirror/view';
-  import { linter, setDiagnostics, type Diagnostic } from '@codemirror/lint';
-  import { search } from '@codemirror/search';
+  import {
+    EditorView,
+    keymap,
+    lineNumbers,
+    drawSelection,
+    dropCursor,
+    crosshairCursor,
+    highlightActiveLine,
+    highlightActiveLineGutter,
+    highlightSpecialChars,
+    rectangularSelection,
+    type ViewUpdate
+  } from '@codemirror/view';
+  import { history, defaultKeymap, historyKeymap } from '@codemirror/commands';
+  import {
+    bracketMatching,
+    defaultHighlightStyle,
+    foldGutter,
+    foldKeymap,
+    indentOnInput,
+    syntaxHighlighting
+  } from '@codemirror/language';
+  import {
+    autocompletion,
+    closeBrackets,
+    closeBracketsKeymap,
+    completionKeymap
+  } from '@codemirror/autocomplete';
+  import { linter, lintKeymap, setDiagnostics, type Diagnostic } from '@codemirror/lint';
+  import { highlightSelectionMatches, selectNextOccurrence } from '@codemirror/search';
   import { updateContent, updateCursorPosition } from '$lib/stores/editor.svelte';
   import { settingsState } from '$lib/stores/settings.svelte';
   import { viewerState } from '$lib/stores/viewer.svelte';
@@ -19,6 +45,14 @@
     applyToggleItalic,
     applyWrapSelection
   } from '$lib/utils/editor-format';
+  import {
+    applyFindEdits as applyEditsToView,
+    findHighlighter,
+    revealMatch as revealMatchInView,
+    setFindHighlight as setHighlightEffect,
+    type FindEdit
+  } from '$lib/utils/editor-find';
+  import type { FindMatch } from '$lib/utils/find-matches';
   import { getThemeExtension } from '$lib/utils/editor-theme';
   import { getTextMeasurer, getVisibleTextWidth } from '$lib/utils/text-measure';
 
@@ -39,6 +73,7 @@
   const themeCompartment = new Compartment();
   const lineNumbersCompartment = new Compartment();
   const wordWrapCompartment = new Compartment();
+  const selectionMatchCompartment = new Compartment();
 
   const MAX_DIAGNOSTICS = 100;
 
@@ -73,22 +108,54 @@
 
   const levelLinter = linter(levelLinterSource);
 
+  /**
+   * Mirrors `basicSetup` from the `codemirror` package (which documents that
+   * the list is meant to be copied and adjusted), with two changes:
+   * `searchKeymap` is gone — find is app-wide and its keys reach the window
+   * command registry instead of a CodeMirror panel — and `lineNumbers()` is
+   * not here, so the line-numbers compartment can toggle it. Mod-d
+   * (selectNextOccurrence) is re-bound below. Keep in sync with `basicSetup`
+   * on upgrade.
+   */
+  const baseExtensions = [
+    highlightActiveLineGutter(),
+    highlightSpecialChars(),
+    history(),
+    foldGutter(),
+    drawSelection(),
+    dropCursor(),
+    EditorState.allowMultipleSelections.of(true),
+    indentOnInput(),
+    syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+    bracketMatching(),
+    closeBrackets(),
+    autocompletion(),
+    rectangularSelection(),
+    crosshairCursor(),
+    highlightActiveLine(),
+    selectionMatchCompartment.of(highlightSelectionMatches()),
+    keymap.of([
+      ...closeBracketsKeymap,
+      ...defaultKeymap,
+      ...historyKeymap,
+      ...foldKeymap,
+      ...completionKeymap,
+      ...lintKeymap
+    ])
+  ];
+
   function createEditor() {
     if (!editorElement) return;
 
     const state = EditorState.create({
       doc: content,
       extensions: [
-        basicSetup,
-        search({
-          scrollToMatch: (range) => {
-            return EditorView.scrollIntoView(range, { y: 'center' });
-          }
-        }),
+        baseExtensions,
         markdown(),
         levelLinter,
+        findHighlighter,
         themeCompartment.of(getThemeExtension()),
-        lineNumbersCompartment.of(settingsState.editorLineNumbers ? [] : lineNumbers()),
+        lineNumbersCompartment.of(settingsState.editorLineNumbers ? lineNumbers() : []),
         wordWrapCompartment.of(settingsState.editorWordWrap ? EditorView.lineWrapping : []),
         EditorView.updateListener.of((update: ViewUpdate) => {
           if (update.docChanged && !isUpdatingFromProp) {
@@ -152,6 +219,13 @@
               toggleCode();
               return true;
             }
+          },
+          // selectNextOccurrence was Mod-d in the removed searchKeymap: it
+          // selects text (multi-cursor), not the find UI, so it stays.
+          {
+            key: 'Mod-d',
+            run: selectNextOccurrence,
+            preventDefault: true
           },
         ])),
         Prec.high(EditorView.domEventHandlers({
@@ -238,7 +312,7 @@
     if (!editorView) return;
     const showLineNumbers = settingsState.editorLineNumbers;
     editorView.dispatch({
-      effects: lineNumbersCompartment.reconfigure(showLineNumbers ? [] : lineNumbers())
+      effects: lineNumbersCompartment.reconfigure(showLineNumbers ? lineNumbers() : [])
     });
   });
 
@@ -381,7 +455,7 @@
     editorView.dispatch({
       effects: [
         themeCompartment.reconfigure(getThemeExtension()),
-        lineNumbersCompartment.reconfigure(settingsState.editorLineNumbers ? [] : lineNumbers()),
+        lineNumbersCompartment.reconfigure(settingsState.editorLineNumbers ? lineNumbers() : []),
         wordWrapCompartment.reconfigure(settingsState.editorWordWrap ? EditorView.lineWrapping : []),
         ...(opts?.centerCursor === false
           ? []
@@ -468,6 +542,42 @@
     } finally {
       textProbe.destroy();
     }
+  }
+
+  /**
+   * Paint the shared find matches (find-matches.ts) as editor marks. The
+   * editor visualizes the list; it never searches on its own.
+   */
+  export function setFindHighlight(matches: FindMatch[], activeIndex: number) {
+    if (!editorView) return;
+    editorView.dispatch({
+      effects: [
+        setHighlightEffect.of({ matches, activeIndex }),
+        // Selection-match highlighting tints other occurrences of the
+        // selected text with its own green — which, while the active match
+        // is selected, is every find match, painted over the find colors.
+        // Find already highlights each occurrence, so drop the layer while
+        // the find marks are up.
+        selectionMatchCompartment.reconfigure(
+          matches.length > 0 ? [] : highlightSelectionMatches()
+        )
+      ]
+    });
+  }
+
+  /** Select and center a match from the shared list. */
+  export function revealMatch(match: FindMatch) {
+    if (!editorView) return;
+    revealMatchInView(editorView, match);
+  }
+
+  /**
+   * Apply replace edits computed from the matches' expanded spans — one
+   * transaction, so one undo step covers Replace All.
+   */
+  export function applyFindEdits(edits: readonly FindEdit[]) {
+    if (!editorView) return;
+    applyEditsToView(editorView, edits);
   }
 
   export function getEditorView() {

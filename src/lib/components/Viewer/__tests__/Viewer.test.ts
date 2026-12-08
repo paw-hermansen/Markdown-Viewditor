@@ -99,6 +99,19 @@ describe("Viewer", () => {
     );
   });
 
+  it("fires onRendered after each committed render", async () => {
+    const onRendered = vi.fn();
+    const { rerender } = render(Viewer, {
+      props: { content: "# Hello World", onRendered },
+    });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(onRendered).toHaveBeenCalledTimes(1);
+
+    await rerender({ content: "# Changed" });
+    await vi.advanceTimersByTimeAsync(200);
+    expect(onRendered).toHaveBeenCalledTimes(2);
+  });
+
   it("calls onViewerReady with viewer element", async () => {
     const onViewerReady = vi.fn();
     render(Viewer, { props: { content: "# Test", onViewerReady } });

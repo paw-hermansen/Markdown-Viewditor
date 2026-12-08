@@ -33,16 +33,22 @@ function makeHandlers() {
     handleFormatDocument: vi.fn(),
     handleFormatParagraph: vi.fn(),
     handleAbout: vi.fn(),
+    handleFind: vi.fn(),
+    handleReplace: vi.fn(),
+    handleFindNext: vi.fn(),
+    handleFindPrev: vi.fn(),
+    handleUndo: vi.fn(),
+    handleRedo: vi.fn(),
     handleFormat: vi.fn(),
   } satisfies PageCommandHandlers;
 }
 
 type H = ReturnType<typeof makeHandlers>;
 
-function setup(): H {
+function setup(mac = false): H {
   clearCommands();
   const h = makeHandlers();
-  registerCommands(buildPageCommands(h));
+  registerCommands(buildPageCommands(h, mac));
   return h;
 }
 
@@ -127,6 +133,62 @@ describe("keyboard matrix", () => {
     expect(h.cycleViewMode).not.toHaveBeenCalled();
     press({ code: "KeyV", ctrlKey: true, shiftKey: true });
     expect(h.cycleViewMode).toHaveBeenCalledTimes(1);
+  });
+
+  it("find and replace split on Mod+F / Mod+H, and neither takes Shift", () => {
+    const h = setup();
+    press({ code: "KeyF", ctrlKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1);
+    press({ code: "KeyF", ctrlKey: true, shiftKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1); // not again
+    press({ code: "KeyH", ctrlKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    press({ code: "KeyH", ctrlKey: true, shiftKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1); // not again
+  });
+
+  it("find next / previous split on Shift+F3", () => {
+    const h = setup();
+    press({ code: "F3" });
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+    expect(h.handleFindPrev).not.toHaveBeenCalled();
+    press({ code: "F3", shiftKey: true });
+    expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("macOS uses its own find chords (F3 and Cmd+H are system keys)", () => {
+    const h = setup(true);
+    press({ code: "KeyF", ctrlKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1);
+    // replace is Option+Cmd+F (Xcode / VS Code convention)
+    press({ code: "KeyF", metaKey: true, altKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    expect(h.handleFind).toHaveBeenCalledTimes(1); // Cmd+F still finds
+    // next/previous are Cmd+G / Shift+Cmd+G
+    press({ code: "KeyG", metaKey: true });
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+    press({ code: "KeyG", metaKey: true, shiftKey: true });
+    expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
+    // the Windows/Linux chords stay unbound there
+    press({ code: "KeyH", metaKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    press({ code: "F3" });
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("undo / redo split on Shift, and redo also takes Ctrl+Y", () => {
+    const h = setup();
+    press({ code: "KeyZ", key: "z", ctrlKey: true });
+    expect(h.handleUndo).toHaveBeenCalledTimes(1);
+    expect(h.handleRedo).not.toHaveBeenCalled();
+    press({ code: "KeyZ", key: "Z", ctrlKey: true, shiftKey: true });
+    expect(h.handleRedo).toHaveBeenCalledTimes(1);
+    expect(h.handleUndo).toHaveBeenCalledTimes(1);
+    press({ code: "KeyY", key: "y", ctrlKey: true });
+    expect(h.handleRedo).toHaveBeenCalledTimes(2);
+    press({ code: "KeyZ", key: "z" });
+    expect(h.handleUndo).toHaveBeenCalledTimes(1); // bare Z does nothing
   });
 
   it("zoom matches e.key symbols, not codes", () => {

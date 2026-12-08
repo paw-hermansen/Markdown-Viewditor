@@ -1,4 +1,5 @@
-import type { Command } from "./registry.svelte";
+import type { Command, CommandShortcut } from "./registry.svelte";
+import { isMacPlatform } from "$lib/utils/keyboard";
 
 /**
  * The app's command table, extracted from `+page.svelte` so the keyboard
@@ -25,11 +26,34 @@ export interface PageCommandHandlers {
   handleFormatDocument: () => void;
   handleFormatParagraph: () => void;
   handleAbout: () => void;
+  /** Find & replace in the active document (any view mode). */
+  handleFind: () => void;
+  handleReplace: () => void;
+  handleFindNext: () => void;
+  handleFindPrev: () => void;
+  /** Document history (works whatever pane has focus). */
+  handleUndo: () => void;
+  handleRedo: () => void;
   /** Editor formatting (CodeMirror handles the actual key). */
   handleFormat: (format: string) => void;
 }
 
-export function buildPageCommands(h: PageCommandHandlers): Command[] {
+export function buildPageCommands(
+  h: PageCommandHandlers,
+  mac: boolean = isMacPlatform(),
+): Command[] {
+  // macOS has its own conventions here — and its system owns the Windows
+  // chords: F3 is Mission Control, ⌘H is Hide. There, replace is ⌥⌘F and
+  // next/previous are ⌘G / ⇧⌘G (Xcode, VS Code, Safari).
+  const findReplaceShortcut: CommandShortcut = mac
+    ? { code: "KeyF", mod: true, alt: true }
+    : { code: "KeyH", mod: true, shift: false };
+  const findNextShortcut: CommandShortcut = mac
+    ? { keys: ["g"], code: "KeyG", mod: true, shift: false }
+    : { code: "F3", shift: false };
+  const findPrevShortcut: CommandShortcut = mac
+    ? { keys: ["g"], code: "KeyG", mod: true, shift: true }
+    : { code: "F3", shift: true };
   return [
     // ── app commands (matchable: the global keydown matcher fires these) ──
     {
@@ -130,6 +154,55 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
       category: "View",
       shortcut: { keys: ["0"], code: "Numpad0", mod: true, shift: "any" },
       run: h.resetZoom,
+    },
+    {
+      id: "edit.find",
+      title: "Find in Document",
+      category: "Edit",
+      // alt: false keeps ⌥⌘F for Replace on macOS.
+      shortcut: { code: "KeyF", mod: true, shift: false, alt: false },
+      run: h.handleFind,
+    },
+    {
+      id: "edit.replace",
+      title: "Replace in Document",
+      category: "Edit",
+      note: "toggles the replace row",
+      shortcut: findReplaceShortcut,
+      run: h.handleReplace,
+    },
+    {
+      id: "edit.find-next",
+      title: "Find Next",
+      category: "Edit",
+      shortcut: findNextShortcut,
+      run: h.handleFindNext,
+    },
+    {
+      id: "edit.find-prev",
+      title: "Find Previous",
+      category: "Edit",
+      shortcut: findPrevShortcut,
+      run: h.handleFindPrev,
+    },
+    {
+      id: "edit.undo",
+      title: "Undo",
+      category: "Edit",
+      note: "works in every view mode",
+      shortcut: { keys: ["z"], mod: true, shift: false },
+      run: h.handleUndo,
+    },
+    {
+      id: "edit.redo",
+      title: "Redo",
+      category: "Edit",
+      note: "or Ctrl+Y",
+      // Listed keys win over the code match so Mod+Y counts too; Mod+Z
+      // reaches this command only with Shift, since undo (above) takes the
+      // plain chord first.
+      shortcut: { code: "KeyZ", keys: ["y"], mod: true, shift: "any" },
+      run: h.handleRedo,
     },
     {
       id: "format.document",

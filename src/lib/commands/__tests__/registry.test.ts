@@ -53,6 +53,27 @@ describe("command registry", () => {
     expect(run).toHaveBeenCalled();
   });
 
+  it("skips keys another handler already prevented", () => {
+    const run = vi.fn();
+    registerCommands([
+      {
+        id: "claimed",
+        title: "Claimed",
+        category: "Edit",
+        shortcut: { code: "KeyZ", mod: true, shift: "any" },
+        run,
+      },
+    ]);
+    const e = new KeyboardEvent("keydown", {
+      code: "KeyZ",
+      ctrlKey: true,
+      cancelable: true,
+    });
+    e.preventDefault(); // e.g. CodeMirror's history already ran
+    expect(handleGlobalKeydown(e, {})).toBe(false);
+    expect(run).not.toHaveBeenCalled();
+  });
+
   it("matcher uses e.key for zoom symbols incl Numpad0", () => {
     const run = vi.fn();
     registerCommands([

@@ -37,6 +37,24 @@
     return undefined;
   }
 
+  export function setFindHighlight(
+    matches: unknown[],
+    activeIndex: number,
+  ): void {
+    editorStub.calls.push({
+      name: "setFindHighlight",
+      args: [matches, activeIndex],
+    });
+  }
+
+  export function revealMatch(match: unknown): void {
+    editorStub.calls.push({ name: "revealMatch", args: [match] });
+  }
+
+  export function applyFindEdits(edits: unknown[]): void {
+    editorStub.calls.push({ name: "applyFindEdits", args: [edits] });
+  }
+
   export function insertFormatting(): void {}
   export function formatDocument(): void {}
   export function formatParagraph(): void {}

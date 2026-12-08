@@ -25,6 +25,16 @@
   --viewer-bg: var(--bg-primary);
   --toolbar-highlight: #b8860b;
 
+  /* Find-in-document highlights: editor marks and viewer match painting.
+     OPAQUE on purpose: the editor's translucent marks composite with the
+     selection layer CodeMirror paints beneath them (making the active match
+     salmon) while the viewer's composite with the pane background (making it
+     orange) — the two panes drifted apart. These values are the colors the
+     editor showed, baked solid, so every pane and theme stack renders
+     identical pixels. */
+  --find-hit-bg: rgb(98, 81, 36);
+  --find-hit-active-bg: rgb(168, 102, 71);
+
   /* Scrollbar thumbs derive from the active theme's text colors. The old
      thumb used --bg-tertiary, which is nearly invisible against --bg-primary
      in light themes (~1.1:1). --text-secondary/--text-primary are part of
@@ -48,6 +58,8 @@
   --accent-snap: #16a34a;
   --border: #e5e7eb;
   --toolbar-highlight: #fde68a;
+  --find-hit-bg: rgb(250, 223, 186);
+  --find-hit-active-bg: rgb(246, 164, 112);
 }
 
 .sr-only {
@@ -80,6 +92,30 @@ body {
   -moz-osx-font-smoothing: grayscale;
   font-kerning: normal;
   font-feature-settings: "kern" 1;
+}
+
+/* Find marks in the rendered document (utils/viewer-find.ts). Background
+   and outline only: no layout shift, so scroll-sync, anchors and the
+   diagram label measurement keep their geometry. */
+mark.viewer-find-hit,
+mark.viewer-find-hit-active {
+  background-color: var(--find-hit-bg);
+  color: inherit;
+  border-radius: 2px;
+}
+
+mark.viewer-find-hit-active {
+  background-color: var(--find-hit-active-bg);
+}
+
+.viewer-find-hit-block,
+.viewer-find-hit-block-active {
+  outline: 2px solid var(--find-hit-bg);
+  border-radius: var(--radius-sm);
+}
+
+.viewer-find-hit-block-active {
+  outline-color: var(--find-hit-active-bg);
 }
 
 * {

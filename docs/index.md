@@ -6,6 +6,7 @@
 | ------------------------------------ | ---------------------------------------------------- |
 | [Chemical Formulas](Chemistry.html)  | mhchem equations and physical units                  |
 | [Custom Themes](CustomThemes.html)   | Creating and installing custom CSS themes            |
+| [Find and Replace](FindAndReplace.html) | Search, highlight and replace in every view mode  |
 | [Math Formulas](Math.html)           | KaTeX math rendering and delimiter syntax            |
 | [Mermaid Diagrams](Mermaid.html)     | Diagram types, host options and export behavior      |
 | [Molecular Structures](Smiles.html)  | SMILES input, display options and export behavior    |

@@ -204,7 +204,7 @@
 
   .find-input {
     flex: 1;
-    min-width: 0;
+    min-width: 220px;
     height: 32px;
     padding: 0 10px;
     font-size: 13px;

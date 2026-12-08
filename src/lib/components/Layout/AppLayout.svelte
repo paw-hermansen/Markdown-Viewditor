@@ -398,7 +398,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
     top: 8px;
     right: 12px;
     z-index: 30;
-    width: min(420px, calc(100% - 24px));
+    width: min(640px, calc(100% - 24px));
   }
 
   .content.split > :global(.editor-pane) {

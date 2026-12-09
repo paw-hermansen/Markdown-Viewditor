@@ -72,6 +72,15 @@ export interface TypstBuildContext {
   vegaLiteDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   /** Document file path (Vega-Lite local image-href resolution). */
   filePath: string | null;
+  /**
+   * Scoped layout-cell overrides (plan §7.2/§7.5) set while rendering one
+   * `|||` cell's inner tokens: the width every dimension helper clamps to
+   * (instead of `TYPST_PAGE_CONTENT_WIDTH_PX`), the align fallback below
+   * fence attrs/directive state, and the content-scale multiplier.
+   */
+  cellContentWidthPx?: number | null;
+  cellAlign?: "left" | "center" | "right" | null;
+  cellScale?: number;
 }
 
 export function createBuildContext(

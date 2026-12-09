@@ -42,6 +42,14 @@ import {
   resolveTokenMathOptions,
   type MathRenderOptions,
 } from "./math";
+import type {
+  LayoutCellMeta,
+  LayoutOpenMeta,
+} from "$lib/extensions/layout/plugin";
+import type {
+  ResolvedLayoutCell,
+  ResolvedLayoutGrid,
+} from "$lib/extensions/layout/schema";
 
 interface Block {
   text: string;
@@ -372,6 +380,183 @@ function frWeight(ratio: number): string {
   return s.includes(".") ? s.replace(/0+$/, "").replace(/\.$/, "") : s;
 }
 
+interface LayoutCellTokens {
+  meta?: LayoutCellMeta;
+  inner: Token[];
+}
+
+/** Pair `layout_cell_open`..`layout_cell_close` ranges with their meta. */
+function collectLayoutCells(body: Token[]): LayoutCellTokens[] {
+  const cells: LayoutCellTokens[] = [];
+  let i = 0;
+  while (i < body.length) {
+    const token = body[i];
+    if (token.type === "layout_cell_open") {
+      const closeIdx = findClosing(body, i, "layout_cell_close");
+      const end = closeIdx >= 0 ? closeIdx : body.length;
+      cells.push({
+        meta: token.meta as LayoutCellMeta,
+        inner: body.slice(i + 1, end),
+      });
+      i = end + 1;
+    } else {
+      i++;
+    }
+  }
+  return cells;
+}
+
+/**
+ * The width one cell may use: its spanned share of the weighted budget
+ * (the tracks fill the page column in grid mode). Natural (`auto`) tracks
+ * make the share unknowable up front — the page width is the safe upper
+ * bound (plan §7.2: pass the cell width as the dimension helpers' width).
+ */
+function layoutCellWidthPx(
+  grid: ResolvedLayoutGrid,
+  cell: ResolvedLayoutCell,
+): number {
+  const numeric = grid.columns
+    .map((column) => column.weight)
+    .filter((w): w is number => typeof w === "number");
+  const total = numeric.reduce((sum, w) => sum + w, 0);
+  if (total <= 0) return TYPST_PAGE_CONTENT_WIDTH_PX;
+  const spanned = grid.columns
+    .slice(cell.colIndex, cell.colIndex + cell.span)
+    .map((column) => column.weight)
+    .filter((w): w is number => typeof w === "number");
+  const spannedSum = spanned.reduce((sum, w) => sum + w, 0);
+  return (TYPST_PAGE_CONTENT_WIDTH_PX * spannedSum) / total;
+}
+
+/**
+ * One cell's content with the §7.2/§7.5 scoping applied: width clamp for
+ * diagrams/math, the align fallback, the content scale (text via `#text`,
+ * diagrams/math via their options), restored after the cell.
+ */
+async function renderLayoutCell(
+  cellTokens: LayoutCellTokens,
+  cell: ResolvedLayoutCell,
+  grid: ResolvedLayoutGrid,
+  ctx: TypstBuildContext,
+): Promise<string> {
+  const previous = {
+    width: ctx.cellContentWidthPx,
+    align: ctx.cellAlign,
+    scale: ctx.cellScale,
+  };
+  ctx.cellContentWidthPx = layoutCellWidthPx(grid, cell);
+  ctx.cellAlign = cell.align;
+  ctx.cellScale = cell.scale;
+  try {
+    const content = await renderTokens(cellTokens.inner, ctx);
+    if (cell.scale === 1) return content;
+    // Text scales via the em base (diagrams/math already scaled through
+    // their options); headings keep their own show-rule sizes.
+    const size = pxToPt(ctx.bodyTextSizePx * cell.scale).toFixed(2);
+    return content
+      ? `#text(size: ${size}pt)[\n${indent(content, "  ")}\n]`
+      : "";
+  } finally {
+    ctx.cellContentWidthPx = previous.width;
+    ctx.cellAlign = previous.align;
+    ctx.cellScale = previous.scale;
+  }
+}
+
+/**
+ * One `#table(...)` layout grid from a `::: … ||| …` container (plan §7.2):
+ * track widths from the resolver (fr weights or natural `auto`), gap as
+ * gutters, optional theme strokes, per-cell `align` + `colspan`, and every
+ * row padded to the full column count.
+ */
+async function renderLayout(
+  openMeta: LayoutOpenMeta | null,
+  body: Token[],
+  ctx: TypstBuildContext,
+): Promise<string> {
+  const cellTokens = collectLayoutCells(body);
+  const grid = openMeta?.resolvedGrid ?? null;
+  if (!grid) {
+    // No resolved meta (raw tokens without the layout plugin): degrade to
+    // the cells stacked, never a silent hole.
+    const parts: string[] = [];
+    for (const cell of cellTokens) {
+      parts.push(await renderTokens(cell.inner, ctx));
+    }
+    return parts.filter(Boolean).join("\n\n");
+  }
+
+  const trackFor = (
+    weight: number | null,
+    all: boolean,
+    minPos: number,
+  ): string =>
+    weight === null ? "auto" : all ? "1fr" : `${frWeight(weight / minPos)}fr`;
+  const weights = grid.columns.map((column) => column.weight);
+  const positives = weights.filter(
+    (w): w is number => typeof w === "number" && w > 0,
+  );
+  const minPositive = positives.length ? Math.min(...positives) : 1;
+  const allEqual =
+    positives.length > 0 &&
+    positives.every((w) => Math.abs(w - positives[0]) < 1e-4);
+  const tracks = weights.map((w) => trackFor(w, allEqual, minPositive));
+  const args: string[] = [
+    `columns: (${tracks.join(", ")}${tracks.length === 1 ? "," : ""})`,
+  ];
+  if (grid.gap > 0) {
+    const gutter = pxToPt(grid.gap).toFixed(2);
+    args.push(`column-gutter: ${gutter}pt`, `row-gutter: ${gutter}pt`);
+  }
+  if (grid.border) {
+    const stroke = cssColorToTypst(ctx.tableStroke);
+    if (stroke && !isTransparent(ctx.tableStroke)) {
+      args.push(
+        `stroke: ${pxToPt(ctx.tableStrokeWidthPx).toFixed(2)}pt + ${stroke}`,
+      );
+    }
+  }
+
+  // Cells in source order; every row is padded to `colCount` spans so the
+  // implicit Typst rows stay rectangular (plan §4.1/§7.2).
+  const entries: string[] = [];
+  for (let r = 0; r < grid.rows.length; r++) {
+    const row = grid.rows[r];
+    let spanSum = 0;
+    for (const cell of row) {
+      const tokens = cellTokens[cell.index] ?? { meta: null, inner: [] };
+      const content = await renderLayoutCell(tokens, cell, grid, ctx);
+      const h =
+        cell.align === "left"
+          ? "start"
+          : cell.align === "right"
+            ? "end"
+            : "center";
+      const v =
+        cell.valign === "top"
+          ? "top"
+          : cell.valign === "bottom"
+            ? "bottom"
+            : "horizon";
+      const cellArgs = [
+        cell.span > 1 ? `colspan: ${cell.span}` : "",
+        `align: ${h} + ${v}`,
+      ].filter(Boolean);
+      entries.push(
+        `table.cell(${cellArgs.join(", ")})[` +
+          (content ? `\n${indent(content, "    ")}\n  ` : "") +
+          `]`,
+      );
+      spanSum += cell.span;
+    }
+    for (let pad = spanSum; pad < grid.colCount; pad++) {
+      entries.push(`[]`);
+    }
+  }
+  return `#table(\n  ${[...args, ...entries].join(",\n  ")},\n)`;
+}
+
 export async function renderTokens(
   tokens: Token[],
   ctx: TypstBuildContext,
@@ -573,6 +758,25 @@ export async function renderTokens(
           flow: false,
         });
         i++;
+        break;
+      }
+
+      // ── Layout container (`::: … ||| …` grid, plan §7.2) ──
+      case "layout_open": {
+        const closeIdx = findClosing(tokens, i, "layout_close");
+        const body = tokens.slice(
+          i + 1,
+          closeIdx >= 0 ? closeIdx : tokens.length,
+        );
+        blocks.push({
+          text: await renderLayout(
+            (token.meta as LayoutOpenMeta | null) ?? null,
+            body,
+            ctx,
+          ),
+          flow: false,
+        });
+        i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
         break;
       }
 

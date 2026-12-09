@@ -19,6 +19,8 @@ export interface BuildResult {
   rels: RelEntry[];
   nums: NumEntry[];
   footnoteDefs: FootnoteDef[];
+  /** Layout-cell paragraph style variants for `styles.xml` (§7.5). */
+  styleVariants: string[];
 }
 
 export async function buildDocument(
@@ -85,5 +87,7 @@ export async function buildDocument(
     rels: ctx.rels,
     nums: ctx.nums,
     footnoteDefs: ctx.footnoteDefs,
+    // Layout-cell paragraph style variants (§7.5) for styles.xml.
+    styleVariants: [...ctx.styleVariants.values()],
   };
 }

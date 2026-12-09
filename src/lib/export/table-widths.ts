@@ -170,3 +170,74 @@ export function columnWidths(
     ? prefs.map((w) => w + (excess * w) / sumPref)
     : equalShare();
 }
+
+/** Minimal token shape for {@link textRunsFromTokens} (markdown-it tokens). */
+interface MeasurableToken {
+  type?: string;
+  content?: string;
+  children?: MeasurableToken[] | null;
+}
+
+/**
+ * Text runs for the width model from a block token tree (layout cells
+ * hold full block content, not just one inline): plain text, inline code
+ * (mono), and soft/hard breaks as spaces. Unknown content (math, images)
+ * contributes no width — the chrome floor covers it.
+ */
+export function textRunsFromTokens(tokens: MeasurableToken[]): TextRun[] {
+  const runs: TextRun[] = [];
+  const walk = (items: MeasurableToken[]): void => {
+    for (const token of items) {
+      if (token.type === "text" && token.content) {
+        runs.push({ text: token.content });
+      } else if (token.type === "code_inline" && token.content) {
+        runs.push({ text: token.content, mono: true });
+      } else if (token.type === "softbreak" || token.type === "hardbreak") {
+        runs.push({ text: " " });
+      } else if (token.children?.length) {
+        walk(token.children);
+      }
+    }
+  };
+  walk(tokens);
+  return runs;
+}
+
+/**
+ * Column widths (px) for a resolved layout grid (plan §4.2/§7.3):
+ * tracks with a weight share the page width proportionally; natural
+ * (`auto`) tracks take their measured preference and the weighted tracks
+ * split what remains. All-natural grids keep their content widths (the
+ * table then shrinks below the page — `cols=auto`'s tight flow).
+ */
+export function layoutColumnWidthsPx(
+  columns: Array<{ weight: number | null }>,
+  measures: CellMeasure[],
+  pageWidthPx: number,
+): number[] {
+  const weights = columns.map((c) => c.weight);
+  const weightTotal = weights.reduce<number>((s, w) => s + (w ?? 0), 0);
+  const hasAuto = weights.some((w) => w === null);
+
+  if (!hasAuto) {
+    const total = weightTotal > 0 ? weightTotal : 1;
+    return weights.map((w) => (pageWidthPx * (w ?? 0)) / total);
+  }
+
+  const widths = weights.map((w, i) => {
+    if (w !== null) return 0;
+    const measure = measures[i] ?? { min: 0, pref: 0 };
+    return Math.min(Math.max(measure.pref, measure.min), pageWidthPx);
+  });
+  const used = widths.reduce((a, b) => a + b, 0);
+  const remaining = Math.max(pageWidthPx - used, 0);
+  const weightedCount = weights.filter((w) => w !== null).length;
+  for (let i = 0; i < weights.length; i++) {
+    if (weights[i] === null) continue;
+    widths[i] =
+      weightTotal > 0
+        ? (remaining * (weights[i] as number)) / weightTotal
+        : remaining / Math.max(1, weightedCount);
+  }
+  return widths;
+}

@@ -13,6 +13,8 @@ import {
 } from "../math-render";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { mergeOptions } from "$lib/extensions/directive-merge";
+import { applyCellFallbacks, isExplicit } from "$lib/extensions/cell-fallback";
+import { baseStyleHalfPoints, layoutVariantStyle, S } from "./styles";
 import {
   KATEX_OPTIONS_SCHEMA,
   resolveMathAlign,
@@ -325,6 +327,33 @@ export async function embedSvgGraphic(
 
 /* ────────────────────────────── math ──────────────────────────────────── */
 
+/**
+ * Paragraph style with the layout-cell overrides applied (plan §7.4/§7.5):
+ * the cell's align (below fence attrs/directive state) and its content
+ * scale. One deduped variant style per (base, align, scale), generated
+ * into `styles.xml` via `ctx.styleVariants`; outside layout cells this is
+ * the base style unchanged.
+ */
+export function layoutVariantStyleId(
+  ctx: DocxBuildContext,
+  base: string,
+): string {
+  const scale = ctx.cellScale ?? 1;
+  const align =
+    ctx.cellAlign && ctx.cellAlign !== "left" ? ctx.cellAlign : null;
+  if (scale === 1 && !align) return base;
+  const suffix =
+    (align ? `_${align === "center" ? "Center" : "Right"}` : "") +
+    (scale !== 1 ? `_S${Math.round(scale * 100)}` : "");
+  const id = `${base}${suffix}`;
+  if (!ctx.styleVariants.has(id)) {
+    const sz =
+      scale !== 1 ? Math.round(baseStyleHalfPoints(base) * scale) : null;
+    ctx.styleVariants.set(id, layoutVariantStyle(id, base, sz, align));
+  }
+  return id;
+}
+
 export function buildMathRenderOpts(
   ctx: DocxBuildContext,
   sourceLine: number,
@@ -334,6 +363,14 @@ export function buildMathRenderOpts(
   const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
   const opts: MathmlRenderOptions = {};
   opts.align = resolveMathAlign(merged);
+  // Cell align fallback (§6.3): below fence attrs and directive state
+  // (fleqn counts as explicit — it is the alias of align=left).
+  const alignExplicit =
+    isExplicit(fenceOpts, "align") ||
+    isExplicit(fenceOpts, "fleqn") ||
+    isExplicit(dirState, "align") ||
+    isExplicit(dirState, "fleqn");
+  if (!alignExplicit && ctx.cellAlign) opts.align = ctx.cellAlign;
   if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
   if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
   if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0)
@@ -383,7 +420,13 @@ export async function renderMath(
         tex,
         displayMode: display,
         resolution: ctx.rasterScale,
-        targetFontSize: ctx.mathTargetFontSize,
+        // §7.5: a scaled layout cell folds its scale into the capture
+        // target (never a bitmap upscale); line-breaking width is the
+        // *unscaled* cell width.
+        targetFontSize: ctx.mathTargetFontSize * (ctx.cellScale ?? 1),
+        ...(display
+          ? { layoutWidthPx: ctx.cellContentWidthPx ?? undefined }
+          : {}),
         // Trim the captured line box to the ink: an inline drawing sits
         // with its bottom edge on the text baseline, so the ink-trimmed
         // image degrades to a natural baseline placement in viewers that
@@ -394,7 +437,11 @@ export async function renderMath(
       const entry = registerMedia(ctx, png, "image/png");
       entry.widthPx = widthPx;
       entry.heightPx = heightPx;
-      const frame = fitDrawingToPage(widthPx, heightPx);
+      const frame = fitDrawingToPage(
+        widthPx,
+        heightPx,
+        ctx.cellContentWidthPx ?? undefined,
+      );
       // Inline math only: lower the drawing off Word's
       // bottom-edge-on-the-baseline placement so the ink centers on the
       // text line — the look of the ODT exporter's `Formula` graphic style
@@ -422,8 +469,14 @@ export async function renderMath(
       );
       return texFallbackXml(tex, display);
     }
+    // §7.5: native equations size from their paragraph's run size — the
+    // layout-cell variant style scales them like the surrounding text.
+    const variant = layoutVariantStyleId(ctx, S.normal);
+    const pPr =
+      `<w:pPr>${variant !== S.normal ? `<w:pStyle w:val="${variant}"/>` : ""}` +
+      `<w:jc w:val="${jc}"/></w:pPr>`;
     return display
-      ? wrapBlock(`<m:oMathPara><m:oMath>${omml}</m:oMath></m:oMathPara>`)
+      ? `<w:p>${pPr}<m:oMathPara><m:oMath>${omml}</m:oMath></m:oMathPara></w:p>`
       : `<m:oMath>${omml}</m:oMath>`;
   } catch {
     ctx.warnings.push(
@@ -444,7 +497,13 @@ export function buildMermaidOptions(
     ctx.mermaidDirectiveStateMap,
     sourceLine,
   );
-  const merged = mergeOptions(MERMAID_OPTIONS_SCHEMA, dirState, fenceOpts);
+  const merged = applyCellFallbacks(
+    MERMAID_OPTIONS_SCHEMA,
+    mergeOptions(MERMAID_OPTIONS_SCHEMA, dirState, fenceOpts),
+    fenceOpts,
+    dirState,
+    { align: ctx.cellAlign ?? null, scale: ctx.cellScale ?? null },
+  );
   return {
     align: typeof merged.align === "string" ? merged.align : "center",
     maxWidth: typeof merged.maxWidth === "number" ? merged.maxWidth : 800,
@@ -462,7 +521,13 @@ export function buildSmilesOptions(
     ctx.smilesDirectiveStateMap,
     sourceLine,
   );
-  const merged = mergeOptions(SMILES_OPTIONS_SCHEMA, dirState, fenceOpts);
+  const merged = applyCellFallbacks(
+    SMILES_OPTIONS_SCHEMA,
+    mergeOptions(SMILES_OPTIONS_SCHEMA, dirState, fenceOpts),
+    fenceOpts,
+    dirState,
+    { align: ctx.cellAlign ?? null, scale: ctx.cellScale ?? null },
+  );
   const opts = resolveSmilesOptions(merged);
   // DOCX is a neutral document — white page, black text (same contract as
   // ODT's forced-light SMILES theme). Dark palettes paint white strokes and
@@ -480,7 +545,13 @@ export function buildVegaLiteOptions(
     ctx.vegaLiteDirectiveStateMap,
     sourceLine,
   );
-  const merged = mergeOptions(VEGA_LITE_OPTIONS_SCHEMA, dirState, fenceOpts);
+  const merged = applyCellFallbacks(
+    VEGA_LITE_OPTIONS_SCHEMA,
+    mergeOptions(VEGA_LITE_OPTIONS_SCHEMA, dirState, fenceOpts),
+    fenceOpts,
+    dirState,
+    { align: ctx.cellAlign ?? null, scale: ctx.cellScale ?? null },
+  );
   const opts = narrowVegaLiteOptions(merged);
   // DOCX is a neutral document (the SMILES `theme=auto` contract above):
   // resolve auto to light; an explicitly pinned theme is honored.

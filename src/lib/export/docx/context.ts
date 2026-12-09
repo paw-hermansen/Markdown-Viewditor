@@ -106,6 +106,22 @@ export interface DocxBuildContext {
   rasterScale: number;
   mathTargetFontSize: number;
 
+  /**
+   * Paragraph style variants generated for layout cells (align + scale,
+   * plan §7.4/§7.5): styleId → `<w:style>` XML, appended to `styles.xml`
+   * (deduped per variant; `buildDocument` hands them to the packager).
+   */
+  styleVariants: Map<string, string>;
+  /**
+   * Scoped layout-cell overrides (plan §7.4/§7.5) set while rendering one
+   * `|||` cell's inner tokens: the width every dimension helper clamps to
+   * (instead of `CONTENT_WIDTH_PX`), the align fallback below fence
+   * attrs/directive state, and the content-scale multiplier.
+   */
+  cellContentWidthPx?: number | null;
+  cellAlign?: "left" | "center" | "right" | null;
+  cellScale?: number;
+
   addRel(type: string, target: string, external: boolean): string;
 }
 
@@ -153,6 +169,7 @@ export function createBuildContext(input: {
     // ≈ 12.1. (An earlier value of 15 skipped the ÷1.21 and rendered
     // formulas ~24% too large against the body text.)
     mathTargetFontSize: 12,
+    styleVariants: new Map(),
     addRel(type, target, external) {
       const key = `${type}|${target}|${external ? "x" : ""}`;
       const existing = ctx.relByKey.get(key);

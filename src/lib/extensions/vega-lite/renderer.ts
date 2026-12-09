@@ -16,6 +16,7 @@ import {
 import {
   ensureVegaLoaded,
   renderVegaLiteSpec,
+  scaleSvgString,
   type VegaSvgResult,
 } from "./render-core";
 import { getVegaAppTheme, type VegaAppThemeInfo } from "./theme-config";
@@ -245,9 +246,14 @@ export function renderVegaLiteFence(
     return errorBlock(content, typed.align, entry.error);
   }
   const fitAttribute = typed.fitToWidth ? "" : ' data-fit-to-width="false"';
+  // Display size (scale) is applied at emit time on purpose: the render
+  // cache key deliberately excludes display-size options (see cacheKey), so
+  // the same chart at two scales shares one render.
+  const scaledSvg =
+    typed.scale === 1 ? entry.svg : scaleSvgString(entry.svg, typed.scale);
   const body = typed.fitToWidth
-    ? entry.svg
-    : `<div class="vega-lite-scroll-content">${entry.svg}</div>`;
+    ? scaledSvg
+    : `<div class="vega-lite-scroll-content">${scaledSvg}</div>`;
   const warnHtml =
     entry.warnings.length > 0
       ? `<p class="vega-lite-warn-msg">${escapeHtml(entry.warnings.join("; "))}</p>`

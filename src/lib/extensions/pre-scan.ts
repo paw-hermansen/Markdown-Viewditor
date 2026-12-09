@@ -27,3 +27,8 @@ export const VEGA_LITE_PATTERNS = [
   /^ {0,3}(?:`{3,}|~{3,})[ \t]*vega-lite(?=$|[ \t{])[^\r\n]*$/im,
   /^ {0,3}(?:`{3,}|~{3,})[ \t]*vegalite(?=$|[ \t{])[^\r\n]*$/im,
 ];
+
+export const LAYOUT_PATTERNS = [
+  /^ {0,3}:::(?=$|[ \t{])[^\r\n]*$/m,
+  /<!--\s*layout\s*:/i,
+];

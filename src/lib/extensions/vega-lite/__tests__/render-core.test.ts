@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   pinSvgDimensions,
   renderVegaLiteSpec,
+  scaleSvgString,
   validateSpecInlineOnly,
 } from "../render-core";
 import { INLINE_ONLY_DATA_MESSAGE } from "../loader";
@@ -66,6 +67,46 @@ describe("pinSvgDimensions", () => {
     pinSvgDimensions(root);
     expect(root.getAttribute("width")).toBe("377");
     expect(root.getAttribute("height")).toBe("247");
+  });
+});
+
+describe("scaleSvgString", () => {
+  it("multiplies root width/height and keeps the viewBox (vector resize)", () => {
+    const scaled = scaleSvgString(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 200" width="320" height="200"><g><rect width="10"/></g></svg>',
+      1.5,
+    );
+    expect(scaled).toContain('width="480"');
+    expect(scaled).toContain('height="300"');
+    expect(scaled).toContain('viewBox="0 0 320 200"');
+    expect(scaled).toContain('<rect width="10"/>'); // inner content untouched
+  });
+
+  it("adds a viewBox from the original dimensions when missing", () => {
+    const scaled = scaleSvgString(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="50"></svg>',
+      2,
+    );
+    expect(scaled).toContain('width="200"');
+    expect(scaled).toContain('height="100"');
+    expect(scaled).toContain('viewBox="0 0 100 50"');
+  });
+
+  it("is a no-op at scale 1 or without numeric dimensions", () => {
+    const svg =
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10" width="10" height="10"></svg>';
+    expect(scaleSvgString(svg, 1)).toBe(svg);
+    expect(scaleSvgString("<svg><rect/></svg>", 2)).toBe("<svg><rect/></svg>");
+    expect(scaleSvgString("<div>no svg</div>", 2)).toBe("<div>no svg</div>");
+  });
+
+  it("leaves nested svg elements untouched", () => {
+    const scaled = scaleSvgString(
+      '<svg viewBox="0 0 10 10" width="10" height="10"><svg width="4" height="4"></svg></svg>',
+      3,
+    );
+    expect(scaled).toContain('<svg width="4" height="4">');
+    expect(scaled).toContain('width="30" height="30"');
   });
 });
 

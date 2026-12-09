@@ -73,6 +73,7 @@ const SPEC_SRC = JSON.stringify({
 
 const DEFAULT_OPTS = {
   align: "center",
+  scale: 1,
   fitToWidth: true,
   theme: "light", // auto → light: DOCX is a neutral document (SMILES contract)
 };

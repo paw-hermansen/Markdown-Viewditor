@@ -409,6 +409,25 @@ registerFeatureDetectors(
         }
       }
 
+      // Check 3: Layout container/cell brace attributes (::: {cols=2},
+      // ||| {span=2}) — reported on the line the attributes were written
+      // on. These tokens only exist when the layout extension is loaded;
+      // <!-- layout --> directives are covered by Check 1.
+      for (const t of tokens) {
+        if (
+          (t.type === "layout_open" || t.type === "layout_cell_open") &&
+          t.map
+        ) {
+          const meta = t.meta as
+            { rawAttrs?: string | null; attrsLine?: number | null } | undefined;
+          if (meta?.rawAttrs && meta.rawAttrs.trim().length > 0) {
+            const line =
+              typeof meta.attrsLine === "number" ? meta.attrsLine : t.map[0];
+            lines.push(line + 1);
+          }
+        }
+      }
+
       return lines;
     },
   },

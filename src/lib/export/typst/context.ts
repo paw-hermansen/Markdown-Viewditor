@@ -81,6 +81,7 @@ export interface TypstBuildContext {
   cellContentWidthPx?: number | null;
   cellAlign?: "left" | "center" | "right" | null;
   cellScale?: number;
+  cellOverflow?: "fit" | "scroll" | null;
 }
 
 export function createBuildContext(

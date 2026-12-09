@@ -369,11 +369,12 @@ async function renderLayoutTable(
   );
   const totalPx = widths.reduce((a, b) => a + b, 0);
 
-  // Table + column styles (plan §7.3).
+  // Table + column styles (plan §7.3). `table:border-model="collapsing"`
+  // renders shared cell edges as single lines (the array grid).
   ensureAutoStyle(
     ctx,
     `LayoutTable_${n}`,
-    `<style:style style:name="LayoutTable_${n}" style:family="table"><style:table-properties style:width="${(totalPx / 96).toFixed(4)}in" fo:margin-top="0.1in" fo:margin-bottom="0.1in" table:align="margins"/></style:style>`,
+    `<style:style style:name="LayoutTable_${n}" style:family="table"><style:table-properties table:border-model="collapsing" style:width="${(totalPx / 96).toFixed(4)}in" fo:margin-top="0.1in" fo:margin-bottom="0.1in" table:align="margins"/></style:style>`,
   );
   for (let c = 0; c < grid.colCount; c++) {
     const rel = totalPx > 0 ? Math.round((widths[c] / totalPx) * 1000) : 0;
@@ -437,7 +438,8 @@ async function renderLayoutCellXml(
     .slice(cell.colIndex, cell.colIndex + cell.span)
     .reduce((a, b) => a + b, 0);
   const styleName = `LayoutCell_${n}_${r}_${cell.colIndex}`;
-  const border = grid.border
+  // Resolved border (§3): `false` punches a hole in a container grid.
+  const border = cell.border
     ? 'fo:border="0.5pt solid #d1d9e0"'
     : 'fo:border="none"';
   ensureAutoStyle(
@@ -450,10 +452,12 @@ async function renderLayoutCellXml(
     width: ctx.cellContentWidthPx,
     align: ctx.cellAlign,
     scale: ctx.cellScale,
+    overflow: ctx.cellOverflow,
   };
   ctx.cellContentWidthPx = Math.max(0, spannedPx - grid.gap);
   ctx.cellAlign = cell.align;
   ctx.cellScale = cell.scale;
+  ctx.cellOverflow = cell.overflow;
   let content = "";
   try {
     content = range ? await renderTokens(ctx, range.inner) : "";
@@ -461,6 +465,7 @@ async function renderLayoutCellXml(
     ctx.cellContentWidthPx = previous.width;
     ctx.cellAlign = previous.align;
     ctx.cellScale = previous.scale;
+    ctx.cellOverflow = previous.overflow;
   }
   if (!content.trim()) {
     content = `<text:p text:style-name="${S.body}"/>`;

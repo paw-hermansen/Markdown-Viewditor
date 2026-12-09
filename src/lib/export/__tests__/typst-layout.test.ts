@@ -97,22 +97,44 @@ describe("Typst layout export (plan §7.2)", () => {
     expect(partial).toContain(",\n  [],\n)"); // trailing empty pad cell
   });
 
-  it("maps gap to gutters and border to theme strokes", async () => {
+  it("maps gap to the box model and border to per-cell strokes", async () => {
     const bordered = await render(
       lines("::: {cols=2 gap=20 border}", "a", "|||", "b", ":::"),
     );
-    expect(bordered).toContain("column-gutter: 15.00pt");
-    expect(bordered).toContain("row-gutter: 15.00pt");
-    expect(bordered).toContain('stroke: 0.75pt + rgb("#808080")');
+    expect(bordered).toContain("inset: 7.50pt"); // gap/2 = 10px per side
+    expect(bordered).toContain("stroke: none"); // pinned table base
+    expect(
+      (bordered.match(/stroke: 0\.75pt \+ rgb\("#808080"\)/g) ?? []).length,
+    ).toBe(2); // one per cell — shared edges collapse
 
     const plain = await render(lines("::: {cols=2}", "a", "|||", "b", ":::"));
-    expect(plain).not.toContain("stroke:");
-    expect(plain).toContain("column-gutter: 12.00pt"); // default gap 16px
+    expect(plain).toContain("inset: 6.00pt"); // default gap 16px → 8px/side
+    expect(plain).toContain("stroke: none");
+    expect(plain).not.toContain("0.75pt");
 
     const tight = await render(
       lines("::: {cols=2 gap=0}", "a", "|||", "b", ":::"),
     );
-    expect(tight).not.toContain("column-gutter:");
+    expect(tight).toContain("inset: 0.00pt");
+  });
+
+  it("punches holes and draws column bands from resolved cell borders", async () => {
+    const hole = await render(
+      lines(
+        "::: {cols=2 border}",
+        "||| {border=false}",
+        "a",
+        "|||",
+        "b",
+        ":::",
+      ),
+    );
+    expect((hole.match(/stroke: 0\.75pt/g) ?? []).length).toBe(1);
+
+    const band = await render(
+      lines('::: {cols=2 col2="border"}', "a", "|||", "b", ":::"),
+    );
+    expect((band.match(/stroke: 0\.75pt/g) ?? []).length).toBe(1);
   });
 
   it("scopes math to the cell width and scales its raster (§7.5)", async () => {

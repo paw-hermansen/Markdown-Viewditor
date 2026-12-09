@@ -74,6 +74,7 @@ describe("DOCX layout export (plan §7.4)", () => {
     expect(plain).toContain(
       '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>',
     );
+    expect(plain).not.toContain("<w:tcBorders>"); // cells match the default
 
     const bordered = await docXml(
       lines("::: {cols=2 border}", "a", "|||", "b", ":::"),
@@ -81,6 +82,36 @@ describe("DOCX layout export (plan §7.4)", () => {
     expect(bordered).toContain(
       '<w:top w:val="single" w:sz="4" w:space="0" w:color="D1D9E0"/>',
     );
+    expect(bordered).not.toContain("<w:tcBorders>"); // cells match the default
+  });
+
+  it("overrides per-cell borders: emphasis boxes and holes", async () => {
+    const hole = await docXml(
+      lines(
+        "::: {cols=2 border}",
+        "||| {border=false}",
+        "a",
+        "|||",
+        "b",
+        ":::",
+      ),
+    );
+    expect(hole).toContain("<w:tcBorders>");
+    expect(hole).toContain(
+      '<w:top w:val="none" w:sz="0" w:space="0" w:color="auto"/>',
+    );
+
+    const emphasis = await docXml(
+      lines("::: {cols=2}", "||| {border}", "a", "|||", "b", ":::"),
+    );
+    expect(emphasis).toContain("<w:tcBorders>");
+    expect(
+      (
+        emphasis.match(
+          /<w:top w:val="single" w:sz="4" w:space="0" w:color="D1D9E0"\/>/g,
+        ) ?? []
+      ).length,
+    ).toBe(1); // the emphasis cell only
   });
 
   it("emits gridSpan and vAlign for span/valign cells", async () => {

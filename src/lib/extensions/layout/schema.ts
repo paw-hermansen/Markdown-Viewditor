@@ -51,6 +51,7 @@ export interface LayoutColumnOptions {
   align?: LayoutAlign;
   valign?: LayoutValign;
   overflow?: LayoutOverflow;
+  border?: boolean;
   scale?: number;
 }
 
@@ -61,6 +62,7 @@ export interface LayoutCellOptions {
   align?: LayoutAlign;
   valign?: LayoutValign;
   overflow?: LayoutOverflow;
+  border?: boolean;
   scale?: number;
 }
 
@@ -91,6 +93,8 @@ export interface ResolvedLayoutCell {
   align: LayoutAlign;
   valign: LayoutValign;
   overflow: LayoutOverflow;
+  /** Resolved border (Container → Column → Cell, nearest wins). */
+  border: boolean;
   /** Resolved content scale: Container → Column → Cell, nearest wins. */
   scale: number;
 }
@@ -110,7 +114,10 @@ export interface ResolvedLayoutGrid {
   align: LayoutAlign;
   valign: LayoutValign;
   overflow: LayoutContainerOverflow;
+  /** Container-level `border` (the default for every cell). */
   border: boolean;
+  /** Border regime: some cell is bordered (collapsed-grid box model). */
+  hasBorders: boolean;
   /** Container-level default scale (cells resolve their own). */
   scale: number;
   /** Non-fatal problems (ignored columns, invalid widths, …). */
@@ -177,7 +184,8 @@ export const LAYOUT_CONTAINER_SCHEMA: FenceOptionSchema = {
   border: {
     type: "boolean",
     default: false,
-    description: "Draw subtle borders around cells",
+    description:
+      "Array/table grid: borders around every cell with collapsed shared edges (inherited as the default for all columns/cells)",
   },
   scale: {
     type: "number",
@@ -232,6 +240,12 @@ export const LAYOUT_COLUMN_SCHEMA: FenceOptionSchema = {
     values: OVERFLOW_VALUES,
     description: 'Overflow behavior for cells in this column ("" = inherit)',
   },
+  border: {
+    type: "boolean",
+    default: false,
+    description:
+      "Borders for the cells of this column — collapsed shared edges merge them into a band (absent = inherit)",
+  },
   scale: {
     type: "number",
     default: 1,
@@ -267,6 +281,12 @@ export const LAYOUT_CELL_SCHEMA: FenceOptionSchema = {
     default: "",
     values: OVERFLOW_VALUES,
     description: 'Overflow override ("" = inherit)',
+  },
+  border: {
+    type: "boolean",
+    default: false,
+    description:
+      "Border around this cell — an emphasis box on its own, or `false` to punch a hole in a container grid (absent = inherit)",
   },
   scale: {
     type: "number",

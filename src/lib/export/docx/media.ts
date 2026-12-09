@@ -502,7 +502,11 @@ export function buildMermaidOptions(
     mergeOptions(MERMAID_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
     dirState,
-    { align: ctx.cellAlign ?? null, scale: ctx.cellScale ?? null },
+    {
+      align: ctx.cellAlign ?? null,
+      scale: ctx.cellScale ?? null,
+      overflow: ctx.cellOverflow ?? null,
+    },
   );
   return {
     align: typeof merged.align === "string" ? merged.align : "center",
@@ -526,7 +530,11 @@ export function buildSmilesOptions(
     mergeOptions(SMILES_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
     dirState,
-    { align: ctx.cellAlign ?? null, scale: ctx.cellScale ?? null },
+    {
+      align: ctx.cellAlign ?? null,
+      scale: ctx.cellScale ?? null,
+      overflow: ctx.cellOverflow ?? null,
+    },
   );
   const opts = resolveSmilesOptions(merged);
   // DOCX is a neutral document — white page, black text (same contract as
@@ -550,7 +558,11 @@ export function buildVegaLiteOptions(
     mergeOptions(VEGA_LITE_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
     dirState,
-    { align: ctx.cellAlign ?? null, scale: ctx.cellScale ?? null },
+    {
+      align: ctx.cellAlign ?? null,
+      scale: ctx.cellScale ?? null,
+      overflow: ctx.cellOverflow ?? null,
+    },
   );
   const opts = narrowVegaLiteOptions(merged);
   // DOCX is a neutral document (the SMILES `theme=auto` contract above):

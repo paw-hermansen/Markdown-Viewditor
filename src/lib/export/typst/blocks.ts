@@ -444,10 +444,12 @@ async function renderLayoutCell(
     width: ctx.cellContentWidthPx,
     align: ctx.cellAlign,
     scale: ctx.cellScale,
+    overflow: ctx.cellOverflow,
   };
   ctx.cellContentWidthPx = layoutCellWidthPx(grid, cell);
   ctx.cellAlign = cell.align;
   ctx.cellScale = cell.scale;
+  ctx.cellOverflow = cell.overflow;
   try {
     const content = await renderTokens(cellTokens.inner, ctx);
     if (cell.scale === 1) return content;
@@ -461,6 +463,7 @@ async function renderLayoutCell(
     ctx.cellContentWidthPx = previous.width;
     ctx.cellAlign = previous.align;
     ctx.cellScale = previous.scale;
+    ctx.cellOverflow = previous.overflow;
   }
 }
 
@@ -505,18 +508,20 @@ async function renderLayout(
   const args: string[] = [
     `columns: (${tracks.join(", ")}${tracks.length === 1 ? "," : ""})`,
   ];
-  if (grid.gap > 0) {
-    const gutter = pxToPt(grid.gap).toFixed(2);
-    args.push(`column-gutter: ${gutter}pt`, `row-gutter: ${gutter}pt`);
-  }
-  if (grid.border) {
+  // The box model on every surface: the gap is half-gap padding per side,
+  // so content spacing matches the viewer's `gap` exactly (§6.2/§7.2) —
+  // the same model ODF/OOXML use.
+  args.push(`inset: ${pxToPt(grid.gap / 2).toFixed(2)}pt`);
+  // Typst strokes every table cell by default — pin the base explicitly;
+  // bordered cells paint their own edges below so shared edges collapse
+  // into single lines (the array/table look).
+  args.push("stroke: none");
+  const strokeValue = (() => {
     const stroke = cssColorToTypst(ctx.tableStroke);
-    if (stroke && !isTransparent(ctx.tableStroke)) {
-      args.push(
-        `stroke: ${pxToPt(ctx.tableStrokeWidthPx).toFixed(2)}pt + ${stroke}`,
-      );
-    }
-  }
+    return stroke && !isTransparent(ctx.tableStroke)
+      ? `${pxToPt(ctx.tableStrokeWidthPx).toFixed(2)}pt + ${stroke}`
+      : null;
+  })();
 
   // Cells in source order; every row is padded to `colCount` spans so the
   // implicit Typst rows stay rectangular (plan §4.1/§7.2).
@@ -542,6 +547,11 @@ async function renderLayout(
       const cellArgs = [
         cell.span > 1 ? `colspan: ${cell.span}` : "",
         `align: ${h} + ${v}`,
+        // Resolved border: the cell paints its own edges (collapsing with
+        // neighbours'); unbordered cells inherit `stroke: none` (holes).
+        grid.hasBorders && cell.border && strokeValue
+          ? `stroke: ${strokeValue}`
+          : "",
       ].filter(Boolean);
       entries.push(
         `table.cell(${cellArgs.join(", ")})[` +

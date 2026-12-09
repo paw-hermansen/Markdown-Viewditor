@@ -4,8 +4,8 @@ import { RESET } from "./fence-options";
 /**
  * Cell-level option fallbacks from the enclosing layout cell
  * (plan §6.3/§6.4), shared by the viewer (fence-plugin.ts) and the
- * Typst/ODT/DOCX exporters so `align` and `scale` resolve identically on
- * every surface:
+ * Typst/ODT/DOCX exporters so `align`, `scale`, and `overflow` resolve
+ * identically on every surface:
  *
  *  - `align`: the cell's alignment is the fallback *below* fence attrs and
  *    directive state — a fence that set `align` (either layer) keeps it.
@@ -13,12 +13,17 @@ import { RESET } from "./fence-options";
  *    (effectiveScale = cellScale × fenceScale) through the extension's size
  *    option — `scale`, or `maxWidth` for Mermaid-style hosts — clamped to
  *    that option's schema range (mirroring what the schema merge would do).
+ *  - `overflow` → `fitToWidth`: the cell's overflow mode is the fallback
+ *    for the fences' `fitToWidth` (plan §6.3): `scroll` keeps wide content
+ *    at size (the diagram's own scroll wrapper scrolls), `fit` shrinks it
+ *    to fit. An explicit `fitToWidth` (fence attrs or directive) wins.
  */
 
-/** Cell fallback values (`ResolvedLayoutCell.align` / `.scale`). */
+/** Cell fallback values (`ResolvedLayoutCell.align` / `.scale` / `.overflow`). */
 export interface CellFallback {
   align?: unknown;
   scale?: unknown;
+  overflow?: unknown;
 }
 
 export function isExplicit(
@@ -53,6 +58,18 @@ export function applyCellFallbacks(
     !isExplicit(directiveState, "align")
   ) {
     result = { ...result, align: cellAlign };
+  }
+
+  // Overflow → fitToWidth (plan §6.3): scroll keeps content at size, fit
+  // shrinks it to the cell.
+  if (
+    schema.fitToWidth?.type === "boolean" &&
+    typeof fallback.overflow === "string" &&
+    fallback.overflow !== "" &&
+    !isExplicit(fenceOpts, "fitToWidth") &&
+    !isExplicit(directiveState, "fitToWidth")
+  ) {
+    result = { ...result, fitToWidth: fallback.overflow !== "scroll" };
   }
 
   const cellScale = Number(fallback.scale);

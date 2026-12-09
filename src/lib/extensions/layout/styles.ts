@@ -26,7 +26,8 @@ export const LAYOUT_STYLES = `
       .viewer-content .md-layout-auto {
         display: flex;
         flex-wrap: nowrap;
-        align-items: center;
+        align-items: flex-start; /* default valign=top; the [data-valign]
+                                    rules below override per container */
       }
       .viewer-content .md-layout-auto[data-align="left"] {
         justify-content: flex-start;
@@ -89,15 +90,69 @@ export const LAYOUT_STYLES = `
         width: auto;
       }
 
-      /* Vertical alignment per cell */
-      .viewer-content .md-layout-cell[data-valign="top"] {
-        align-self: start;
+      /* Vertical alignment — two regimes (§3 valign semantics):
+         - grid mode: rows are uniform. Cells stretch to the tallest cell of
+           their row (array geometry — the exports' table rows do the same),
+           so borders form clean rectangles. valign positions the *content*
+           inside the stretched cell: auto margins absorb the free space and
+           resolve to zero on overflow (the SMILES scroll trick — content
+           stays reachable, never clipped at the top). Top keeps plain block
+           flow so inter-block margins collapse normally.
+         - cols=auto: cells stay content-sized units and valign positions
+           the cell in the flow row (the SMILES + = + SMILES behavior). */
+      .viewer-content .md-layout-grid > .md-layout-cell {
+        align-self: stretch;
       }
-      .viewer-content .md-layout-cell[data-valign="center"] {
+      .viewer-content
+        .md-layout-grid
+        > .md-layout-cell[data-valign="center"],
+      .viewer-content
+        .md-layout-grid
+        > .md-layout-cell[data-valign="bottom"] {
+        display: flex;
+        flex-direction: column;
+      }
+      .viewer-content
+        .md-layout-grid
+        > .md-layout-cell[data-valign="center"]
+        > :first-child {
+        margin-top: auto;
+      }
+      .viewer-content
+        .md-layout-grid
+        > .md-layout-cell[data-valign="center"]
+        > :last-child {
+        margin-bottom: auto;
+      }
+      .viewer-content
+        .md-layout-grid
+        > .md-layout-cell[data-valign="bottom"]
+        > :first-child {
+        margin-top: auto;
+      }
+      .viewer-content .md-layout-auto[data-valign="top"] {
+        align-items: flex-start;
+      }
+      .viewer-content .md-layout-auto[data-valign="center"] {
+        align-items: center;
+      }
+      .viewer-content .md-layout-auto[data-valign="bottom"] {
+        align-items: flex-end;
+      }
+      .viewer-content
+        .md-layout-auto
+        > .md-layout-cell[data-valign="top"] {
+        align-self: flex-start;
+      }
+      .viewer-content
+        .md-layout-auto
+        > .md-layout-cell[data-valign="center"] {
         align-self: center;
       }
-      .viewer-content .md-layout-cell[data-valign="bottom"] {
-        align-self: end;
+      .viewer-content
+        .md-layout-auto
+        > .md-layout-cell[data-valign="bottom"] {
+        align-self: flex-end;
       }
 
       /* Horizontal alignment per cell (propagates to text and diagram wrappers
@@ -112,11 +167,23 @@ export const LAYOUT_STYLES = `
         text-align: right;
       }
 
-      /* Border mode ({border} / border=true) */
+      /* Border mode — border is a 3-tier inherited boolean (§3). When any
+         cell is bordered the container switches to the box model: the gap
+         becomes gap/2 cell padding (identical visual spacing) and shared
+         edges collapse to single lines — the array/table look. Cells with
+         resolved border=false stay unbordered (holes in the grid). */
+      .viewer-content .md-layout[data-border="true"] {
+        gap: 0;
+      }
       .viewer-content .md-layout[data-border="true"] > .md-layout-cell {
+        padding: calc(var(--layout-gap, 16px) / 2);
+        /* Collapse shared edges: each cell overlaps its right/bottom
+           neighbour's border by 1px, so adjacent borders render as one. */
+        margin: 0 -1px -1px 0;
+        border-radius: 0;
+      }
+      .viewer-content .md-layout-cell[data-border="true"] {
         border: 1px solid var(--border);
-        border-radius: 6px;
-        padding: 12px;
       }
     `;
 

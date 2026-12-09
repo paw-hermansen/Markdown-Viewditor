@@ -121,6 +121,7 @@ export interface DocxBuildContext {
   cellContentWidthPx?: number | null;
   cellAlign?: "left" | "center" | "right" | null;
   cellScale?: number;
+  cellOverflow?: "fit" | "scroll" | null;
 
   addRel(type: string, target: string, external: boolean): string;
 }

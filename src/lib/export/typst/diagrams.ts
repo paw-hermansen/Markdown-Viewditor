@@ -98,14 +98,19 @@ function mergedOptions(
 ): Record<string, unknown> {
   const dirState = lookupDirectiveState(stateMap, sourceLine);
   const fenceOpts = fenceAttrs(language, schema);
-  // Cell fallbacks (§6.3/§6.4) sit below fence attrs and directive state;
-  // the cell scale multiplies the display-size option (scale / maxWidth).
+  // Cell fallbacks (§6.3/§6.4) sit below fence attrs and directive state:
+  // the cell scale multiplies the display-size option (scale / maxWidth)
+  // and the cell overflow mode feeds the fitToWidth fallback.
   return applyCellFallbacks(
     schema,
     mergeOptions(schema, dirState, fenceOpts),
     fenceOpts,
     dirState,
-    { align: ctx.cellAlign ?? null, scale: ctx.cellScale ?? null },
+    {
+      align: ctx.cellAlign ?? null,
+      scale: ctx.cellScale ?? null,
+      overflow: ctx.cellOverflow ?? null,
+    },
   );
 }
 

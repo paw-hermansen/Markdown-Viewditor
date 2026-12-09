@@ -34,6 +34,7 @@ function registerDiagExtension(): Array<Record<string, unknown>> {
       default: "center",
       values: ["left", "center", "right"],
     },
+    fitToWidth: { type: "boolean", default: true },
     scale: { type: "number", default: 1, min: 0.25, max: 4 },
   };
   const ext: MarkdownExtension = {
@@ -196,6 +197,16 @@ describe("layoutPlugin — resolve pass", () => {
     expect(html).toContain('data-cols="auto"');
   });
 
+  it("emits data-col-width for natural-width columns", () => {
+    const html = render(
+      lines('::: {cols=2 col2="width=auto"}', "a", "|||", "b", ":::"),
+    );
+    expect(count(html, 'data-col-width="auto"')).toBe(1);
+
+    const plain = render(lines("::: {cols=2}", "a", "|||", "b", ":::"));
+    expect(plain).not.toContain("data-col-width");
+  });
+
   it("resolves grid geometry onto the tokens for exporters", () => {
     const env: Record<string, unknown> = {};
     const tokens = createMd().parse(
@@ -276,6 +287,107 @@ describe("layoutPlugin — fence cell fallbacks (§6.3/§6.4)", () => {
     render(lines("```diag", "x", "```"));
     expect(calls[0].scale).toBe(1);
     expect(calls[0].align).toBe("center");
+    expect(calls[0].fitToWidth).toBe(true);
+  });
+
+  it("maps cell overflow to the fitToWidth fallback, below explicit values", () => {
+    const calls = registerDiagExtension();
+    render(lines("::: {cols=1 overflow=scroll}", "```diag", "x", "```", ":::"));
+    expect(calls[0].fitToWidth).toBe(false); // scroll keeps size
+
+    render(
+      lines(
+        "::: {cols=1 overflow=scroll}",
+        "```diag {fitToWidth=true}",
+        "x",
+        "```",
+        ":::",
+      ),
+    );
+    expect(calls[1].fitToWidth).toBe(true); // fence attr wins
+
+    render(
+      lines(
+        "<!-- diag: fitToWidth=true -->",
+        "",
+        "::: {cols=1 overflow=scroll}",
+        "```diag",
+        "x",
+        "```",
+        ":::",
+      ),
+    );
+    expect(calls[2].fitToWidth).toBe(true); // directive wins
+
+    render(
+      lines(
+        "::: {cols=1}",
+        "||| {overflow=scroll}",
+        "```diag",
+        "x",
+        "```",
+        ":::",
+      ),
+    );
+    expect(calls[3].fitToWidth).toBe(false); // cell-level overflow
+  });
+});
+
+describe("layoutPlugin — border regimes (§3/§6.2)", () => {
+  /** Resolved per-cell `data-border` values in document order. */
+  function cellBorders(html: string): string[] {
+    return [
+      ...html.matchAll(
+        /class="md-layout-cell"[^>]*data-border="(true|false)"/g,
+      ),
+    ].map((m) => m[1]);
+  }
+
+  function containerBorder(html: string): string {
+    return (
+      /class="md-layout [^"]*"[^>]*data-border="(true|false)"/.exec(
+        html,
+      )?.[1] ?? ""
+    );
+  }
+
+  it("draws the array grid for container border", () => {
+    const html = render(lines("::: {cols=2 border}", "a", "|||", "b", ":::"));
+    expect(containerBorder(html)).toBe("true"); // regime
+    expect(cellBorders(html)).toEqual(["true", "true"]);
+  });
+
+  it("keeps the regime off for plain grids", () => {
+    const html = render(lines("::: {cols=2}", "a", "|||", "b", ":::"));
+    expect(containerBorder(html)).toBe("false");
+    expect(cellBorders(html)).toEqual(["false", "false"]);
+  });
+
+  it("boxes a single cell (emphasis) and turns the regime on", () => {
+    const html = render(
+      lines("::: {cols=2}", "||| {border}", "a", "|||", "b", ":::"),
+    );
+    expect(containerBorder(html)).toBe("true");
+    expect(cellBorders(html)).toEqual(["true", "false"]);
+  });
+
+  it("punches holes with border=false and bands columns", () => {
+    const hole = render(
+      lines(
+        "::: {cols=2 border}",
+        "||| {border=false}",
+        "a",
+        "|||",
+        "b",
+        ":::",
+      ),
+    );
+    expect(cellBorders(hole)).toEqual(["false", "true"]);
+
+    const band = render(
+      lines('::: {cols=2 col2="border"}', "a", "|||", "b", ":::"),
+    );
+    expect(cellBorders(band)).toEqual(["false", "true"]);
   });
 });
 

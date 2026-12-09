@@ -85,17 +85,44 @@ describe("ODT layout export (plan §7.3)", () => {
     expect(xml).toContain('<text:p text:style-name="Text_20_body"/>');
   });
 
-  it("maps gap to cell padding and border to cell strokes", async () => {
+  it("maps gap to cell padding and border to collapsed cell strokes", async () => {
     const bordered = await contentXml(
       lines("::: {cols=2 gap=16 border}", "a", "|||", "b", ":::"),
     );
     expect(bordered).toContain('fo:padding="0.0833in"');
-    expect(bordered).toContain('fo:border="0.5pt solid #d1d9e0"');
+    expect(bordered).toContain('table:border-model="collapsing"');
+    expect(
+      (bordered.match(/fo:border="0\.5pt solid #d1d9e0"/g) ?? []).length,
+    ).toBe(2); // one per cell — shared edges collapse to single lines
 
     const plain = await contentXml(
       lines("::: {cols=2}", "a", "|||", "b", ":::"),
     );
     expect(plain).toContain('fo:border="none"');
+  });
+
+  it("punches holes and draws column bands from resolved cell borders", async () => {
+    const hole = await contentXml(
+      lines(
+        "::: {cols=2 border}",
+        "||| {border=false}",
+        "a",
+        "|||",
+        "b",
+        ":::",
+      ),
+    );
+    expect(hole).toContain('fo:border="none"');
+    expect((hole.match(/fo:border="0\.5pt solid #d1d9e0"/g) ?? []).length).toBe(
+      1,
+    );
+
+    const band = await contentXml(
+      lines('::: {cols=2 col2="border"}', "a", "|||", "b", ":::"),
+    );
+    expect((band.match(/fo:border="0\.5pt solid #d1d9e0"/g) ?? []).length).toBe(
+      1,
+    );
   });
 
   it("maps valign to cell vertical alignment", async () => {

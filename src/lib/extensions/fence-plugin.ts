@@ -61,7 +61,11 @@ export function extensionFencePlugin(md: MarkdownIt): void {
             mergedOpts,
             fenceOpts,
             directiveState,
-            { align: cellMeta?._cellAlign, scale: cellMeta?._cellScale },
+            {
+              align: cellMeta?._cellAlign,
+              scale: cellMeta?._cellScale,
+              overflow: cellMeta?._cellOverflow,
+            },
           );
         }
 
@@ -88,4 +92,5 @@ export function extensionFencePlugin(md: MarkdownIt): void {
 interface CellFallbackMeta {
   _cellAlign?: unknown;
   _cellScale?: unknown;
+  _cellOverflow?: unknown;
 }

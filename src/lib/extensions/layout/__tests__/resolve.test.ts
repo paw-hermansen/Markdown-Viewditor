@@ -297,6 +297,34 @@ describe("resolveLayoutGrid — 3-tier inheritance & resets", () => {
     expect(grid.rows[0][0].overflow).toBe("fit");
   });
 
+  it("resolves border across tiers (holes included)", () => {
+    const containerGrid = resolveLayoutGrid({}, "border cols=2", [
+      null,
+      "border=false",
+    ]);
+    expect(containerGrid.border).toBe(true);
+    expect(containerGrid.hasBorders).toBe(true);
+    expect(containerGrid.rows[0][0].border).toBe(true);
+    expect(containerGrid.rows[0][1].border).toBe(false); // hole
+
+    const columnGrid = resolveLayoutGrid({}, 'cols=2 col2="border"', [
+      null,
+      null,
+    ]);
+    expect(columnGrid.hasBorders).toBe(true);
+    expect(columnGrid.rows[0][0].border).toBe(false);
+    expect(columnGrid.rows[0][1].border).toBe(true); // column band
+
+    const cellGrid = resolveLayoutGrid({}, "cols=2", ["border", null]);
+    expect(cellGrid.hasBorders).toBe(true); // emphasis box drives the regime
+    expect(cellGrid.rows[0][0].border).toBe(true);
+    expect(cellGrid.rows[0][1].border).toBe(false);
+
+    const plain = resolveLayoutGrid({}, "cols=2", [null, null]);
+    expect(plain.border).toBe(false);
+    expect(plain.hasBorders).toBe(false);
+  });
+
   it("warns when a colN config exceeds the column count", () => {
     const grid = resolveLayoutGrid({}, 'cols=2 col3="width=40"', bareCells(2));
     expect(grid.warnings).toHaveLength(1);

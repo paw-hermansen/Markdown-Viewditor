@@ -61,6 +61,7 @@ export interface LayoutCellMeta {
 export interface LayoutFenceFallbackMeta {
   _cellAlign?: string;
   _cellScale?: number;
+  _cellOverflow?: string;
 }
 
 const OPEN_RE = /^:::(?:\s*(\{[^}]*\}))?\s*$/;
@@ -256,11 +257,13 @@ function layoutResolveRule(state: ResolveStateLike): void {
       cellByIndex = null;
     } else if (token.type === "fence" && currentCell) {
       // Fence fallback metadata (§6.3/§6.4): the cell's align is the
-      // fallback below fence attrs + directive state, and the cell's scale
-      // multiplies the fence's display size — fence-plugin.ts applies both.
+      // fallback below fence attrs + directive state, the cell's scale
+      // multiplies the fence's display size, and the cell's overflow mode
+      // is the fallback for fitToWidth — fence-plugin.ts applies all three.
       const meta = (token.meta ?? {}) as LayoutFenceFallbackMeta;
       meta._cellAlign = currentCell.align;
       meta._cellScale = currentCell.scale;
+      meta._cellOverflow = currentCell.overflow;
       token.meta = meta;
     }
   }
@@ -276,7 +279,9 @@ function applyContainerAttrs(token: Token, grid: ResolvedLayoutGrid): void {
   token.attrSet("data-valign", grid.valign);
   token.attrSet("data-align", grid.align);
   token.attrSet("data-overflow", grid.overflow);
-  token.attrSet("data-border", String(grid.border));
+  // `data-border` on the container is the border *regime* flag ("some cell
+  // is bordered" — §6.2): it switches the box model to collapsed edges.
+  token.attrSet("data-border", String(grid.hasBorders));
   token.attrSet(
     "style",
     isGrid
@@ -300,6 +305,13 @@ function applyCellAttrs(
   token.attrSet("data-align", cell.align);
   token.attrSet("data-valign", cell.valign);
   token.attrSet("data-overflow", cell.overflow);
+  token.attrSet("data-border", String(cell.border));
+  // Natural-width columns: diagram/math wrappers hug their content instead
+  // of claiming width: 100% (§6.2). The attribute is keyed on the cell's
+  // anchor column track.
+  if (grid.columns[cell.colIndex]?.spec === "auto") {
+    token.attrSet("data-col-width", "auto");
+  }
   const styleParts: string[] = [];
   if (isGrid && cell.span > 1)
     styleParts.push(`grid-column: span ${cell.span}`);

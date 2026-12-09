@@ -114,6 +114,7 @@ function toColumnOptions(layer: ExplicitLayer): LayoutColumnOptions {
   if (layer.overflow !== undefined && layer.overflow !== RESET) {
     out.overflow = layer.overflow as LayoutOverflow;
   }
+  if (typeof layer.border === "boolean") out.border = layer.border;
   if (typeof layer.scale === "number") out.scale = layer.scale;
   return out;
 }
@@ -129,6 +130,7 @@ function toCellOptions(layer: ExplicitLayer): LayoutCellOptions {
   if (layer.overflow !== undefined && layer.overflow !== RESET) {
     out.overflow = layer.overflow as LayoutOverflow;
   }
+  if (typeof layer.border === "boolean") out.border = layer.border;
   if (typeof layer.scale === "number") out.scale = layer.scale;
   return out;
 }
@@ -413,6 +415,7 @@ export function resolveLayoutGrid(
       align: cell.align ?? column.align ?? container.align,
       valign: cell.valign ?? column.valign ?? container.valign,
       overflow: cell.overflow ?? column.overflow ?? containerCellOverflow,
+      border: cell.border ?? column.border ?? container.border,
       scale: cell.scale ?? column.scale ?? container.scale,
     });
     colIdx += span;
@@ -435,6 +438,7 @@ export function resolveLayoutGrid(
     valign: container.valign,
     overflow: container.overflow,
     border: container.border,
+    hasBorders: rows.some((row) => row.some((cell) => cell.border)),
     scale: container.scale,
     warnings,
   };

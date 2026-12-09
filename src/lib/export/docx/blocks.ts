@@ -689,11 +689,13 @@ async function renderLayoutTable(
         width: ctx.cellContentWidthPx,
         align: ctx.cellAlign,
         scale: ctx.cellScale,
+        overflow: ctx.cellOverflow,
       };
       ctx.cellContentWidthPx =
         ((cellWidthTwips - 2 * halfGapTwips) / 1440) * 96;
       ctx.cellAlign = cell.align;
       ctx.cellScale = cell.scale;
+      ctx.cellOverflow = cell.overflow;
       let bodyXml = "";
       try {
         bodyXml = cellRanges[cell.index]
@@ -703,6 +705,7 @@ async function renderLayoutTable(
         ctx.cellContentWidthPx = previous.width;
         ctx.cellAlign = previous.align;
         ctx.cellScale = previous.scale;
+        ctx.cellOverflow = previous.overflow;
       }
       // OOXML invariant: a `w:tc` holds at least one `w:p` and its last
       // child is a `w:p` (§7.4).
@@ -711,12 +714,28 @@ async function renderLayoutTable(
       }
       const gridSpan =
         cell.span > 1 ? `<w:gridSpan w:val="${cell.span}"/>` : "";
+      // Per-cell borders override the table default (§7.4): explicit single
+      // sides add an emphasis box, explicit none sides punch a hole. Cells
+      // matching the table default emit nothing (Word's border model
+      // already collapses shared edges).
+      const borderSide = (value: "single" | "none"): string =>
+        ["top", "left", "bottom", "right"]
+          .map((edge) =>
+            value === "single"
+              ? `<w:${edge} w:val="single" w:sz="4" w:space="0" w:color="D1D9E0"/>`
+              : `<w:${edge} w:val="none" w:sz="0" w:space="0" w:color="auto"/>`,
+          )
+          .join("");
+      const tcBorders =
+        cell.border !== grid.border
+          ? `<w:tcBorders>${borderSide(cell.border ? "single" : "none")}</w:tcBorders>`
+          : "";
       const vAlign =
         cell.valign !== "top"
           ? `<w:vAlign w:val="${cell.valign === "center" ? "center" : "bottom"}"/>`
           : "";
       cellsXml.push(
-        `<w:tc><w:tcPr><w:tcW w:w="${cellWidthTwips}" w:type="dxa"/>${gridSpan}${vAlign}</w:tcPr>${bodyXml}</w:tc>`,
+        `<w:tc><w:tcPr><w:tcW w:w="${cellWidthTwips}" w:type="dxa"/>${gridSpan}${tcBorders}${vAlign}</w:tcPr>${bodyXml}</w:tc>`,
       );
       spanSum += cell.span;
     }

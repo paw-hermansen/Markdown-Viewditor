@@ -5,7 +5,7 @@ the real webview, native dialogs and OS integration, and a smoke pass over
 every major area. Everything algorithmic is pinned by the automated suites
 (`npm test`, `cargo test`) — this plan deliberately does not repeat them.
 
-**Budget: ≤ 1 hour per platform** (the scenario times below sum to ~60
+**Budget: ~70 minutes per platform** (the scenario times below sum to ~72
 minutes). Run the scenarios in order; later ones reuse earlier setup.
 
 - Build & launch: `npm run tauri dev` (or install a built binary). Test
@@ -39,11 +39,12 @@ scenarios keep only the human-eye pass over the real output.
 | --- | --------------------------------------------------------- | --- |
 | S1  | Launch, layout & `Rendering-All.md` walkthrough           | 8   |
 | S2  | `MathChemMermaid-All.md` + `VegaLite-All.md` walkthroughs | 10  |
+| S2b | `docs/Layout.md` walkthrough                               | 3   |
 | S3  | Editing session                                           | 7   |
 | S4  | Tabs, files, unsaved & external changes                   | 10  |
 | S5  | Zoom & themes                                             | 7   |
 | S6  | Compatibility levels                                      | 4   |
-| S7  | Export & print                                            | 16  |
+| S7  | Export & print                                            | 19  |
 | S8  | Command palette, About & quit                             | 4   |
 
 ---
@@ -81,6 +82,17 @@ checks).*
 | 2.5 | Switch the app theme dark ↔ light.                                                                         | Mermaid diagrams re-render with the matching mermaid theme; the forest-theme diagram and explicit SMILES themes keep their own colors.                                                                                                                                                                                                                                                                                                                                                            |
 | 2.6 | Open `VegaLite-All.md`; **read it top to bottom.**                                                         | Every chart renders as its notes say: layers (smooth curve + points + dashed trend line + loess), marker shapes and series colors, bars (log axis legend readable), Unicode labels; §7 `theme=dark` stays a dark box while the app theme is light, `fitToWidth=false` scrolls, the directive chart is right-aligned; §9 shows `square.png` and the data-URI pixel with no warning line; both error cases show red blocks without breaking the document.                                           |
 | 2.7 | In §6b look at the KaTeX labels, then switch the app theme dark ↔ light.                                   | Formulas render like the plain labels (no `$` visible) and sit on the text baseline; on the theme switch the math recolors with the labels — light gray on dark, dark gray on light.                                                                                                                                                                                                                                                                                                              |
+
+## S2b — Layout blocks walkthrough
+
+*Split view. File: `docs/Layout.md` (its examples describe their own expected
+rendering).*
+
+| #    | Do                                                                                        | Expect                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2b.1 | **Read `docs/Layout.md` top to bottom.**                                                  | Every example renders as its text says: the two-cell row, the reaction equation on one line at natural sizes, five cells wrapping into three rows, the `span=2` header row, the 70/30 and 60/40 column splits, the snug `+` column, the grid with its `border=false` hole, the boxed result cell, the 150%/75% scaled cells, and the `scale=2` structure keeping its size in its scrolling cell. |
+| 2b.2 | Look closely at any bordered grid, then at the mixed-height rows (the scroll example).   | Borders form one clean grid: single lines between cells, never doubled or offset; row rectangles have uniform height across cells with different content heights.                                                                                                                                                                                                                           |
+| 2b.3 | Scroll the viewer through the file.                                                       | Scroll sync keeps up through the layout blocks without drift or oscillation.                                                                                                                                                                                                                                                                                                                                    |
 
 ## S3 — Editing session
 
@@ -121,7 +133,7 @@ persist.*
 | #   | Do                                                                                                                                              | Expect                                                                                                                                  |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | 5.1 | `Ctrl++` up to 300%, `Ctrl+-` down to 70%, `Ctrl+0`; use the status-bar −/+/Reset; `Ctrl`+wheel.                                                | Everything scales (editor, viewer, toolbars, status bar); indicator matches; split handle stays easy to grab.                           |
-| 5.2 | At 200% glance at a formula, the sequence diagram, the gantt chart and the mindmap.                                                             | Math and diagrams scale with the text; labels stay attached to their arrows, bars and boxes; nothing clipped or drifting.               |
+| 5.2 | At 200% glance at a formula, the sequence diagram, the gantt chart, the mindmap, and a bordered layout grid in `docs/Layout.md`.                                                             | Math and diagrams scale with the text; labels stay attached to their arrows, bars and boxes; nothing clipped or drifting; layout borders stay single lines and scaled cells stay proportional.               |
 | 5.3 | At 300%: open the Export as… menu, the theme dropdown and the compatibility popup; close a tab with unsaved edits. At 70% check the status bar. | Menus, popup and dialog fit and stay fully clickable (scroll instead of clipping); status bar text never clipped at small zoom.         |
 | 5.4 | In split view put a line mid-screen; zoom up to 300% step by step, then back.                                                                   | Visible content stays anchored; no jumping between steps.                                                                               |
 | 5.5 | **macOS 12 (Monterey) / after engine upgrades:** restart the app at 150% zoom and open the math/mermaid doc.                                    | Diagrams identical to a 100%-start render: labels centered, boxes sized to their text.                                                  |
@@ -137,7 +149,7 @@ persist.*
 | 6.1 | Click the level button; switch Basic/GitHub/Advanced while watching the popover.          | Popover stays glued to the level button while switching.                                                                                                                                            |
 | 6.2 | At "Basic": look at the editor gutter and the warning badge; hover a gutter marker.       | Warnings on lines with tables, strikethrough, highlight, tasks, autolinks, footnotes, raw HTML, math, frontmatter and mermaid; badge shows the count; tooltip names the feature and required level. |
 | 6.3 | Click the warning badge.                                                                  | Violation list ordered GitHub-first, then Advanced-only, alphabetical within each group.                                                                                                            |
-| 6.4 | Switch to "GitHub"; then open `MathChemMermaid-All.md`.                                   | Tables/strike/tasks/autolinks/footnotes/raw HTML/dollar-math/mermaid warnings clear; highlight, frontmatter, chemistry and LaTeX math remain; the math doc warns on its LaTeX/chemistry fences.     |
+| 6.4 | Switch to "GitHub"; then open `MathChemMermaid-All.md` and `docs/Layout.md`.                                   | Tables/strike/tasks/autolinks/footnotes/raw HTML/dollar-math/mermaid warnings clear; highlight, frontmatter, chemistry and LaTeX math remain; the math doc warns on its LaTeX/chemistry fences; the layout doc warns on its containers (`layout-blocks`) and on every brace-carrying `:::`/`|||` line (`extension-settings`), and goes clear at Advanced.     |
 | 6.5 | Switch to "Advanced", then "Custom" and toggle a feature.                                 | Advanced: all clear, no badge. Custom: "Custom (n/13)" and warnings follow the toggles.                                                                                                             |
 | 6.6 | At "Basic" type `==x==` repeatedly.                                                       | Warnings appear after a short pause (~200 ms debounce), not on every keystroke.                                                                                                                     |
 
@@ -175,6 +187,8 @@ persist.*
 | 7.12d | Export `Rendering-All.md` (images, table, `<kbd>`/`<mark>`/`<sub>`/`<sup>`) as PDF; then quickly re-export HTML and ODT.                             | Local images and the table render; the HTML spans survive in text form. HTML/ODT exports are unaffected by the new exporter (registry additions must not disturb them).                                                                                                                                                                                                                                                                                                                                                                                    |
 | 7.12e | Export `docs/Smiles.md` as PDF **and** DOCX; open the "All Settable Attributes" table in both.                                  | Every column is at least as wide as its longest unbreakable word: `atomVisualization`, `explicitHydrogens`, `boolean`, `default` sit inside their own columns (no bleed into the neighbours), and the Values/Description columns wrap at their spaces like the viewer.                                                                                                                                                                                                                                                                                                              |
 
+| 7.13  | Export `docs/Layout.md` as HTML, then as ODT and DOCX (open them in LibreOffice / Word), then as PDF; compare each with the viewer. | All four show the viewer's grid geometry: uniform row heights, single collapsed border lines (never doubled), the `border=false` hole left empty and the boxed result framed, the 70/30 and 60/40 splits, the snug `+` column, scaled cells' text and diagrams visibly scaled (ODT/DOCX round text sizes to half-points — acceptable), the equation rows flowing at natural width, and the `scale=2` structure keeping its size inside its cell. HTML matches the viewer exactly (same theme). |
+
 **DOCX schema gate (8.13):** before a release, validate exported DOCX
 fixtures against the bundled ISO/IEC 29500-4 schemas — zero errors required:
 
@@ -183,7 +197,8 @@ python3 .agents/skills/docx/scripts/office/validate.py exported-file.docx
 ```
 
 Fixtures should cover prose/headings, lists, tables, math (both option modes),
-diagrams, images, footnotes, and the frontmatter card (EXPORT-PLAN 8.13).
+diagrams, images, footnotes, a layout grid (multi-row, spans, borders, scaled
+cell), and the frontmatter card (EXPORT-PLAN 8.13).
 
 ## S8 — Command palette, About & quit
 
@@ -209,6 +224,7 @@ before starting — step 8.5 verifies they persist.*
 | Scroll sync                                                                   | S1     | `scroll-sync.test.ts`                                                                  |
 | Rendering: headings, footnotes, lists, tables, code, HTML, frontmatter, links | S1     | `markdown*.test.ts`, `Viewer.test.ts`                                                  |
 | Images (all source variants)                                                  | S1     | `markdown.test.ts`, `image-src.test.ts`, `image-title.test.ts`                         |
+| Layout blocks (`:::`, `|||`)                                                      | S2b, S5, S6, S7 | `extensions/layout/*`, `cell-fallback.test.ts`, `export/__tests__/*-layout.test.ts` |
 | Math & chemistry                                                              | S2     | `markdown-math.test.ts`, `katex/*`                                                     |
 | Mermaid                                                                       | S2     | `mermaid/*`                                                                            |
 | SMILES                                                                        | S2     | `smiles/*`                                                                             |

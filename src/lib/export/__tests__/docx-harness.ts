@@ -17,10 +17,12 @@ import mark from "markdown-it-mark";
 import { vi } from "vitest";
 import type Token from "markdown-it/lib/token.mjs";
 import mathBracketsPlugin from "$lib/utils/math-brackets";
+import { directivePlugin } from "$lib/extensions/directives";
+import { layoutPlugin } from "$lib/extensions/layout/plugin";
 import { docxExporter } from "../exporters/docx";
 import type { ExportContext, ExportResult } from "../types";
 
-export type DocxPlugin = "mark" | "math";
+export type DocxPlugin = "mark" | "math" | "layout";
 
 export interface DocxExportOptions {
   /** Extra markdown-it plugins. Defaults to none. */
@@ -47,6 +49,11 @@ export function markdownIt(plugins: DocxPlugin[] = []): MarkdownIt {
         enableFencedBlocks: true,
       })
       .use(mathBracketsPlugin);
+  }
+  if (plugins.includes("layout")) {
+    // Layout blocks need the directive core rule and the layout plugin's
+    // `layout_resolve` pass (token meta `resolvedGrid`/`resolvedCell`).
+    md = md.use(directivePlugin).use(layoutPlugin);
   }
   return md;
 }

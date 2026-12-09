@@ -28,11 +28,13 @@ import mark from "markdown-it-mark";
 import { vi } from "vitest";
 import type Token from "markdown-it/lib/token.mjs";
 import mathBracketsPlugin from "$lib/utils/math-brackets";
+import { directivePlugin } from "$lib/extensions/directives";
+import { layoutPlugin } from "$lib/extensions/layout/plugin";
 import { odtExporter } from "../exporters/odt";
 import type { ExportContext, ExportResult } from "../types";
 
 /** Markdown-it plugins to enable beyond the base (footnote + task-lists). */
-export type OdtPlugin = "mark" | "math";
+export type OdtPlugin = "mark" | "math" | "layout";
 
 export interface OdtExportOptions {
   /** Extra markdown-it plugins. Defaults to none. */
@@ -65,6 +67,11 @@ export function markdownIt(plugins: OdtPlugin[] = []): MarkdownIt {
         enableFencedBlocks: true,
       })
       .use(mathBracketsPlugin);
+  }
+  if (plugins.includes("layout")) {
+    // Layout blocks need the directive core rule and the layout plugin's
+    // `layout_resolve` pass (token meta `resolvedGrid`/`resolvedCell`).
+    md = md.use(directivePlugin).use(layoutPlugin);
   }
   return md;
 }

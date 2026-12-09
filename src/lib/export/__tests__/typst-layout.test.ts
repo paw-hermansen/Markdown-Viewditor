@@ -1,0 +1,217 @@
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import MarkdownIt from "markdown-it";
+import footnote from "markdown-it-footnote";
+import taskLists from "markdown-it-task-lists";
+import mark from "markdown-it-mark";
+import { generateTypst } from "../typst/generate";
+import { directivePlugin } from "../../extensions/directives";
+import { layoutPlugin } from "../../extensions/layout/plugin";
+
+// images.ts reads fileState for relative image paths — neutral here.
+vi.mock("$lib/stores/file.svelte", () => ({
+  fileState: { currentFile: null },
+}));
+
+// Deterministic code highlighting: every span is plain text.
+vi.mock("../highlight", () => ({
+  HLJS_COLORS: {},
+  hljsToSpans: (code: string) => [{ text: code, color: null }],
+}));
+
+// Math rasters are captured, not typeset: record the request shape so the
+// §7.5 scale / §7.2 width scoping are directly assertable.
+const { renderMathToPng } = vi.hoisted(() => ({
+  renderMathToPng: vi.fn(async (opts: Record<string, unknown>) => ({
+    png: new Uint8Array([137, 80, 78, 71]),
+    // Scaled captures render bigger — keeps the mock honest.
+    widthPx: Math.max(1, Math.round(Number(opts.targetFontSize) || 16) * 8),
+    heightPx: 32,
+  })),
+}));
+vi.mock("../math-render", () => ({
+  renderMathToPng,
+  warmMathRasterCache: vi.fn(async () => {}),
+}));
+
+// Deterministic diagram SVG (fixed natural size) for width-scoping tests.
+vi.mock("$lib/extensions/mermaid/renderer", () => ({
+  renderMermaidSvgForTypst: vi.fn(
+    async () =>
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="320" height="160"></svg>',
+  ),
+}));
+
+const md = new MarkdownIt({ html: true })
+  .use(footnote)
+  .use(taskLists)
+  .use(mark)
+  .use(directivePlugin)
+  .use(layoutPlugin);
+
+const lines = (...rows: string[]) => rows.join("\n");
+
+async function render(src: string): Promise<string> {
+  return (await generateTypst(md.parse(src, {}))).main;
+}
+
+/** First `image("…", width: Xpt` width in the output, in pt. */
+function imageWidths(main: string): number[] {
+  return [...main.matchAll(/width: ([\d.]+)pt/g)].map((m) => parseFloat(m[1]));
+}
+
+beforeEach(() => {
+  renderMathToPng.mockClear();
+});
+
+describe("Typst layout export (plan §7.2)", () => {
+  it("emits a table with resolved tracks and one cell per |||", async () => {
+    const main = await render(
+      lines("::: {cols=2}", "left", "|||", "right", ":::"),
+    );
+    expect(main).toContain("#table(");
+    expect(main).toContain("columns: (1fr, 1fr)");
+    expect(main).toContain("#" + '"left"');
+    expect(main).toContain("#" + '"right"');
+    expect((main.match(/table\.cell\(/g) ?? []).length).toBe(2);
+  });
+
+  it("emits colspan for span cells and pads partial rows", async () => {
+    const spanned = await render(
+      lines(
+        "::: {cols=2}",
+        "||| {span=2}",
+        "head",
+        "|||",
+        "a",
+        "|||",
+        "b",
+        ":::",
+      ),
+    );
+    expect(spanned).toContain("table.cell(colspan: 2, align: start + top)");
+    expect((spanned.match(/table\.cell\(/g) ?? []).length).toBe(3);
+
+    const partial = await render(
+      lines("::: {cols=2}", "a", "|||", "b", "|||", "c", ":::"),
+    );
+    expect(partial).toContain(",\n  [],\n)"); // trailing empty pad cell
+  });
+
+  it("maps gap to the box model and border to per-cell strokes", async () => {
+    const bordered = await render(
+      lines("::: {cols=2 gap=20 border}", "a", "|||", "b", ":::"),
+    );
+    expect(bordered).toContain("inset: 7.50pt"); // gap/2 = 10px per side
+    expect(bordered).toContain("stroke: none"); // pinned table base
+    expect(
+      (bordered.match(/stroke: 0\.75pt \+ rgb\("#808080"\)/g) ?? []).length,
+    ).toBe(2); // one per cell — shared edges collapse
+
+    const plain = await render(lines("::: {cols=2}", "a", "|||", "b", ":::"));
+    expect(plain).toContain("inset: 6.00pt"); // default gap 16px → 8px/side
+    expect(plain).toContain("stroke: none");
+    expect(plain).not.toContain("0.75pt");
+
+    const tight = await render(
+      lines("::: {cols=2 gap=0}", "a", "|||", "b", ":::"),
+    );
+    expect(tight).toContain("inset: 0.00pt");
+  });
+
+  it("punches holes and draws column bands from resolved cell borders", async () => {
+    const hole = await render(
+      lines(
+        "::: {cols=2 border}",
+        "||| {border=false}",
+        "a",
+        "|||",
+        "b",
+        ":::",
+      ),
+    );
+    expect((hole.match(/stroke: 0\.75pt/g) ?? []).length).toBe(1);
+
+    const band = await render(
+      lines('::: {cols=2 col2="border"}', "a", "|||", "b", ":::"),
+    );
+    expect((band.match(/stroke: 0\.75pt/g) ?? []).length).toBe(1);
+  });
+
+  it("scopes math to the cell width and scales its raster (§7.5)", async () => {
+    const math = (tex: string) => lines("```math", tex, "```");
+    const main = await render(
+      lines(
+        "::: {cols=2}",
+        "||| {scale=1.5}",
+        math("x"),
+        "|||",
+        math("y"),
+        ":::",
+      ),
+    );
+    // Both cells are half the page: unscaled line-breaking width.
+    const pageContent = 718.1;
+    const calls = renderMathToPng.mock.calls.map((c) => c[0]) as Array<{
+      targetFontSize: number;
+      layoutWidthPx?: number;
+    }>;
+    expect(calls).toHaveLength(2);
+    expect(calls[0].targetFontSize).toBeCloseTo(24); // 16px body × 1.5
+    expect(calls[1].targetFontSize).toBeCloseTo(16);
+    for (const call of calls) {
+      expect(call.layoutWidthPx).toBeCloseTo(pageContent / 2, 0);
+    }
+    // Scaled cells wrap their text in a scaled `#text` base.
+    expect(main).toContain("#text(size: 18.00pt)[");
+  });
+
+  it("falls back to the cell align for math, below fence attrs", async () => {
+    const main = await render(
+      lines('::: {cols=1 col1="align=right"}', "```math", "x", "```", ":::"),
+    );
+    expect(main).toContain("#align(right, image(");
+
+    const explicit = await render(
+      lines(
+        '::: {cols=1 col1="align=right"}',
+        "```math {align=left}",
+        "y",
+        "```",
+        ":::",
+      ),
+    );
+    expect(explicit).toContain("#align(left, image(");
+  });
+
+  it("clamps diagrams to the cell content width", async () => {
+    const fence = lines("```mermaid", "graph TD", "```");
+    const inCell = await render(
+      lines('::: {cols=2 col2="width=40"}', "x", "|||", fence, ":::"),
+    );
+    const onPage = await render(fence);
+    const [cellWidth] = imageWidths(inCell);
+    const [pageWidth] = imageWidths(onPage);
+    expect(cellWidth).toBeGreaterThan(0);
+    expect(cellWidth / pageWidth).toBeCloseTo(0.4, 1);
+  });
+
+  it("keeps cols=auto as natural tracks", async () => {
+    const main = await render(lines("::: {cols=auto}", "a", "|||", "b", ":::"));
+    expect(main).toContain("columns: (auto, auto)");
+    expect(main).toContain("#" + '"a"');
+  });
+
+  it("applies per-cell vertical and horizontal alignment", async () => {
+    const main = await render(
+      lines(
+        '::: {cols=2 col2="align=right valign=center"}',
+        "a",
+        "|||",
+        "b",
+        ":::",
+      ),
+    );
+    expect(main).toContain("table.cell(align: start + top)");
+    expect(main).toContain("table.cell(align: end + horizon)");
+  });
+});

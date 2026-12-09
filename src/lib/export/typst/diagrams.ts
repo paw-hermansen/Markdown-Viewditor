@@ -32,6 +32,7 @@ import {
   validateExplicitFenceOptions,
 } from "$lib/extensions/fence-options";
 import { mergeOptions } from "$lib/extensions/directive-merge";
+import { applyCellFallbacks } from "$lib/extensions/cell-fallback";
 import type { FenceOptionSchema } from "$lib/extensions/types";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
@@ -89,15 +90,27 @@ export function fenceAttrs(
 }
 
 function mergedOptions(
+  ctx: TypstBuildContext,
   schema: FenceOptionSchema,
   stateMap: Array<[number, Record<string, unknown>]>,
   sourceLine: number,
   language: string,
 ): Record<string, unknown> {
-  return mergeOptions(
+  const dirState = lookupDirectiveState(stateMap, sourceLine);
+  const fenceOpts = fenceAttrs(language, schema);
+  // Cell fallbacks (§6.3/§6.4) sit below fence attrs and directive state:
+  // the cell scale multiplies the display-size option (scale / maxWidth)
+  // and the cell overflow mode feeds the fitToWidth fallback.
+  return applyCellFallbacks(
     schema,
-    lookupDirectiveState(stateMap, sourceLine),
-    fenceAttrs(language, schema),
+    mergeOptions(schema, dirState, fenceOpts),
+    fenceOpts,
+    dirState,
+    {
+      align: ctx.cellAlign ?? null,
+      scale: ctx.cellScale ?? null,
+      overflow: ctx.cellOverflow ?? null,
+    },
   );
 }
 
@@ -182,6 +195,7 @@ export async function renderDiagramFence(
   if (lang === "mermaid") {
     const label = `mermaid(token@${sourceLine})`;
     const merged = mergedOptions(
+      ctx,
       MERMAID_OPTIONS_SCHEMA,
       ctx.mermaidDirectiveStateMap,
       sourceLine,
@@ -201,7 +215,7 @@ export async function renderDiagramFence(
         ctx.warnings,
       ) ?? { width: 0, height: 0 };
       const frame = computeMermaidFrameDims(
-        TYPST_PAGE_CONTENT_WIDTH_PX,
+        ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
         dims.width,
         dims.height,
         opts,
@@ -229,6 +243,7 @@ export async function renderDiagramFence(
   if (lang === "smiles" || lang === "smi") {
     const label = `smiles(token@${sourceLine})`;
     const merged = mergedOptions(
+      ctx,
       SMILES_OPTIONS_SCHEMA,
       ctx.smilesDirectiveStateMap,
       sourceLine,
@@ -245,10 +260,11 @@ export async function renderDiagramFence(
         label,
         ctx.warnings,
       ) ?? { width: 0, height: 0 };
-      // SMILES sizes include the `scale` multiplier — clamp to the page
-      // like the viewer (fitFrameToPage), no viewer-to-page rescale.
+      // SMILES sizes include the `scale` multiplier — clamp to the content
+      // column (the cell's width inside layout, plan §7.2) like the viewer
+      // (fitFrameToPage), no viewer-to-page rescale.
       const frame = fitFrameToPage(
-        TYPST_PAGE_CONTENT_WIDTH_PX,
+        ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
         dims.width,
         dims.height,
       );
@@ -276,6 +292,7 @@ export async function renderDiagramFence(
   if (lang === "vega-lite" || lang === "vegalite") {
     const label = `vega-lite(token@${sourceLine})`;
     const merged = mergedOptions(
+      ctx,
       VEGA_LITE_OPTIONS_SCHEMA,
       ctx.vegaLiteDirectiveStateMap,
       sourceLine,
@@ -299,13 +316,16 @@ export async function renderDiagramFence(
         });
       const inlined = await inlineSvgImageHrefs(rendered.svg, invoke);
       ctx.warnings.push(...inlined.warnings);
+      // The chart's scale (fence × cell) is already applied by
+      // `renderVegaLiteSvgForTypst` — a viewBox-fitted vector resize — so
+      // the sniffed dims here are the scaled logical dims (§7.5).
       const dims = sniffSvgDimensions(
         new TextEncoder().encode(inlined.svg),
         label,
         ctx.warnings,
       ) ?? { width: 0, height: 0 };
       const frame = computeVegaLiteFrameDims(
-        TYPST_PAGE_CONTENT_WIDTH_PX,
+        ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
         dims.width,
         dims.height,
         opts,

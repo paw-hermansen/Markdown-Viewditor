@@ -21,6 +21,8 @@ import {
   renderSmilesSvg,
 } from "$lib/extensions/smiles/renderer";
 import { VEGA_LITE_OPTIONS_SCHEMA } from "$lib/extensions/vega-lite/schema";
+import type { LayoutOpenMeta } from "$lib/extensions/layout/plugin";
+import type { ResolvedLayoutGrid } from "$lib/extensions/layout/schema";
 import {
   ensureVegaLoaded,
   renderVegaLiteSvgForExport,
@@ -35,6 +37,7 @@ import {
   buildSmilesOptions,
   buildVegaLiteOptions,
   embedSvgGraphic,
+  layoutVariantStyleId,
   renderMath,
 } from "./media";
 import { renderInline } from "./inline";
@@ -42,6 +45,7 @@ import {
   computeMermaidFrameDims,
   computeVegaLiteFrameDims,
   fitDrawingToPage,
+  pxToTwips,
   BODY_TEXT_SIZE_PX,
   CELL_CHROME_PX,
   CONTENT_WIDTH_PX,
@@ -49,7 +53,9 @@ import {
 } from "./dimensions";
 import {
   columnWidths,
+  layoutColumnWidthsPx,
   measureCell,
+  textRunsFromTokens,
   type CellMeasure,
   type TextRun,
   type WidthMetrics,
@@ -60,15 +66,16 @@ export function paragraphStyle(ctx: DocxBuildContext): string {
   if (ctx.inFootnote) return S.footnoteText;
   let quoteDepth = 0;
   for (const c of ctx.contextStack) if (c === "blockquote") quoteDepth++;
-  if (quoteDepth > 0) return S.quote;
-  if (
-    ctx.contextStack.some(
-      (c) => c === "bullet_list" || c === "ordered_list" || c === "task_list",
-    )
-  ) {
-    return S.list;
-  }
-  return S.normal;
+  const base =
+    quoteDepth > 0
+      ? S.quote
+      : ctx.contextStack.some(
+            (c) =>
+              c === "bullet_list" || c === "ordered_list" || c === "task_list",
+          )
+        ? S.list
+        : S.normal;
+  return layoutVariantStyleId(ctx, base);
 }
 
 /** `w:p` with optional style and extra pPr children (caller keeps schema order). */
@@ -543,6 +550,207 @@ export async function renderFootnoteBody(
 
 /* ───────────────────────────── main walk ──────────────────────────────── */
 
+/* ─────────────────────── layout containers (:::/|||) ──────────────────── */
+
+/** Pair `layout_cell_open`..`layout_cell_close` ranges with their content. */
+function collectLayoutCellRanges(body: Token[]): Token[][] {
+  const cells: Token[][] = [];
+  let i = 0;
+  while (i < body.length) {
+    const token = body[i];
+    if (token.type === "layout_cell_open") {
+      const closeIdx = findClosing(body, i, "layout_cell_close");
+      const end = closeIdx >= 0 ? closeIdx : body.length;
+      cells.push(body.slice(i + 1, end));
+      i = end + 1;
+    } else {
+      i++;
+    }
+  }
+  return cells;
+}
+
+/**
+ * DXA widths for a layout grid (plan §7.4, rule 4): weighted grids use the
+ * full content width with the columns summing **exactly** to it (the
+ * remainder lands in the last column); natural (`cols=auto`) grids shrink
+ * to their content width.
+ */
+function layoutColumnTwips(
+  grid: ResolvedLayoutGrid,
+  widthsPx: number[],
+): { tableTwips: number; colTwips: number[] } {
+  const allWeighted = grid.columns.every((column) => column.weight !== null);
+  if (allWeighted) {
+    const total = widthsPx.reduce((a, b) => a + b, 0) || 1;
+    const colTwips = widthsPx.map((w) =>
+      Math.floor((w / total) * CONTENT_WIDTH_TWIPS),
+    );
+    colTwips[colTwips.length - 1] +=
+      CONTENT_WIDTH_TWIPS - colTwips.reduce((a, b) => a + b, 0);
+    return { tableTwips: CONTENT_WIDTH_TWIPS, colTwips };
+  }
+  const colTwips = widthsPx.map((w) => Math.max(1, Math.floor(w * 15)));
+  return { tableTwips: colTwips.reduce((a, b) => a + b, 0), colTwips };
+}
+
+/**
+ * One `::: … ||| …` grid as a `w:tbl` (plan §7.4): DXA widths summing
+ * exactly to the table width, `w:tblCellMar` from the gap, per-cell
+ * `w:gridSpan` / `w:vAlign`, and every row padded to the full column
+ * count with empty cells (each `w:tc` ending in a `w:p`).
+ */
+async function renderLayoutTable(
+  ctx: DocxBuildContext,
+  openMeta: LayoutOpenMeta | null,
+  body: Token[],
+): Promise<string> {
+  const grid = openMeta?.resolvedGrid ?? null;
+  const cellRanges = collectLayoutCellRanges(body);
+  if (!grid) {
+    // No resolved meta (raw tokens without the layout plugin): degrade to
+    // the cells stacked, never a silent hole.
+    const stacked: string[] = [];
+    for (const inner of cellRanges) {
+      const xml = await renderTokens(ctx, inner);
+      if (xml) stacked.push(xml);
+    }
+    return stacked.join("");
+  }
+
+  const metrics: WidthMetrics = {
+    textPx: BODY_TEXT_SIZE_PX,
+    chromePx: grid.gap + CELL_CHROME_PX,
+  };
+  const measures: CellMeasure[] = Array.from({ length: grid.colCount }, () => ({
+    min: 0,
+    pref: 0,
+  }));
+  for (const row of grid.rows) {
+    for (const cell of row) {
+      const measure = measureCell(
+        textRunsFromTokens(cellRanges[cell.index] ?? []),
+        metrics,
+      );
+      for (let c = cell.colIndex; c < cell.colIndex + cell.span; c++) {
+        measures[c] = {
+          min: Math.max(measures[c].min, measure.min),
+          pref: Math.max(measures[c].pref, measure.pref),
+        };
+      }
+    }
+  }
+  const widthsPx = layoutColumnWidthsPx(
+    grid.columns,
+    measures,
+    CONTENT_WIDTH_PX,
+  );
+  const { tableTwips, colTwips } = layoutColumnTwips(grid, widthsPx);
+  const halfGapTwips = pxToTwips(grid.gap / 2);
+
+  // `w:tblPr` — strict schema child order (§7.4).
+  const borderSides = ["top", "left", "bottom", "right", "insideH", "insideV"]
+    .map((side) =>
+      grid.border
+        ? `<w:${side} w:val="single" w:sz="4" w:space="0" w:color="D1D9E0"/>`
+        : `<w:${side} w:val="none" w:sz="0" w:space="0" w:color="auto"/>`,
+    )
+    .join("");
+  const cellMar =
+    `<w:tblCellMar><w:top w:w="${halfGapTwips}" w:type="dxa"/>` +
+    `<w:left w:w="${halfGapTwips}" w:type="dxa"/>` +
+    `<w:bottom w:w="${halfGapTwips}" w:type="dxa"/>` +
+    `<w:right w:w="${halfGapTwips}" w:type="dxa"/></w:tblCellMar>`;
+  const tblPr =
+    "<w:tblPr>" +
+    `<w:tblW w:w="${tableTwips}" w:type="dxa"/>` +
+    (tableTwips < CONTENT_WIDTH_TWIPS && grid.align !== "left"
+      ? `<w:jc w:val="${grid.align}"/>`
+      : "") +
+    `<w:tblBorders>${borderSides}</w:tblBorders>` +
+    '<w:tblLayout w:type="fixed"/>' +
+    cellMar +
+    '<w:tblLook w:val="0000" w:firstRow="0" w:lastRow="0" w:firstColumn="0" w:lastColumn="0" w:noHBand="1" w:noVBand="1"/>' +
+    "</w:tblPr>";
+  const tblGrid =
+    "<w:tblGrid>" +
+    colTwips.map((w) => `<w:gridCol w:w="${w}"/>`).join("") +
+    "</w:tblGrid>";
+
+  const rowsXml: string[] = [];
+  for (const row of grid.rows) {
+    const cellsXml: string[] = [];
+    let spanSum = 0;
+    for (const cell of row) {
+      const cellWidthTwips = colTwips
+        .slice(cell.colIndex, cell.colIndex + cell.span)
+        .reduce((a, b) => a + b, 0);
+      const previous = {
+        width: ctx.cellContentWidthPx,
+        align: ctx.cellAlign,
+        scale: ctx.cellScale,
+        overflow: ctx.cellOverflow,
+      };
+      ctx.cellContentWidthPx =
+        ((cellWidthTwips - 2 * halfGapTwips) / 1440) * 96;
+      ctx.cellAlign = cell.align;
+      ctx.cellScale = cell.scale;
+      ctx.cellOverflow = cell.overflow;
+      let bodyXml = "";
+      try {
+        bodyXml = cellRanges[cell.index]
+          ? await renderTokens(ctx, cellRanges[cell.index])
+          : "";
+      } finally {
+        ctx.cellContentWidthPx = previous.width;
+        ctx.cellAlign = previous.align;
+        ctx.cellScale = previous.scale;
+        ctx.cellOverflow = previous.overflow;
+      }
+      // OOXML invariant: a `w:tc` holds at least one `w:p` and its last
+      // child is a `w:p` (§7.4).
+      if (!bodyXml.trim() || bodyXml.trimEnd().endsWith("</w:tbl>")) {
+        bodyXml += "<w:p/>";
+      }
+      const gridSpan =
+        cell.span > 1 ? `<w:gridSpan w:val="${cell.span}"/>` : "";
+      // Per-cell borders override the table default (§7.4): explicit single
+      // sides add an emphasis box, explicit none sides punch a hole. Cells
+      // matching the table default emit nothing (Word's border model
+      // already collapses shared edges).
+      const borderSide = (value: "single" | "none"): string =>
+        ["top", "left", "bottom", "right"]
+          .map((edge) =>
+            value === "single"
+              ? `<w:${edge} w:val="single" w:sz="4" w:space="0" w:color="D1D9E0"/>`
+              : `<w:${edge} w:val="none" w:sz="0" w:space="0" w:color="auto"/>`,
+          )
+          .join("");
+      const tcBorders =
+        cell.border !== grid.border
+          ? `<w:tcBorders>${borderSide(cell.border ? "single" : "none")}</w:tcBorders>`
+          : "";
+      const vAlign =
+        cell.valign !== "top"
+          ? `<w:vAlign w:val="${cell.valign === "center" ? "center" : "bottom"}"/>`
+          : "";
+      cellsXml.push(
+        `<w:tc><w:tcPr><w:tcW w:w="${cellWidthTwips}" w:type="dxa"/>${gridSpan}${tcBorders}${vAlign}</w:tcPr>${bodyXml}</w:tc>`,
+      );
+      spanSum += cell.span;
+    }
+    for (let pad = spanSum; pad < grid.colCount; pad++) {
+      const padWidth = colTwips[Math.min(pad, colTwips.length - 1)];
+      cellsXml.push(
+        `<w:tc><w:tcPr><w:tcW w:w="${padWidth}" w:type="dxa"/></w:tcPr><w:p/></w:tc>`,
+      );
+    }
+    rowsXml.push(`<w:tr>${cellsXml.join("")}</w:tr>`);
+  }
+
+  return `<w:tbl>${tblPr}${tblGrid}${rowsXml.join("")}</w:tbl>`;
+}
+
 export async function renderTokens(
   ctx: DocxBuildContext,
   tokens: Token[],
@@ -563,7 +771,13 @@ export async function renderTokens(
           pieces = await renderInline(ctx, next.children, next.map?.[0] ?? 0);
         }
         const closeIdx = findClosing(tokens, i, "heading_close");
-        parts.push(paragraphXml(S.heading(level), "", piecesToRunsXml(pieces)));
+        parts.push(
+          paragraphXml(
+            layoutVariantStyleId(ctx, S.heading(level)),
+            "",
+            piecesToRunsXml(pieces),
+          ),
+        );
         i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
         break;
       }
@@ -646,6 +860,24 @@ export async function renderTokens(
       }
 
       // ── Table ──
+      // ── Layout container (`::: … ||| …` grid, plan §7.4) ──
+      case "layout_open": {
+        const closeIdx = findClosing(tokens, i, "layout_close");
+        const body = tokens.slice(
+          i + 1,
+          closeIdx >= 0 ? closeIdx : tokens.length,
+        );
+        parts.push(
+          await renderLayoutTable(
+            ctx,
+            (token.meta as LayoutOpenMeta | null) ?? null,
+            body,
+          ),
+        );
+        i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
+        break;
+      }
+
       case "table_open": {
         const closeIdx = findClosing(tokens, i, "table_close");
         if (closeIdx >= 0) {
@@ -747,6 +979,7 @@ export async function renderTokens(
               dims.width,
               dims.height,
               mermaidOpts,
+              ctx.cellContentWidthPx ?? undefined,
             );
             const frameDims = {
               width: Math.round(frameWidthPx),
@@ -800,6 +1033,7 @@ export async function renderTokens(
             const { frameWidthPx, frameHeightPx } = fitDrawingToPage(
               dims.width,
               dims.height,
+              ctx.cellContentWidthPx ?? undefined,
             );
             const frameDims = {
               width: Math.round(frameWidthPx),
@@ -873,6 +1107,7 @@ export async function renderTokens(
               dims.width,
               dims.height,
               vegaLiteOpts,
+              ctx.cellContentWidthPx ?? undefined,
             );
             const frameDims = {
               width: Math.round(frameWidthPx),

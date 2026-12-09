@@ -1,5 +1,6 @@
 import { registerExtension, registerExtensionSchema } from "./registry";
 import { katexExtension } from "./katex/index";
+import { layoutExtension } from "./layout/index";
 import { mermaidExtension } from "./mermaid/index";
 import { smilesExtension } from "./smiles/index";
 import { vegaLiteExtension } from "./vega-lite/index";
@@ -35,5 +36,12 @@ export async function registerBuiltinExtensions(): Promise<void> {
   // that <!-- vega-lite: key=val --> directives are validated against it.
   if (vegaLiteExtension.fenceOptionsSchema) {
     registerExtensionSchema("vega-lite", vegaLiteExtension.fenceOptionsSchema);
+  }
+
+  registerExtension(layoutExtension);
+  // Register the layout container schema under the "layout" namespace so
+  // that <!-- layout: key=val --> directives are validated against it.
+  if (layoutExtension.fenceOptionsSchema) {
+    registerExtensionSchema("layout", layoutExtension.fenceOptionsSchema);
   }
 }

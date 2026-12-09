@@ -16,6 +16,7 @@ import {
 import {
   ensureVegaLoaded,
   renderVegaLiteSpec,
+  scaleSvgString,
   type VegaSvgResult,
 } from "./render-core";
 import { getVegaAppTheme, type VegaAppThemeInfo } from "./theme-config";
@@ -245,9 +246,14 @@ export function renderVegaLiteFence(
     return errorBlock(content, typed.align, entry.error);
   }
   const fitAttribute = typed.fitToWidth ? "" : ' data-fit-to-width="false"';
+  // Display size (scale) is applied at emit time on purpose: the render
+  // cache key deliberately excludes display-size options (see cacheKey), so
+  // the same chart at two scales shares one render.
+  const scaledSvg =
+    typed.scale === 1 ? entry.svg : scaleSvgString(entry.svg, typed.scale);
   const body = typed.fitToWidth
-    ? entry.svg
-    : `<div class="vega-lite-scroll-content">${entry.svg}</div>`;
+    ? scaledSvg
+    : `<div class="vega-lite-scroll-content">${scaledSvg}</div>`;
   const warnHtml =
     entry.warnings.length > 0
       ? `<p class="vega-lite-warn-msg">${escapeHtml(entry.warnings.join("; "))}</p>`
@@ -269,16 +275,22 @@ function errorBlock(content: string, align: string, message: string): string {
  * Render fence content for export/print pipelines (ODT/DOCX call this).
  * Not cached — exports render fresh so the neutral document theme, export
  * font, and current image bytes apply regardless of the viewer cache.
+ * The chart's `scale` (fence × layout-cell) is applied here — a
+ * viewBox-fitted vector resize of the root SVG — since the render cache
+ * deliberately excludes display-size options.
  */
 export async function renderVegaLiteSvg(
   content: string,
   options: VegaLiteRenderOptions,
   baseFile: string | null = null,
 ): Promise<VegaSvgResult> {
-  return renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
-    variant: "viewer",
-    baseFile,
-  });
+  return withScale(
+    await renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
+      variant: "viewer",
+      baseFile,
+    }),
+    options,
+  );
 }
 
 /** Export variant: neutral light look + concrete font stack (plan §7/§10). */
@@ -287,10 +299,13 @@ export async function renderVegaLiteSvgForExport(
   options: VegaLiteRenderOptions,
   baseFile: string | null = null,
 ): Promise<VegaSvgResult> {
-  return renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
-    variant: "export",
-    baseFile,
-  });
+  return withScale(
+    await renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
+      variant: "export",
+      baseFile,
+    }),
+    options,
+  );
 }
 
 /** Typeset-PDF variant: the viewer's theme + the concrete export font
@@ -301,10 +316,23 @@ export async function renderVegaLiteSvgForTypst(
   options: VegaLiteRenderOptions,
   baseFile: string | null = null,
 ): Promise<VegaSvgResult> {
-  return renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
-    variant: "typst",
-    baseFile,
-  });
+  return withScale(
+    await renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
+      variant: "typst",
+      baseFile,
+    }),
+    options,
+  );
+}
+
+/** Apply the display-size multiplier to a rendered chart (§6.4/§7.5). */
+function withScale(
+  result: VegaSvgResult,
+  options: VegaLiteRenderOptions,
+): VegaSvgResult {
+  return options.scale === 1
+    ? result
+    : { ...result, svg: scaleSvgString(result.svg, options.scale) };
 }
 
 export function clearVegaLiteCache(): void {

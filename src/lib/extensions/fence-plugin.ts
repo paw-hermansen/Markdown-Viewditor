@@ -11,6 +11,7 @@ import {
 import { listExtensions } from "./registry";
 import { mergeOptions } from "./directive-merge";
 import { injectDataLine } from "$lib/utils/data-line";
+import { applyCellFallbacks } from "./cell-fallback";
 
 /**
  * Extension-aware fence renderer plugin. Always registered on the base md
@@ -52,6 +53,20 @@ export function extensionFencePlugin(md: MarkdownIt): void {
             directiveState,
             fenceOpts,
           );
+          // Cell fallbacks from the enclosing layout cell (plan §6.3/§6.4),
+          // the tier below fence attrs and directive state.
+          const cellMeta = token.meta as CellFallbackMeta | null | undefined;
+          mergedOpts = applyCellFallbacks(
+            ext.fenceOptionsSchema,
+            mergedOpts,
+            fenceOpts,
+            directiveState,
+            {
+              align: cellMeta?._cellAlign,
+              scale: cellMeta?._cellScale,
+              overflow: cellMeta?._cellOverflow,
+            },
+          );
         }
 
         const rendered = ext.renderFence(token.content, lang, mergedOpts, env);
@@ -71,4 +86,11 @@ export function extensionFencePlugin(md: MarkdownIt): void {
       self.renderToken(tokens, idx, options)
     );
   };
+}
+
+/** Cell-fallback metadata recorded by the layout `layout_resolve` pass. */
+interface CellFallbackMeta {
+  _cellAlign?: unknown;
+  _cellScale?: unknown;
+  _cellOverflow?: unknown;
 }

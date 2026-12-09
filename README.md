@@ -113,15 +113,16 @@ Markdown that not all Markdown viewers can render correct and beautiful.
 
 > **[See docs](https://paw-hermansen.github.io/Markdown-Viewditor/) rendered in your browser**
 
-| Guide                                          | Description                                            |
-| ---------------------------------------------- | ------------------------------------------------------ |
-| [Markdown Examples](docs/Examples/Examples.md) | Syntax reference for all supported markdown features   |
-| [Custom Themes](docs/CustomThemes.md)          | Creating and installing custom CSS themes              |
-| [Math Formulas](docs/Math.md)                  | KaTeX math rendering and delimiter syntax              |
-| [Chemical Formulas](docs/Chemistry.md)         | mhchem equations and physical units                    |
-| [Mermaid Diagrams](docs/Mermaid.md)            | Diagram types, host options and export behavior        |
-| [Molecular Structures](docs/Smiles.md)         | SMILES input, display options and export behavior      |
-| [Vega-Lite Charts](docs/VegaLite.md)           | Charts from raw Vega-Lite JSON: layers, labels, themes |
+| Guide                                          | Description                                                  |
+| ---------------------------------------------- | ------------------------------------------------------------ |
+| [Markdown Examples](docs/Examples/Examples.md) | Syntax reference for all supported markdown features         |
+| [Custom Themes](docs/CustomThemes.md)          | Creating and installing custom CSS themes                    |
+| [Math Formulas](docs/Math.md)                  | KaTeX math rendering and delimiter syntax                    |
+| [Chemical Formulas](docs/Chemistry.md)         | mhchem equations and physical units                          |
+| [Mermaid Diagrams](docs/Mermaid.md)            | Diagram types, host options and export behavior              |
+| [Molecular Structures](docs/Smiles.md)         | SMILES input, display options and export behavior            |
+| [Vega-Lite Charts](docs/VegaLite.md)           | Charts from raw Vega-Lite JSON: layers, labels, themes       |
+| [Layout Blocks](docs/Layout.md)                | Side-by-side cells in rows and grids: widths, borders, scale |
 
 ## Markdown Compatibility Levels
 
@@ -253,6 +254,28 @@ Charts are self-contained (inline data only — a document never fetches
 from the network), labels support KaTeX math via `$…$`, and themes follow
 the app's dark/light theme unless pinned per block. Everything exports to
 HTML, PDF, ODT and DOCX as vector SVG.
+
+## Layout Blocks
+
+See [Layout Blocks](docs/Layout.md) for options, borders, scaling and export
+behavior.
+
+Markdown Viewditor arranges content side by side with layout blocks: a `:::`
+container divided into cells by `|||` lines. A cell holds anything a document
+can hold — text, math, structures, diagrams, charts, tables — in
+content-sized rows (a chemical equation on one line) or multi-row grids, with
+column widths, borders, and per-cell scaling:
+
+    ::: {cols=2 widths="60,40"}
+    Explanation text in the wider column
+    |||
+    ```smiles
+    CC(=O)Oc1ccccc1C(=O)O
+    ```
+    :::
+
+Layouts export to HTML, PDF, ODT and DOCX with the same grid geometry as the
+screen.
 
 ## Themes
 

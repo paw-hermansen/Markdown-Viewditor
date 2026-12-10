@@ -276,6 +276,43 @@ describe("TabBar", () => {
       expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
     });
 
+    it("slides tabs into their new slots (FLIP)", async () => {
+      const animate = vi.fn();
+      const proto = Element.prototype as typeof Element.prototype & {
+        animate?: unknown;
+      };
+      proto.animate = animate;
+      try {
+        const { strip } = setup();
+        stubLayout(strip);
+
+        await fireEvent.mouseDown(
+          tabEl(strip, 0).querySelector(".tab-label")!,
+          {
+            clientX: 50,
+            button: 0,
+          },
+        );
+        await fireEvent.mouseMove(document, { clientX: 260 });
+        await fireEvent.mouseUp(document);
+
+        // Old order a|b|c at x = 0/100/200 → new order b|c|a: the dragged
+        // tab slides -200px back into place, both siblings +100px.
+        const starts = animate.mock.calls.map((call) => {
+          const frames = call[0] as [{ transform: string }];
+          return frames[0].transform;
+        });
+        expect(starts.sort()).toEqual([
+          "translateX(-200px)",
+          "translateX(100px)",
+          "translateX(100px)",
+        ]);
+        expect(animate.mock.calls[0][1]).toMatchObject({ duration: 150 });
+      } finally {
+        Reflect.deleteProperty(proto, "animate");
+      }
+    });
+
     it("auto-scrolls the strip when the pointer holds at an edge", async () => {
       const { strip } = setup();
       stubLayout(strip);

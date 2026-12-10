@@ -44,6 +44,7 @@
   let justDragged = false;
 
   function tabEls(): HTMLElement[] {
+    if (!strip) return [];
     return [...strip.querySelectorAll<HTMLElement>('.tab')];
   }
 
@@ -219,6 +220,42 @@
   $effect(() => {
     void tabsState.activeId;
     strip.querySelector('.tab.active')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  });
+
+  // ── FLIP: tabs slide into their new slots on any reorder ────────────────
+  // Positions are captured before the DOM patch ($effect.pre) and compared
+  // after ($effect); the delta animates away over 150ms. Covers drag
+  // reorders, the move-tab commands and insert/remove shifts alike. Uses
+  // WAAPI rather than CSS transitions, so the app.css reduced-motion
+  // override doesn't reach it — the check is explicit here. `el.animate` is
+  // absent in jsdom and on old engines: skipped (reorders just snap).
+  const FLIP_MS = 150;
+  let flipFrom = new Map<number, number>();
+
+  $effect.pre(() => {
+    void tabsState.tabs.map((t) => t.id);
+    flipFrom = new Map();
+    for (const el of tabEls()) flipFrom.set(idOf(el), el.getBoundingClientRect().left);
+  });
+
+  $effect(() => {
+    void tabsState.tabs.map((t) => t.id);
+    // (typeof guard: jsdom has no matchMedia.)
+    if (
+      typeof matchMedia === 'function' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    )
+      return;
+    for (const el of tabEls()) {
+      const from = flipFrom.get(idOf(el));
+      if (from === undefined) continue;
+      const dx = from - el.getBoundingClientRect().left;
+      if (dx === 0) continue;
+      el.animate?.([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], {
+        duration: FLIP_MS,
+        easing: 'ease-in-out',
+      });
+    }
   });
 </script>
 

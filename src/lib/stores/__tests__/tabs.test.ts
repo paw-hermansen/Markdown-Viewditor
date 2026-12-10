@@ -31,6 +31,8 @@ import {
   findTabByPath,
   tabById,
   parkActive,
+  moveTab,
+  moveTabBy,
 } from "../tabs.svelte";
 import { fileState } from "$lib/stores/file.svelte";
 
@@ -135,6 +137,92 @@ describe("tabs store", () => {
       parkActive("split");
 
       expect(tabById(tab.id).anchor).toBeNull();
+    });
+  });
+
+  describe("moveTab / moveTabBy", () => {
+    function threeTabs(): [number, number, number] {
+      const a = createTab("split", 50, "/a/a.md");
+      const b = createTab("split", 50, "/b/b.md");
+      const c = createTab("split", 50, "/c/c.md");
+      tabsState.tabs = [a, b, c];
+      return [a.id, b.id, c.id];
+    }
+
+    it("moves a tab to a later index", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(a, 2)).toBe(2);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([b, c, a]);
+    });
+
+    it("moves a tab to an earlier index", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(c, 0)).toBe(0);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, a, b]);
+    });
+
+    it("clamps the target index to the array bounds", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(a, 99)).toBe(2);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([b, c, a]);
+
+      expect(moveTab(a, -5)).toBe(0);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, b, c]);
+    });
+
+    it("is a no-op for a same-index move", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(b, 1)).toBe(1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, b, c]);
+    });
+
+    it("ignores an unknown id", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(42, 0)).toBe(-1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, b, c]);
+    });
+
+    it("keeps the active tab active (id-based, no park/load)", () => {
+      const [a, b, c] = threeTabs();
+      tabsState.activeId = b;
+
+      moveTab(b, 2);
+
+      expect(tabsState.activeId).toBe(b);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, c, b]);
+    });
+
+    it("moveTabBy steps one position and clamps without wrapping", () => {
+      const [a, b, c] = threeTabs();
+
+      moveTabBy(c, -1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, c, b]);
+
+      moveTabBy(c, -1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, a, b]);
+
+      // Clamped at the left edge: no wrap to the right end.
+      moveTabBy(c, -1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, a, b]);
+
+      // Clamped at the right edge: no wrap to the left end.
+      moveTabBy(b, 1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, a, b]);
+
+      moveTabBy(a, 1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, b, a]);
+    });
+
+    it("moveTabBy ignores an unknown id", () => {
+      const [a, b, c] = threeTabs();
+
+      moveTabBy(42, 1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, b, c]);
     });
   });
 });

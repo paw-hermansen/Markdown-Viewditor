@@ -22,6 +22,8 @@ import {
  * parked snapshots. Switching = `parkActive()` + `loadTab()`. A tab's fields
  * (except `id`) are therefore only meaningful while it is inactive — read the
  * active tab's path/dirty state through `tabPath()` / `tabDirty()`.
+ * Tab order is simply the array order (see `moveTab`); reordering never
+ * touches which tab is active.
  */
 
 const FILE_KEYS = [
@@ -124,6 +126,30 @@ export function neighborOf(id: number, step: 1 | -1): DocTab {
   const { tabs } = tabsState;
   const i = tabs.findIndex((t) => t.id === id);
   return tabs[(i + step + tabs.length) % tabs.length];
+}
+
+/**
+ * Move the tab `id` to index `toIndex` (clamped). Purely an ordering change —
+ * `activeId` is id-based, so nothing is parked or loaded and the active
+ * document is untouched. `toIndex` is the final index in the array (the same
+ * as the insertion index among the other tabs). Same-index moves are no-ops;
+ * an unknown id is ignored. Returns the resulting index, or -1 if not found.
+ */
+export function moveTab(id: number, toIndex: number): number {
+  const { tabs } = tabsState;
+  const from = tabs.findIndex((t) => t.id === id);
+  if (from < 0) return -1;
+  const to = Math.max(0, Math.min(tabs.length - 1, toIndex));
+  if (to === from) return to;
+  tabs.splice(to, 0, ...tabs.splice(from, 1));
+  return to;
+}
+
+/** Move the tab `id` by `step` positions, clamped at the ends (no wrap). */
+export function moveTabBy(id: number, step: 1 | -1): void {
+  const from = tabsState.tabs.findIndex((t) => t.id === id);
+  if (from < 0) return;
+  moveTab(id, from + step);
 }
 
 export function removeTab(id: number): void {

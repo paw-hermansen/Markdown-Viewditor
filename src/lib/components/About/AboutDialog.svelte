@@ -333,6 +333,18 @@
           </section>
 
           <section>
+            <h2>Tabs</h2>
+            <table class="ref-table">
+              <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+              <tbody>
+                <tr><td>Next / Previous Tab</td><td>{@render keys('tab.next')} / {@render keys('tab.prev')}</td></tr>
+                <tr><td>Move Tab Left / Right</td><td>{@render keys('tab.moveLeft')} / {@render keys('tab.moveRight')}</td></tr>
+                <tr><td>Reorder a Tab by Drag</td><td>drag it with the mouse (tap-hold on a touch screen)</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section>
             <h2>View</h2>
             <table class="ref-table">
               <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>

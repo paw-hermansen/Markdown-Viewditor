@@ -20,6 +20,9 @@ export interface PageCommandHandlers {
   cycleViewMode: () => void;
   nextTab: () => void;
   prevTab: () => void;
+  /** Reorder the active tab (Ctrl+Shift+PageUp/PageDown). */
+  moveTabLeft: () => void;
+  moveTabRight: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   resetZoom: () => void;
@@ -132,6 +135,21 @@ export function buildPageCommands(
       category: "View",
       shortcut: { code: "Tab", mod: true, shift: true },
       run: h.prevTab,
+    },
+    {
+      // Firefox/Chrome/VS Code's move-tab keys.
+      id: "tab.moveLeft",
+      title: "Move Tab Left",
+      category: "View",
+      shortcut: { code: "PageUp", mod: true, shift: true },
+      run: h.moveTabLeft,
+    },
+    {
+      id: "tab.moveRight",
+      title: "Move Tab Right",
+      category: "View",
+      shortcut: { code: "PageDown", mod: true, shift: true },
+      run: h.moveTabRight,
     },
     {
       id: "view.zoom-in",

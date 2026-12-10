@@ -24,6 +24,8 @@ describe("EditorToolbar", () => {
         cycleViewMode: vi.fn(),
         nextTab: vi.fn(),
         prevTab: vi.fn(),
+        moveTabLeft: vi.fn(),
+        moveTabRight: vi.fn(),
         zoomIn: vi.fn(),
         zoomOut: vi.fn(),
         resetZoom: vi.fn(),

@@ -27,6 +27,8 @@ function makeHandlers() {
     cycleViewMode: vi.fn(),
     nextTab: vi.fn(),
     prevTab: vi.fn(),
+    moveTabLeft: vi.fn(),
+    moveTabRight: vi.fn(),
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     resetZoom: vi.fn(),
@@ -125,6 +127,21 @@ describe("keyboard matrix", () => {
     expect(h.nextTab).toHaveBeenCalledTimes(1);
     press({ code: "Tab" });
     expect(h.nextTab).toHaveBeenCalledTimes(1); // bare Tab is left alone
+  });
+
+  it("tab.moveLeft / tab.moveRight fire on Ctrl+Shift+PageUp/PageDown", () => {
+    // The move-tab keys of Firefox/Chrome/VS Code: reordering must not
+    // switch tabs, and plain PageUp/PageDown stays free.
+    const h = setup();
+    press({ code: "PageUp", ctrlKey: true, shiftKey: true });
+    expect(h.moveTabLeft).toHaveBeenCalledTimes(1);
+    expect(h.nextTab).not.toHaveBeenCalled();
+    press({ code: "PageDown", ctrlKey: true, shiftKey: true });
+    expect(h.moveTabRight).toHaveBeenCalledTimes(1);
+    press({ code: "PageUp" });
+    press({ code: "PageDown", ctrlKey: true });
+    expect(h.moveTabLeft).toHaveBeenCalledTimes(1);
+    expect(h.moveTabRight).toHaveBeenCalledTimes(1);
   });
 
   it("view.cycle requires Shift", () => {

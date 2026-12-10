@@ -43,11 +43,10 @@ The project's `tauri.conf.json` uses `bundle.targets: ["deb", "rpm"]`, which pro
 
 ### macOS
 
-- **Xcode Command Line Tools** (sufficient for desktop builds):
+- **Xcode Command Line Tools** (all that desktop builds need):
   ```bash
   xcode-select --install
   ```
-- Or install **full Xcode** from the App Store (required for iOS targets).
 
 No additional system libraries are needed — macOS provides WebKit (WKWebView) built-in.
 

@@ -16,8 +16,8 @@ this guide used to document retired in Phase 2 of that migration.
   pipeline, the diagram exporters — stays out of the startup bundle.
   The Print button is _not_ an exporter entry: it generates the typeset
   PDF to a fixed cache path and hands it to the system print dialog. On
-  Windows/mobile it falls back to the system viewer when no dialog can
-  be shown (their dialog is viewer-based or absent — in-kind, and the
+  Windows it falls back to the system viewer when no dialog can
+  be shown (its dialog is viewer-based — in-kind, and the
   launch is _verified_); on Linux/macOS a missing dialog is an honest
   warning (cause shown, preview deleted, nothing opened — Export as PDF
   is the way to keep a file). Cancel never falls back: it is an

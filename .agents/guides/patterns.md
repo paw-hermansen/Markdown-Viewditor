@@ -19,7 +19,7 @@ Coding conventions and the core architectural patterns used throughout the app.
 - Use `snake_case` functions, `PascalCase` types
 - Use `#[tauri::command]` for IPC
 - Return `Result<T, E>` for error handling
-- Use `lib.rs` for all logic (mobile requirement)
+- Use `lib.rs` for all logic (Tauri's entry-point requirement)
 
 ### CSS
 

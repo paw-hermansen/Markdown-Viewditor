@@ -13,6 +13,10 @@
   let canLeft = $state(false);
   let canRight = $state(false);
   let dragId = $state<number | null>(null);
+  // Press feedback: the tab is "in hand" (mouse or touch) before it moves.
+  let pressedId = $state<number | null>(null);
+  // Touch only: the long-press is in progress (drawn as a filling bar).
+  let holdingId = $state<number | null>(null);
 
   // State read directly from stores (StatusBar precedent).
   const labels = $derived(tabLabels(tabsState.tabs.map(tabPath)));
@@ -91,6 +95,9 @@
   }
 
   function startDrag(id: number) {
+    // The dragging style (lift, shadow) takes over from the pressed one.
+    pressedId = null;
+    holdingId = null;
     dragId = id;
     lastX = dragStartX;
     autoRaf = requestAnimationFrame(autoScrollStep);
@@ -98,6 +105,8 @@
 
   function endDrag() {
     clearTimeout(longPressTimer);
+    pressedId = null;
+    holdingId = null;
     if (dragId !== null) {
       // Swallow the click this gesture ends with (it would select the tab),
       // self-clearing so a later activation is never eaten.
@@ -125,6 +134,7 @@
     if (e.button !== 0) return;
     justDragged = false;
     pressId = id;
+    pressedId = id;
     dragStartX = e.clientX;
 
     const move = (e: MouseEvent) => {
@@ -147,6 +157,8 @@
     if (e.touches.length !== 1) return;
     justDragged = false;
     pressId = id;
+    pressedId = id;
+    holdingId = id;
     dragStartX = e.touches[0].clientX;
     clearTimeout(longPressTimer);
     longPressTimer = window.setTimeout(() => {
@@ -159,7 +171,11 @@
       if (dragId === null) {
         // Before the hold completes a movement is a strip scroll (or a
         // jitter): let it scroll and drop the pending hold.
-        if (Math.abs(x - dragStartX) > SCROLL_SLOP) clearTimeout(longPressTimer);
+        if (Math.abs(x - dragStartX) > SCROLL_SLOP) {
+          clearTimeout(longPressTimer);
+          pressedId = null;
+          holdingId = null;
+        }
         return;
       }
       e.preventDefault(); // non-passive: the drag owns the gesture now
@@ -212,6 +228,8 @@
       <div
         class="tab"
         class:active={tab.id === tabsState.activeId}
+        class:pressed={tab.id === pressedId}
+        class:holding={tab.id === holdingId}
         class:dragging={tab.id === dragId}
         role="presentation"
         data-id={tab.id}
@@ -304,6 +322,13 @@
     min-width: 28px;
     border-right: 1px solid var(--border);
     color: var(--text-secondary);
+    position: relative;
+    cursor: grab;
+    transition:
+      background 150ms ease-in-out,
+      translate 150ms ease-in-out,
+      scale 150ms ease-in-out,
+      box-shadow 150ms ease-in-out;
   }
 
   .tab:hover {
@@ -316,9 +341,46 @@
     box-shadow: inset 0 -2px 0 var(--accent);
   }
 
-  /* While reordering, the picked-up tab trails the pointer. */
+  /* Pressed: the tab is in hand — the pick-up affordance that says "this
+     can be moved" before the drag itself starts. */
+  .tab.pressed {
+    background: var(--bg-tertiary);
+    translate: 0 1px;
+    cursor: grabbing;
+  }
+
+  /* Touch long-press progress: the bar fills exactly when the drag
+     engages. Keep the duration in sync with LONG_PRESS_MS. */
+  .tab.holding::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    bottom: 0;
+    height: 2px;
+    background: var(--accent);
+    animation: hold-progress 350ms linear forwards;
+  }
+
+  @keyframes hold-progress {
+    from {
+      width: 0;
+    }
+    to {
+      width: 100%;
+    }
+  }
+
+  /* While reordering, the tab is lifted out of the strip as a raised card
+     that trails the pointer. The lift uses the independent translate/scale
+     properties so FLIP transform animations can compose with it. */
   .tab.dragging {
-    opacity: 0.55;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    border-radius: 6px;
+    box-shadow: var(--shadow-md);
+    translate: 0 -2px;
+    scale: 1.02;
+    z-index: 2;
     cursor: grabbing;
   }
 
@@ -333,7 +395,7 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
-    cursor: pointer;
+    cursor: inherit;
   }
 
   .dirty {

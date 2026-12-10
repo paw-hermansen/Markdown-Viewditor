@@ -295,6 +295,61 @@ describe("TabBar", () => {
       await fireEvent.mouseUp(document);
     });
   });
+
+  describe("drag affordances", () => {
+    it("mouse: pressing a tab shows the pick-up state, releasing clears it", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
+      const tab = tabEl(strip, 0);
+
+      await fireEvent.mouseDown(tab.querySelector(".tab-label")!, {
+        clientX: 50,
+        button: 0,
+      });
+      expect(tab.classList.contains("pressed")).toBe(true);
+
+      await fireEvent.mouseUp(document);
+      await tick();
+      expect(tab.classList.contains("pressed")).toBe(false);
+    });
+
+    it("touch: the hold draws its progress bar and hands over to the drag", async () => {
+      vi.useFakeTimers();
+      const { strip } = setup();
+      stubLayout(strip);
+      const tab = tabEl(strip, 0);
+
+      tab.dispatchEvent(touch("touchstart", tab, 50));
+      await tick();
+      expect(tab.classList.contains("holding")).toBe(true);
+      expect(tab.classList.contains("pressed")).toBe(true);
+
+      vi.advanceTimersByTime(400);
+      await tick();
+      expect(tab.classList.contains("holding")).toBe(false);
+      expect(tab.classList.contains("dragging")).toBe(true);
+
+      document.dispatchEvent(touch("touchend", document, 50));
+    });
+
+    it("touch: a swipe cancels the hold affordance", async () => {
+      vi.useFakeTimers();
+      const { strip } = setup();
+      stubLayout(strip);
+      const tab = tabEl(strip, 0);
+
+      tab.dispatchEvent(touch("touchstart", tab, 50));
+      await tick();
+      expect(tab.classList.contains("holding")).toBe(true);
+
+      document.dispatchEvent(touch("touchmove", document, 120));
+      await tick();
+      expect(tab.classList.contains("holding")).toBe(false);
+      expect(tab.classList.contains("pressed")).toBe(false);
+
+      document.dispatchEvent(touch("touchend", document, 120));
+    });
+  });
 });
 
 function getByLabelTextFrom(root: HTMLElement, label: string): HTMLElement {

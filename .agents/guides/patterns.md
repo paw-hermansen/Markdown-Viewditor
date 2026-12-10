@@ -53,7 +53,8 @@ and a tab switch is `parkActive()` + `loadTab()`.
   tabs and view modes"). Open and the command line accept several
   files; an already-open file switches to its tab. Closing a tab or quitting
   prompts Save/Discard/Cancel per unsaved tab. `Ctrl+Tab` / `Ctrl+Shift+Tab`
-  switch tabs.
+  switch tabs. Tab order is the `tabsState.tabs` array order: tabs reorder by
+  drag and drop (a stationary long-press on touch screens).
 
 ### Tauri v2 Entry Point
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { tabsState, tabPath, tabDirty } from '$lib/stores/tabs.svelte';
+  import { tabsState, tabPath, tabDirty, moveTab } from '$lib/stores/tabs.svelte';
   import { tabLabels } from '$lib/utils/tab-labels';
 
   interface Props {
@@ -12,9 +12,171 @@
   let strip: HTMLDivElement;
   let canLeft = $state(false);
   let canRight = $state(false);
+  let dragId = $state<number | null>(null);
 
   // State read directly from stores (StatusBar precedent).
   const labels = $derived(tabLabels(tabsState.tabs.map(tabPath)));
+
+  // ── Drag to reorder ─────────────────────────────────────────────────────
+  // Mouse: a press becomes a drag after DRAG_THRESHOLD px of movement.
+  // Touch: only a stationary long-press does — a swipe is a strip scroll
+  // and cancels the pending hold. Both paths share updateDrag(); move/up
+  // listeners live on `document` and are removed on release (AppLayout
+  // splitter precedent). Reordering is a live `moveTab` splice — it never
+  // activates a tab.
+  const DRAG_THRESHOLD = 4;
+  const SCROLL_SLOP = 10;
+  const LONG_PRESS_MS = 350;
+  const EDGE_ZONE = 24;
+  const EDGE_SPEED = 8;
+
+  // Bookkeeping for the current press/drag (not rendered).
+  let pressId: number | null = null;
+  let dragStartX = 0;
+  let lastX = 0;
+  let autoDir = 0;
+  let autoRaf = 0;
+  let longPressTimer = 0;
+  let justDragged = false;
+
+  function tabEls(): HTMLElement[] {
+    return [...strip.querySelectorAll<HTMLElement>('.tab')];
+  }
+
+  function idOf(el: HTMLElement): number {
+    return Number(el.dataset.id);
+  }
+
+  /** Insertion index among the OTHER tabs: how many of their centers are left of x. */
+  function dropIndexFor(clientX: number): number {
+    let to = 0;
+    for (const el of tabEls()) {
+      if (idOf(el) === dragId) continue;
+      const rect = el.getBoundingClientRect();
+      if (rect.left + rect.width / 2 < clientX) to++;
+    }
+    return to;
+  }
+
+  function updateAutoScroll(clientX: number) {
+    const rect = strip.getBoundingClientRect();
+    autoDir =
+      clientX < rect.left + EDGE_ZONE
+        ? -1
+        : clientX > rect.right - EDGE_ZONE
+          ? 1
+          : 0;
+  }
+
+  /** Reorder live while the pointer — or the strip under a still pointer — moves. */
+  function updateDrag(clientX: number) {
+    if (dragId === null) return;
+    lastX = clientX;
+    updateAutoScroll(clientX);
+    const to = dropIndexFor(clientX);
+    if (to !== tabsState.tabs.findIndex((t) => t.id === dragId))
+      moveTab(dragId, to);
+  }
+
+  // While the pointer sits in an edge zone the strip scrolls under it, so
+  // drop positions beyond the visible tabs are reachable.
+  function autoScrollStep() {
+    if (dragId === null) return;
+    if (autoDir !== 0) {
+      strip.scrollLeft += autoDir * EDGE_SPEED;
+      updateOverflow();
+      updateDrag(lastX);
+    }
+    autoRaf = requestAnimationFrame(autoScrollStep);
+  }
+
+  function startDrag(id: number) {
+    dragId = id;
+    lastX = dragStartX;
+    autoRaf = requestAnimationFrame(autoScrollStep);
+  }
+
+  function endDrag() {
+    clearTimeout(longPressTimer);
+    if (dragId !== null) {
+      // Swallow the click this gesture ends with (it would select the tab),
+      // self-clearing so a later activation is never eaten.
+      justDragged = true;
+      setTimeout(() => {
+        justDragged = false;
+      }, 400);
+    }
+    pressId = null;
+    dragId = null;
+    autoDir = 0;
+    cancelAnimationFrame(autoRaf);
+    autoRaf = 0;
+  }
+
+  function handleSelect(id: number) {
+    if (justDragged) {
+      justDragged = false;
+      return;
+    }
+    onSelect(id);
+  }
+
+  function handleMouseDown(e: MouseEvent, id: number) {
+    if (e.button !== 0) return;
+    justDragged = false;
+    pressId = id;
+    dragStartX = e.clientX;
+
+    const move = (e: MouseEvent) => {
+      if (dragId === null) {
+        if (Math.abs(e.clientX - dragStartX) < DRAG_THRESHOLD) return;
+        startDrag(pressId!);
+      }
+      updateDrag(e.clientX);
+    };
+    const up = () => {
+      endDrag();
+      document.removeEventListener('mousemove', move);
+      document.removeEventListener('mouseup', up);
+    };
+    document.addEventListener('mousemove', move);
+    document.addEventListener('mouseup', up);
+  }
+
+  function handleTouchStart(e: TouchEvent, id: number) {
+    if (e.touches.length !== 1) return;
+    justDragged = false;
+    pressId = id;
+    dragStartX = e.touches[0].clientX;
+    clearTimeout(longPressTimer);
+    longPressTimer = window.setTimeout(() => {
+      if (pressId !== null) startDrag(pressId);
+    }, LONG_PRESS_MS);
+
+    const move = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return;
+      const x = e.touches[0].clientX;
+      if (dragId === null) {
+        // Before the hold completes a movement is a strip scroll (or a
+        // jitter): let it scroll and drop the pending hold.
+        if (Math.abs(x - dragStartX) > SCROLL_SLOP) clearTimeout(longPressTimer);
+        return;
+      }
+      e.preventDefault(); // non-passive: the drag owns the gesture now
+      updateDrag(x);
+    };
+    const end = (e: TouchEvent) => {
+      // Kill the synthetic click a drag ends with (a tap keeps its click).
+      if (dragId !== null && e.cancelable) e.preventDefault();
+      endDrag();
+      document.removeEventListener('touchmove', move);
+      document.removeEventListener('touchend', end);
+      document.removeEventListener('touchcancel', end);
+    };
+    document.addEventListener('touchmove', move, { passive: false });
+    document.addEventListener('touchend', end);
+    document.addEventListener('touchcancel', end);
+  }
 
   function updateOverflow() {
     canLeft = strip.scrollLeft > 0;
@@ -47,15 +209,30 @@
 <div class="tab-bar" class:can-left={canLeft} class:can-right={canRight}>
   <div class="tab-strip" role="tablist" bind:this={strip} onwheel={handleWheel} onscroll={updateOverflow}>
     {#each tabsState.tabs as tab, i (tab.id)}
-      <div class="tab" class:active={tab.id === tabsState.activeId}>
+      <div
+        class="tab"
+        class:active={tab.id === tabsState.activeId}
+        class:dragging={tab.id === dragId}
+        role="presentation"
+        data-id={tab.id}
+        onmousedown={(e) => handleMouseDown(e, tab.id)}
+        ontouchstart={(e) => handleTouchStart(e, tab.id)}
+      >
         <button
           class="tab-label"
           role="tab"
           aria-selected={tab.id === tabsState.activeId}
           title={labels[i]}
-          onclick={() => onSelect(tab.id)}
+          onclick={() => handleSelect(tab.id)}
         >{labels[i]}{#if tabDirty(tab)}<span class="dirty"> ●</span>{/if}</button>
-        <button class="tab-close" title="Close" aria-label="Close {labels[i]}" onclick={() => onClose(tab.id)}>
+        <button
+          class="tab-close"
+          title="Close"
+          aria-label="Close {labels[i]}"
+          onmousedown={(e) => e.stopPropagation()}
+          ontouchstart={(e) => e.stopPropagation()}
+          onclick={() => onClose(tab.id)}
+        >
           <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
             <path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
           </svg>
@@ -72,6 +249,7 @@
     background: var(--bg-secondary);
     border-bottom: 1px solid var(--border);
     user-select: none;
+    -webkit-user-select: none;
   }
 
   .tab-strip {
@@ -136,6 +314,12 @@
     background: var(--bg-primary);
     color: var(--text-primary);
     box-shadow: inset 0 -2px 0 var(--accent);
+  }
+
+  /* While reordering, the picked-up tab trails the pointer. */
+  .tab.dragging {
+    opacity: 0.55;
+    cursor: grabbing;
   }
 
   .tab-label {

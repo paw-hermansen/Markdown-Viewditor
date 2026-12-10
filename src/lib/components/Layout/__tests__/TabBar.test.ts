@@ -1,29 +1,111 @@
 // @vitest-environment jsdom
 import { render, fireEvent } from "@testing-library/svelte";
-import { describe, it, expect, vi } from "vitest";
+import { tick } from "svelte";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import TabBar from "../TabBar.svelte";
 
-vi.mock("$lib/stores/tabs.svelte", () => {
-  const tabs = [
-    { id: 1, path: "/a/readme.md", dirty: false },
-    { id: 2, path: "/b/readme.md", dirty: true },
-    { id: 3, path: null, dirty: false },
-  ];
-  return {
-    tabsState: { tabs, activeId: 2 },
-    tabPath: (t: (typeof tabs)[number]) => t.path,
-    tabDirty: (t: (typeof tabs)[number]) => t.dirty,
-  };
-});
+vi.mock("$lib/stores/editor.svelte", () => ({
+  editorState: { content: "" },
+  getSavedContent: vi.fn(() => ""),
+  hasUnsavedChanges: vi.fn(() => false),
+  markSaved: vi.fn(),
+  updateWordCount: vi.fn(),
+}));
+
+vi.mock("$lib/stores/settings.svelte", () => ({
+  settingsState: { splitRatio: 50, recentFiles: [], lastOpenedFile: null },
+  updateLastOpenedFile: vi.fn(),
+}));
+
+vi.mock("$lib/stores/file.svelte", () => ({
+  fileState: {
+    currentFile: null as string | null,
+    currentFileMtime: null,
+    currentFileSize: null,
+    changeStatus: "unchanged",
+    externallyModified: false,
+    isReadOnly: null,
+    forceSaveAs: false,
+  },
+}));
+
+import { tabsState, createTab } from "$lib/stores/tabs.svelte";
+import { fileState } from "$lib/stores/file.svelte";
 
 function setup() {
   const onSelect = vi.fn();
   const onClose = vi.fn();
   const utils = render(TabBar, { onSelect, onClose });
-  return { ...utils, onSelect, onClose };
+  return {
+    ...utils,
+    onSelect,
+    onClose,
+    strip: utils.getByRole("tablist") as HTMLElement,
+  };
+}
+
+/**
+ * Give the strip and the tabs deterministic geometry: tabs are 100px wide,
+ * laid out left to right. Each tab's rect is computed from its *current*
+ * position, so live reorders keep measuring correctly.
+ */
+function stubLayout(strip: HTMLElement, tabWidth = 100) {
+  const rectFor = (left: number, width: number): DOMRect =>
+    ({
+      left,
+      right: left + width,
+      top: 0,
+      bottom: 30,
+      width,
+      height: 30,
+      x: left,
+      y: 0,
+      toJSON: () => {},
+    }) as DOMRect;
+  strip.getBoundingClientRect = () =>
+    rectFor(0, tabWidth * strip.querySelectorAll(".tab").length);
+  for (const el of strip.querySelectorAll<HTMLElement>(".tab")) {
+    el.getBoundingClientRect = () => {
+      const i = [...el.parentElement!.children].indexOf(el);
+      return rectFor(i * tabWidth, tabWidth);
+    };
+  }
+}
+
+/** The rendered order as `path` values (null = Untitled). */
+function order(): (string | null)[] {
+  return tabsState.tabs.map((t) => t.file.currentFile);
+}
+
+function tabEl(strip: HTMLElement, index: number): HTMLElement {
+  return strip.querySelectorAll<HTMLElement>(".tab")[index];
+}
+
+/** A touch event carrying just what the handlers read (`touches`). */
+function touch(type: string, target: EventTarget, clientX: number): Event {
+  const e = new Event(type, { bubbles: true, cancelable: true });
+  Object.defineProperty(e, "touches", {
+    value: [{ clientX }],
+  });
+  return e;
 }
 
 describe("TabBar", () => {
+  beforeEach(() => {
+    const a = createTab("split", 50, "/a/readme.md");
+    const b = createTab("split", 50, "/b/readme.md");
+    const c = createTab("split", 50, null);
+    tabsState.tabs = [a, b, c];
+    tabsState.activeId = b.id;
+    fileState.currentFile = "/b/readme.md";
+    // The parked (inactive) tab is dirty: content differs from saved.
+    tabsState.tabs[2].content = "draft";
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it("renders disambiguated labels with tooltips and marks the active tab", () => {
     const { getAllByRole } = setup();
     const tabs = getAllByRole("tab");
@@ -33,17 +115,19 @@ describe("TabBar", () => {
       "Untitled",
     ]);
     expect(tabs[1].getAttribute("aria-selected")).toBe("true");
-    expect(tabs[1].textContent).toContain("●");
+    expect(tabs[2].textContent).toContain("●");
     expect(tabs[0].textContent).not.toContain("●");
   });
 
   it("selects on label click and closes on × without selecting", async () => {
     const { getAllByRole, getByLabelText, onSelect, onClose } = setup();
     await fireEvent.click(getAllByRole("tab")[0]);
-    expect(onSelect).toHaveBeenCalledWith(1);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    expect(onSelect.mock.calls[0][0]).toBe(tabsState.tabs[0].id);
 
     await fireEvent.click(getByLabelText("Close Untitled"));
-    expect(onClose).toHaveBeenCalledWith(3);
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose.mock.calls[0][0]).toBe(tabsState.tabs[2].id);
     expect(onSelect).toHaveBeenCalledTimes(1);
   });
 
@@ -55,4 +139,166 @@ describe("TabBar", () => {
     await fireEvent.wheel(strip, { deltaY: 40, ctrlKey: true });
     expect(strip.scrollLeft).toBe(40);
   });
+
+  describe("drag to reorder", () => {
+    it("drops the dragged tab at the pointer (mouse)", async () => {
+      const { strip, onSelect } = setup();
+      stubLayout(strip);
+
+      // Drag the first tab past the middle of the third one.
+      await fireEvent.mouseDown(tabEl(strip, 0).querySelector(".tab-label")!, {
+        clientX: 50,
+        button: 0,
+      });
+      await fireEvent.mouseMove(document, { clientX: 260 });
+      await fireEvent.mouseUp(document);
+
+      expect(order()).toEqual(["/b/readme.md", null, "/a/readme.md"]);
+      // A drag is not a click.
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("drops by insertion index among the other tabs", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
+
+      // Drag the third tab to the very front.
+      await fireEvent.mouseDown(tabEl(strip, 2).querySelector(".tab-label")!, {
+        clientX: 250,
+        button: 0,
+      });
+      await fireEvent.mouseMove(document, { clientX: 10 });
+      await fireEvent.mouseUp(document);
+
+      expect(order()).toEqual([null, "/a/readme.md", "/b/readme.md"]);
+    });
+
+    it("moves nothing without a movement threshold (that's a click)", async () => {
+      const { strip, onSelect } = setup();
+      stubLayout(strip);
+
+      await fireEvent.mouseDown(tabEl(strip, 0).querySelector(".tab-label")!, {
+        clientX: 50,
+        button: 0,
+      });
+      await fireEvent.mouseMove(document, { clientX: 52 });
+      await fireEvent.mouseUp(document);
+      await fireEvent.click(tabEl(strip, 0).querySelector(".tab-label")!);
+
+      expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
+      expect(onSelect).toHaveBeenCalledTimes(1);
+    });
+
+    it("marks the dragged tab and drops it where it entered", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
+      const dragged = tabEl(strip, 0);
+
+      await fireEvent.mouseDown(dragged.querySelector(".tab-label")!, {
+        clientX: 50,
+        button: 0,
+      });
+      await fireEvent.mouseMove(document, { clientX: 55 });
+      expect(dragged.classList.contains("dragging")).toBe(true);
+
+      await fireEvent.mouseUp(document);
+      await tick();
+      expect(dragged.classList.contains("dragging")).toBe(false);
+      expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
+    });
+
+    it("never starts a drag from the close button", async () => {
+      const { strip, onClose } = setup();
+      stubLayout(strip);
+
+      await fireEvent.mouseDown(
+        getByLabelTextFrom(strip, "Close a/readme.md"),
+        {
+          clientX: 50,
+          button: 0,
+        },
+      );
+      await fireEvent.mouseMove(document, { clientX: 250 });
+      await fireEvent.mouseUp(document);
+      await fireEvent.click(getByLabelTextFrom(strip, "Close a/readme.md"));
+
+      expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
+      expect(onClose).toHaveBeenCalledTimes(1);
+    });
+
+    it("touch: a tap selects; a long-press-then-drag reorders and stays a drag", async () => {
+      vi.useFakeTimers();
+      const { strip, onSelect } = setup();
+      stubLayout(strip);
+      const target = tabEl(strip, 0);
+
+      // Tap: no hold, no move. The browser follows up with a click (jsdom
+      // does not synthesize it, so it is sent here explicitly).
+      target.dispatchEvent(touch("touchstart", target, 50));
+      const tapEnd = touch("touchend", target, 50);
+      target.dispatchEvent(tapEnd);
+      expect(tapEnd.defaultPrevented).toBe(false); // a tap keeps its click
+      await fireEvent.click(target.querySelector(".tab-label")!);
+      expect(onSelect).toHaveBeenCalledTimes(1);
+      expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
+
+      // Hold, then move: the drag engages, owns the gesture and reorders.
+      onSelect.mockClear();
+      target.dispatchEvent(touch("touchstart", target, 50));
+      vi.advanceTimersByTime(400);
+      const move = touch("touchmove", document, 260);
+      document.dispatchEvent(move);
+      const dragEnd = touch("touchend", document, 260);
+      document.dispatchEvent(dragEnd);
+
+      expect(move.defaultPrevented).toBe(true); // scroll is suppressed
+      expect(dragEnd.defaultPrevented).toBe(true); // so is the release click
+      expect(order()).toEqual(["/b/readme.md", null, "/a/readme.md"]);
+
+      // Belt and braces: even a late click must not select the dropped tab.
+      await fireEvent.click(target.querySelector(".tab-label")!);
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("touch: moving before the hold completes leaves the reorder alone", async () => {
+      vi.useFakeTimers();
+      const { strip } = setup();
+      stubLayout(strip);
+
+      const target = tabEl(strip, 0);
+      target.dispatchEvent(touch("touchstart", target, 50));
+      const move = touch("touchmove", document, 120); // a swipe = strip scroll
+      document.dispatchEvent(move);
+      vi.advanceTimersByTime(1000);
+      document.dispatchEvent(touch("touchend", document, 120));
+
+      expect(move.defaultPrevented).toBe(false); // scrolling kept its gesture
+      expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
+    });
+
+    it("auto-scrolls the strip when the pointer holds at an edge", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
+
+      await fireEvent.mouseDown(tabEl(strip, 0).querySelector(".tab-label")!, {
+        clientX: 50,
+        button: 0,
+      });
+      // Past the right edge of the 300px strip: the auto-scroll zone.
+      await fireEvent.mouseMove(document, { clientX: 295 });
+      expect(strip.scrollLeft).toBe(0); // starts on the next frame
+
+      await new Promise((r) => requestAnimationFrame(r));
+      await new Promise((r) => requestAnimationFrame(r));
+      expect(strip.scrollLeft).toBeGreaterThan(0);
+
+      await fireEvent.mouseUp(document);
+    });
+  });
 });
+
+function getByLabelTextFrom(root: HTMLElement, label: string): HTMLElement {
+  return [...root.querySelectorAll<HTMLElement>("button")].find(
+    (b) => b.getAttribute("aria-label") === label,
+  )!;
+}

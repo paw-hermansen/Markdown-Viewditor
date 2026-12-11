@@ -7,7 +7,8 @@ import { settingsState } from "$lib/stores/settings.svelte";
 import { tabPath, tabById, tabsState } from "$lib/stores/tabs.svelte";
 import { emitTo } from "@tauri-apps/api/event";
 import { MSG } from "$lib/constants/messages";
-import { clearCommands } from "$lib/commands/registry.svelte";
+import { clearCommands, getCommand } from "$lib/commands/registry.svelte";
+import { Window } from "@tauri-apps/api/window";
 import { editorStub, resetEditorStub } from "./EditorStub.svelte";
 import { viewerStub, resetViewerStub } from "./ViewerStub.svelte";
 
@@ -31,6 +32,7 @@ const {
   mockFileState,
   mockSetZoom,
   mockToastError,
+  mockFlushSettings,
 } = vi.hoisted(() => {
   const mockFileState = {
     currentFile: null as string | null,
@@ -83,6 +85,7 @@ const {
     mockFileState,
     mockSetZoom: vi.fn().mockResolvedValue(undefined),
     mockToastError: vi.fn(),
+    mockFlushSettings: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -236,7 +239,7 @@ vi.mock("$lib/stores/settings.svelte", () => ({
   updateSplitRatio: vi.fn(),
   updateSetting: vi.fn(),
   saveSettings: vi.fn(),
-  flushSettings: vi.fn().mockResolvedValue(undefined),
+  flushSettings: mockFlushSettings,
   dropWindowSession: vi.fn().mockResolvedValue(undefined),
 }));
 
@@ -331,6 +334,10 @@ describe("+page.svelte", () => {
     settingsState.windowSessions = {};
     for (const key of Object.keys(capturedHandlers))
       delete capturedHandlers[key];
+    // Window.getAll must reset per test: the Quit tests stub extra windows,
+    // and a leaked stub makes the quit gate wait on windows that are not
+    // there (the rest of the suite then times out).
+    vi.mocked(Window.getAll).mockImplementation(() => Promise.resolve([]));
     vi.mocked(hasUnsavedChanges).mockReturnValue(false);
   });
 
@@ -500,6 +507,129 @@ describe("+page.svelte", () => {
     });
   });
 
+  describe("Quit All", () => {
+    it("answers a quit request with this window's gate verdict", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(capturedHandlers["quit-request"]).toBeTruthy(),
+      );
+      vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+      mockConfirmSaveDiscardCancel.mockResolvedValue("cancel");
+
+      await capturedHandlers["quit-request"]!({
+        payload: { id: "q1", from: "doc-1", to: "main" },
+      });
+
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "quit-response",
+          {
+            id: "q1",
+            ok: false,
+          },
+        ),
+      );
+    });
+
+    it("flushes its session before agreeing to quit", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(capturedHandlers["quit-request"]).toBeTruthy(),
+      );
+
+      await capturedHandlers["quit-request"]!({
+        payload: { id: "q2", from: "doc-1", to: "main" },
+      });
+
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "quit-response",
+          {
+            id: "q2",
+            ok: true,
+          },
+        ),
+      );
+      expect(mockFlushSettings).toHaveBeenCalled();
+    });
+
+    it("ignores a quit request addressed to another window", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(capturedHandlers["quit-request"]).toBeTruthy(),
+      );
+
+      await capturedHandlers["quit-request"]!({
+        payload: { id: "q3", from: "doc-1", to: "doc-9" },
+      });
+
+      expect(vi.mocked(emitTo)).not.toHaveBeenCalled();
+    });
+
+    it("quits once every window agrees", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      vi.mocked(Window.getAll).mockResolvedValue([
+        { label: "main" },
+        { label: "doc-1" },
+      ] as never);
+
+      getCommand("file.quit")!.run();
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "quit-request",
+          expect.objectContaining({ to: "doc-1" }),
+        ),
+      );
+      // The other window's gate answers ok → the app exits.
+      const id = (
+        vi
+          .mocked(emitTo)
+          .mock.calls.find((c) => c[1] === "quit-request")![2] as {
+          id: string;
+        }
+      ).id;
+      await capturedHandlers["quit-response"]!({ payload: { id, ok: true } });
+
+      await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("quit_app"));
+    });
+
+    it("aborts the quit when a window cancels", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      vi.mocked(Window.getAll).mockResolvedValue([
+        { label: "main" },
+        { label: "doc-1" },
+      ] as never);
+
+      getCommand("file.quit")!.run();
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "quit-request",
+          expect.objectContaining({ to: "doc-1" }),
+        ),
+      );
+      const id = (
+        vi
+          .mocked(emitTo)
+          .mock.calls.find((c) => c[1] === "quit-request")![2] as {
+          id: string;
+        }
+      ).id;
+      await capturedHandlers["quit-response"]!({ payload: { id, ok: false } });
+      await new Promise((r) => setTimeout(r, 30));
+
+      expect(mockInvoke).not.toHaveBeenCalledWith("quit_app");
+    });
+  });
+
   it("opens the initial file reported by Tauri on mount", async () => {
     stubOpenedUrls(["/home/user/initial.md"]);
     render(Page);
@@ -599,13 +729,14 @@ describe("+page.svelte", () => {
     });
   });
 
-  it("triggers Quit on Ctrl+Q", async () => {
+  it("triggers Quit All on Ctrl+Q", async () => {
     vi.mocked(hasUnsavedChanges).mockReturnValue(false);
     render(Page);
     await fireEvent.keyDown(window, { code: "KeyQ", ctrlKey: true });
 
+    // Quit All keeps every window's session and exits the app.
     await waitFor(() => {
-      expect(mockInvoke).toHaveBeenCalledWith("save_window_state");
+      expect(mockInvoke).toHaveBeenCalledWith("quit_app");
     });
   });
 
@@ -721,9 +852,7 @@ describe("+page.svelte", () => {
 
     await fireEvent.keyDown(window, { code: "KeyQ", ctrlKey: true });
 
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("save_window_state"),
-    );
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("quit_app"));
     expect(mockConfirmSaveDiscardCancel).toHaveBeenCalledTimes(2);
     // Each dialog is titled with the document it concerns.
     expect(mockConfirmSaveDiscardCancel.mock.calls.map((c) => c[2])).toEqual([

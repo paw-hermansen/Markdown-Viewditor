@@ -21,7 +21,8 @@ function makeHandlers() {
     handleSave: vi.fn(),
     handleSaveAs: vi.fn(),
     handleReload: vi.fn(),
-    handleExit: vi.fn(),
+    handleCloseWindow: vi.fn(),
+    handleQuitAll: vi.fn(),
     handlePrint: vi.fn(),
     togglePalette: vi.fn(),
     cycleViewMode: vi.fn(),
@@ -151,7 +152,8 @@ describe("keyboard matrix", () => {
     expect(h.closeTab).toHaveBeenCalledTimes(1);
     press({ code: "KeyW", ctrlKey: true, shiftKey: true });
     expect(h.closeTab).toHaveBeenCalledTimes(1); // Shift+W stays free
-    expect(h.handleExit).not.toHaveBeenCalled();
+    expect(h.handleCloseWindow).not.toHaveBeenCalled();
+    expect(h.handleQuitAll).not.toHaveBeenCalled();
   });
 
   it("view.cycle requires Shift", () => {

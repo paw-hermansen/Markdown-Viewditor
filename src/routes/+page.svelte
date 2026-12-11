@@ -213,6 +213,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
   const windowReadyWaiters = new Map<string, () => void>();
   let unlistenTransferTab: (() => void) | undefined;
   let unlistenWindowReady: (() => void) | undefined;
+  let unlistenQuitRequest: (() => void) | undefined;
 
   /** True when any window other than this one is open. */
   async function otherWindowsExist(): Promise<boolean> {
@@ -769,14 +770,23 @@ import type { FindMatch } from "$lib/utils/find-matches";
     }
   }
 
-  /** Shared exit flow used by window-close and Ctrl+Q. Returns true if the window closed. */
-  async function handleExit(): Promise<boolean> {
+  /**
+   * Unsaved-changes gate for every tab in this window, in tab order.
+   * Returns false when the user cancelled.
+   */
+  async function confirmAllUnsaved(message: string): Promise<boolean> {
     for (const tab of [...tabsState.tabs]) {
       if (!tabDirty(tab)) continue;
       await activateTab(tab);
-      if (!(await confirmUnsavedChanges(MSG.exitUnsaved, docName(tab))))
-        return false;
+      if (!(await confirmUnsavedChanges(message, docName(tab)))) return false;
     }
+    return true;
+  }
+
+  /** Close this window (titlebar ✕, palette "Close Window"). Returns true
+   *  if the window closed. */
+  async function handleCloseWindow(): Promise<boolean> {
+    if (!(await confirmAllUnsaved(MSG.closeWindowUnsaved))) return false;
     // A window explicitly closed while others remain must not be resurrected
     // at the next launch; the last window keeps its session — the "tabs come
     // back next time" behavior.
@@ -792,6 +802,80 @@ import type { FindMatch } from "$lib/utils/find-matches";
     }
     await invoke("force_close_window");
     return true;
+  }
+
+  // ── Quit All (Ctrl+Q): every open window is restored at the next start ──
+
+  /** Quit gate request, addressed to one window (the initiator walks the
+   *  windows one at a time so at most one dialog is open). */
+  interface QuitRequest {
+    id: string;
+    from: string;
+    to: string;
+  }
+
+  interface QuitResponse {
+    id: string;
+    ok: boolean;
+  }
+
+  /** Ask one window to run its unsaved gate. False = the user cancelled. */
+  function requestQuitGate(label: string, id: string): Promise<boolean> {
+    return new Promise<boolean>((resolve, reject) => {
+      let unlisten: (() => void) | undefined;
+      const timer = setTimeout(() => {
+        unlisten?.();
+        reject(new Error(`window ${label} did not respond`));
+      }, 5000);
+      void listen<QuitResponse>(
+        "quit-response",
+        (event) => {
+          if (event.payload.id !== id) return;
+          clearTimeout(timer);
+          unlisten?.();
+          resolve(event.payload.ok);
+        },
+        { target: windowLabel },
+      )
+        .then((un) => {
+          unlisten = un;
+          void emitTo(label, "quit-request", {
+            id,
+            from: windowLabel,
+            to: label,
+          }).catch((e) => {
+            clearTimeout(timer);
+            unlisten?.();
+            reject(e);
+          });
+        })
+        .catch((e) => {
+          clearTimeout(timer);
+          reject(e);
+        });
+    });
+  }
+
+  /**
+   * Quit All (Ctrl+Q, palette "Quit All"): the whole window set is kept
+   * and restored at the next start. Unsaved changes are gated one window
+   * at a time; a cancel anywhere aborts the quit and nothing closes.
+   */
+  async function handleQuitAll(): Promise<void> {
+    try {
+      if (!(await confirmAllUnsaved(MSG.exitUnsaved))) return;
+      await flushSettings();
+      const others = (await Window.getAll().catch(() => []))
+        .map((w) => w.label)
+        .filter((label) => label !== windowLabel && label !== "print");
+      for (const label of others) {
+        const id = `${windowLabel}-quit-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        if (!(await requestQuitGate(label, id))) return;
+      }
+      await invoke("quit_app");
+    } catch (e) {
+      toast.error("Quit failed", String(e));
+    }
   }
 
   /** Check the active file on disk (window focus, tab switch): offer reload or flag deletion. */
@@ -1306,7 +1390,8 @@ import type { FindMatch } from "$lib/utils/find-matches";
         handleSave: () => { void handleSave(); },
         handleSaveAs: () => { void handleSaveAs(); },
         handleReload: () => { void handleReload(); },
-        handleExit: () => { void handleExit(); },
+        handleCloseWindow: () => { void handleCloseWindow(); },
+        handleQuitAll: () => { void handleQuitAll(); },
         handlePrint: () => { void handlePrint(); },
         togglePalette: () => { showCommandPalette = !showCommandPalette; },
         cycleViewMode,
@@ -1419,7 +1504,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     unlistenCloseRequested = await getCurrentWindow().onCloseRequested(
       async (event) => {
         event.preventDefault();
-        await handleExit();
+        await handleCloseWindow();
       },
     );
 
@@ -1463,6 +1548,20 @@ import type { FindMatch } from "$lib/utils/find-matches";
       (event) => {
         windowReadyWaiters.get(event.payload.label)?.();
       },
+    );
+
+    // Quit All coordination: when the quitting window asks, run this
+    // window's unsaved gate (one window at a time) and answer ok/cancel.
+    unlistenQuitRequest = await listen<QuitRequest>(
+      "quit-request",
+      async (event) => {
+        const { id, from, to } = event.payload;
+        if (to !== windowLabel) return;
+        const ok = await confirmAllUnsaved(MSG.exitUnsaved);
+        if (ok) await flushSettings();
+        void emitTo(from, "quit-response", { id, ok }).catch(() => {});
+      },
+      { target: windowLabel },
     );
 
     // Tell whoever created this window (if anyone) that its frontend can
@@ -1588,6 +1687,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     unlistenMissingFiles?.();
     unlistenTransferTab?.();
     unlistenWindowReady?.();
+    unlistenQuitRequest?.();
     unregisterZoomAnchor?.();
     window.removeEventListener("wheel", handleZoomWheel);
     if (scrollSync) {

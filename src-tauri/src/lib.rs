@@ -15,8 +15,8 @@ use commands::print_dialog::print_pdf;
 use commands::svg::rasterize_svg;
 use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
 use commands::window::{
-    flush_window_state, force_close_window, list_windows, report_tabs, save_window_state,
-    save_window_state_debounced, window_for_path, window_geometry,
+    flush_window_state, force_close_window, list_windows, quit_app, report_tabs,
+    save_window_state, save_window_state_debounced, window_for_path, window_geometry,
 };
 use state::{MissingFiles, OpenedUrls, WindowRegistry};
 
@@ -254,6 +254,7 @@ pub fn run() {
             list_windows,
             save_window_state,
             force_close_window,
+            quit_app,
             window_geometry,
             rasterize_svg,
             compile_typst_pdf,

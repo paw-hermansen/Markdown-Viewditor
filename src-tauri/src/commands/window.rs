@@ -229,6 +229,15 @@ pub fn force_close_window(window: tauri::WebviewWindow) {
     let _ = window.destroy();
 }
 
+/// Quit the whole app from the Quit All flow. Sessions are untouched —
+/// every window's session is persisted continuously — and the
+/// `RunEvent::Exit` handler flushes the window geometries and sweeps the
+/// print preview on the way out.
+#[tauri::command]
+pub fn quit_app(app: tauri::AppHandle) {
+    app.exit(0);
+}
+
 /// Persist the window geometry once the window has been left alone for
 /// {@link DEBOUNCE}.
 ///

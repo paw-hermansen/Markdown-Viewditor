@@ -14,7 +14,10 @@ export interface PageCommandHandlers {
   handleSave: () => void;
   handleSaveAs: () => void;
   handleReload: () => void;
-  handleExit: () => void;
+  /** Close this window (dismissed for good while other windows remain). */
+  handleCloseWindow: () => void;
+  /** Quit the app: every open window is restored at the next start. */
+  handleQuitAll: () => void;
   handlePrint: () => void;
   togglePalette: () => void;
   cycleViewMode: () => void;
@@ -98,10 +101,19 @@ export function buildPageCommands(
     },
     {
       id: "file.quit",
-      title: "Quit",
+      title: "Quit All",
       category: "File",
       shortcut: { code: "KeyQ", mod: true, shift: false },
-      run: h.handleExit,
+      run: h.handleQuitAll,
+    },
+    {
+      // No keyboard shortcut: Ctrl+Shift+W would shadow the Ctrl+W tab
+      // chord (see tab.close below), and the titlebar ✕ is the primary
+      // way to close a window.
+      id: "window.close",
+      title: "Close Window",
+      category: "File",
+      run: h.handleCloseWindow,
     },
     {
       id: "file.print",

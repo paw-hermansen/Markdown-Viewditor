@@ -16,9 +16,9 @@ use commands::svg::rasterize_svg;
 use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
 use commands::window::{
     flush_window_state, force_close_window, list_windows, report_tabs, save_window_state,
-    save_window_state_debounced, window_for_path,
+    save_window_state_debounced, window_for_path, window_geometry,
 };
-use state::{MissingFiles, OpenedUrls, WindowRegistry, WindowState};
+use state::{MissingFiles, OpenedUrls, WindowRegistry};
 
 #[cfg(target_os = "linux")]
 fn configure_platform() {
@@ -254,11 +254,36 @@ pub fn run() {
             list_windows,
             save_window_state,
             force_close_window,
+            window_geometry,
             rasterize_svg,
             compile_typst_pdf,
             print_pdf,
             is_updater_enabled
         ])
+        // Every document window tracks its own geometry; the transient
+        // Windows print window is not a document window and is skipped.
+        .on_window_event(|window, event| {
+            if window.label() == "print" {
+                return;
+            }
+            match event {
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    save_window_state_debounced(window.app_handle(), window.label());
+                }
+                tauri::WindowEvent::Destroyed => {
+                    // The registry answers "which window shows this file?"
+                    // for the OS-open routing — a destroyed window must not.
+                    window
+                        .app_handle()
+                        .state::<WindowRegistry>()
+                        .0
+                        .lock()
+                        .unwrap_or_else(|p| p.into_inner())
+                        .remove(window.label());
+                }
+                _ => {}
+            }
+        })
         .setup(|app| {
             // Temporary one-time migration of 1.7.x state off the legacy
             // identifier folders (see src/migrate.rs — deleting that module
@@ -266,45 +291,31 @@ pub fn run() {
             // any store file is opened below.
             migrate::migrate(app);
 
-            // Restore window state before frontend loads
-            if let Ok(store) =
-                tauri_plugin_store::StoreBuilder::new(app.handle(), "window-state.json").build()
-            {
-                if let Some(value) = store.get("windowState") {
-                    if let Ok(state) = serde_json::from_value::<WindowState>(value.clone()) {
-                        if let Some(window) = app.get_webview_window("main") {
-                            if state.maximized {
-                                let _ = window.maximize();
-                            } else {
-                                let _ =
-                                    window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
-                                        width: state.width as u32,
-                                        height: state.height as u32,
-                                    }));
-                                let win = window.clone();
-                                std::thread::spawn(move || {
-                                    std::thread::sleep(std::time::Duration::from_millis(100));
-                                    let _ = win.set_position(tauri::Position::Physical(
-                                        tauri::PhysicalPosition {
-                                            x: state.x as i32,
-                                            y: state.y as i32,
-                                        },
-                                    ));
-                                });
-                            }
-                        }
+            // Restore the main window's geometry before the frontend loads
+            // (windowState:<label>; the legacy "windowState" key is the
+            // fallback — see the migration contract). Child windows are
+            // created by the frontend from `window_geometry`.
+            if let Some(state) = commands::window::read_window_state(app.handle(), "main") {
+                if let Some(window) = app.get_webview_window("main") {
+                    if state.maximized {
+                        let _ = window.maximize();
+                    } else {
+                        let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
+                            width: state.width as u32,
+                            height: state.height as u32,
+                        }));
+                        let win = window.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(100));
+                            let _ = win.set_position(tauri::Position::Physical(
+                                tauri::PhysicalPosition {
+                                    x: state.x as i32,
+                                    y: state.y as i32,
+                                },
+                            ));
+                        });
                     }
                 }
-            }
-
-            let app_handle = app.handle().clone();
-            if let Some(window) = app.get_webview_window("main") {
-                window.on_window_event(move |event| match event {
-                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
-                        save_window_state_debounced(&app_handle);
-                    }
-                    _ => {}
-                });
             }
             Ok(())
         })

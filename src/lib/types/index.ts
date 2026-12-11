@@ -22,6 +22,23 @@ export interface PersistedTab {
   splitRatio: number;
 }
 
+/**
+ * One window's persisted session, keyed by window label ("main", "doc-N")
+ * in `Settings.windowSessions`. Each window has its own tabs and view
+ * settings — the same file can be open in two windows with different
+ * themes.
+ */
+export interface WindowSession {
+  /** File tabs open at exit (untitled tabs are not persisted). */
+  openTabs: PersistedTab[];
+  /** Index into `openTabs` of the active tab. */
+  activeTab: number;
+  /** Viewer theme of this window (a name from the global theme catalog). */
+  theme: string;
+  /** App zoom of this window (1 = 100%). */
+  zoom: number;
+}
+
 export interface Settings {
   viewMode: ViewMode;
   editorFontSize: number;
@@ -31,6 +48,15 @@ export interface Settings {
   viewerTheme: string;
   splitRatio: number;
   lastOpenedFile: string | null;
+  /**
+   * Per-window sessions by window label. The flat `viewerTheme`,
+   * `openTabs`, `activeTab` and `zoomLevel` fields below stay the *live*
+   * values of this window and are persisted into its own session slot; on
+   * disk they mirror the `main` session so pre-multi-window versions still
+   * read their own shape (see the migration contract in
+   * `.opencode/plans/multi-window.md`).
+   */
+  windowSessions: Record<string, WindowSession>;
   /** File tabs open at exit (untitled tabs are not persisted). */
   openTabs: PersistedTab[];
   /** Index into `openTabs` of the active tab. */

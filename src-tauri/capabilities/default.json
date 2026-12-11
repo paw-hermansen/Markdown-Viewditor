@@ -1,12 +1,16 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for main window",
-  "windows": ["main"],
+  "description": "Default capability for app windows (main and the doc-* tab windows)",
+  "windows": ["main", "doc-*"],
   "permissions": [
     "core:default",
     "core:path:default",
     "core:webview:allow-set-webview-zoom",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-get-all-windows",
+    "core:window:allow-set-focus",
+    "core:window:allow-maximize",
     "dialog:default",
     "fs:default",
     "clipboard-manager:default",

@@ -29,6 +29,7 @@ function makeHandlers() {
     prevTab: vi.fn(),
     moveTabLeft: vi.fn(),
     moveTabRight: vi.fn(),
+    closeTab: vi.fn(),
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     resetZoom: vi.fn(),
@@ -142,6 +143,15 @@ describe("keyboard matrix", () => {
     press({ code: "PageDown", ctrlKey: true });
     expect(h.moveTabLeft).toHaveBeenCalledTimes(1);
     expect(h.moveTabRight).toHaveBeenCalledTimes(1);
+  });
+
+  it("tab.close fires on Ctrl+W, the browser chord (quit stays Ctrl+Q)", () => {
+    const h = setup();
+    press({ code: "KeyW", ctrlKey: true });
+    expect(h.closeTab).toHaveBeenCalledTimes(1);
+    press({ code: "KeyW", ctrlKey: true, shiftKey: true });
+    expect(h.closeTab).toHaveBeenCalledTimes(1); // Shift+W stays free
+    expect(h.handleExit).not.toHaveBeenCalled();
   });
 
   it("view.cycle requires Shift", () => {

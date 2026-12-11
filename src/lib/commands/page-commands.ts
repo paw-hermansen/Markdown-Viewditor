@@ -23,6 +23,8 @@ export interface PageCommandHandlers {
   /** Reorder the active tab (Ctrl+Shift+PageUp/PageDown). */
   moveTabLeft: () => void;
   moveTabRight: () => void;
+  /** Close the active tab (Ctrl+W). */
+  closeTab: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   resetZoom: () => void;
@@ -107,6 +109,14 @@ export function buildPageCommands(
       category: "File",
       shortcut: { code: "KeyP", mod: true, shift: false },
       run: h.handlePrint,
+    },
+    {
+      // Browsers' Ctrl+W — the app quits on Ctrl+Q, so this is safe here.
+      id: "tab.close",
+      title: "Close Tab",
+      category: "File",
+      shortcut: { code: "KeyW", mod: true, shift: false },
+      run: h.closeTab,
     },
     {
       id: "palette.toggle",

@@ -291,14 +291,18 @@ import type { FindMatch } from "$lib/utils/find-matches";
     await activateTab(insertTab(createTab(viewMode, settingsState.splitRatio)));
   }
 
-  /** Close a tab, confirming unsaved changes. The last tab is replaced by an empty one. */
-  async function closeTab(id: number) {
+  /**
+   * Close a tab, confirming unsaved changes. The last tab is replaced by an
+   * empty one. Resolves false only when the user cancelled and the tab is
+   * still open (true = closed or already gone) — batch closes abort on false.
+   */
+  async function closeTab(id: number): Promise<boolean> {
     const tab = tabById(id);
-    if (!tab) return;
+    if (!tab) return true;
     if (tabDirty(tab)) {
       await activateTab(tab);
       if (!(await confirmUnsavedChanges(MSG.closeTabUnsaved, docName(tab))))
-        return;
+        return false;
     }
     if (tabsState.tabs.length === 1) {
       await newTab();
@@ -307,6 +311,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
       await activateTab(neighborOf(id, isLast ? -1 : 1));
     }
     removeTab(id);
+    return true;
   }
 
   /**
@@ -1003,6 +1008,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
         prevTab: () => void activateTab(neighborOf(tabsState.activeId, -1)),
         moveTabLeft: () => moveTabBy(tabsState.activeId, -1),
         moveTabRight: () => moveTabBy(tabsState.activeId, 1),
+        closeTab: () => void closeTab(tabsState.activeId),
         zoomIn: () => void zoomIn(),
         zoomOut: () => void zoomOut(),
         resetZoom: () => void resetZoom(),

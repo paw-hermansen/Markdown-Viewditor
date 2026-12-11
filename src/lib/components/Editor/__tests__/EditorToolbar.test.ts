@@ -26,6 +26,7 @@ describe("EditorToolbar", () => {
         prevTab: vi.fn(),
         moveTabLeft: vi.fn(),
         moveTabRight: vi.fn(),
+        closeTab: vi.fn(),
         zoomIn: vi.fn(),
         zoomOut: vi.fn(),
         resetZoom: vi.fn(),

@@ -46,8 +46,11 @@
 
   let menu: HTMLDivElement;
   let probe: HTMLDivElement;
-  // The open submenu (nested TabContextMenu), if any.
-  let sub = $state<{ items: TabMenuEntry[]; x: number; y: number } | null>(null);
+  // The open submenu (nested TabContextMenu), if any. `id` keys the nested
+  // instance: switching rows must rebuild it at the new row — a kept-alive
+  // popup only places itself once (at mount) and would stay where the
+  // previous row opened it.
+  let sub = $state<{ id: string; items: TabMenuEntry[]; x: number; y: number } | null>(null);
   let subWrap = $state<HTMLDivElement | undefined>();
   let subRow: HTMLButtonElement | null = null;
   let subCloseTimer: ReturnType<typeof setTimeout> | null = null;
@@ -80,7 +83,7 @@
     const rect = row.getBoundingClientRect();
     cancelSubClose(); // switching rows must not let the old timer fire
     subRow = row;
-    sub = { items: entry.items, x: rect.right - 4, y: rect.top - 4 };
+    sub = { id: entry.id, items: entry.items, x: rect.right - 4, y: rect.top - 4 };
   }
 
   function closeSub() {
@@ -192,7 +195,7 @@
         class:disabled={entry.disabled}
         role="menuitem"
         aria-haspopup="menu"
-        aria-expanded={sub !== null && sub.items === entry.items}
+        aria-expanded={sub?.id === entry.id}
         aria-disabled={entry.disabled}
         data-sub={entry.id}
         onmouseenter={(e) => {
@@ -239,13 +242,15 @@
     onkeydown={handleSubKeydown}
     role="presentation"
   >
-    <TabContextMenu
-      x={sub.x}
-      y={sub.y}
-      items={sub.items}
-      onClose={closeSub}
-      closeAll={closeAll ?? onClose}
-    />
+    {#key sub.id}
+      <TabContextMenu
+        x={sub.x}
+        y={sub.y}
+        items={sub.items}
+        onClose={closeSub}
+        closeAll={closeAll ?? onClose}
+      />
+    {/key}
   </div>
 {/if}
 

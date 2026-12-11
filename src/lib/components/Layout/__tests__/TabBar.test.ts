@@ -821,6 +821,59 @@ describe("TabBar", () => {
         expect(subLabels()).not.toContain("New Window");
       });
 
+      it("rebuilds the submenu at the row it belongs to when switching hover", async () => {
+        stubWindows();
+        const { strip, onMoveToWindow, onCopyToWindow } = setup();
+        stubLayout(strip);
+
+        await openMenu(strip);
+        const moveRow = screen.getByRole("menuitem", {
+          name: /^Move to Window/,
+        });
+        const copyRow = screen.getByRole("menuitem", {
+          name: /^Copy to Window/,
+        });
+        // Distinct row positions, so where the submenu anchors is observable.
+        const rect = (top: number): DOMRect =>
+          ({
+            left: 20,
+            right: 120,
+            top,
+            bottom: top + 24,
+            width: 100,
+            height: 24,
+            x: 20,
+            y: top,
+            toJSON: () => {},
+          }) as DOMRect;
+        moveRow.getBoundingClientRect = () => rect(100);
+        copyRow.getBoundingClientRect = () => rect(140);
+
+        await fireEvent.mouseEnter(moveRow);
+        const firstProbe = document.querySelector(
+          ".sub-anchor .menu-probe",
+        ) as HTMLElement;
+        expect(firstProbe.getAttribute("style")).toContain("top: 96px");
+
+        await fireEvent.mouseEnter(copyRow);
+        // Switching rows REBUILDS the submenu at the new row — a kept-alive
+        // popup only places itself once at mount and would keep showing at
+        // the previous row's position (the "submenu never moves" bug).
+        const probes = document.querySelectorAll(".sub-anchor .menu-probe");
+        expect(probes.length).toBe(1);
+        expect(probes[0]).not.toBe(firstProbe);
+        expect((probes[0] as HTMLElement).getAttribute("style")).toContain(
+          "top: 136px",
+        );
+
+        // And it is the Copy submenu that is live now.
+        await fireEvent.click(
+          screen.getByRole("menuitem", { name: /^New Window$/ }),
+        );
+        expect(onCopyToWindow).toHaveBeenCalledWith(tabsState.tabs[0].id, null);
+        expect(onMoveToWindow).not.toHaveBeenCalled();
+      });
+
       it("keeps the parent menu open while the submenu is hovered", async () => {
         stubWindows();
         const { strip, queryByRole } = setup();

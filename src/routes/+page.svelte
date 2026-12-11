@@ -198,6 +198,15 @@ import type { FindMatch } from "$lib/utils/find-matches";
     id: string;
     /** Sender's window label (where the ack goes). */
     from: string;
+    /** Addressee's window label — nobody else may act on this transfer. */
+    to: string;
+  }
+
+  /** Ack for a transfer: `accepted` false means the target kept its own
+   *  copy of the document and the sender must keep its tab. */
+  interface TransferAck {
+    id: string;
+    accepted: boolean;
   }
 
   /** "window-ready" resolvers for windows this window is creating. */
@@ -277,23 +286,30 @@ import type { FindMatch } from "$lib/utils/find-matches";
     }
   }
 
-  /** Deliver a transfer to window `dest` and wait for its ack. */
+  /** Deliver a transfer to window `dest` and wait for its ack. Resolves
+   *  whether the target accepted the document (see {@link TransferAck}). */
   async function sendTransfer(
     dest: string,
     transfer: TransferPayload,
-  ): Promise<void> {
+  ): Promise<boolean> {
     let unlisten: (() => void) | undefined;
     try {
-      await new Promise<void>((resolve, reject) => {
+      return await new Promise<boolean>((resolve, reject) => {
         const timer = setTimeout(
           () => reject(new Error(`window ${dest} did not respond`)),
           3000,
         );
-        void listen<{ id: string }>("transfer-ack", (event) => {
-          if (event.payload.id !== transfer.id) return;
-          clearTimeout(timer);
-          resolve();
-        })
+        void listen<TransferAck>(
+          "transfer-ack",
+          (event) => {
+            if (event.payload.id !== transfer.id) return;
+            clearTimeout(timer);
+            resolve(event.payload.accepted);
+          },
+          // Scoped to this window: acks for other senders' transfers must
+          // not reach this waiter at all.
+          { target: windowLabel },
+        )
           .then((un) => {
             unlisten = un;
             void emitTo(dest, "transfer-tab", transfer).catch((e) => {
@@ -321,21 +337,32 @@ import type { FindMatch } from "$lib/utils/find-matches";
     target: string | null,
     move: boolean,
   ) {
-    const tab = tabById(tabId);
-    if (!tab) return;
-    const transfer: TransferPayload = {
-      id: `${windowLabel}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
-      from: windowLabel,
-      ...snapshotTab(tab, viewMode),
-    };
+    if (!tabById(tabId)) return;
     try {
       let dest = target;
       if (!dest) {
         dest = await nextWindowLabel();
         await createDocWindow(dest);
       }
-      await sendTransfer(dest, transfer);
-      if (move) await closeTab(tabId, { skipUnsavedPrompt: true });
+      if (!tabById(tabId)) return; // closed while the window was opening
+      // Snapshot at send time so the transfer carries the document as it
+      // is now — creating a window can take a moment.
+      const transfer: TransferPayload = {
+        id: `${windowLabel}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        from: windowLabel,
+        to: dest,
+        ...snapshotTab(tabById(tabId), viewMode),
+      };
+      const accepted = await sendTransfer(dest, transfer);
+      if (!move) return;
+      if (accepted) {
+        await closeTab(tabId, { skipUnsavedPrompt: true });
+      } else {
+        toast.info(
+          "Not moved",
+          "That window already has this file open with unsaved changes — this tab stays here.",
+        );
+      }
     } catch (e) {
       toast.error(
         move ? "Failed to move the tab" : "Failed to copy the tab",
@@ -344,8 +371,37 @@ import type { FindMatch } from "$lib/utils/find-matches";
     }
   }
 
-  /** A tab arrived from another window: insert it and show it. */
-  async function applyTransfer(transfer: TabTransfer) {
+  /**
+   * A tab arrived from another window: show it here. Returns whether the
+   * sender may drop its tab — the document is safe in this window.
+   *
+   * Per-window dedupe: a file already open here activates its existing
+   * tab instead of stacking a duplicate. A transfer carrying unsaved
+   * changes adopts them into that tab when it is clean and inactive; when
+   * both sides hold unsaved changes (or the existing tab is live and
+   * busy), the transfer is refused — work is never lost either way.
+   */
+  async function applyTransfer(transfer: TabTransfer): Promise<boolean> {
+    const existing = transfer.path ? findTabByPath(transfer.path) : undefined;
+    const transferDirty = transfer.content !== transfer.saved;
+    if (existing) {
+      const adopt =
+        transferDirty &&
+        !tabDirty(existing) &&
+        existing.id !== tabsState.activeId;
+      if (adopt) {
+        existing.pending = false;
+        existing.content = transfer.content;
+        existing.saved = transfer.saved;
+        existing.file = { ...transfer.file };
+        existing.viewMode = transfer.viewMode;
+        existing.splitRatio = transfer.splitRatio;
+      }
+      await activateTab(existing);
+      focusThisWindow();
+      return !transferDirty || adopt;
+    }
+
     const first = tabsState.tabs[0];
     // A fresh window starts with one empty Untitled placeholder — the
     // transfer replaces it (same rule as the startup restore).
@@ -354,10 +410,16 @@ import type { FindMatch } from "$lib/utils/find-matches";
     const tab = insertTransferTab(transfer);
     await activateTab(tab);
     if (placeholder && first.id !== tabsState.activeId) removeTab(first.id);
+    focusThisWindow();
+    return true;
+  }
+
+  /** Bring this window to the front (a courtesy after a transfer). */
+  function focusThisWindow() {
     try {
       void getCurrentWindow().setFocus();
     } catch {
-      // focusing is a courtesy; the tab is in either way
+      // outside Tauri (tests, plain-browser dev)
     }
   }
 
@@ -1374,17 +1436,24 @@ import type { FindMatch } from "$lib/utils/find-matches";
       for (const path of event.payload) await openFile(path);
     });
 
-    // Tab transfers from other windows (Move/Copy to Window). The ack tells
-    // the sender the document arrived safely, so it can drop a moved tab.
+    // Tab transfers from other windows (Move/Copy to Window). The listener
+    // is scoped to this window's label and the payload carries its
+    // addressee: a plain `listen` receives every emission — including
+    // transfers `emitTo`'d elsewhere — and this window must never act on
+    // somebody else's transfer. The ack tells the sender the document
+    // arrived safely (or that it must keep its tab).
     unlistenTransferTab = await listen<TransferPayload>(
       "transfer-tab",
       async (event) => {
         const transfer = event.payload;
-        await applyTransfer(transfer);
-        void emitTo(transfer.from, "transfer-ack", { id: transfer.id }).catch(
-          () => {},
-        );
+        if (transfer.to !== windowLabel) return;
+        const accepted = await applyTransfer(transfer);
+        void emitTo(transfer.from, "transfer-ack", {
+          id: transfer.id,
+          accepted,
+        }).catch(() => {});
       },
+      { target: windowLabel },
     );
 
     // Handshake for windows this window creates: resolves the waiters in

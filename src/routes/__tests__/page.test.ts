@@ -4,7 +4,8 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import Page from "../+page.svelte";
 import { hasUnsavedChanges, getSavedContent } from "$lib/stores/editor.svelte";
 import { settingsState } from "$lib/stores/settings.svelte";
-import { tabPath, tabsState } from "$lib/stores/tabs.svelte";
+import { tabPath, tabById, tabsState } from "$lib/stores/tabs.svelte";
+import { emitTo } from "@tauri-apps/api/event";
 import { MSG } from "$lib/constants/messages";
 import { clearCommands } from "$lib/commands/registry.svelte";
 import { editorStub, resetEditorStub } from "./EditorStub.svelte";
@@ -95,8 +96,25 @@ function stubOpenedUrls(opened: string[], missing: string[] = []) {
 }
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mockInvoke }));
+
+// Captures the page's event handlers by event name so tests can fire real
+// events at the component (the listen mock resolves to an unlisten stub).
+const { mockListen, capturedHandlers } = vi.hoisted(() => {
+  const capturedHandlers: Record<
+    string,
+    (event: { payload: unknown }) => unknown
+  > = {};
+  const mockListen = vi.fn(
+    (name: string, handler: (event: { payload: unknown }) => unknown) => {
+      capturedHandlers[name] = handler;
+      return Promise.resolve(vi.fn());
+    },
+  );
+  return { mockListen, capturedHandlers };
+});
+
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn().mockResolvedValue(vi.fn()),
+  listen: mockListen,
   once: vi.fn().mockResolvedValue(vi.fn()),
   emit: vi.fn().mockResolvedValue(undefined),
   emitTo: vi.fn().mockResolvedValue(undefined),
@@ -311,6 +329,8 @@ describe("+page.svelte", () => {
     settingsState.activeTab = 0;
     settingsState.lastOpenedFile = null;
     settingsState.windowSessions = {};
+    for (const key of Object.keys(capturedHandlers))
+      delete capturedHandlers[key];
     vi.mocked(hasUnsavedChanges).mockReturnValue(false);
   });
 
@@ -331,6 +351,153 @@ describe("+page.svelte", () => {
       );
     });
     expect(WebviewWindow).toHaveBeenCalledTimes(1);
+  });
+
+  describe("tab transfers between windows", () => {
+    const transferPayload = (over: Record<string, unknown> = {}) => ({
+      id: "t1",
+      from: "doc-1",
+      to: "main",
+      path: "/home/user/a.md",
+      content: "# doc",
+      saved: "# doc",
+      viewMode: "split",
+      splitRatio: 0.5,
+      pending: false,
+      file: {
+        currentFile: "/home/user/a.md",
+        currentFileMtime: 1,
+        currentFileSize: 2,
+        changeStatus: "unchanged",
+        externallyModified: false,
+        isReadOnly: false,
+        forceSaveAs: false,
+      },
+      ...over,
+    });
+
+    async function fireTransfer(payload: Record<string, unknown>) {
+      await waitFor(() =>
+        expect(capturedHandlers["transfer-tab"]).toBeTruthy(),
+      );
+      await capturedHandlers["transfer-tab"]!({ payload });
+    }
+
+    it("ignores a transfer addressed to another window", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(capturedHandlers["transfer-tab"]).toBeTruthy(),
+      );
+      const before = tabsState.tabs.length;
+
+      await fireTransfer(transferPayload({ to: "doc-9", id: "t-x" }));
+
+      expect(tabsState.tabs.length).toBe(before);
+      // And it must not ack either — only the addressee answers.
+      expect(vi.mocked(emitTo)).not.toHaveBeenCalled();
+    });
+
+    it("opens the transferred document as a tab and acks the sender", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await fireTransfer(transferPayload());
+
+      // The fresh Untitled placeholder is replaced by the transfer.
+      expect(tabsState.tabs.length).toBe(1);
+      expect(tabPath(tabById(tabsState.activeId))).toBe("/home/user/a.md");
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "transfer-ack",
+          expect.objectContaining({ accepted: true }),
+        ),
+      );
+    });
+
+    it("reuses the existing tab when the file is already open here (per-window dedupe)", async () => {
+      settingsState.openTabs = [
+        { path: "/home/user/a.md", viewMode: "split", splitRatio: 0.5 },
+      ];
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(mockReadFile).toHaveBeenCalledWith("/home/user/a.md"),
+      );
+
+      await fireTransfer(transferPayload());
+
+      const matching = tabsState.tabs.filter(
+        (t) => tabPath(t) === "/home/user/a.md",
+      );
+      expect(matching.length).toBe(1); // no duplicate tab
+      expect(matching[0].id).toBe(tabsState.activeId);
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "transfer-ack",
+          expect.objectContaining({ accepted: true }),
+        ),
+      );
+    });
+
+    it("adopts unsaved changes into a clean existing tab", async () => {
+      settingsState.openTabs = [
+        { path: "/home/user/a.md", viewMode: "split", splitRatio: 0.5 },
+        { path: "/home/user/b.md", viewMode: "split", splitRatio: 0.5 },
+      ];
+      settingsState.activeTab = 1; // b.md active, a.md parked and clean
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() => expect(mockReadFile).toHaveBeenCalled());
+
+      await fireTransfer(
+        transferPayload({ content: "# doc\nunsaved work", saved: "# doc" }),
+      );
+
+      const matching = tabsState.tabs.filter(
+        (t) => tabPath(t) === "/home/user/a.md",
+      );
+      expect(matching.length).toBe(1);
+      expect(matching[0].content).toBe("# doc\nunsaved work"); // buffer kept
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "transfer-ack",
+          expect.objectContaining({ accepted: true }),
+        ),
+      );
+    });
+
+    it("refuses a dirty transfer when the existing tab is dirty too", async () => {
+      settingsState.openTabs = [
+        { path: "/home/user/a.md", viewMode: "split", splitRatio: 0.5 },
+        { path: "/home/user/b.md", viewMode: "split", splitRatio: 0.5 },
+      ];
+      settingsState.activeTab = 1;
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() => expect(mockReadFile).toHaveBeenCalled());
+      // The parked a.md tab has unsaved changes of its own.
+      tabById(
+        tabsState.tabs.find((t) => tabPath(t) === "/home/user/a.md")!.id,
+      ).content = "my own draft";
+
+      await fireTransfer(
+        transferPayload({ content: "# other\ndraft", saved: "# other" }),
+      );
+
+      // No duplicate, nothing overwritten, and the sender is told to keep
+      // its tab (accepted: false).
+      expect(tabsState.tabs.length).toBe(2);
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "transfer-ack",
+          expect.objectContaining({ accepted: false }),
+        ),
+      );
+    });
   });
 
   it("opens the initial file reported by Tauri on mount", async () => {

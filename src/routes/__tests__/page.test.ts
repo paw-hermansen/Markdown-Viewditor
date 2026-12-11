@@ -108,6 +108,7 @@ vi.mock("@tauri-apps/plugin-opener", () => ({
 }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
+    label: "main",
     onCloseRequested: vi.fn(() => () => {}),
     onFocusChanged: vi.fn(() => () => {}),
   }),

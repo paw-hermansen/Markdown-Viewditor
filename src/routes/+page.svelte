@@ -147,9 +147,32 @@ import type { FindMatch } from "$lib/utils/find-matches";
   let unlistenCloseRequested: (() => void) | undefined;
   let unlistenFocusChanged: (() => void) | undefined;
   let unlistenOpenFile: (() => void) | undefined;
+  let unlistenActivateTab: (() => void) | undefined;
+  let unlistenMissingFiles: (() => void) | undefined;
   let unregisterZoomAnchor: (() => void) | undefined;
   let isCheckingExternalChanges = false;
   let isSaving = false;
+
+  /** This window's label ("main", or "doc-N" for a moved/copied tab). */
+  const windowLabel = getCurrentWindow().label || "main";
+
+  /**
+   * Tell the backend which tabs this window shows (the window registry), so
+   * files opened from the OS land in the window that already has them, and
+   * the tab menu can name the other windows. Best-effort: a failed report
+   * only degrades routing.
+   */
+  function reportTabs() {
+    const paths = tabsState.tabs
+      .map(tabPath)
+      .filter((p): p is string => p !== null);
+    const active = tabsState.tabs.find((t) => t.id === tabsState.activeId);
+    void invoke("report_tabs", {
+      label: windowLabel,
+      title: active ? docName(active) : UNTITLED,
+      paths,
+    }).catch(() => {});
+  }
 
   function handleFormat(format: string) {
     if (editorComponent) {
@@ -941,6 +964,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     }
     updateSetting("openTabs", open);
     updateSetting("activeTab", active);
+    reportTabs();
   });
 
   // ── Find & replace (app-wide: one session, same matches in every mode) ──
@@ -1150,6 +1174,29 @@ import type { FindMatch } from "$lib/utils/find-matches";
       for (const path of event.payload) await openFile(path);
     });
 
+    // OS-opened files the routing found already open in this window: switch
+    // to the tab instead of opening a duplicate (findTabByPath dedupes, this
+    // is the cross-window hand-off of "activate-tab").
+    unlistenActivateTab = await listen<string[]>("activate-tab", async (event) => {
+      for (const path of event.payload) {
+        const tab = findTabByPath(path);
+        if (tab) await activateTab(tab);
+        else await openFile(path);
+      }
+    });
+
+    // Files the app was asked to open but that no longer exist (second-launch
+    // forwards). Reported exactly like the startup batch below.
+    unlistenMissingFiles = await listen<string[]>("missing-files", (event) => {
+      const missing = event.payload;
+      if (missing.length === 0) return;
+      toast.error(
+        missing.length === 1 ? MSG.fileNotFound : MSG.filesNotFound,
+        missing.join("\n"),
+        10_000,
+      );
+    });
+
     const { opened: initialUrls, missing } = await invoke<{
       opened: string[];
       missing: string[];
@@ -1220,6 +1267,8 @@ import type { FindMatch } from "$lib/utils/find-matches";
     unlistenCloseRequested?.();
     unlistenFocusChanged?.();
     unlistenOpenFile?.();
+    unlistenActivateTab?.();
+    unlistenMissingFiles?.();
     unregisterZoomAnchor?.();
     window.removeEventListener("wheel", handleZoomWheel);
     if (scrollSync) {

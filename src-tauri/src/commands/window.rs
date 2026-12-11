@@ -4,7 +4,76 @@ use std::time::Duration;
 use tauri::Manager;
 
 use crate::error::AppError;
-use crate::state::WindowState;
+use crate::state::{WindowState, WindowInfo, WindowRegistry};
+
+// ── Window registry (what is open where) ───────────────────────────────────
+
+/// One row of `list_windows`: the window label plus the title the window
+/// reported (its active tab's name), for the tab context menu's
+/// "Move/Copy to Window" submenus.
+#[derive(Clone, Debug, serde::Serialize)]
+pub struct WindowEntry {
+    pub label: String,
+    pub title: String,
+}
+
+/// Update what `label` shows. Paths are canonicalized here so
+/// [`window_for_path`] can compare them against canonical OS-open paths with
+/// a plain string match, whatever spelling the dialogs produced.
+#[tauri::command]
+pub fn report_tabs(
+    registry: tauri::State<WindowRegistry>,
+    label: String,
+    title: String,
+    paths: Vec<String>,
+) {
+    let entry = WindowInfo {
+        title,
+        paths: crate::commands::file::canonicalize_paths(paths),
+    };
+    registry
+        .0
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .insert(label, entry);
+}
+
+/// Windows currently open, `main` first, then by label. Entries whose
+/// window no longer exists are skipped — the registry never needs explicit
+/// cleanup, a stale entry simply stops matching.
+#[tauri::command]
+pub fn list_windows(
+    app: tauri::AppHandle,
+    registry: tauri::State<WindowRegistry>,
+) -> Vec<WindowEntry> {
+    let live: std::collections::BTreeSet<String> =
+        app.webview_windows().keys().cloned().collect();
+    let guard = registry.0.lock().unwrap_or_else(|p| p.into_inner());
+    let mut out: Vec<WindowEntry> = guard
+        .iter()
+        .filter(|(label, _)| live.contains(*label))
+        .map(|(label, info)| WindowEntry {
+            label: label.clone(),
+            title: info.title.clone(),
+        })
+        .collect();
+    out.sort_by(|a, b| {
+        let key = |e: &WindowEntry| (e.label != "main", e.label.clone());
+        key(a).cmp(&key(b))
+    });
+    out
+}
+
+/// The label of the window that already shows `path` (canonical), if any.
+/// Internal — the frontend dedupes within its own window; this serves the
+/// OS-open routing in `lib.rs`.
+pub fn window_for_path(registry: &WindowRegistry, path: &str) -> Option<String> {
+    let guard = registry.0.lock().unwrap_or_else(|p| p.into_inner());
+    guard
+        .iter()
+        .find(|(_, info)| info.paths.iter().any(|p| p == path))
+        .map(|(label, _)| label.clone())
+}
 
 /// How long the window has to be left alone before its geometry is written.
 const DEBOUNCE: Duration = Duration::from_millis(500);

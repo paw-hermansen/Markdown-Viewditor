@@ -13,6 +13,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
+# Second launches (e.g. "Open with" while the app runs) forward their file
+# arguments to the running instance instead of starting a new one. Must be
+# registered first in the builder — plugins run in registration order and
+# this one has to see the launch before any other plugin does.
+tauri-plugin-single-instance = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"

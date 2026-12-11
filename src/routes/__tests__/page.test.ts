@@ -108,8 +108,14 @@ const { mockListen, capturedHandlers } = vi.hoisted(() => {
     (event: { payload: unknown }) => unknown
   > = {};
   const mockListen = vi.fn(
-    (name: string, handler: (event: { payload: unknown }) => unknown) => {
+    (
+      name: string,
+      handler: (event: { payload: unknown }) => unknown,
+      options?: unknown,
+    ) => {
       capturedHandlers[name] = handler;
+      // `options` is read by tests through mock.calls (listener scoping).
+      void options;
       return Promise.resolve(vi.fn());
     },
   );
@@ -358,6 +364,27 @@ describe("+page.svelte", () => {
       );
     });
     expect(WebviewWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("scopes every addressed event listener to this window", async () => {
+    stubOpenedUrls([]);
+    render(Page);
+    await waitFor(() => expect(capturedHandlers["open-file"]).toBeTruthy());
+    const registration = (name: string) =>
+      mockListen.mock.calls.find((c) => c[0] === name)?.[2];
+
+    // A plain `listen` receives events even when they were `emitTo`'d to
+    // another window — unscoped, a double-clicked file would open in every
+    // window (and every window would toast about missing ones). These all
+    // subscribe to this window's label only.
+    expect(registration("open-file")).toEqual({ target: "main" });
+    expect(registration("activate-tab")).toEqual({ target: "main" });
+    expect(registration("missing-files")).toEqual({ target: "main" });
+    expect(registration("transfer-tab")).toEqual({ target: "main" });
+    expect(registration("quit-request")).toEqual({ target: "main" });
+    // "window-ready" is the one deliberate broadcast: it is filtered by its
+    // payload label instead (every window answers its own creator).
+    expect(registration("window-ready")).toBeUndefined();
   });
 
   describe("tab transfers between windows", () => {

@@ -1516,10 +1516,16 @@ import type { FindMatch } from "$lib/utils/find-matches";
 
     // Register the open-file listener BEFORE draining opened_urls so that no
     // RunEvent::Opened delivery (macOS Apple Event) is lost between the drain
-    // and listener registration.
-    unlistenOpenFile = await listen<string[]>("open-file", async (event) => {
-      for (const path of event.payload) await openFile(path);
-    });
+    // and listener registration. Scoped to this window's label: the OS-open
+    // routing addresses one window (`emit_to`), and a plain `listen` would
+    // receive it too — every window would open the same file.
+    unlistenOpenFile = await listen<string[]>(
+      "open-file",
+      async (event) => {
+        for (const path of event.payload) await openFile(path);
+      },
+      { target: windowLabel },
+    );
 
     // Tab transfers from other windows (Move/Copy to Window). The listener
     // is scoped to this window's label and the payload carries its
@@ -1571,26 +1577,37 @@ import type { FindMatch } from "$lib/utils/find-matches";
 
     // OS-opened files the routing found already open in this window: switch
     // to the tab instead of opening a duplicate (findTabByPath dedupes, this
-    // is the cross-window hand-off of "activate-tab").
-    unlistenActivateTab = await listen<string[]>("activate-tab", async (event) => {
-      for (const path of event.payload) {
-        const tab = findTabByPath(path);
-        if (tab) await activateTab(tab);
-        else await openFile(path);
-      }
-    });
+    // is the cross-window hand-off of "activate-tab"). Scoped like
+    // "open-file" — unscoped, the other windows would fail to find the tab
+    // and fall through to opening the file themselves.
+    unlistenActivateTab = await listen<string[]>(
+      "activate-tab",
+      async (event) => {
+        for (const path of event.payload) {
+          const tab = findTabByPath(path);
+          if (tab) await activateTab(tab);
+          else await openFile(path);
+        }
+      },
+      { target: windowLabel },
+    );
 
     // Files the app was asked to open but that no longer exist (second-launch
-    // forwards). Reported exactly like the startup batch below.
-    unlistenMissingFiles = await listen<string[]>("missing-files", (event) => {
-      const missing = event.payload;
-      if (missing.length === 0) return;
-      toast.error(
-        missing.length === 1 ? MSG.fileNotFound : MSG.filesNotFound,
-        missing.join("\n"),
-        10_000,
-      );
-    });
+    // forwards). Reported exactly like the startup batch below. Scoped like
+    // "open-file" — one toast in the addressed window, not in all of them.
+    unlistenMissingFiles = await listen<string[]>(
+      "missing-files",
+      (event) => {
+        const missing = event.payload;
+        if (missing.length === 0) return;
+        toast.error(
+          missing.length === 1 ? MSG.fileNotFound : MSG.filesNotFound,
+          missing.join("\n"),
+          10_000,
+        );
+      },
+      { target: windowLabel },
+    );
 
     // Only main drains the startup files: the drain is one-shot and belongs
     // to the window that was launched with them (a child must never steal

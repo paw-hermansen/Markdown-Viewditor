@@ -12,6 +12,17 @@ vi.mock("@tauri-apps/plugin-opener", () => ({
   revealItemInDir: vi.fn().mockResolvedValue(undefined),
 }));
 
+const { mockInvoke } = vi.hoisted(() => ({
+  mockInvoke: vi.fn<(cmd: string, args?: unknown) => Promise<unknown>>(() =>
+    Promise.resolve([]),
+  ),
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mockInvoke }));
+vi.mock("@tauri-apps/api/window", () => ({
+  getCurrentWindow: () => ({ label: "main" }),
+}));
+
 vi.mock("$lib/stores/editor.svelte", () => ({
   editorState: { content: "" },
   getSavedContent: vi.fn(() => ""),
@@ -49,11 +60,15 @@ function setup() {
   const onClose = vi.fn();
   const onCloseOthers = vi.fn();
   const onCloseToRight = vi.fn();
+  const onMoveToWindow = vi.fn();
+  const onCopyToWindow = vi.fn();
   const utils = render(TabBar, {
     onSelect,
     onClose,
     onCloseOthers,
     onCloseToRight,
+    onMoveToWindow,
+    onCopyToWindow,
   });
   return {
     ...utils,
@@ -61,6 +76,8 @@ function setup() {
     onClose,
     onCloseOthers,
     onCloseToRight,
+    onMoveToWindow,
+    onCopyToWindow,
     strip: utils.getByRole("tablist") as HTMLElement,
   };
 }
@@ -437,6 +454,8 @@ describe("TabBar", () => {
         "Close Tabs to the Right",
         "Move Left",
         "Move Right",
+        "Move to Window",
+        "Copy to Window",
         "Copy Path",
         "Open Containing Folder",
       ]);
@@ -684,6 +703,118 @@ describe("TabBar", () => {
           toastState.items.some((i) => i.message === "Failed to copy the path"),
         ).toBe(true),
       );
+    });
+
+    describe("Move/Copy to Window", () => {
+      /** Two windows in the registry: main (own, filtered) and doc-1. */
+      function stubWindows() {
+        mockInvoke.mockImplementation((cmd: string) =>
+          cmd === "list_windows"
+            ? Promise.resolve([
+                { label: "main", title: "b/readme.md" },
+                { label: "doc-1", title: "notes.md" },
+              ])
+            : Promise.resolve([]),
+        );
+      }
+
+      /** Open the context menu and wait for the window list to arrive. */
+      async function openMenu(strip: HTMLElement) {
+        await fireEvent.contextMenu(tabEl(strip, 0));
+        await waitFor(() =>
+          expect(mockInvoke).toHaveBeenCalledWith("list_windows"),
+        );
+        await tick();
+      }
+
+      const subLabels = () =>
+        screen
+          .getAllByRole("menuitem")
+          .map((b) => b.querySelector(".label")?.textContent);
+
+      it("lists the other windows by their active tab plus New Window", async () => {
+        stubWindows();
+        const { strip } = setup();
+        stubLayout(strip);
+
+        await openMenu(strip);
+        await fireEvent.click(
+          screen.getByRole("menuitem", { name: /^Move to Window/ }),
+        );
+
+        // The own window is filtered out; the rest are titled by their
+        // active tab (the window registry's reported title).
+        expect(subLabels()).toContain("notes.md");
+        expect(subLabels()).toContain("New Window");
+        expect(subLabels()).not.toContain("b/readme.md");
+      });
+
+      it("opens the submenu on hover", async () => {
+        stubWindows();
+        const { strip } = setup();
+        stubLayout(strip);
+
+        await openMenu(strip);
+        await fireEvent.mouseEnter(
+          screen.getByRole("menuitem", { name: /^Copy to Window/ }),
+        );
+
+        expect(subLabels()).toContain("New Window");
+      });
+
+      it("moves the clicked tab to the chosen window", async () => {
+        stubWindows();
+        const { strip, onMoveToWindow, queryByRole } = setup();
+        stubLayout(strip);
+        const id = tabsState.tabs[0].id;
+
+        await openMenu(strip);
+        await fireEvent.click(
+          screen.getByRole("menuitem", { name: /^Move to Window/ }),
+        );
+        await fireEvent.click(
+          screen.getByRole("menuitem", { name: /^notes\.md$/ }),
+        );
+
+        expect(onMoveToWindow).toHaveBeenCalledWith(id, "doc-1");
+        expect(queryByRole("menu")).toBeNull(); // the whole chain closed
+      });
+
+      it("copies to a fresh window via the submenu's New Window", async () => {
+        stubWindows();
+        const { strip, onCopyToWindow, queryByRole } = setup();
+        stubLayout(strip);
+        const id = tabsState.tabs[0].id;
+
+        await openMenu(strip);
+        await fireEvent.click(
+          screen.getByRole("menuitem", { name: /^Copy to Window/ }),
+        );
+        await fireEvent.click(
+          screen.getByRole("menuitem", { name: /^New Window$/ }),
+        );
+
+        expect(onCopyToWindow).toHaveBeenCalledWith(id, null);
+        expect(queryByRole("menu")).toBeNull();
+      });
+
+      it("keeps the parent menu open while the submenu is hovered", async () => {
+        stubWindows();
+        const { strip, queryByRole } = setup();
+        stubLayout(strip);
+
+        await openMenu(strip);
+        await fireEvent.click(
+          screen.getByRole("menuitem", { name: /^Move to Window/ }),
+        );
+        const wrap = document.querySelector(".sub-anchor") as HTMLElement;
+        expect(wrap).toBeTruthy();
+
+        // A click landing inside the submenu must not dismiss the parent.
+        await fireEvent.mouseDown(document.body, { bubbles: true });
+        await fireEvent.click(wrap);
+        expect(queryByRole("menu")).toBeTruthy();
+      });
     });
   });
 });

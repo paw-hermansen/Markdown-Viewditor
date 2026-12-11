@@ -4,6 +4,8 @@
   import { shortcutLabelFor } from '$lib/commands/registry.svelte';
   import { toast } from '$lib/stores/toast.svelte';
   import { isMacPlatform } from '$lib/utils/keyboard';
+  import { invoke } from '@tauri-apps/api/core';
+  import { getCurrentWindow } from '@tauri-apps/api/window';
   import { writeText } from '@tauri-apps/plugin-clipboard-manager';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import TabContextMenu, { type TabMenuEntry } from './TabContextMenu.svelte';
@@ -15,9 +17,20 @@
     onCloseOthers: (id: number) => void;
     /** Close the tabs right of `id` in visible order (same prompt rules). */
     onCloseToRight: (id: number) => void;
+    /** Move tab `id` to window `target` (null = a fresh "New Window"). */
+    onMoveToWindow: (id: number, target: string | null) => void;
+    /** Copy tab `id` to window `target` (null = a fresh "New Window"). */
+    onCopyToWindow: (id: number, target: string | null) => void;
   }
 
-  let { onSelect, onClose, onCloseOthers, onCloseToRight }: Props = $props();
+  let {
+    onSelect,
+    onClose,
+    onCloseOthers,
+    onCloseToRight,
+    onMoveToWindow,
+    onCopyToWindow,
+  }: Props = $props();
 
   let strip: HTMLDivElement;
   let canLeft = $state(false);
@@ -296,6 +309,49 @@
     }
   }
 
+  // Other windows for the Move/Copy submenus, refreshed whenever the menu
+  // opens — windows come and go between openings. Titles are the windows'
+  // active tab names (reported via the window registry).
+  let windowChoices = $state<{ label: string; title: string }[]>([]);
+
+  function ownLabel(): string {
+    try {
+      return getCurrentWindow().label || 'main';
+    } catch {
+      return 'main'; // outside Tauri (tests, plain-browser dev)
+    }
+  }
+
+  $effect(() => {
+    if (!menu) return;
+    const me = ownLabel();
+    void invoke<{ label: string; title: string }[]>('list_windows')
+      .then((wins) => {
+        windowChoices = wins.filter((w) => w.label !== me);
+      })
+      .catch(() => {
+        // The submenu degrades to its "New Window" entry.
+      });
+  });
+
+  /** Window rows + "New Window" for one of the transfer submenus. */
+  function windowSubmenu(
+    id: number,
+    run: (target: string | null) => void,
+  ): TabMenuEntry[] {
+    return [
+      ...windowChoices.map((w) => ({
+        id: `win-${w.label}`,
+        label: w.title,
+        run: () => run(w.label),
+      })),
+      ...(windowChoices.length > 0
+        ? ([{ separator: true }] as TabMenuEntry[])
+        : []),
+      { id: 'new-window', label: 'New Window', run: () => run(null) },
+    ];
+  }
+
   const menuItems = $derived.by((): TabMenuEntry[] => {
     const m = menu;
     if (!m) return [];
@@ -336,6 +392,17 @@
         hint: shortcutLabelFor('tab.moveRight'),
         disabled: at >= tabs.length - 1,
         run: () => moveTabBy(id, 1),
+      },
+      { separator: true },
+      {
+        id: 'move-to-window',
+        label: 'Move to Window',
+        items: windowSubmenu(id, (target) => onMoveToWindow(id, target)),
+      },
+      {
+        id: 'copy-to-window',
+        label: 'Copy to Window',
+        items: windowSubmenu(id, (target) => onCopyToWindow(id, target)),
       },
       { separator: true },
       {

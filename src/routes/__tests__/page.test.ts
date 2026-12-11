@@ -97,6 +97,9 @@ function stubOpenedUrls(opened: string[], missing: string[] = []) {
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mockInvoke }));
 vi.mock("@tauri-apps/api/event", () => ({
   listen: vi.fn().mockResolvedValue(vi.fn()),
+  once: vi.fn().mockResolvedValue(vi.fn()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitTo: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: vi.fn(),
@@ -111,7 +114,12 @@ vi.mock("@tauri-apps/api/window", () => ({
     label: "main",
     onCloseRequested: vi.fn(() => () => {}),
     onFocusChanged: vi.fn(() => () => {}),
+    setFocus: vi.fn(() => Promise.resolve()),
   }),
+  Window: { getAll: vi.fn(() => Promise.resolve([])) },
+}));
+vi.mock("@tauri-apps/api/webviewWindow", () => ({
+  WebviewWindow: vi.fn(),
 }));
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ setZoom: mockSetZoom }),
@@ -180,6 +188,7 @@ vi.mock("$lib/stores/settings.svelte", () => ({
     activeTab: 0,
     recentFiles: [],
     zoomLevel: 1,
+    windowSessions: {} as Record<string, unknown>,
   },
   loadSettings: vi.fn().mockResolvedValue(undefined),
   updateViewMode: vi.fn(),
@@ -189,6 +198,8 @@ vi.mock("$lib/stores/settings.svelte", () => ({
   updateSplitRatio: vi.fn(),
   updateSetting: vi.fn(),
   saveSettings: vi.fn(),
+  flushSettings: vi.fn().mockResolvedValue(undefined),
+  dropWindowSession: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("$lib/stores/viewer.svelte", () => ({

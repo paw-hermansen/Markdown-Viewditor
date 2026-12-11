@@ -59,6 +59,56 @@ export interface DocTab {
 
 export const tabsState = $state({ tabs: [] as DocTab[], activeId: -1 });
 
+/**
+ * A tab on its way to another window ("Move/Copy to Window"). The snapshot
+ * carries the live document — unsaved buffer included — so a moved tab
+ * never loses work.
+ */
+export interface TabTransfer {
+  path: string | null;
+  content: string;
+  /** Saved baseline (`savedContent`) of the document. */
+  saved: string;
+  viewMode: ViewMode;
+  splitRatio: number;
+  file: FileSnapshot;
+}
+
+/** Snapshot `tab` for a transfer. The active tab's state lives in the
+ *  global stores, so the page passes its `viewMode` in for that case. */
+export function snapshotTab(tab: DocTab, viewMode: ViewMode): TabTransfer {
+  if (tab.id === tabsState.activeId) {
+    const file = {} as FileSnapshot;
+    for (const k of FILE_KEYS)
+      (file as Record<string, unknown>)[k] = fileState[k];
+    return {
+      path: fileState.currentFile,
+      content: editorState.content,
+      saved: getSavedContent(),
+      viewMode,
+      splitRatio: settingsState.splitRatio,
+      file,
+    };
+  }
+  return {
+    path: tab.file.currentFile,
+    content: tab.content,
+    saved: tab.saved,
+    viewMode: tab.viewMode,
+    splitRatio: tab.splitRatio,
+    file: { ...tab.file },
+  };
+}
+
+/** Insert a received transfer as a new (inactive) tab. */
+export function insertTransferTab(transfer: TabTransfer): DocTab {
+  const tab = createTab(transfer.viewMode, transfer.splitRatio, transfer.path);
+  tab.content = transfer.content;
+  tab.saved = transfer.saved;
+  tab.file = { ...transfer.file };
+  return insertTab(tab);
+}
+
 let nextId = 0;
 
 export function createTab(

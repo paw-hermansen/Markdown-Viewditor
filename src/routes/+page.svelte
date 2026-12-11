@@ -160,7 +160,14 @@ import type { FindMatch } from "$lib/utils/find-matches";
   let isSaving = false;
 
   /** This window's label ("main", or "doc-N" for a moved/copied tab). */
-  const windowLabel = getCurrentWindow().label || "main";
+  const windowLabel = (function currentWindowLabel(): string {
+    try {
+      return getCurrentWindow().label || "main";
+    } catch {
+      // Outside Tauri (tests, `npm run dev` in a plain browser).
+      return "main";
+    }
+  })();
 
   /**
    * Tell the backend which tabs this window shows (the window registry), so

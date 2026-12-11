@@ -55,7 +55,10 @@ and a tab switch is `parkActive()` + `loadTab()`.
   prompts Save/Discard/Cancel per unsaved tab. `Ctrl+Tab` / `Ctrl+Shift+Tab`
   switch tabs. Tab order is the `tabsState.tabs` array order: tabs reorder by
   drag and drop (a stationary long-press on touch screens) and with
-  `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` on the active tab.
+  `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` on the active tab. Right-click a
+  tab (Shift+F10, or keep holding on touch) for its context menu: close
+  options (batch closes prompt per unsaved tab; Cancel aborts the batch) and
+  move left/right; `Ctrl+W` closes the active tab.
 
 ### Tauri v2 Entry Point
 

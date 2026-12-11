@@ -315,6 +315,26 @@ import type { FindMatch } from "$lib/utils/find-matches";
   }
 
   /**
+   * Close every tab except `id` (context menu: Close Other Tabs). Each
+   * unsaved tab prompts as usual; Cancel aborts the rest of the batch and
+   * the remaining tabs stay open.
+   */
+  async function closeOthers(id: number) {
+    for (const t of [...tabsState.tabs]) {
+      if (t.id === id) continue;
+      if (!(await closeTab(t.id))) break;
+    }
+  }
+
+  /** Close the tabs right of `id` in visible order (same prompt rules). */
+  async function closeToRight(id: number) {
+    const ids = tabsState.tabs.map((t) => t.id);
+    for (const other of ids.slice(ids.indexOf(id) + 1)) {
+      if (!(await closeTab(other))) break;
+    }
+  }
+
+  /**
    * Open files in tabs. With `path` given it is opened directly; otherwise
    * the picker runs first. An already open file is switched to; an
    * untouched Untitled tab is reused.
@@ -1220,6 +1240,8 @@ import type { FindMatch } from "$lib/utils/find-matches";
     <TabBar
       onSelect={(id) => void activateTab(tabById(id))}
       onClose={(id) => void closeTab(id)}
+      onCloseOthers={(id) => void closeOthers(id)}
+      onCloseToRight={(id) => void closeToRight(id)}
     />
   {/snippet}
   {#snippet findBar()}

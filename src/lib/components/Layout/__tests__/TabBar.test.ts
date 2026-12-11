@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { render, fireEvent } from "@testing-library/svelte";
+import { render, fireEvent, screen } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import TabBar from "../TabBar.svelte";
@@ -31,15 +31,25 @@ vi.mock("$lib/stores/file.svelte", () => ({
 
 import { tabsState, createTab } from "$lib/stores/tabs.svelte";
 import { fileState } from "$lib/stores/file.svelte";
+import { registerCommands, clearCommands } from "$lib/commands/registry.svelte";
 
 function setup() {
   const onSelect = vi.fn();
   const onClose = vi.fn();
-  const utils = render(TabBar, { onSelect, onClose });
+  const onCloseOthers = vi.fn();
+  const onCloseToRight = vi.fn();
+  const utils = render(TabBar, {
+    onSelect,
+    onClose,
+    onCloseOthers,
+    onCloseToRight,
+  });
   return {
     ...utils,
     onSelect,
     onClose,
+    onCloseOthers,
+    onCloseToRight,
     strip: utils.getByRole("tablist") as HTMLElement,
   };
 }
@@ -350,7 +360,7 @@ describe("TabBar", () => {
       expect(tab.classList.contains("pressed")).toBe(false);
     });
 
-    it("touch: the hold draws its progress bar and hands over to the drag", async () => {
+    it("touch: the hold bar spans pickup and hands over to the drag", async () => {
       vi.useFakeTimers();
       const { strip } = setup();
       stubLayout(strip);
@@ -363,7 +373,9 @@ describe("TabBar", () => {
 
       vi.advanceTimersByTime(400);
       await tick();
-      expect(tab.classList.contains("holding")).toBe(false);
+      // Pickup at 350ms: lifted while the bar keeps filling (it ends in the
+      // menu at 800ms — see the context-menu tests).
+      expect(tab.classList.contains("holding")).toBe(true);
       expect(tab.classList.contains("dragging")).toBe(true);
 
       document.dispatchEvent(touch("touchend", document, 50));
@@ -385,6 +397,214 @@ describe("TabBar", () => {
       expect(tab.classList.contains("pressed")).toBe(false);
 
       document.dispatchEvent(touch("touchend", document, 120));
+    });
+  });
+
+  describe("context menu", () => {
+    /** Item labels (without shortcut hints). */
+    function menuLabels(): (string | undefined)[] {
+      return screen
+        .getAllByRole("menuitem")
+        .map((b) => b.querySelector(".label")?.textContent);
+    }
+
+    it("opens on right-click at the cursor with the tab actions, without selecting", async () => {
+      const { strip, onSelect, queryByRole } = setup();
+      stubLayout(strip);
+
+      await fireEvent.contextMenu(tabEl(strip, 1), {
+        clientX: 120,
+        clientY: 20,
+      });
+
+      expect(queryByRole("menu")).toBeTruthy();
+      expect(menuLabels()).toEqual([
+        "Close Tab",
+        "Close Other Tabs",
+        "Close Tabs to the Right",
+        "Move Left",
+        "Move Right",
+      ]);
+      // Opens at the cursor (the placement probe is anchored there).
+      expect(
+        document.querySelector(".menu-probe")?.getAttribute("style"),
+      ).toContain("left: 120px");
+      expect(onSelect).not.toHaveBeenCalled(); // right-click never activates
+    });
+
+    it("disables actions by position", async () => {
+      const { strip, queryByRole, getAllByRole } = setup();
+      stubLayout(strip);
+      const disabled = () =>
+        Object.fromEntries(
+          getAllByRole("menuitem").map((b) => [
+            b.querySelector(".label")?.textContent,
+            b.getAttribute("aria-disabled") === "true",
+          ]),
+        );
+
+      await fireEvent.contextMenu(tabEl(strip, 0));
+      expect(disabled()).toMatchObject({
+        "Close Other Tabs": false,
+        "Close Tabs to the Right": false,
+        "Move Left": true,
+        "Move Right": false,
+      });
+      await fireEvent.keyDown(document, { key: "Escape" });
+
+      await fireEvent.contextMenu(tabEl(strip, 2));
+      expect(disabled()).toMatchObject({
+        "Close Tabs to the Right": true,
+        "Move Left": false,
+        "Move Right": true,
+      });
+      await fireEvent.keyDown(document, { key: "Escape" });
+
+      tabsState.tabs = [tabsState.tabs[0]];
+      await fireEvent.contextMenu(tabEl(strip, 0));
+      expect(disabled()).toMatchObject({ "Close Other Tabs": true });
+      expect(queryByRole("menu")).toBeTruthy();
+    });
+
+    it("routes the close actions to the clicked tab and closes the menu", async () => {
+      const { strip, onClose, onCloseOthers, onCloseToRight, queryByRole } =
+        setup();
+      stubLayout(strip);
+      const id = tabsState.tabs[0].id;
+
+      await fireEvent.contextMenu(tabEl(strip, 0));
+      await fireEvent.click(
+        screen.getByRole("menuitem", { name: /^Close Tab$/ }),
+      );
+      expect(onClose).toHaveBeenCalledWith(id);
+      expect(queryByRole("menu")).toBeNull();
+
+      await fireEvent.contextMenu(tabEl(strip, 0));
+      await fireEvent.click(
+        screen.getByRole("menuitem", { name: /^Close Other Tabs$/ }),
+      );
+      expect(onCloseOthers).toHaveBeenCalledWith(id);
+
+      await fireEvent.contextMenu(tabEl(strip, 0));
+      await fireEvent.click(
+        screen.getByRole("menuitem", { name: /^Close Tabs to the Right$/ }),
+      );
+      expect(onCloseToRight).toHaveBeenCalledWith(id);
+    });
+
+    it("Move Left/Right reorder the clicked tab without touching the active one", async () => {
+      const { strip, queryByRole } = setup();
+      stubLayout(strip);
+      const activeId = tabsState.activeId;
+
+      await fireEvent.contextMenu(tabEl(strip, 2)); // the last tab
+      await fireEvent.click(
+        screen.getByRole("menuitem", { name: /^Move Left$/ }),
+      );
+
+      expect(order()).toEqual(["/a/readme.md", null, "/b/readme.md"]);
+      expect(tabsState.activeId).toBe(activeId); // no park/load happened
+      expect(queryByRole("menu")).toBeNull();
+    });
+
+    it("shows shortcut hints from the command registry", async () => {
+      clearCommands();
+      registerCommands([
+        {
+          id: "tab.close",
+          title: "Close Tab",
+          category: "File",
+          shortcut: { code: "KeyW", mod: true, shift: false },
+          run: () => {},
+        },
+      ]);
+      try {
+        const { strip } = setup();
+        stubLayout(strip);
+        await fireEvent.contextMenu(tabEl(strip, 0));
+        const item = screen
+          .getAllByRole("menuitem")
+          .find((b) => b.querySelector(".label")?.textContent === "Close Tab");
+        expect(item?.querySelector(".hint")?.textContent).toBe("Ctrl+W");
+      } finally {
+        clearCommands();
+      }
+    });
+
+    it("opens on Shift+F10 / the ContextMenu key and returns focus on Escape", async () => {
+      const { strip, queryByRole } = setup();
+      stubLayout(strip);
+      const label = tabEl(strip, 1).querySelector<HTMLButtonElement>(
+        ".tab-label",
+      )!;
+      label.focus();
+
+      await fireEvent.keyDown(label, { key: "F10", shiftKey: true });
+      expect(queryByRole("menu")).toBeTruthy();
+      await fireEvent.keyDown(document, { key: "Escape" });
+      expect(queryByRole("menu")).toBeNull();
+      expect(document.activeElement).toBe(label); // focus went home
+
+      await fireEvent.keyDown(label, { key: "ContextMenu" });
+      expect(queryByRole("menu")).toBeTruthy();
+    });
+
+    it("touch: holding still past 800ms opens the menu and drops the drag", async () => {
+      vi.useFakeTimers();
+      const { strip, queryByRole, onSelect } = setup();
+      stubLayout(strip);
+      const tab = tabEl(strip, 0);
+
+      tab.dispatchEvent(touch("touchstart", tab, 50));
+      vi.advanceTimersByTime(400); // pickup happened
+      await tick();
+      expect(tab.classList.contains("dragging")).toBe(true);
+
+      vi.advanceTimersByTime(500); // still stationary → menu
+      await tick();
+      expect(queryByRole("menu")).toBeTruthy();
+      expect(tab.classList.contains("dragging")).toBe(false); // drag dropped
+      expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
+
+      // The release must not click-select through the just-opened menu.
+      const end = touch("touchend", document, 50);
+      document.dispatchEvent(end);
+      expect(end.defaultPrevented).toBe(true);
+      await fireEvent.click(tab.querySelector(".tab-label")!);
+      expect(onSelect).not.toHaveBeenCalled();
+    });
+
+    it("touch: movement cancels the menu stage", async () => {
+      vi.useFakeTimers();
+      const { strip, queryByRole } = setup();
+      stubLayout(strip);
+      const tab = tabEl(strip, 0);
+
+      tab.dispatchEvent(touch("touchstart", tab, 50));
+      vi.advanceTimersByTime(400);
+      document.dispatchEvent(touch("touchmove", document, 260)); // a drag
+      vi.advanceTimersByTime(1000);
+      document.dispatchEvent(touch("touchend", document, 260));
+
+      expect(queryByRole("menu")).toBeNull();
+      expect(order()).toEqual(["/b/readme.md", null, "/a/readme.md"]); // it dragged
+    });
+
+    it("suppresses a synthesized contextmenu during a touch gesture", async () => {
+      // Windows press-and-hold synthesizes a right-click; the gesture's own
+      // hold timer owns the menu, so the contextmenu must be swallowed.
+      vi.useFakeTimers();
+      const { strip, queryByRole } = setup();
+      stubLayout(strip);
+      const tab = tabEl(strip, 0);
+
+      tab.dispatchEvent(touch("touchstart", tab, 50));
+      await fireEvent.contextMenu(tab, { clientX: 50, clientY: 10 });
+      expect(queryByRole("menu")).toBeNull();
+
+      vi.advanceTimersByTime(900);
+      await tick();
+      expect(queryByRole("menu")).toBeTruthy(); // the hold timer's own menu
     });
   });
 });

@@ -1,13 +1,19 @@
 <script lang="ts">
-  import { tabsState, tabPath, tabDirty, moveTab } from '$lib/stores/tabs.svelte';
+  import { tabsState, tabPath, tabDirty, moveTab, moveTabBy } from '$lib/stores/tabs.svelte';
   import { tabLabels } from '$lib/utils/tab-labels';
+  import { shortcutLabelFor } from '$lib/commands/registry.svelte';
+  import TabContextMenu, { type TabMenuEntry } from './TabContextMenu.svelte';
 
   interface Props {
     onSelect: (id: number) => void;
     onClose: (id: number) => void;
+    /** Close every tab except `id` (unsaved prompts; Cancel aborts the batch). */
+    onCloseOthers: (id: number) => void;
+    /** Close the tabs right of `id` in visible order (same prompt rules). */
+    onCloseToRight: (id: number) => void;
   }
 
-  let { onSelect, onClose }: Props = $props();
+  let { onSelect, onClose, onCloseOthers, onCloseToRight }: Props = $props();
 
   let strip: HTMLDivElement;
   let canLeft = $state(false);
@@ -17,6 +23,8 @@
   let pressedId = $state<number | null>(null);
   // Touch only: the long-press is in progress (drawn as a filling bar).
   let holdingId = $state<number | null>(null);
+  // The open context menu (right-click, Shift+F10, or the touch hold).
+  let menu = $state<{ id: number; x: number; y: number } | null>(null);
 
   // State read directly from stores (StatusBar precedent).
   const labels = $derived(tabLabels(tabsState.tabs.map(tabPath)));
@@ -24,13 +32,15 @@
   // ── Drag to reorder ─────────────────────────────────────────────────────
   // Mouse: a press becomes a drag after DRAG_THRESHOLD px of movement.
   // Touch: only a stationary long-press does — a swipe is a strip scroll
-  // and cancels the pending hold. Both paths share updateDrag(); move/up
-  // listeners live on `document` and are removed on release (AppLayout
-  // splitter precedent). Reordering is a live `moveTab` splice — it never
-  // activates a tab.
+  // and cancels the pending hold. Holding still past HOLD_MENU_MS opens the
+  // context menu instead (the drag is dropped). Both drag paths share
+  // updateDrag(); move/up listeners live on `document` and are removed on
+  // release (AppLayout splitter precedent). Reordering is a live `moveTab`
+  // splice — it never activates a tab.
   const DRAG_THRESHOLD = 4;
   const SCROLL_SLOP = 10;
   const LONG_PRESS_MS = 350;
+  const HOLD_MENU_MS = 800;
   const EDGE_ZONE = 24;
   const EDGE_SPEED = 8;
 
@@ -41,6 +51,8 @@
   let autoDir = 0;
   let autoRaf = 0;
   let longPressTimer = 0;
+  let menuTimer = 0;
+  let openedMenu = false;
   let justDragged = false;
 
   function tabEls(): HTMLElement[] {
@@ -96,9 +108,9 @@
   }
 
   function startDrag(id: number) {
-    // The dragging style (lift, shadow) takes over from the pressed one.
+    // The dragging style (lift, shadow) takes over from the pressed one;
+    // the hold bar keeps filling (it marks the whole hold-to-menu span).
     pressedId = null;
-    holdingId = null;
     dragId = id;
     lastX = dragStartX;
     autoRaf = requestAnimationFrame(autoScrollStep);
@@ -106,6 +118,7 @@
 
   function endDrag() {
     clearTimeout(longPressTimer);
+    clearTimeout(menuTimer);
     pressedId = null;
     holdingId = null;
     if (dragId !== null) {
@@ -157,35 +170,53 @@
   function handleTouchStart(e: TouchEvent, id: number) {
     if (e.touches.length !== 1) return;
     justDragged = false;
+    openedMenu = false;
     pressId = id;
     pressedId = id;
     holdingId = id;
     dragStartX = e.touches[0].clientX;
     clearTimeout(longPressTimer);
+    clearTimeout(menuTimer);
     longPressTimer = window.setTimeout(() => {
       if (pressId !== null) startDrag(pressId);
     }, LONG_PRESS_MS);
+    // Holding still past the pickup opens the context menu (the drag is
+    // dropped): one finger gets scroll, drag and menu without conflicts.
+    menuTimer = window.setTimeout(() => {
+      const held = pressId;
+      if (held === null) return;
+      openedMenu = true;
+      endDrag();
+      const rect = tabEls()
+        .find((el) => idOf(el) === held)
+        ?.getBoundingClientRect();
+      openMenuFor(held, (rect?.left ?? 0) + 8, (rect?.bottom ?? 0));
+    }, HOLD_MENU_MS);
 
     const move = (e: TouchEvent) => {
       if (e.touches.length !== 1) return;
       const x = e.touches[0].clientX;
-      if (dragId === null) {
-        // Before the hold completes a movement is a strip scroll (or a
-        // jitter): let it scroll and drop the pending hold.
-        if (Math.abs(x - dragStartX) > SCROLL_SLOP) {
-          clearTimeout(longPressTimer);
+      if (Math.abs(x - dragStartX) > SCROLL_SLOP) {
+        // Any real movement is a strip scroll or a drag — never the menu.
+        clearTimeout(longPressTimer);
+        clearTimeout(menuTimer);
+        holdingId = null;
+        if (dragId === null) {
           pressedId = null;
-          holdingId = null;
+          return;
         }
-        return;
+      } else if (dragId === null) {
+        return; // jitter before the hold completes
       }
       e.preventDefault(); // non-passive: the drag owns the gesture now
       updateDrag(x);
     };
     const end = (e: TouchEvent) => {
-      // Kill the synthetic click a drag ends with (a tap keeps its click).
-      if (dragId !== null && e.cancelable) e.preventDefault();
+      // Kill the synthetic click a drag — or a menu — ends with (a plain tap
+      // keeps its click).
+      if ((dragId !== null || openedMenu) && e.cancelable) e.preventDefault();
       endDrag();
+      openedMenu = false;
       document.removeEventListener('touchmove', move);
       document.removeEventListener('touchend', end);
       document.removeEventListener('touchcancel', end);
@@ -194,6 +225,89 @@
     document.addEventListener('touchend', end);
     document.addEventListener('touchcancel', end);
   }
+
+  // ── Context menu ────────────────────────────────────────────────────────
+  // Right-click (mouse), Shift+F10 / the ContextMenu key, or the touch hold.
+  // Acts on the *pressed* tab and never activates it.
+
+  function openMenuFor(id: number, x: number, y: number) {
+    menu = { id, x, y };
+  }
+
+  // Named (stable) callbacks: inline arrows would re-create the menu's
+  // popup controller on every TabBar re-render while it is open.
+  function closeMenu() {
+    menu = null;
+  }
+
+  function restoreMenuFocus() {
+    if (!menu) return;
+    strip
+      .querySelector<HTMLButtonElement>(`.tab[data-id="${menu.id}"] .tab-label`)
+      ?.focus();
+  }
+
+  function handleContextMenu(e: MouseEvent, id: number) {
+    e.preventDefault();
+    // stopPropagation: the app's global context-menu suppression (+layout)
+    // never sees this, and the menu is ours alone.
+    e.stopPropagation();
+    // A touch gesture in progress owns the menu timing (its hold timer).
+    if (pressId !== null) return;
+    openMenuFor(id, e.clientX, e.clientY);
+  }
+
+  function handleLabelKeydown(e: KeyboardEvent, id: number) {
+    if (e.key !== 'ContextMenu' && !(e.key === 'F10' && e.shiftKey)) return;
+    e.preventDefault();
+    const rect = tabEls()
+      .find((el) => idOf(el) === id)
+      ?.getBoundingClientRect();
+    openMenuFor(id, (rect?.left ?? 0) + 8, (rect?.bottom ?? 0));
+  }
+
+  const menuItems = $derived.by((): TabMenuEntry[] => {
+    const m = menu;
+    if (!m) return [];
+    const { id } = m;
+    const { tabs } = tabsState;
+    const at = tabs.findIndex((t) => t.id === id);
+    return [
+      {
+        id: 'close',
+        label: 'Close Tab',
+        hint: shortcutLabelFor('tab.close'),
+        run: () => onClose(id),
+      },
+      {
+        id: 'close-others',
+        label: 'Close Other Tabs',
+        disabled: tabs.length < 2,
+        run: () => onCloseOthers(id),
+      },
+      {
+        id: 'close-right',
+        label: 'Close Tabs to the Right',
+        disabled: at < 0 || at >= tabs.length - 1,
+        run: () => onCloseToRight(id),
+      },
+      { separator: true },
+      {
+        id: 'move-left',
+        label: 'Move Left',
+        hint: shortcutLabelFor('tab.moveLeft'),
+        disabled: at <= 0,
+        run: () => moveTabBy(id, -1),
+      },
+      {
+        id: 'move-right',
+        label: 'Move Right',
+        hint: shortcutLabelFor('tab.moveRight'),
+        disabled: at >= tabs.length - 1,
+        run: () => moveTabBy(id, 1),
+      },
+    ];
+  });
 
   function updateOverflow() {
     canLeft = strip.scrollLeft > 0;
@@ -272,6 +386,7 @@
         data-id={tab.id}
         onmousedown={(e) => handleMouseDown(e, tab.id)}
         ontouchstart={(e) => handleTouchStart(e, tab.id)}
+        oncontextmenu={(e) => handleContextMenu(e, tab.id)}
       >
         <button
           class="tab-label"
@@ -279,6 +394,7 @@
           aria-selected={tab.id === tabsState.activeId}
           title={labels[i]}
           onclick={() => handleSelect(tab.id)}
+          onkeydown={(e) => handleLabelKeydown(e, tab.id)}
         >{labels[i]}{#if tabDirty(tab)}<span class="dirty"> ●</span>{/if}</button>
         <button
           class="tab-close"
@@ -295,6 +411,15 @@
       </div>
     {/each}
   </div>
+  {#if menu}
+    <TabContextMenu
+      x={menu.x}
+      y={menu.y}
+      items={menuItems}
+      onClose={closeMenu}
+      restoreFocus={restoreMenuFocus}
+    />
+  {/if}
 </div>
 
 <style>
@@ -386,8 +511,9 @@
     cursor: grabbing;
   }
 
-  /* Touch long-press progress: the bar fills exactly when the drag
-     engages. Keep the duration in sync with LONG_PRESS_MS. */
+  /* Touch hold progress: the tab lifts into the drag at LONG_PRESS_MS and
+     the bar completes at HOLD_MENU_MS (menu). Keep the duration in sync
+     with HOLD_MENU_MS. */
   .tab.holding::after {
     content: '';
     position: absolute;
@@ -395,7 +521,7 @@
     bottom: 0;
     height: 2px;
     background: var(--accent);
-    animation: hold-progress 350ms linear forwards;
+    animation: hold-progress 800ms linear forwards;
   }
 
   @keyframes hold-progress {

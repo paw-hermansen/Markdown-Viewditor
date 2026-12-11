@@ -541,6 +541,78 @@ describe("+page.svelte", () => {
     );
   });
 
+  it("Close Other Tabs keeps the clicked tab and prompts per unsaved tab", async () => {
+    vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+    const { getByLabelText } = render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(3));
+    // Parked tabs compare content "" against the saved baseline "x" → dirty.
+    tabsState.tabs[0].file.currentFile = "/a/one.md";
+    tabsState.tabs[1].file.currentFile = "/b/two.md";
+    tabsState.tabs[2].file.currentFile = "/c/three.md";
+    mockFileState.currentFile = "/c/three.md";
+    tabsState.tabs[1].saved = "x";
+    tabsState.tabs[2].saved = "x";
+
+    // The close button's event bubbles to the tab, which owns the menu.
+    const close = await waitFor(() => getByLabelText("Close one.md"));
+    await fireEvent.contextMenu(close);
+    await fireEvent.click(
+      screen.getByRole("menuitem", { name: /^Close Other Tabs$/ }),
+    );
+
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(1));
+    expect(tabsState.tabs[0].file.currentFile).toBe("/a/one.md"); // the clicked one
+    expect(mockConfirmSaveDiscardCancel).toHaveBeenCalledTimes(2);
+  });
+
+  it("Close Other Tabs aborts the batch on Cancel and keeps the rest open", async () => {
+    vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+    mockConfirmSaveDiscardCancel.mockResolvedValueOnce("cancel");
+    const { getByLabelText } = render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(3));
+    tabsState.tabs[0].file.currentFile = "/a/one.md";
+    tabsState.tabs[1].saved = "x";
+    tabsState.tabs[2].saved = "x";
+
+    const close = await waitFor(() => getByLabelText("Close one.md"));
+    await fireEvent.contextMenu(close);
+    await fireEvent.click(
+      screen.getByRole("menuitem", { name: /^Close Other Tabs$/ }),
+    );
+
+    await waitFor(() =>
+      expect(mockConfirmSaveDiscardCancel).toHaveBeenCalledTimes(1),
+    );
+    // The cancelled tab and everything after it stay open.
+    expect(tabsState.tabs).toHaveLength(3);
+  });
+
+  it("Close Tabs to the Right closes the tabs after the clicked one", async () => {
+    vi.mocked(hasUnsavedChanges).mockReturnValue(false);
+    const { getByLabelText } = render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(3));
+    tabsState.tabs[0].file.currentFile = "/a/one.md";
+
+    const close = await waitFor(() => getByLabelText("Close one.md"));
+    await fireEvent.contextMenu(close);
+    await fireEvent.click(
+      screen.getByRole("menuitem", { name: /^Close Tabs to the Right$/ }),
+    );
+
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(1));
+    expect(tabsState.tabs[0].file.currentFile).toBe("/a/one.md");
+    expect(mockConfirmSaveDiscardCancel).not.toHaveBeenCalled(); // clean tabs
+  });
+
   it("zooms in on Ctrl+= and Ctrl++ (character-based, layout-safe)", async () => {
     settingsState.zoomLevel = 1;
     render(Page);

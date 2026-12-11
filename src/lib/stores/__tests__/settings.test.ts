@@ -477,6 +477,152 @@ describe("settings store", () => {
       expect(settingsState.zoomLevel).toBe(1.25);
     });
 
+    it("does not resurrect a dismissed main session from the legacy mirrors", async () => {
+      // A modern blob without a main entry means main was dismissed — the
+      // mirrors still holding its old tabs must NOT bring it back. The
+      // bootstrap adopts the surviving doc window instead.
+      mockStore.get.mockResolvedValue({
+        viewerTheme: "monokai",
+        openTabs: [
+          { path: "/old-main.md", viewMode: "split", splitRatio: 0.5 },
+        ],
+        activeTab: 0,
+        zoomLevel: 1.25,
+        windowSessions: {
+          "doc-1": {
+            openTabs: [{ path: "/a.md", viewMode: "split", splitRatio: 0.5 }],
+            activeTab: 0,
+            theme: "nord",
+            zoom: 1,
+          },
+        },
+      });
+
+      await loadSettings();
+
+      expect(settingsState.openTabs).toEqual([
+        { path: "/a.md", viewMode: "split", splitRatio: 0.5 },
+      ]);
+    });
+
+    it("adopts the first non-empty session into the main slot", async () => {
+      mockStore.get.mockResolvedValue({
+        windowSessions: {
+          main: { openTabs: [], activeTab: 0, theme: "github-dark", zoom: 1 },
+          "doc-1": { openTabs: [], activeTab: 0, theme: "nord", zoom: 1 },
+          "doc-2": {
+            openTabs: [{ path: "/b.md", viewMode: "split", splitRatio: 0.5 }],
+            activeTab: 0,
+            theme: "monokai",
+            zoom: 1,
+          },
+        },
+      });
+
+      await loadSettings();
+
+      // doc-2 (the first non-empty candidate) becomes main; the empty main
+      // slot is discarded; doc-1 (empty but real) still restores as a
+      // window — no extra empty window appears.
+      expect(settingsState.openTabs).toEqual([
+        { path: "/b.md", viewMode: "split", splitRatio: 0.5 },
+      ]);
+      expect(Object.keys(settingsState.windowSessions).sort()).toEqual([
+        "doc-1",
+        "main",
+      ]);
+      expect(settingsState.windowSessions["doc-2"]).toBeUndefined();
+    });
+
+    it("adopts a session when main is missing entirely (crash case)", async () => {
+      mockStore.get.mockResolvedValue({
+        windowSessions: {
+          "doc-2": {
+            openTabs: [{ path: "/b.md", viewMode: "split", splitRatio: 0.5 }],
+            activeTab: 0,
+            theme: "monokai",
+            zoom: 1,
+          },
+        },
+      });
+
+      await loadSettings();
+
+      expect(settingsState.windowSessions["main"]).toBeDefined();
+      expect(settingsState.windowSessions["doc-2"]).toBeUndefined();
+      expect(settingsState.openTabs).toEqual([
+        { path: "/b.md", viewMode: "split", splitRatio: 0.5 },
+      ]);
+    });
+
+    it("starts fresh when main is missing and every session is empty", async () => {
+      mockStore.get.mockResolvedValue({
+        windowSessions: {
+          "doc-1": { openTabs: [], activeTab: 0, theme: "nord", zoom: 1 },
+          "doc-2": { openTabs: [], activeTab: 0, theme: "nord", zoom: 1 },
+        },
+      });
+
+      await loadSettings();
+
+      // Empty sessions carry no content (untitled text is never persisted),
+      // so there is nothing to return to — a clean start beats empty ghosts.
+      expect(settingsState.windowSessions).toEqual({});
+      expect(settingsState.openTabs).toEqual([]);
+    });
+
+    it("restores the set faithfully when main has tabs", async () => {
+      const mainTabs = [{ path: "/a.md", viewMode: "split", splitRatio: 0.5 }];
+      mockStore.get.mockResolvedValue({
+        windowSessions: {
+          main: {
+            openTabs: mainTabs,
+            activeTab: 0,
+            theme: "github-dark",
+            zoom: 1,
+          },
+          "doc-1": {
+            openTabs: [{ path: "/b.md", viewMode: "split", splitRatio: 0.5 }],
+            activeTab: 0,
+            theme: "nord",
+            zoom: 1,
+          },
+        },
+      });
+
+      await loadSettings();
+
+      expect(Object.keys(settingsState.windowSessions).sort()).toEqual([
+        "doc-1",
+        "main",
+      ]);
+      expect(settingsState.openTabs).toEqual(mainTabs);
+    });
+
+    it("clears the legacy mirrors when the main session is dismissed", async () => {
+      mockStore.get.mockResolvedValue({
+        ...legacyBlob, // mirrors still hold the old main session
+        windowSessions: {
+          main: {
+            openTabs: legacyBlob.openTabs,
+            activeTab: 0,
+            theme: "monokai",
+            zoom: 1.25,
+          },
+        },
+      });
+      await loadSettings();
+
+      await dropWindowSession();
+
+      const written = mockStore.set.mock.calls.at(-1)![1] as Record<
+        string,
+        unknown
+      >;
+      expect(written.openTabs).toEqual([]); // mirrors cleared, not stale
+      expect(Object.keys(written.windowSessions as object)).toEqual([]);
+    });
+
     it("merges recent files added in another window instead of losing them", async () => {
       mockStore.get.mockResolvedValue({ recentFiles: ["/z.md"] });
       await loadSettings();

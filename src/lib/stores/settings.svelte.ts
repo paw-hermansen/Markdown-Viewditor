@@ -84,30 +84,62 @@ function syncPresetFeatures(): void {
 onDetectorsChanged(syncPresetFeatures);
 
 /**
+ * Startup rule (see `.opencode/plans/multi-window.md`): the session is a
+ * SET of windows — "main" is only Tauri's bootstrap label. When there is
+ * no non-empty `main` session but another session holds tabs, that window
+ * ADOPTS the main slot instead of the bootstrap opening an empty window
+ * next to the restored ones. When `main` is missing and every session is
+ * empty, the set is dropped for a fresh start (empty sessions carry no
+ * content — untitled text is never persisted). Otherwise the set restores
+ * faithfully.
+ */
+function adoptBootstrapSession(sessions: Record<string, WindowSession>): void {
+  const main = sessions["main"];
+  const others = Object.keys(sessions)
+    .filter((label) => label !== "main")
+    .sort();
+  const nonEmpty = others.find((label) => sessions[label].openTabs.length > 0);
+  if (nonEmpty && (!main || main.openTabs.length === 0)) {
+    sessions["main"] = sessions[nonEmpty];
+    delete sessions[nonEmpty];
+  } else if (!main && !nonEmpty && others.length > 0) {
+    for (const label of others) delete sessions[label];
+  }
+}
+
+/**
  * Apply this window's persisted session (migration contract, see
  * `.opencode/plans/multi-window.md`). Sessions live in
- * `settings.windowSessions[<label>]`; a pre-multi-window blob has none and
- * its flat `viewerTheme`/`openTabs`/`activeTab`/`zoomLevel` fields are
- * promoted to the `main` session exactly once — after that first load the
- * two shapes are indistinguishable and the promotion is a no-op. A window
- * without a session (fresh "doc-N") keeps the defaults.
+ * `settings.windowSessions[<label>]`.
+ *
+ * Legacy (pre-multi-window) blobs have no `windowSessions` at all: their
+ * flat `viewerTheme`/`openTabs`/`activeTab`/`zoomLevel` fields ARE the
+ * main session and are promoted exactly once. A modern blob with a
+ * missing entry means that session was dismissed — it must NOT resurrect
+ * from the legacy mirrors. A window without a session (fresh "doc-N")
+ * keeps the defaults for theme/zoom and starts with empty tabs.
  */
 function applyWindowSession(saved: Partial<Settings> | undefined): void {
   windowLabel = currentWindowLabel();
   sessionDropped = false;
-  const sessions = saved?.windowSessions ?? settingsState.windowSessions;
-  let session = sessions[windowLabel];
-  if (!session && windowLabel === "main") {
-    session = {
+  const legacy = saved !== undefined && saved.windowSessions === undefined;
+  const sessions = { ...(saved?.windowSessions ?? {}) };
+
+  if (legacy && windowLabel === "main") {
+    sessions["main"] = {
       openTabs: saved?.openTabs ?? settingsState.openTabs,
       activeTab: saved?.activeTab ?? settingsState.activeTab,
       theme: saved?.viewerTheme ?? settingsState.viewerTheme,
       zoom: saved?.zoomLevel ?? settingsState.zoomLevel,
     };
   }
-  settingsState.windowSessions = { ...sessions };
+  if (windowLabel === "main") {
+    adoptBootstrapSession(sessions);
+  }
+
+  settingsState.windowSessions = sessions;
+  const session = sessions[windowLabel];
   if (session) {
-    settingsState.windowSessions[windowLabel] = session;
     settingsState.viewerTheme = session.theme;
     settingsState.openTabs = session.openTabs;
     settingsState.activeTab = session.activeTab;
@@ -176,11 +208,18 @@ async function writeSettings(): Promise<void> {
       recentFiles: [...new Set([...settingsState.recentFiles, ...recent])],
     };
     if (windowLabel === "main") {
-      // Legacy flat mirrors = the main session (downgrade safety).
-      next.viewerTheme = session.theme;
-      next.openTabs = session.openTabs;
-      next.activeTab = session.activeTab;
-      next.zoomLevel = session.zoom;
+      if (sessionDropped) {
+        // A dismissed main session has no mirrors: an old version sees an
+        // empty main, and nothing can read the old tabs back.
+        next.openTabs = [];
+        next.activeTab = 0;
+      } else {
+        // Legacy flat mirrors = the main session (downgrade safety).
+        next.viewerTheme = session.theme;
+        next.openTabs = session.openTabs;
+        next.activeTab = session.activeTab;
+        next.zoomLevel = session.zoom;
+      }
     } else {
       // Never overwrite main's mirrors with this window's values.
       next.viewerTheme =

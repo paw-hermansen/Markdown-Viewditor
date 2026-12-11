@@ -798,6 +798,29 @@ describe("TabBar", () => {
         expect(queryByRole("menu")).toBeNull();
       });
 
+      it("keeps the submenu open when the opening click lands (hover then click)", async () => {
+        stubWindows();
+        const { strip } = setup();
+        stubLayout(strip);
+
+        await openMenu(strip);
+        const row = screen.getByRole("menuitem", { name: /^Move to Window/ });
+        await fireEvent.mouseEnter(row); // hover opens…
+        expect(subLabels()).toContain("New Window");
+
+        // …and the click that follows must NOT dismiss it: the opening
+        // click used to bubble to the submenu's own outside-click handler
+        // and close it in the same dispatch ("the submenu never opens").
+        await fireEvent.click(row);
+        expect(subLabels()).toContain("New Window");
+
+        // Leaving both the row and the submenu closes it after the
+        // grace delay.
+        await fireEvent.mouseLeave(row);
+        await new Promise((r) => setTimeout(r, 250));
+        expect(subLabels()).not.toContain("New Window");
+      });
+
       it("keeps the parent menu open while the submenu is hovered", async () => {
         stubWindows();
         const { strip, queryByRole } = setup();

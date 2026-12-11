@@ -78,6 +78,7 @@
 
   function openSub(entry: TabMenuSub, row: HTMLButtonElement) {
     const rect = row.getBoundingClientRect();
+    cancelSubClose(); // switching rows must not let the old timer fire
     subRow = row;
     sub = { items: entry.items, x: rect.right - 4, y: rect.top - 4 };
   }
@@ -197,7 +198,13 @@
         onmouseenter={(e) => {
           if (enabled(entry)) openSub(entry, e.currentTarget);
         }}
+        onmouseleave={scheduleSubClose}
         onclick={(e) => {
+          // The opening click must not reach the submenu's own outside-click
+          // dismissal as the event bubbles to document — it would close the
+          // menu in the same dispatch it opened (the "submenu never opens"
+          // bug).
+          e.stopPropagation();
           if (enabled(entry)) activateSub(entry, e.currentTarget);
         }}
       >

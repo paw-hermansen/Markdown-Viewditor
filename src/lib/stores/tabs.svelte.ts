@@ -62,7 +62,10 @@ export const tabsState = $state({ tabs: [] as DocTab[], activeId: -1 });
 /**
  * A tab on its way to another window ("Move/Copy to Window"). The snapshot
  * carries the live document — unsaved buffer included — so a moved tab
- * never loses work.
+ * never loses work. A `pending` tab (restored but not yet read) is the one
+ * exception: its `content` is NOT the document, and the target reads the
+ * file on first activation — the same lazy-restore rule as at startup —
+ * so a transfer can never fake or lose file content.
  */
 export interface TabTransfer {
   path: string | null;
@@ -72,6 +75,8 @@ export interface TabTransfer {
   viewMode: ViewMode;
   splitRatio: number;
   file: FileSnapshot;
+  /** True when `content`/`saved` are placeholders; see above. */
+  pending: boolean;
 }
 
 /** Snapshot `tab` for a transfer. The active tab's state lives in the
@@ -88,6 +93,7 @@ export function snapshotTab(tab: DocTab, viewMode: ViewMode): TabTransfer {
       viewMode,
       splitRatio: settingsState.splitRatio,
       file,
+      pending: false,
     };
   }
   return {
@@ -97,12 +103,18 @@ export function snapshotTab(tab: DocTab, viewMode: ViewMode): TabTransfer {
     viewMode: tab.viewMode,
     splitRatio: tab.splitRatio,
     file: { ...tab.file },
+    pending: !!tab.pending,
   };
 }
 
 /** Insert a received transfer as a new (inactive) tab. */
 export function insertTransferTab(transfer: TabTransfer): DocTab {
-  const tab = createTab(transfer.viewMode, transfer.splitRatio, transfer.path);
+  const tab = createTab(
+    transfer.viewMode,
+    transfer.splitRatio,
+    transfer.path,
+    transfer.pending,
+  );
   tab.content = transfer.content;
   tab.saved = transfer.saved;
   tab.file = { ...transfer.file };

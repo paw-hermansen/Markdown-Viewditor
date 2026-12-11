@@ -2,6 +2,10 @@
   import { tabsState, tabPath, tabDirty, moveTab, moveTabBy } from '$lib/stores/tabs.svelte';
   import { tabLabels } from '$lib/utils/tab-labels';
   import { shortcutLabelFor } from '$lib/commands/registry.svelte';
+  import { toast } from '$lib/stores/toast.svelte';
+  import { isMacPlatform } from '$lib/utils/keyboard';
+  import { writeText } from '@tauri-apps/plugin-clipboard-manager';
+  import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import TabContextMenu, { type TabMenuEntry } from './TabContextMenu.svelte';
 
   interface Props {
@@ -266,12 +270,39 @@
     openMenuFor(id, (rect?.left ?? 0) + 8, (rect?.bottom ?? 0));
   }
 
+  // Windows names its file manager, macOS its Finder; elsewhere the honest
+  // description of what happens (Linux has no reveal-with-selection).
+  const revealLabel = /Windows/i.test(navigator?.userAgent ?? '')
+    ? 'Reveal in File Explorer'
+    : isMacPlatform()
+      ? 'Reveal in Finder'
+      : 'Open Containing Folder';
+
+  /** Leaf file actions: no page state, so the menu runs them directly. */
+  async function copyPath(path: string) {
+    try {
+      await writeText(path);
+      toast.info('Path copied');
+    } catch (e) {
+      toast.error('Failed to copy the path', String(e));
+    }
+  }
+
+  async function reveal(path: string) {
+    try {
+      await revealItemInDir(path);
+    } catch (e) {
+      toast.error('Failed to open the containing folder', String(e));
+    }
+  }
+
   const menuItems = $derived.by((): TabMenuEntry[] => {
     const m = menu;
     if (!m) return [];
     const { id } = m;
     const { tabs } = tabsState;
     const at = tabs.findIndex((t) => t.id === id);
+    const path = at < 0 ? null : tabPath(tabs[at]);
     return [
       {
         id: 'close',
@@ -305,6 +336,23 @@
         hint: shortcutLabelFor('tab.moveRight'),
         disabled: at >= tabs.length - 1,
         run: () => moveTabBy(id, 1),
+      },
+      { separator: true },
+      {
+        id: 'copy-path',
+        label: 'Copy Path',
+        disabled: !path,
+        run: () => {
+          if (path) void copyPath(path);
+        },
+      },
+      {
+        id: 'reveal',
+        label: revealLabel,
+        disabled: !path,
+        run: () => {
+          if (path) void reveal(path);
+        },
       },
     ];
   });

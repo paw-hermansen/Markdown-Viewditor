@@ -1,8 +1,16 @@
 // @vitest-environment jsdom
-import { render, fireEvent, screen } from "@testing-library/svelte";
+import { render, fireEvent, screen, waitFor } from "@testing-library/svelte";
 import { tick } from "svelte";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import TabBar from "../TabBar.svelte";
+
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
+  writeText: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@tauri-apps/plugin-opener", () => ({
+  revealItemInDir: vi.fn().mockResolvedValue(undefined),
+}));
 
 vi.mock("$lib/stores/editor.svelte", () => ({
   editorState: { content: "" },
@@ -31,7 +39,10 @@ vi.mock("$lib/stores/file.svelte", () => ({
 
 import { tabsState, createTab } from "$lib/stores/tabs.svelte";
 import { fileState } from "$lib/stores/file.svelte";
+import { toastState, dismissAll } from "$lib/stores/toast.svelte";
 import { registerCommands, clearCommands } from "$lib/commands/registry.svelte";
+import { writeText } from "@tauri-apps/plugin-clipboard-manager";
+import { revealItemInDir } from "@tauri-apps/plugin-opener";
 
 function setup() {
   const onSelect = vi.fn();
@@ -110,6 +121,7 @@ describe("TabBar", () => {
     fileState.currentFile = "/b/readme.md";
     // The parked (inactive) tab is dirty: content differs from saved.
     tabsState.tabs[2].content = "draft";
+    dismissAll();
   });
 
   afterEach(() => {
@@ -418,12 +430,15 @@ describe("TabBar", () => {
       });
 
       expect(queryByRole("menu")).toBeTruthy();
+      // The reveal label is platform-aware; jsdom's UA takes the default.
       expect(menuLabels()).toEqual([
         "Close Tab",
         "Close Other Tabs",
         "Close Tabs to the Right",
         "Move Left",
         "Move Right",
+        "Copy Path",
+        "Open Containing Folder",
       ]);
       // Opens at the cursor (the placement probe is anchored there).
       expect(
@@ -605,6 +620,70 @@ describe("TabBar", () => {
       vi.advanceTimersByTime(900);
       await tick();
       expect(queryByRole("menu")).toBeTruthy(); // the hold timer's own menu
+    });
+
+    it("Copy Path copies the clicked tab's path and confirms with a toast", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
+
+      await fireEvent.contextMenu(tabEl(strip, 0));
+      await fireEvent.click(
+        screen.getByRole("menuitem", { name: /^Copy Path$/ }),
+      );
+
+      await waitFor(() =>
+        expect(writeText).toHaveBeenCalledWith("/a/readme.md"),
+      );
+      await waitFor(() =>
+        expect(toastState.items.some((i) => i.message === "Path copied")).toBe(
+          true,
+        ),
+      );
+    });
+
+    it("Reveal opens the containing folder; file actions are disabled for Untitled tabs", async () => {
+      const { strip, getAllByRole } = setup();
+      stubLayout(strip);
+      const byLabel = () =>
+        Object.fromEntries(
+          getAllByRole("menuitem").map((b) => [
+            b.querySelector(".label")?.textContent,
+            b.getAttribute("aria-disabled") === "true",
+          ]),
+        );
+
+      await fireEvent.contextMenu(tabEl(strip, 2)); // the Untitled tab
+      expect(byLabel()).toMatchObject({
+        "Copy Path": true,
+        "Open Containing Folder": true,
+      });
+      await fireEvent.keyDown(document, { key: "Escape" });
+
+      await fireEvent.contextMenu(tabEl(strip, 0));
+      expect(byLabel()).toMatchObject({ "Copy Path": false });
+      await fireEvent.click(
+        screen.getByRole("menuitem", { name: /^Open Containing Folder$/ }),
+      );
+      await waitFor(() =>
+        expect(revealItemInDir).toHaveBeenCalledWith("/a/readme.md"),
+      );
+    });
+
+    it("shows an honest error when the clipboard refuses", async () => {
+      vi.mocked(writeText).mockRejectedValueOnce("no clipboard");
+      const { strip } = setup();
+      stubLayout(strip);
+
+      await fireEvent.contextMenu(tabEl(strip, 0));
+      await fireEvent.click(
+        screen.getByRole("menuitem", { name: /^Copy Path$/ }),
+      );
+
+      await waitFor(() =>
+        expect(
+          toastState.items.some((i) => i.message === "Failed to copy the path"),
+        ).toBe(true),
+      );
     });
   });
 });

@@ -57,8 +57,9 @@ and a tab switch is `parkActive()` + `loadTab()`.
   drag and drop (a stationary long-press on touch screens) and with
   `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` on the active tab. Right-click a
   tab (Shift+F10, or keep holding on touch) for its context menu: close
-  options (batch closes prompt per unsaved tab; Cancel aborts the batch) and
-  move left/right; `Ctrl+W` closes the active tab.
+  options (batch closes prompt per unsaved tab; Cancel aborts the batch),
+  move left/right, copy path and reveal in the file manager; `Ctrl+W`
+  closes the active tab.
 
 ### Tauri v2 Entry Point
 

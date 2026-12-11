@@ -21,6 +21,10 @@
     {
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "**" }]
+    },
+    {
+      "identifier": "opener:allow-reveal-item-in-dir",
+      "allow": [{ "path": "**" }]
     }
   ]
 }

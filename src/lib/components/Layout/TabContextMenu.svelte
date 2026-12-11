@@ -263,6 +263,13 @@
     top: 0;
     width: 0;
     height: 0;
+    /* Fixed positioning creates a stacking context, so the nested menu's
+       own z-index is scoped *inside* this wrapper. Without an explicit
+       z-index here the wrapper stacks at level 0 — below the app's
+       position: relative panes (MAIN.content, .viewer-wrapper) which come
+       later in DOM order — and the submenu paints invisibly behind the
+       document. Must stay above the menu's own z-index (100). */
+    z-index: 101;
   }
 
   .menu {

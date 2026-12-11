@@ -1481,6 +1481,20 @@ import type { FindMatch } from "$lib/utils/find-matches";
       );
     }
 
+    // Bring back the windows that were open at the last exit — main owns
+    // this. Each doc-N window restores its own session on mount (the
+    // restore above is per-window) and its geometry comes from
+    // `window_geometry`; the sessions of explicitly closed windows were
+    // dropped at close time, so only live ones come back.
+    if (isMainWindow) {
+      for (const label of Object.keys(settingsState.windowSessions)) {
+        if (label === windowLabel || label === "print") continue;
+        // Fire and resolve independently: one window failing to come up
+        // must not block the others.
+        void createDocWindow(label).catch(() => {});
+      }
+    }
+
     if (updaterState.enabled && settingsState.autoCheckUpdates) {
       setTimeout(() => {
         void checkForUpdates();

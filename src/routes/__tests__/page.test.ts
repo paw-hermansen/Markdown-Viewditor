@@ -118,9 +118,29 @@ vi.mock("@tauri-apps/api/window", () => ({
   }),
   Window: { getAll: vi.fn(() => Promise.resolve([])) },
 }));
-vi.mock("@tauri-apps/api/webviewWindow", () => ({
-  WebviewWindow: vi.fn(),
-}));
+vi.mock("@tauri-apps/api/webviewWindow", () => {
+  // Constructable mock: `new WebviewWindow(...)` records the call (for
+  // assertions) and hands back an instance with just what the page touches.
+  class MockWebviewWindow {
+    once() {
+      return () => {};
+    }
+    maximize() {
+      return Promise.resolve();
+    }
+    static getByLabel() {
+      return Promise.resolve(null);
+    }
+  }
+  return {
+    WebviewWindow: Object.assign(
+      vi.fn(function () {
+        return new MockWebviewWindow();
+      }),
+      { getByLabel: () => Promise.resolve(null) },
+    ),
+  };
+});
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ setZoom: mockSetZoom }),
 }));
@@ -290,7 +310,27 @@ describe("+page.svelte", () => {
     settingsState.openTabs = [];
     settingsState.activeTab = 0;
     settingsState.lastOpenedFile = null;
+    settingsState.windowSessions = {};
     vi.mocked(hasUnsavedChanges).mockReturnValue(false);
+  });
+
+  it("restores the doc windows that were open at the last exit", async () => {
+    const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+    settingsState.windowSessions = {
+      main: { openTabs: [], activeTab: 0, theme: "github-dark", zoom: 1 },
+      "doc-1": { openTabs: [], activeTab: 0, theme: "nord", zoom: 1 },
+    };
+    stubOpenedUrls([]);
+    render(Page);
+
+    // The saved doc window is recreated; main itself never is.
+    await waitFor(() => {
+      expect(WebviewWindow).toHaveBeenCalledWith(
+        "doc-1",
+        expect.objectContaining({ url: "/" }),
+      );
+    });
+    expect(WebviewWindow).toHaveBeenCalledTimes(1);
   });
 
   it("opens the initial file reported by Tauri on mount", async () => {

@@ -324,7 +324,10 @@ fn find_family(book: &typst::text::FontBook, name: &str) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Resolve one generic family to a concrete family in the book.
+/// Resolve one generic family to a concrete family in the book. Only
+/// families that can carry ordinary text qualify (`is_text_family`) —
+/// the name-based needle fallback would otherwise happily match e.g.
+/// "Noto Sans Symbols" for `sans`.
 fn resolve_generic(kind: &str, book: &typst::text::FontBook) -> Option<String> {
     let candidates = GENERIC_CANDIDATES
         .iter()
@@ -332,7 +335,9 @@ fn resolve_generic(kind: &str, book: &typst::text::FontBook) -> Option<String> {
         .map(|(_, list)| *list)?;
     for candidate in candidates {
         if let Some(found) = find_family(book, candidate) {
-            return Some(found);
+            if is_text_family(book, &found) {
+                return Some(found);
+            }
         }
     }
     // Last resort: any family whose name carries the generic's flavor.
@@ -349,6 +354,7 @@ fn resolve_generic(kind: &str, book: &typst::text::FontBook) -> Option<String> {
             lower.contains(needle)
                 && (kind != "serif" || !lower.contains("sans"))
                 && (kind != "sans" || !lower.contains("mono"))
+                && is_text_family(book, family)
         })
         .map(str::to_owned)
 }
@@ -358,12 +364,30 @@ fn resolve_generic(kind: &str, book: &typst::text::FontBook) -> Option<String> {
 /// falls back to the default *serif* in Typst's SVG text — worse than a
 /// substituted sans), and quoting is normalized away (unquoted
 /// multi-word names parse fine in the SVG font-family attribute).
+///
+/// Two ordering rules keep per-glyph fallback honest (the 2026-12-12
+/// bare-Linux wide-space bug): families that cannot carry ordinary text
+/// (emoji/symbol families) may stay for their glyphs but never lead — a
+/// symbol font leading a text list swallows every space and digit at its
+/// own advance — and when the stack resolves to nothing at all, the best
+/// available text family (`best_text_family`) is injected so a resolved
+/// list is never empty and never symbol-only.
 fn resolve_family_list(list: &str, book: &typst::text::FontBook) -> String {
     let unescape = |raw: &str| raw.replace("&quot;", "\"").replace("&apos;", "'");
-    let mut out: Vec<String> = Vec::new();
-    let push = |name: String, out: &mut Vec<String>| {
-        if !out.iter().any(|n| n.eq_ignore_ascii_case(&name)) {
-            out.push(name);
+    let mut text: Vec<String> = Vec::new();
+    let mut symbol: Vec<String> = Vec::new();
+    let push = |name: String, text: &mut Vec<String>, symbol: &mut Vec<String>| {
+        if text
+            .iter()
+            .chain(symbol.iter())
+            .any(|n| n.eq_ignore_ascii_case(&name))
+        {
+            return;
+        }
+        if is_text_family(book, &name) {
+            text.push(name);
+        } else {
+            symbol.push(name);
         }
     };
     for raw in unescape(list).split(',') {
@@ -373,13 +397,19 @@ fn resolve_family_list(list: &str, book: &typst::text::FontBook) -> String {
         }
         if let Some(kind) = generic_kind(&name.to_lowercase()) {
             if let Some(resolved) = resolve_generic(kind, book) {
-                push(resolved, &mut out);
+                push(resolved, &mut text, &mut symbol);
             }
         } else if find_family(book, name).is_some() {
-            push(name.to_string(), &mut out);
+            push(name.to_string(), &mut text, &mut symbol);
         }
     }
-    out.join(", ")
+    if text.is_empty() {
+        if let Some(fallback) = best_text_family(book) {
+            text.push(fallback);
+        }
+    }
+    text.extend(symbol);
+    text.join(", ")
 }
 
 /// Process one attribute-style value (`font-family="…"` or a style
@@ -453,6 +483,36 @@ fn covers_chars(book: &typst::text::FontBook, family: &str, chars: &[char]) -> b
             .map(|info| chars.iter().all(|c| info.coverage.contains(*c as u32)))
             .unwrap_or(false)
     })
+}
+
+/// Probe for "this family can carry ordinary text": one face must cover
+/// Latin letters, a blank and a digit. Symbol/emoji-only families
+/// (Noto Color Emoji & co.) cover blanks and digits — for keycap
+/// sequences — but no letters: leading a text list with one poisons every
+/// space and digit at the symbol font's advance (the 1.245em emoji
+/// spacing seen on bare-Linux exports) while letters fall back elsewhere.
+const TEXT_PROBE: &[char] = &['a', 'A', '0', ' '];
+
+/// True when some face of `family` covers the whole [`TEXT_PROBE`].
+fn is_text_family(book: &typst::text::FontBook, family: &str) -> bool {
+    covers_chars(book, family, TEXT_PROBE)
+}
+
+/// The best family for ordinary text when the requested stack resolves to
+/// nothing at all (bare systems where every sampled name is missing):
+/// the generic preference lists in order — sans, serif, mono — then the
+/// first book family that can carry text. Guarantees a resolved list is
+/// never empty and never led by a symbol-only family.
+fn best_text_family(book: &typst::text::FontBook) -> Option<String> {
+    for kind in ["sans", "serif", "mono"] {
+        if let Some(resolved) = resolve_generic(kind, book) {
+            return Some(resolved);
+        }
+    }
+    book.families()
+        .map(|(family, _)| family)
+        .find(|family| is_text_family(book, family))
+        .map(str::to_owned)
 }
 
 /// Expand the `__checkmarks__` sentinel: candidate families first (the
@@ -1300,6 +1360,112 @@ mod tests {
         // String literals (code blocks, body text) are never rewritten.
         let raw = "#raw(\"font: (\\\"X\\\")\")\n\"font: (\\\"Y\\\")\"";
         assert_eq!(resolve_typst_fonts(raw, book), raw);
+    }
+
+    /// The 2026-12-12 bare-Linux wide-space bug, pinned at the source
+    /// level: a symbol/emoji-only family (Noto Color Emoji covers blanks
+    /// and digits for keycap sequences but no letters) can be the only
+    /// survivor of a sampled stack on a minimal system — and then every
+    /// space and digit renders at the symbol font's 1.245em advance while
+    /// letters fall back elsewhere. A resolved text list must always lead
+    /// with a family that can carry ordinary text.
+    #[test]
+    fn text_lists_always_lead_with_a_text_family() {
+        let book = &font_runtime().book;
+        for list in [
+            "NoSuch Font",
+            "NoSuch Font, Another Missing",
+            "Noto Color Emoji",
+            "Noto Sans Symbols, NoSuch Font",
+        ] {
+            let resolved = resolve_family_list(list, book);
+            let first = resolved.split(", ").next().unwrap_or_default();
+            assert!(
+                is_text_family(book, first),
+                "{list:?} resolved to a list that does not lead with a text family: {resolved:?}"
+            );
+        }
+    }
+
+    /// A symbol-only family may stay in the list for its glyphs (emoji
+    /// still render through it) — but only behind a text family, never
+    /// in front where it would swallow spaces and digits.
+    #[test]
+    fn symbol_only_families_never_lead_a_text_list() {
+        let book = &font_runtime().book;
+        let symbol_only = book
+            .families()
+            .map(|(family, _)| family)
+            .find(|family| {
+                !is_text_family(book, family)
+                    && covers_chars(book, family, &['\u{2610}', '\u{2713}', '\u{2764}'])
+            });
+        let Some(symbol) = symbol_only else {
+            // No symbol-only family on this machine — the leading-family
+            // guarantee is pinned by text_lists_always_lead_with_a_text_family.
+            return;
+        };
+        let resolved = resolve_family_list(&format!("{symbol}, NoSuch Font"), book);
+        let parts: Vec<&str> = resolved.split(", ").collect();
+        assert!(
+            parts.len() >= 2 && is_text_family(book, parts[0]),
+            "symbol family must sit behind a text family: {resolved:?}"
+        );
+        assert_eq!(parts[parts.len() - 1], symbol, "symbol family must be last: {resolved:?}");
+    }
+
+    /// Same guarantee through the full source rewriter (the path the
+    /// generator's `#set text(font: …)` takes).
+    #[test]
+    fn typst_font_lists_never_lead_with_a_symbol_family() {
+        let book = &font_runtime().book;
+        let out = resolve_typst_fonts(
+            "#set text(font: (\"Noto Color Emoji\", \"NoSuch Sans\"), size: 11pt)",
+            book,
+        );
+        let after = &out[out.find("font: (").unwrap() + "font: (".len()..];
+        let first = after.split([',', ')']).next().unwrap_or_default();
+        let first = first.trim().trim_matches('"');
+        assert!(
+            is_text_family(book, first),
+            "rewritten list does not lead with a text family: {out}"
+        );
+    }
+
+    /// The reported wide-space regression end-to-end (bare Linux,
+    /// 2026-12-12): with a symbol/emoji-only family surviving name
+    /// resolution, spaces and digits were shaped from it — every gap at
+    /// the emoji font's 1.245em advance — and its subset showed up in the
+    /// PDF. After the fix a plain sentence resolves to a leading text
+    /// family, so the emoji family contributes nothing and must not be
+    /// embedded at all (emoji glyphs themselves still arrive through the
+    /// trailing list entry when the text contains any).
+    #[test]
+    fn spaces_and_digits_never_come_from_a_symbol_font() {
+        let book = &font_runtime().book;
+        let has_symbol_emoji = find_family(book, "Noto Color Emoji")
+            .map(|canonical| !is_text_family(book, &canonical))
+            .unwrap_or(false);
+        if !has_symbol_emoji {
+            // The poisoning family is not installed here; the ordering
+            // guarantee is pinned by text_lists_always_lead_with_a_text_family.
+            return;
+        }
+        let main = "#set text(font: (\"Noto Color Emoji\", \"NoSuch Sans\"), size: 10.5pt)\nHello 123 world";
+        let (pdf, _) = compile_typst_to_bytes(main, &[]).unwrap();
+        let doc = lopdf::Document::load_mem(&pdf).unwrap();
+        let mut fonts = vec![];
+        for obj in doc.objects.values() {
+            if let Ok(dict) = obj.as_dict() {
+                if let Ok(lopdf::Object::Name(n)) = dict.get(b"BaseFont") {
+                    fonts.push(String::from_utf8_lossy(n).to_string());
+                }
+            }
+        }
+        assert!(
+            fonts.iter().all(|f| !f.contains("ColorEmoji")),
+            "spaces/digits were shaped from the emoji font: {fonts:?}"
+        );
     }
 
     /// Body text asking for a missing family + a generic must render in a

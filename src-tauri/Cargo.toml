@@ -53,25 +53,30 @@ open = "5"
 # fonts and all text resolves per machine (the 2026-11-30 Fonts decision,
 # plan §2; bundle-size plan W3).
 #
-# Accepted duplicate (plan §5.1): typst pulls usvg/resvg 0.47 + fontdb 0.23,
-# while the ODT SVG rasterizer (svg.rs) uses usvg/resvg 0.48 + fontdb 0.24.
-# Kept as-is so the proven svg.rs code stays on its tested versions; only
-# binary size pays. Revisit at the next resvg/typst upgrade.
+# Accepted duplicate is now resolved (bundle-size plan W5): typst pulls
+# usvg/resvg 0.47 + fontdb 0.23, and the ODT SVG rasterizer (svg.rs) runs on
+# that same line — one copy of each in the binary. The svg.rs contract
+# tests and the ODT/DOCX snapshot suites pin the migration; typst stays
+# version-pinned above, so a future typst upgrade that moves its usvg line
+# must move svg.rs with it (or re-accept the duplicate with a measurement).
 typst = "=0.15.1"
 typst-pdf = "=0.15.1"
 typst-assets = "=0.15.1"
-# System-font fallback for the Typst font book (shares usvg 0.48's copy).
-fontdb = "0.24"
+# System-font fallback for the Typst font book (shares the usvg 0.47
+# line's fontdb 0.23 — see the typst block).
+fontdb = "0.23"
 
 # SVG rasterization for ODT export. WebKitGTK on Linux refuses to decode
 # SVG data URIs through the image element, so we fall back to a pure-Rust
 # resvg pipeline. Default features (text + filter + pattern) are kept so
 # the rasterizer matches the browser's fidelity on every SVG construct.
-# Only linked into Linux bundles — Windows/macOS continue using the
-# WebView's native SVG-as-image support via the JS-only Image fallback.
+# Version-aligned with typst's usvg/resvg line (see the typst block — one
+# copy of the stack in the binary). Only linked into Linux bundles —
+# Windows/macOS continue using the WebView's native SVG-as-image support
+# via the JS-only Image fallback.
 [target.'cfg(target_os = "linux")'.dependencies]
-resvg = "0.48"
-usvg = "0.48"
+resvg = "0.47"
+usvg = "0.47"
 tiny-skia = "0.12"
 # System print dialog via xdg-desktop-portal Print (commands/print_dialog.rs).
 # Default features (the `tokio` runtime) match Tauri's async runtime. The

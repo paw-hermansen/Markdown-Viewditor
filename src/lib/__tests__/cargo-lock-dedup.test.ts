@@ -38,4 +38,10 @@ describe("src-tauri/Cargo.lock dependency dedupe", () => {
       expect(versions(name), name).toHaveLength(0);
     }
   });
+
+  it("links exactly one usvg/resvg/fontdb (svg.rs shares typst's line)", () => {
+    for (const name of ["usvg", "resvg", "fontdb"]) {
+      expect(versions(name), name).toHaveLength(1);
+    }
+  });
 });

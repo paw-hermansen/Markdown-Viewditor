@@ -15,9 +15,10 @@ use commands::print_dialog::print_pdf;
 use commands::svg::rasterize_svg;
 use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
 use commands::window::{
-    flush_window_state, force_close_window, save_window_state, save_window_state_debounced,
+    flush_window_state, force_close_window, list_windows, quit_app, report_tabs,
+    save_window_state, save_window_state_debounced, window_for_path, window_geometry,
 };
-use state::{MissingFiles, OpenedUrls, WindowState};
+use state::{MissingFiles, OpenedUrls, WindowRegistry};
 
 #[cfg(target_os = "linux")]
 fn configure_platform() {
@@ -107,6 +108,106 @@ fn resolve_cli_files(args: impl Iterator<Item = String>) -> (Vec<String>, Vec<St
     (opened, missing)
 }
 
+/// Where externally opened files (second-instance forwards, macOS Apple
+/// Events) should land: a file already open in some window activates its tab
+/// there (`activate`), anything else opens as a tab in the focused window
+/// (`open`). Destinations group in first-seen order; `primary` is the
+/// destination of the first file — the window to raise.
+#[derive(Default, Debug, PartialEq)]
+struct OpenRoute {
+    /// (window label, paths) — deliver as `activate-tab`.
+    activate: Vec<(String, Vec<String>)>,
+    /// (window label, paths) — deliver as `open-file`.
+    open: Vec<(String, Vec<String>)>,
+    primary: Option<String>,
+}
+
+fn push_grouped(groups: &mut Vec<(String, Vec<String>)>, label: String, path: String) {
+    match groups.iter_mut().find(|(l, _)| *l == label) {
+        Some((_, paths)) => paths.push(path),
+        None => groups.push((label, vec![path])),
+    }
+}
+
+fn plan_route(
+    paths: Vec<String>,
+    mut owner_of: impl FnMut(&str) -> Option<String>,
+    fallback: String,
+) -> OpenRoute {
+    let mut route = OpenRoute::default();
+    for path in paths {
+        let (list, label) = match owner_of(&path) {
+            Some(label) => (&mut route.activate, label),
+            None => (&mut route.open, fallback.clone()),
+        };
+        push_grouped(list, label.clone(), path);
+        if route.primary.is_none() {
+            route.primary = Some(label);
+        }
+    }
+    route
+}
+
+/// The window that currently has OS focus, if any.
+fn focused_window_label(app: &tauri::AppHandle) -> Option<String> {
+    app.webview_windows()
+        .into_iter()
+        .find(|(_, w)| w.is_focused().unwrap_or(false))
+        .map(|(label, _)| label)
+}
+
+/// Deliver externally opened files into the running windows (see
+/// [`plan_route`]). The paths are also stashed in `OpenedUrls` so a delivery
+/// that beats the frontend's mount is picked up by the startup drain — which
+/// runs exactly once, so post-mount stashes are inert and the `open-file`
+/// emit is what lands.
+fn route_external_opens(app: &tauri::AppHandle, args: Vec<String>) {
+    use tauri::Emitter;
+
+    let (opened, missing) = resolve_cli_files(args.into_iter());
+    app.state::<OpenedUrls>()
+        .0
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .extend(opened.clone());
+
+    let winreg = app.state::<WindowRegistry>();
+    let fallback = focused_window_label(app).unwrap_or_else(|| "main".to_string());
+    let route = plan_route(opened, |path| window_for_path(&winreg, path), fallback);
+
+    for (label, paths) in route.activate.iter() {
+        let _ = app.emit_to(
+            tauri::EventTarget::Window {
+                label: label.clone(),
+            },
+            "activate-tab",
+            paths.clone(),
+        );
+    }
+    for (label, paths) in route.open.iter() {
+        let _ = app.emit_to(
+            tauri::EventTarget::Window {
+                label: label.clone(),
+            },
+            "open-file",
+            paths.clone(),
+        );
+    }
+    if !missing.is_empty() {
+        let label = route.primary.clone().unwrap_or_else(|| "main".to_string());
+        let _ = app.emit_to(
+            tauri::EventTarget::Window { label },
+            "missing-files",
+            missing,
+        );
+    }
+    if let Some(label) = route.primary {
+        if let Some(window) = app.get_webview_window(&label) {
+            let _ = window.set_focus();
+        }
+    }
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     configure_platform();
@@ -114,6 +215,13 @@ pub fn run() {
 
     let mut builder = tauri::Builder::default()
         .register_asynchronous_uri_scheme_protocol("localimg", protocol::localimg_protocol_handler)
+        // Must be the first plugin registered (plugins run in order): a
+        // second launch (e.g. "Open with" while the app runs) forwards its
+        // file arguments here and exits, before any other plugin sees it.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            // argv[0] is the second launch's program path.
+            route_external_opens(app, argv.into_iter().skip(1).collect());
+        }))
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_clipboard_manager::init())
@@ -128,6 +236,7 @@ pub fn run() {
     let app = builder
         .manage(OpenedUrls(std::sync::Mutex::new(cli_file)))
         .manage(MissingFiles(std::sync::Mutex::new(cli_missing)))
+        .manage(WindowRegistry::default())
         .invoke_handler(tauri::generate_handler![
             read_file,
             read_file_as_base64,
@@ -141,13 +250,41 @@ pub fn run() {
             is_file_writable,
             opened_urls,
             canonicalize_paths,
+            report_tabs,
+            list_windows,
             save_window_state,
             force_close_window,
+            quit_app,
+            window_geometry,
             rasterize_svg,
             compile_typst_pdf,
             print_pdf,
             is_updater_enabled
         ])
+        // Every document window tracks its own geometry; the transient
+        // Windows print window is not a document window and is skipped.
+        .on_window_event(|window, event| {
+            if window.label() == "print" {
+                return;
+            }
+            match event {
+                tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
+                    save_window_state_debounced(window.app_handle(), window.label());
+                }
+                tauri::WindowEvent::Destroyed => {
+                    // The registry answers "which window shows this file?"
+                    // for the OS-open routing — a destroyed window must not.
+                    window
+                        .app_handle()
+                        .state::<WindowRegistry>()
+                        .0
+                        .lock()
+                        .unwrap_or_else(|p| p.into_inner())
+                        .remove(window.label());
+                }
+                _ => {}
+            }
+        })
         .setup(|app| {
             // Temporary one-time migration of 1.7.x state off the legacy
             // identifier folders (see src/migrate.rs — deleting that module
@@ -155,45 +292,31 @@ pub fn run() {
             // any store file is opened below.
             migrate::migrate(app);
 
-            // Restore window state before frontend loads
-            if let Ok(store) =
-                tauri_plugin_store::StoreBuilder::new(app.handle(), "window-state.json").build()
-            {
-                if let Some(value) = store.get("windowState") {
-                    if let Ok(state) = serde_json::from_value::<WindowState>(value.clone()) {
-                        if let Some(window) = app.get_webview_window("main") {
-                            if state.maximized {
-                                let _ = window.maximize();
-                            } else {
-                                let _ =
-                                    window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
-                                        width: state.width as u32,
-                                        height: state.height as u32,
-                                    }));
-                                let win = window.clone();
-                                std::thread::spawn(move || {
-                                    std::thread::sleep(std::time::Duration::from_millis(100));
-                                    let _ = win.set_position(tauri::Position::Physical(
-                                        tauri::PhysicalPosition {
-                                            x: state.x as i32,
-                                            y: state.y as i32,
-                                        },
-                                    ));
-                                });
-                            }
-                        }
+            // Restore the main window's geometry before the frontend loads
+            // (windowState:<label>; the legacy "windowState" key is the
+            // fallback — see the migration contract). Child windows are
+            // created by the frontend from `window_geometry`.
+            if let Some(state) = commands::window::read_window_state(app.handle(), "main") {
+                if let Some(window) = app.get_webview_window("main") {
+                    if state.maximized {
+                        let _ = window.maximize();
+                    } else {
+                        let _ = window.set_size(tauri::Size::Physical(tauri::PhysicalSize {
+                            width: state.width as u32,
+                            height: state.height as u32,
+                        }));
+                        let win = window.clone();
+                        std::thread::spawn(move || {
+                            std::thread::sleep(std::time::Duration::from_millis(100));
+                            let _ = win.set_position(tauri::Position::Physical(
+                                tauri::PhysicalPosition {
+                                    x: state.x as i32,
+                                    y: state.y as i32,
+                                },
+                            ));
+                        });
                     }
                 }
-            }
-
-            let app_handle = app.handle().clone();
-            if let Some(window) = app.get_webview_window("main") {
-                window.on_window_event(move |event| match event {
-                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::Resized(_) => {
-                        save_window_state_debounced(&app_handle);
-                    }
-                    _ => {}
-                });
             }
             Ok(())
         })
@@ -208,16 +331,11 @@ pub fn run() {
     app.run(|_app, _event| match _event {
         #[cfg(any(target_os = "macos", target_os = "ios", target_os = "android"))]
         tauri::RunEvent::Opened { urls } => {
-            use tauri::Emitter;
-            // Canonicalized so a file already open under a different spelling
-            // is recognized and not opened a second time.
-            let paths: Vec<String> = canonicalize_paths(urls.iter().map(url_to_path).collect());
-            _app.state::<OpenedUrls>()
-                .0
-                .lock()
-                .unwrap_or_else(|p| p.into_inner())
-                .extend(paths.clone());
-            let _ = _app.emit("open-file", paths);
+            // Same routing as the single-instance forwards: files already
+            // open activate their tab in that window, the rest open in the
+            // focused one (canonicalized inside, so a file already open
+            // under a different spelling is recognized).
+            route_external_opens(_app, urls.iter().map(url_to_path).collect());
         }
         tauri::RunEvent::Exit => {
             // Settle any debounced window-state write on the way out; the
@@ -302,5 +420,61 @@ mod tests {
         let (opened, missing) = resolve_cli_files(std::iter::empty());
         assert!(opened.is_empty());
         assert!(missing.is_empty());
+    }
+
+    #[test]
+    fn plan_route_activates_files_already_open_elsewhere() {
+        // /b.md is open in "doc-1"; /a.md is not open anywhere and falls back
+        // to the focused window "main".
+        let owners = [("/b.md".to_string(), "doc-1".to_string())];
+        let route = plan_route(
+            vec!["/a.md".into(), "/b.md".into(), "/c.md".into()],
+            |path| {
+                owners
+                    .iter()
+                    .find(|(p, _)| p == path)
+                    .map(|(_, label)| label.clone())
+            },
+            "main".to_string(),
+        );
+
+        assert_eq!(
+            route.activate,
+            vec![("doc-1".to_string(), vec!["/b.md".to_string()])]
+        );
+        assert_eq!(
+            route.open,
+            vec![("main".to_string(), vec!["/a.md".into(), "/c.md".into()])]
+        );
+        // The first file decides which window is raised.
+        assert_eq!(route.primary, Some("main".to_string()));
+    }
+
+    #[test]
+    fn plan_route_groups_by_destination_in_first_seen_order() {
+        let route = plan_route(
+            vec!["/a.md".into(), "/b.md".into(), "/c.md".into()],
+            |path| match path {
+                "/a.md" | "/c.md" => Some("doc-2".to_string()),
+                _ => Some("doc-1".to_string()),
+            },
+            "main".to_string(),
+        );
+
+        assert_eq!(
+            route.activate,
+            vec![
+                ("doc-2".to_string(), vec!["/a.md".into(), "/c.md".into()]),
+                ("doc-1".to_string(), vec!["/b.md".into()]),
+            ]
+        );
+        assert!(route.open.is_empty());
+        assert_eq!(route.primary, Some("doc-2".to_string()));
+    }
+
+    #[test]
+    fn plan_route_without_files_has_no_primary() {
+        let route = plan_route(vec![], |_| None, "main".to_string());
+        assert_eq!(route, OpenRoute::default());
     }
 }

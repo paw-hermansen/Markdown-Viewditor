@@ -5,6 +5,7 @@ import {
 } from "../math-render";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { mergeOptions } from "$lib/extensions/directive-merge";
+import { applyCellFallbacks, isExplicit } from "$lib/extensions/cell-fallback";
 import {
   KATEX_OPTIONS_SCHEMA,
   resolveMathAlign,
@@ -41,6 +42,14 @@ export function buildMathRenderOpts(
   const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
   const opts: MathmlRenderOptions = {};
   opts.align = resolveMathAlign(merged);
+  // Cell align fallback (§6.3): below fence attrs and directive state
+  // (fleqn counts as explicit — it is the alias of align=left).
+  const alignExplicit =
+    isExplicit(fenceOpts, "align") ||
+    isExplicit(fenceOpts, "fleqn") ||
+    isExplicit(dirState, "align") ||
+    isExplicit(dirState, "fleqn");
+  if (!alignExplicit && ctx.cellAlign) opts.align = ctx.cellAlign;
   if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
   if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
   if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0)
@@ -57,7 +66,17 @@ export function buildMermaidOptions(
     ctx.mermaidDirectiveStateMap,
     sourceLine,
   );
-  const merged = mergeOptions(MERMAID_OPTIONS_SCHEMA, dirState, fenceOpts);
+  const merged = applyCellFallbacks(
+    MERMAID_OPTIONS_SCHEMA,
+    mergeOptions(MERMAID_OPTIONS_SCHEMA, dirState, fenceOpts),
+    fenceOpts,
+    dirState,
+    {
+      align: ctx.cellAlign ?? null,
+      scale: ctx.cellScale ?? null,
+      overflow: ctx.cellOverflow ?? null,
+    },
+  );
   return {
     align: typeof merged.align === "string" ? merged.align : "center",
     maxWidth: typeof merged.maxWidth === "number" ? merged.maxWidth : 800,
@@ -75,7 +94,17 @@ export function buildSmilesOptions(
     ctx.smilesDirectiveStateMap,
     sourceLine,
   );
-  const merged = mergeOptions(SMILES_OPTIONS_SCHEMA, dirState, fenceOpts);
+  const merged = applyCellFallbacks(
+    SMILES_OPTIONS_SCHEMA,
+    mergeOptions(SMILES_OPTIONS_SCHEMA, dirState, fenceOpts),
+    fenceOpts,
+    dirState,
+    {
+      align: ctx.cellAlign ?? null,
+      scale: ctx.cellScale ?? null,
+      overflow: ctx.cellOverflow ?? null,
+    },
+  );
   const opts = resolveSmilesOptions(merged);
   // ODT is a neutral document — white page, black text, no theme background
   // (the same contract as the hardcoded light hljs palette in highlight.ts,
@@ -99,7 +128,17 @@ export function buildVegaLiteOptions(
     ctx.vegaLiteDirectiveStateMap,
     sourceLine,
   );
-  const merged = mergeOptions(VEGA_LITE_OPTIONS_SCHEMA, dirState, fenceOpts);
+  const merged = applyCellFallbacks(
+    VEGA_LITE_OPTIONS_SCHEMA,
+    mergeOptions(VEGA_LITE_OPTIONS_SCHEMA, dirState, fenceOpts),
+    fenceOpts,
+    dirState,
+    {
+      align: ctx.cellAlign ?? null,
+      scale: ctx.cellScale ?? null,
+      overflow: ctx.cellOverflow ?? null,
+    },
+  );
   const opts = narrowVegaLiteOptions(merged);
   // ODT is a neutral document (the SMILES `theme=auto` contract above):
   // resolve auto to light; an explicitly pinned theme is honored.
@@ -215,10 +254,20 @@ export async function renderMathObject(
         tex,
         displayMode: display,
         resolution: ctx.rasterScale,
-        targetFontSize: ctx.mathTargetFontSize,
+        // §7.5: a scaled layout cell folds its scale into the capture
+        // target (never a bitmap upscale); line-breaking width is the
+        // *unscaled* cell width.
+        targetFontSize: ctx.mathTargetFontSize * (ctx.cellScale ?? 1),
+        ...(display
+          ? { layoutWidthPx: ctx.cellContentWidthPx ?? undefined }
+          : {}),
         ...renderOpts,
       });
-      const { frameWidthPx, frameHeightPx } = fitFrameToPage(widthPx, heightPx);
+      const { frameWidthPx, frameHeightPx } = fitFrameToPage(
+        widthPx,
+        heightPx,
+        ctx.cellContentWidthPx ?? undefined,
+      );
       // "Formula" centers inline frames vertically; "fr1" leaves block
       // frames to the Math_20_Display paragraph (aligned per the math
       // `align` option).
@@ -239,7 +288,13 @@ export async function renderMathObject(
   }
 
   try {
-    const mathMl = renderMathToMathml(tex, display, renderOpts);
+    // §7.5: native formulas scale via the KaTeX base size multiplier.
+    const cellScale = ctx.cellScale ?? 1;
+    const mathmlOpts: MathmlRenderOptions =
+      cellScale !== 1
+        ? { ...renderOpts, fontsize: (renderOpts.fontsize ?? 1) * cellScale }
+        : renderOpts;
+    const mathMl = renderMathToMathml(tex, display, mathmlOpts);
     const objId = `Object ${++ctx.mathCounter.n}`;
     ctx.mathObjects.push({ id: objId, mathml: mathMl });
     return frameOf(

@@ -81,6 +81,19 @@ export interface OdtBuildContext {
   rasterizeSvgFlag: boolean;
   rasterScale: number;
   mathTargetFontSize: number;
+
+  /** Layout table counter (style-name uniqueness for `:::` grids). */
+  layoutTableCounter: { n: number };
+  /**
+   * Scoped layout-cell overrides (plan §7.3/§7.5) set while rendering one
+   * `|||` cell's inner tokens: the width every dimension helper clamps to
+   * (instead of `ODT_PAGE_CONTENT_WIDTH_PX`), the align fallback below
+   * fence attrs/directive state, and the content-scale multiplier.
+   */
+  cellContentWidthPx?: number | null;
+  cellAlign?: "left" | "center" | "right" | null;
+  cellScale?: number;
+  cellOverflow?: "fit" | "scroll" | null;
 }
 
 export function createBuildContext(input: {
@@ -119,5 +132,6 @@ export function createBuildContext(input: {
     // (≈ 13.33px at 96 DPI). KaTeX renders at HOST_FONT_SIZE × 1.21em, so we
     // pass 11px so the returned dimensions match 10pt (supersampling).
     mathTargetFontSize: 11,
+    layoutTableCounter: { n: 0 },
   };
 }

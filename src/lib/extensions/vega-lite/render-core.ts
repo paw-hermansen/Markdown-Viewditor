@@ -139,6 +139,61 @@ export function pinSvgDimensions(root: SVGSVGElement): void {
   }
 }
 
+function svgAttrNumber(tag: string, name: string): number | null {
+  const match = new RegExp(`\\s${name}\\s*=\\s*"([^"]*)"`).exec(tag);
+  if (!match) return null;
+  const value = parseFloat(match[1]);
+  return Number.isFinite(value) && value > 0 ? value : null;
+}
+
+function svgAttrRound(n: number): string {
+  return String(Math.round(n * 100) / 100);
+}
+
+/**
+ * Multiply the root `<svg>` width/height attributes by `scale`, leaving the
+ * viewBox untouched — a pure vector resize (the SMILES `applyScale`
+ * precedent), so the chart scales without re-rendering. A missing
+ * `viewBox` is filled from the *original* dimensions so content scales with
+ * the viewport. The scale is applied at emit time (the render cache key
+ * deliberately excludes display-size options — see renderer.ts).
+ *
+ * String-level on purpose: the fence renderer runs in DOM-less tests, and
+ * only the root tag is touched (attributes are double-quoted — the
+ * XMLSerializer contract).
+ */
+export function scaleSvgString(svg: string, scale: number): string {
+  if (scale === 1) return svg;
+  const match = /<svg\b[^>]*>/.exec(svg);
+  if (!match || match.index === undefined) return svg;
+  const tag = match[0];
+  const width = svgAttrNumber(tag, "width");
+  const height = svgAttrNumber(tag, "height");
+  if (width === null && height === null) return svg;
+
+  let next = tag;
+  if (width !== null) {
+    next = next.replace(
+      /(\swidth\s*=\s*)"[^"]*"/,
+      `$1"${svgAttrRound(width * scale)}"`,
+    );
+  }
+  if (height !== null) {
+    next = next.replace(
+      /(\sheight\s*=\s*)"[^"]*"/,
+      `$1"${svgAttrRound(height * scale)}"`,
+    );
+  }
+  if (!/\sviewBox\s*=/.test(next) && width !== null && height !== null) {
+    next = next.replace(
+      /\/?>$/,
+      (closing) =>
+        ` viewBox="0 0 ${svgAttrRound(width)} ${svgAttrRound(height)}"${closing}`,
+    );
+  }
+  return svg.slice(0, match.index) + next + svg.slice(match.index + tag.length);
+}
+
 /**
  * Render one parsed Vega-Lite spec to a standalone SVG string (explicit
  * root dimensions, attribute-painted, no `<style>` block — the export

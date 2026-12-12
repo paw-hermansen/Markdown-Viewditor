@@ -1,4 +1,5 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 
 #[derive(Serialize, Deserialize, Clone, Debug)]
@@ -34,6 +35,23 @@ pub struct OpenedUrls(pub Mutex<Vec<String>>);
 /// kept apart from `OpenedUrls` so the frontend can report them at startup
 /// instead of the app silently ignoring them.
 pub struct MissingFiles(pub Mutex<Vec<String>>);
+
+/// What one window currently shows: the title it reported (its active tab's
+/// name) and the canonical paths of its open tabs.
+#[derive(Clone, Debug, Default, Serialize)]
+pub struct WindowInfo {
+    pub title: String,
+    pub paths: Vec<String>,
+}
+
+/// Per-window view of what is open, keyed by window label. Lives in Rust so
+/// the OS-open routing (single-instance forwards, macOS `RunEvent::Opened`)
+/// can answer "which window already shows this file?" without a frontend
+/// round trip. Fed by the `report_tabs` command; entries whose window is
+/// gone are ignored (the registry is a hint — `app.webview_windows()` is
+/// the truth).
+#[derive(Default)]
+pub struct WindowRegistry(pub Mutex<BTreeMap<String, WindowInfo>>);
 
 #[cfg(test)]
 mod tests {

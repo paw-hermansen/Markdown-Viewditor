@@ -137,9 +137,6 @@
     { name: 'block2', license: 'MIT', copyright: 'Mads Marquart', url: 'https://github.com/madsmtm/objc2' },
     { name: 'typst / typst-pdf / typst-assets', license: 'MIT / Apache-2.0', copyright: 'The Typst Project Developers', url: 'https://typst.app' },
     { name: 'fontdb', license: 'MIT / Apache-2.0', copyright: 'Yevhenii Reizner', url: 'https://github.com/RazrFalcon/fontdb' },
-    { name: 'Libertinus Serif (embedded font)', license: 'SIL OFL 1.1', copyright: 'The Libertinus Project Authors', url: 'https://github.com/alerque/libertinus' },
-    { name: 'New Computer Modern (embedded fonts)', license: 'LPPL 1.3c', copyright: 'Christos C. Kouramanidis', url: 'https://ctan.org/pkg/newcomputermodern' },
-    { name: 'DejaVu Sans Mono (embedded font)', license: 'Bitstream Vera / Arev', copyright: 'Bitstream, Inc., Tavmjong Bah', url: 'https://dejavu-fonts.github.io/License.html' },
   ];
 </script>
 
@@ -255,6 +252,7 @@
               <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Chemistry.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Chemistry.md')}>Chemical Formulas</button> &mdash; mhchem equations and physical units</li>
               <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Mermaid.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Mermaid.md')}>Mermaid Diagrams</button> &mdash; flowcharts, sequence diagrams, and more</li>
               <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Smiles.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Smiles.md')}>Molecular Structures</button> &mdash; SMILES input, display options and export behavior</li>
+              <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Layout.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Layout.md')}>Layout Blocks</button> &mdash; side-by-side cells in rows and grids</li>
             </ul>
           </section>
           </div>
@@ -287,6 +285,30 @@
           </section>
 
           <section>
+            <h2>Find and Replace</h2>
+            <table class="ref-table">
+              <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+              <tbody>
+                <tr><td>Find in Document</td><td>{@render keys('edit.find')}</td></tr>
+                <tr><td>Replace in Document</td><td>{@render keys('edit.replace')} (toggles the replace row)</td></tr>
+                <tr><td>Find Next</td><td>{@render keys('edit.find-next')} (or <kbd class="shortcut-key">Enter</kbd> in the find bar)</td></tr>
+                <tr><td>Find Previous</td><td>{@render keys('edit.find-prev')} (or <kbd class="shortcut-key">Shift</kbd> + <kbd class="shortcut-key">Enter</kbd>)</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section>
+            <h2>Undo and Redo</h2>
+            <table class="ref-table">
+              <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+              <tbody>
+                <tr><td>Undo</td><td>{@render keys('edit.undo')}</td></tr>
+                <tr><td>Redo</td><td>{@render keys('edit.redo')} (or <kbd class="shortcut-key">{modLabel('Ctrl')}</kbd> + <kbd class="shortcut-key">Y</kbd>)</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section>
             <h2>Format</h2>
             <table class="ref-table">
               <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
@@ -303,6 +325,19 @@
                 <tr><td>Numbered List</td><td>{@render keys('edit.numbered')}</td></tr>
                 <tr><td>Format Document</td><td>{@render keys('format.document')}</td></tr>
                 <tr><td>Format Current Paragraph</td><td>{@render keys('format.paragraph')}</td></tr>
+              </tbody>
+            </table>
+          </section>
+
+          <section>
+            <h2>Tabs</h2>
+            <table class="ref-table">
+              <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
+              <tbody>
+                <tr><td>Close Tab</td><td>{@render keys('tab.close')}</td></tr>
+                <tr><td>Next / Previous Tab</td><td>{@render keys('tab.next')} / {@render keys('tab.prev')}</td></tr>
+                <tr><td>Move Tab Left / Right</td><td>{@render keys('tab.moveLeft')} / {@render keys('tab.moveRight')}</td></tr>
+                <tr><td>Reorder a Tab by Drag</td><td>drag it with the mouse (tap-hold on a touch screen)</td></tr>
               </tbody>
             </table>
           </section>

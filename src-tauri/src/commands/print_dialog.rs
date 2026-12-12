@@ -77,11 +77,18 @@ pub const OUTCOME_FALLBACK: &str = "fallback";
 /// on mobile) — in-kind, not an improvisation. User cancellation never
 /// errors and never falls back.
 #[tauri::command]
-pub async fn print_pdf(app: tauri::AppHandle, path: String) -> Result<String, AppError> {
+pub async fn print_pdf(
+    app: tauri::AppHandle,
+    parent: tauri::WebviewWindow,
+    path: String,
+) -> Result<String, AppError> {
+    // `parent` is the calling window: dialogs attach to it (they must not
+    // be tied to "main" — printing works from every document window).
+    //
     // A missing file is a caller error on every platform — fail before any
     // dialog so the warning toast is truthful.
     std::fs::File::open(&path).map_err(AppError::Io)?;
-    platform::print_pdf(&app, &path).await
+    platform::print_pdf(&app, &parent, &path).await
 }
 
 /// Best-effort removal of a finished preview file (see the module docs).
@@ -170,13 +177,16 @@ mod platform {
 
     use ashpd::desktop::print::{PrintOptions, PrintProxy};
     use ashpd::WindowIdentifier;
-    use tauri::Manager;
 
     use super::{delete_preview, OUTCOME_CANCELLED, OUTCOME_PRINTED};
     use crate::error::AppError;
 
-    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
-        let outcome = print_pdf_inner(app, path).await;
+    pub async fn print_pdf(
+        _app: &tauri::AppHandle,
+        parent: &tauri::WebviewWindow,
+        path: &str,
+    ) -> Result<String, AppError> {
+        let outcome = print_pdf_inner(parent, path).await;
         // Linux policy (plan §3): no viewer fallback — a failed dialog is
         // an honest warning, and every terminal state removes the preview
         // (nothing else will read it; the warning must not reference it).
@@ -184,7 +194,10 @@ mod platform {
         outcome
     }
 
-    async fn print_pdf_inner(app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
+    async fn print_pdf_inner(
+        parent: &tauri::WebviewWindow,
+        path: &str,
+    ) -> Result<String, AppError> {
         let proxy = PrintProxy::new().await.map_err(unavailable)?;
 
         let file = std::fs::File::open(path).map_err(AppError::Io)?;
@@ -196,7 +209,7 @@ mod platform {
         // cancelled).
         let outcome = proxy
             .print(
-                parent_window(app).as_ref(),
+                parent_window(parent).as_ref(),
                 "Print",
                 &file.as_fd(),
                 PrintOptions::default().set_modal(true),
@@ -229,9 +242,9 @@ mod platform {
         )
     }
 
-    /// Parent-window identifier so the portal dialog attaches to the main
-    /// window. Best-effort: a detached dialog is acceptable, failing the
-    /// print over it is not.
+    /// Parent-window identifier so the portal dialog attaches to the
+    /// calling window. Best-effort: a detached dialog is acceptable, failing
+    /// the print over it is not.
     ///
     /// X11 only: the xid converts synchronously (`from_xid`). On Wayland
     /// the identifier needs the xdg-foreign export dance
@@ -240,11 +253,10 @@ mod platform {
     /// command future. The portal dialog is a separate process's window
     /// anyway; without an identifier it just loses the transient stacking
     /// hint.
-    fn parent_window(app: &tauri::AppHandle) -> Option<WindowIdentifier> {
+    fn parent_window(parent: &tauri::WebviewWindow) -> Option<WindowIdentifier> {
         use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 
-        let window = app.get_webview_window("main")?;
-        match window.window_handle().ok()?.as_raw() {
+        match parent.window_handle().ok()?.as_raw() {
             RawWindowHandle::Xlib(h) => Some(WindowIdentifier::from_xid(h.window)),
             RawWindowHandle::Xcb(h) => Some(WindowIdentifier::from_xid(h.window.get().into())),
             _ => None,
@@ -406,8 +418,12 @@ mod platform {
         }
     }
 
-    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
-        let outcome = print_pdf_inner(app, path).await;
+    pub async fn print_pdf(
+        app: &tauri::AppHandle,
+        parent: &tauri::WebviewWindow,
+        path: &str,
+    ) -> Result<String, AppError> {
+        let outcome = print_pdf_inner(app, parent, path).await;
         // macOS policy (plan §3): no viewer fallback — a failed dialog is
         // an honest warning, and every terminal state removes the preview
         // (nothing else will read it; the warning must not reference it).
@@ -415,10 +431,12 @@ mod platform {
         outcome
     }
 
-    async fn print_pdf_inner(app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
-        let webview_window = app
-            .get_webview_window("main")
-            .ok_or_else(|| AppError::NotFound("main window".into()))?;
+    async fn print_pdf_inner(
+        app: &tauri::AppHandle,
+        parent: &tauri::WebviewWindow,
+        path: &str,
+    ) -> Result<String, AppError> {
+        let webview_window = parent.clone();
 
         let (tx, rx) = mpsc::channel::<Result<PrintOutcome, String>>();
         let owned_path = path.to_string();
@@ -607,7 +625,11 @@ mod platform {
     /// after the print dialog closes.
     const PRINT_SCRIPT: &str = "window.print()";
 
-    pub async fn print_pdf(app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
+    pub async fn print_pdf(
+        app: &tauri::AppHandle,
+        parent: &tauri::WebviewWindow,
+        path: &str,
+    ) -> Result<String, AppError> {
         let url = match file_url(path) {
             Ok(url) => url,
             Err(cause) => return fail_with_fallback(path, cause).await,
@@ -629,11 +651,11 @@ mod platform {
         // The window is created on `about:blank`: the load guard must be
         // registered *before* the PDF navigation starts, or it races the
         // load and the timeout false-fires (plan §7 step 2/3).
-        // Owned by the main window so the print window (and the dialog it
+        // Owned by the calling window so the print window (and the dialog it
         // hosts) stays above the app — the WebView2 print dialog's own
         // top-level belongs to the browser process and its z-order is
         // unreliable (WebView2Feedback#5743).
-        let mut builder = WebviewWindowBuilder::new(
+        let builder = WebviewWindowBuilder::new(
             app,
             PRINT_WINDOW_LABEL,
             WebviewUrl::External("about:blank".parse().expect("about:blank URL")),
@@ -641,15 +663,12 @@ mod platform {
         .title(&title)
         .inner_size(900.0, 700.0)
         .focused(true);
-        if let Some(main) = app.get_webview_window("main") {
-            builder = match builder.owner(&main) {
-                Ok(builder) => builder,
-                Err(e) => {
-                    return fail_with_fallback(path, format!("print window unavailable: {e}"))
-                        .await
-                }
-            };
-        }
+        let builder = match builder.owner(parent) {
+            Ok(builder) => builder,
+            Err(e) => {
+                return fail_with_fallback(path, format!("print window unavailable: {e}")).await
+            }
+        };
         let window = match builder.build() {
             Ok(window) => window,
             Err(e) => {
@@ -815,7 +834,11 @@ mod platform {
 
     /// Mobile has no print dialog: the viewer fallback is the only path
     /// (plan §3) — same UX as before.
-    pub async fn print_pdf(_app: &tauri::AppHandle, path: &str) -> Result<String, AppError> {
+    pub async fn print_pdf(
+        _app: &tauri::AppHandle,
+        _parent: &tauri::WebviewWindow,
+        path: &str,
+    ) -> Result<String, AppError> {
         fallback_open(path).await
     }
 }

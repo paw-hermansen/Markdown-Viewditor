@@ -31,6 +31,12 @@ export interface PopupControllerConfig {
    * popups like the CommandPalette set this false and keep their own CSS). */
   place?: boolean;
   /**
+   * Extra elements to treat as "inside" the popup for outside-click
+   * dismissal — e.g. a submenu rendered outside this popup's DOM. Default:
+   * none.
+   */
+  getExtraElements?: () => (HTMLElement | null)[];
+  /**
    * "absolute" (default) writes `left`/`right` offsets for a popup inside a
    * positioned ancestor (anchorPopup). "fixed" writes viewport `left`/`top`
    * for a `position: fixed` popup (SelectField).
@@ -185,6 +191,7 @@ export function createPopupController(
     const target = e.target as Node;
     if (popup?.contains(target)) return;
     if (anchorEl?.contains(target)) return;
+    if (config.getExtraElements?.().some((el) => el?.contains(target))) return;
     onDismiss?.("outside");
   }
 

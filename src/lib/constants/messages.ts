@@ -7,6 +7,8 @@ export const MSG = {
     "You have unsaved changes. Reload from disk and discard your changes?",
   exitUnsaved:
     "You have unsaved changes. Close the application and discard your changes?",
+  closeWindowUnsaved:
+    "You have unsaved changes. Close this window and discard your changes?",
   reloadUpToDate: "The file is already up to date.",
   externalOverwrite:
     "This file has been modified by another application since it was last saved. Overwrite the external changes?",

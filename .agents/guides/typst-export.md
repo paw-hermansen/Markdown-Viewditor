@@ -72,7 +72,15 @@ them):
   (`sans-serif`) selects the default **serif** face, and a missing family does
   the same. Generic names and unknown names must therefore never reach the
   compiler. `resolve_typst_fonts` is string-literal-aware — code block contents
-  are literals and are never rewritten.
+  are literals and are never rewritten. Two ordering rules guard per-glyph
+  fallback (the 2026-12-12 bare-Linux wide-space bug): a family that cannot
+  carry ordinary text (`is_text_family`: one face covering Latin, blank and
+  digit — emoji/symbol families like Noto Color Emoji cover blanks and digits
+  but no letters) may stay for its glyphs but **never leads** a text list —
+  a symbol font in front swallows every space and digit at its own advance
+  (1.245em emoji spacing) while letters fall back elsewhere — and a stack
+  that resolves to nothing gets the best available text family injected
+  (`best_text_family`) instead of leaking its raw names.
 
 Body/code fonts resolve from the **viewer's own computed stacks** (§12.1
 decision: system-book route, no bundling): the theme probe samples the
@@ -80,8 +88,12 @@ computed `font-family` of the probe's `p`/`pre code`, `GenericResolver` maps
 CSS generics to the concrete faces the browser uses (canvas probe), and the
 compile-side pass guarantees the names exist. Output is byte-stable _per
 machine_; cross-machine wrapping may differ (font metrics) — accepted, the
-fidelity bar is "looks like the app on this machine". DejaVu Sans Mono
-(embedded in `typst-assets`) is the code floor. Pinned by
+fidelity bar is "looks like the app on this machine". The compile font book
+is the machine's **system fonts** — nothing is embedded (the `typst-assets`
+`fonts` feature stays off for bundle size; the plan's "A" allowlist —
+DejaVu Sans Mono Regular/Bold + Libertinus Serif Regular — is a one-commit
+revert if the S9 platform matrix ever demands deterministic code faces).
+Pinned by
 `svg_label_fonts_never_fall_back_to_serif`, `body_font_never_falls_back_to_serif`,
 `resolves_typst_font_lists_against_the_book`.
 

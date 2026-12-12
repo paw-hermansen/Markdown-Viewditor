@@ -211,17 +211,18 @@ async function exportDocx(ctx: ExportContext): Promise<ExportResult> {
     "vega-lite",
   );
 
-  const { bodyXml, images, rels, nums, footnoteDefs } = await buildDocument(
-    ctx.tokens,
-    invokeImpl,
-    warnings,
-    opts,
-    directiveStateMap,
-    mermaidDirectiveStateMap,
-    smilesDirectiveStateMap,
-    vegaLiteDirectiveStateMap,
-    fileState.currentFile ?? null,
-  );
+  const { bodyXml, images, rels, nums, footnoteDefs, styleVariants } =
+    await buildDocument(
+      ctx.tokens,
+      invokeImpl,
+      warnings,
+      opts,
+      directiveStateMap,
+      mermaidDirectiveStateMap,
+      smilesDirectiveStateMap,
+      vegaLiteDirectiveStateMap,
+      fileState.currentFile ?? null,
+    );
 
   let finalBodyXml = bodyXml;
   if (opts[OPTION_DOCX_INCLUDE_FRONTMATTER] && ctx.frontmatter) {
@@ -248,7 +249,7 @@ async function exportDocx(ctx: ExportContext): Promise<ExportResult> {
       "</w:body></w:document>",
   );
   zip.file("word/_rels/document.xml.rels", generateDocumentRelsXml(rels));
-  zip.file("word/styles.xml", generateStylesXml());
+  zip.file("word/styles.xml", generateStylesXml(styleVariants.join("")));
   zip.file("word/numbering.xml", generateNumberingXml(nums));
   zip.file("word/footnotes.xml", generateFootnotesXml(footnoteDefs));
   zip.file("word/settings.xml", generateSettingsXml());

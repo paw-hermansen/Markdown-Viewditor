@@ -31,6 +31,7 @@ import {
   type MathAlign,
 } from "$lib/extensions/katex/renderer";
 import type Token from "markdown-it/lib/token.mjs";
+import { isExplicit } from "../../extensions/cell-fallback";
 import { fitFrameToPage, inlineMathShiftPx } from "../dimensions";
 import { renderMathToPng, type MathPngOptions } from "../math-render";
 import type { TypstBuildContext } from "./context";
@@ -56,6 +57,17 @@ export function resolveMathOptions(
   const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
   const opts: MathRenderOptions = {};
   opts.align = resolveMathAlign(merged);
+  // Cell align fallback (§6.3): the enclosing layout cell's align fills in
+  // below fence attrs and directive state (fleqn counts as explicit — it
+  // is the alias of align=left).
+  const alignExplicit =
+    isExplicit(fenceOpts, "align") ||
+    isExplicit(fenceOpts, "fleqn") ||
+    isExplicit(dirState, "align") ||
+    isExplicit(dirState, "fleqn");
+  if (!alignExplicit && ctx.cellAlign) {
+    opts.align = ctx.cellAlign;
+  }
   if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
   if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
   if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0) {
@@ -105,7 +117,10 @@ export function toMathPngOptions(
     tex: tex.trimEnd(),
     displayMode,
     resolution: MATH_RASTER_RESOLUTION,
-    targetFontSize: ctx.mathTargetFontSizePx,
+    // §7.5: a scaled layout cell folds its scale into the capture *target*
+    // (never a post-hoc bitmap upscale); `targetFontSize` is part of the
+    // raster cache key, so scaled and unscaled formulas never collide.
+    targetFontSize: ctx.mathTargetFontSizePx * (ctx.cellScale ?? 1),
     trimToInk: false,
     matchDomInk: true,
     color: ctx.mathColor,
@@ -113,7 +128,13 @@ export function toMathPngOptions(
     align: opts.align,
     leqno: opts.leqno,
     fleqn: opts.fleqn,
-    ...(displayMode ? { layoutWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX } : {}),
+    // Line-breaking width is the *unscaled* cell width: scaled text wraps
+    // earlier, exactly like the viewer (font-size scales, the box doesn't).
+    ...(displayMode
+      ? {
+          layoutWidthPx: ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
+        }
+      : {}),
   };
 }
 
@@ -209,16 +230,22 @@ function rasterKey(
   opts: MathRenderOptions,
   ctx: TypstBuildContext,
 ): string {
+  // Keyed on the effective raster request (`toMathPngOptions` fields — the
+  // same ones math-render's cache uses): a scaled layout cell changes
+  // `targetFontSize`/`layoutWidthPx`, and must never share a bitmap with
+  // an unscaled one.
+  const png = toMathPngOptions(tex, displayMode, opts, ctx);
   return JSON.stringify([
-    tex,
-    displayMode,
-    MATH_RASTER_RESOLUTION,
-    ctx.mathTargetFontSizePx,
-    ctx.mathColor,
-    opts.fontsize ?? null,
-    opts.align ?? null,
-    opts.leqno ?? null,
-    opts.fleqn ?? null,
+    png.tex,
+    png.displayMode,
+    png.resolution,
+    png.targetFontSize,
+    png.layoutWidthPx ?? null,
+    png.color,
+    png.fontsize ?? null,
+    png.align ?? null,
+    png.leqno ?? null,
+    png.fleqn ?? null,
   ]);
 }
 
@@ -287,7 +314,7 @@ export async function renderMathInline(
   return `#box(baseline: ${baseline.toFixed(2)}pt, ${imageCall(name, source, widthPx, heightPx)})`;
 }
 
-/** Display `$$…$$` — an aligned block, clamped to the page content width. */
+/** Display `$$…$$` — an aligned block, clamped to the content column. */
 export async function renderMathBlock(
   tex: string,
   ctx: TypstBuildContext,
@@ -295,7 +322,13 @@ export async function renderMathBlock(
 ): Promise<string> {
   const source = tex.trimEnd();
   const { name, widthPx, heightPx } = await embedMath(source, true, opts, ctx);
-  const frame = fitFrameToPage(TYPST_PAGE_CONTENT_WIDTH_PX, widthPx, heightPx);
+  // Inside a layout cell the clamp target is the cell's content width
+  // (plan §7.2), not the page column.
+  const frame = fitFrameToPage(
+    ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
+    widthPx,
+    heightPx,
+  );
   const align = opts.align ?? "center";
   return `#align(${align}, ${imageCall(name, source, frame.frameWidthPx)})`;
 }

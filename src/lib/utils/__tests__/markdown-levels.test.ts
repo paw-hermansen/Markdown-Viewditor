@@ -25,7 +25,7 @@ import {
 } from "../markdown-levels";
 
 describe("markdown-levels registry & presets", () => {
-  it("registers the 15 toggles from plans 1, 2, mhchem, highlight, extension-settings, mermaid, SMILES, and Vega-Lite", () => {
+  it("registers the 16 toggles from plans 1, 2, mhchem, highlight, extension-settings, layout, mermaid, SMILES, and Vega-Lite", () => {
     const ids = listFeatureToggles().map((t) => t.id);
     expect(ids).toEqual([
       "tables",
@@ -40,6 +40,7 @@ describe("markdown-levels registry & presets", () => {
       "math-dollar",
       "math-latex",
       "chemical-formulas",
+      "layout-blocks",
       "mermaid",
       "smiles",
       "vega-lite",
@@ -65,7 +66,7 @@ describe("markdown-levels registry & presets", () => {
     );
   });
 
-  it("advanced preset enables all 15 toggles", () => {
+  it("advanced preset enables all 16 toggles", () => {
     expect(presetFor("advanced").sort()).toEqual(
       [
         "tables",
@@ -80,6 +81,7 @@ describe("markdown-levels registry & presets", () => {
         "chemical-formulas",
         "highlight",
         "extension-settings",
+        "layout-blocks",
         "mermaid",
         "smiles",
         "vega-lite",
@@ -204,6 +206,7 @@ describe("compareFeatureToggles", () => {
       "chemical-formulas",
       "extension-settings",
       "highlight",
+      "layout-blocks",
       "math-latex",
       "smiles",
       "vega-lite",

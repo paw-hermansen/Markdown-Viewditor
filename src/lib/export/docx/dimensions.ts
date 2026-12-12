@@ -62,12 +62,14 @@ export function pxToHalfPoints(px: number): number {
   return Math.max(-2000, Math.min(2000, Math.round(px * 1.5)));
 }
 
-/** Clamp a drawing to the page content width, preserving aspect ratio. */
+/** Clamp a drawing to the content column (the cell width inside layout
+ *  cells — plan §7.4), preserving aspect ratio. */
 export function fitDrawingToPage(
   logicalWidthPx: number,
   logicalHeightPx: number,
+  contentWidthPx: number = CONTENT_WIDTH_PX,
 ): FrameDims {
-  return fitFrameToPage(CONTENT_WIDTH_PX, logicalWidthPx, logicalHeightPx);
+  return fitFrameToPage(contentWidthPx, logicalWidthPx, logicalHeightPx);
 }
 
 /**
@@ -78,9 +80,10 @@ export function computeMermaidFrameDims(
   naturalWidthPx: number,
   naturalHeightPx: number,
   opts: { maxWidth: number; fitToWidth: boolean },
+  contentWidthPx: number = CONTENT_WIDTH_PX,
 ): FrameDims {
   return computeMermaidFrameDimsAt(
-    CONTENT_WIDTH_PX,
+    contentWidthPx,
     naturalWidthPx,
     naturalHeightPx,
     opts,
@@ -96,9 +99,10 @@ export function computeVegaLiteFrameDims(
   naturalWidthPx: number,
   naturalHeightPx: number,
   opts: { fitToWidth: boolean },
+  contentWidthPx: number = CONTENT_WIDTH_PX,
 ): FrameDims {
   return computeVegaLiteFrameDimsAt(
-    CONTENT_WIDTH_PX,
+    contentWidthPx,
     naturalWidthPx,
     naturalHeightPx,
     opts,

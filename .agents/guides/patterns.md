@@ -19,7 +19,7 @@ Coding conventions and the core architectural patterns used throughout the app.
 - Use `snake_case` functions, `PascalCase` types
 - Use `#[tauri::command]` for IPC
 - Return `Result<T, E>` for error handling
-- Use `lib.rs` for all logic (mobile requirement)
+- Use `lib.rs` for all logic (Tauri's entry-point requirement)
 
 ### CSS
 
@@ -45,12 +45,21 @@ and a tab switch is `parkActive()` + `loadTab()`.
   instead of a second global — a tab switch would drop it.
 - A tab's own fields are only meaningful while it is inactive; read the
   active document's path/dirty state via `tabPath()` / `tabDirty()`.
-- Each tab carries its own view mode, split ratio, undo history and
-  selection. Tabs (with their paths) persist across restarts and each file
-  is read on first activation. Open and the command line accept several
+- Each tab carries its own view mode, split ratio, undo history,
+  selection and scroll position. Tabs (with their paths) persist across
+  restarts and each file is read on first activation. The scroll position
+  is parked as a `ViewportAnchor` and restored on return — session-only,
+  not part of `PersistedTab` (see zoom-theme-ui.md "Scroll position across
+  tabs and view modes"). Open and the command line accept several
   files; an already-open file switches to its tab. Closing a tab or quitting
   prompts Save/Discard/Cancel per unsaved tab. `Ctrl+Tab` / `Ctrl+Shift+Tab`
-  switch tabs.
+  switch tabs. Tab order is the `tabsState.tabs` array order: tabs reorder by
+  drag and drop (a stationary long-press on touch screens) and with
+  `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` on the active tab. Right-click a
+  tab (Shift+F10, or keep holding on touch) for its context menu: close
+  options (batch closes prompt per unsaved tab; Cancel aborts the batch),
+  move left/right, copy path and reveal in the file manager; `Ctrl+W`
+  closes the active tab.
 
 ### Tauri v2 Entry Point
 
@@ -161,15 +170,48 @@ $effect(() => {
 `basicSetup` already pulls in `@codemirror/lint`'s gutter/tooltip support; we
 list it as an explicit dependency for stability.
 
+### Find and Replace (app-wide)
+
+One find session for the active document, identical in every view mode:
+`stores/find.svelte.ts` (session + search), `utils/find-matches.ts` and
+`utils/visible-projection.ts` (the match model), `utils/editor-find.ts` and
+`utils/viewer-find.ts` (painting), `components/Search/FindBar.svelte` (UI).
+
+- Matches are computed ONCE over the markdown source, never per pane: a
+  visible-text pass (the projection shows what the Viewer shows — `some
+words` matches `**some** ~~words~~`), a literal source pass (finds syntax
+  the rendered text hides, like `**bold**`), and an optional regex pass over
+  the raw source. The list, its order and the counter never depend on
+  `viewMode`; the mode only decides where marks are painted.
+- Replace writes over `expandFrom..expandTo`: the match expanded to whole
+  inline elements, so a replace can never leave orphaned `**`/`~~`/link
+  markers (formatting the match cuts through is consumed — the Find bar's
+  chip shows exactly what will be overwritten). Regex captures expand
+  `$1`-`$9`, `$&`, `$$`.
+- The session is UI state (like the CommandPalette query), not tab state: it
+  survives tab switches and re-runs against the newly active document. The
+  store is DOM-free; `+page.svelte` registers a `FindExecutor` (paint,
+  reveal, apply edits) and starts `startFindWatcher()` — the same
+  `$effect.root` pattern as the markdown-levels store.
+- Editor marks come from `editor-find.ts` (decorations fed the shared list,
+  never a second search). Viewer marks wrap matched text in
+  `<mark class="viewer-find-hit">` and outline the containing `[data-line]`
+  block for matches with no visible text. They repaint on the Viewer's
+  `onRendered` (every render rebuilds the DOM) and never touch generated
+  subtrees (KaTeX and diagrams measure their own DOM). Marks are
+  background/outline only — no layout shift, so scroll-sync and anchors stay
+  valid. They are safe because exports and print render from markdown
+  tokens, never from the live viewer DOM.
+
 ## Common Mistakes to Avoid
 
-| Mistake                                                               | Solution                                                                                                                      |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `let` without `$state()`                                              | Use `$state()` for reactive vars                                                                                              |
-| `on:click` syntax                                                     | Use `onclick` (Svelte 5)                                                                                                      |
-| `<slot>`                                                              | Use `{@render children()}`                                                                                                    |
-| `&str` in async commands                                              | Use `String` (owned type)                                                                                                     |
-| Missing capabilities                                                  | Add to `capabilities/default.json`                                                                                            |
-| Commands not registered                                               | Add to `generate_handler![]`                                                                                                  |
-| Per-document state in a new global                                    | Park it in the tab snapshot (`stores/tabs.svelte.ts`)                                                                         |
-| `fs::canonicalize` output crossing to the frontend or an OS-shell API | Use `dunce::canonicalize` — the Windows `\\?\` verbatim prefix breaks `openPath` (ShellExecute) and leaks into resolved links |
+| Mistake                                                               | Solution                                                                                                                                                                                                          |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `let` without `$state()`                                              | Use `$state()` for reactive vars                                                                                                                                                                                  |
+| `on:click` syntax                                                     | Use `onclick` (Svelte 5)                                                                                                                                                                                          |
+| `<slot>`                                                              | Use `{@render children()}`                                                                                                                                                                                        |
+| `&str` in async commands                                              | Use `String` (owned type)                                                                                                                                                                                         |
+| Missing capability for a plugin command                               | Add the explicit `allow-*` identifier to `capabilities/default.json` — a plugin's `default` set can be **empty** (clipboard-manager's is) — and grow the surface list in `src/lib/__tests__/capabilities.test.ts` |
+| Commands not registered                                               | Add to `generate_handler![]`                                                                                                                                                                                      |
+| Per-document state in a new global                                    | Park it in the tab snapshot (`stores/tabs.svelte.ts`)                                                                                                                                                             |
+| `fs::canonicalize` output crossing to the frontend or an OS-shell API | Use `dunce::canonicalize` — the Windows `\\?\` verbatim prefix breaks `openPath` (ShellExecute) and leaks into resolved links                                                                                     |

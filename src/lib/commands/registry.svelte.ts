@@ -21,7 +21,7 @@ export interface CommandShortcut {
 export interface Command {
   id: string;
   title: string;
-  category: "File" | "View" | "Format" | "Export" | "Help";
+  category: "File" | "View" | "Edit" | "Format" | "Export" | "Help";
   shortcut?: CommandShortcut;
   run: () => void | Promise<void>;
   enabled?: () => boolean;
@@ -80,7 +80,10 @@ export function commandTitle(id: string): string {
   const cmd = getCommand(id);
   const title = cmd?.title ?? id;
   const shortcut = formatShortcut(cmd?.shortcut);
-  const inner = [shortcut, cmd?.note].filter(Boolean).join(", ");
+  // The note may embed a modifier label (e.g. edit.redo's "or Ctrl+Y"); run it
+  // through `modLabel` so it localizes like the shortcut itself does.
+  const note = cmd?.note ? modLabel(cmd.note) : undefined;
+  const inner = [shortcut, note].filter(Boolean).join(", ");
   return inner ? `${title} (${inner})` : title;
 }
 
@@ -120,6 +123,10 @@ export function handleGlobalKeydown(
   guards: { isLoading?: boolean; exporting?: boolean } = {},
 ): boolean {
   if (guards.isLoading || guards.exporting) return false;
+  // Keys another handler already claimed (CodeMirror's keymap calls
+  // preventDefault on what it runs) must not also fire a command — Ctrl+Z
+  // with the editor focused is editor history, nothing more.
+  if (e.defaultPrevented) return false;
 
   const isMod = e.metaKey || e.ctrlKey;
 

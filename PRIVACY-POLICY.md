@@ -95,7 +95,7 @@ Markdown Viewditor does not use cookies or any other tracking technologies.
 
 ## 13. Mobile Platforms
 
-Markdown Viewditor is primarily designed for desktop platforms (Linux, macOS, and Windows). At this time, no installation bundles are built for mobile platforms (Android or iOS).
+Markdown Viewditor is released only for desktop platforms (Linux, macOS, and Windows). No installation bundles are built for mobile platforms (Android or iOS), and they are not supported.
 
 ## 14. Changes to This Privacy Policy
 

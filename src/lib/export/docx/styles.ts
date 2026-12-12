@@ -46,7 +46,45 @@ function headingStyle(level: number): string {
   );
 }
 
-export function generateStylesXml(): string {
+const BASE_SIZES: Record<string, number> = {
+  [S.normal]: 22,
+  [S.title]: 40,
+  [S.quote]: 22,
+  [S.list]: 22,
+  [S.codeBlock]: 20,
+  [S.footnoteText]: 18,
+};
+
+/** Effective `w:sz` (half-points) of a paragraph style's body text. */
+export function baseStyleHalfPoints(styleId: string): number {
+  const heading = /^Heading([1-6])$/.exec(styleId);
+  if (heading) return HEADING_SIZES[Number(heading[1])];
+  return BASE_SIZES[styleId] ?? 22;
+}
+
+/**
+ * A layout-cell paragraph style variant (plan §7.4/§7.5): inherits the
+ * base style and overrides the horizontal alignment (`w:jc`) and/or the
+ * text size (`w:sz`, half-points — the quantization caveat in §7.5).
+ */
+export function layoutVariantStyle(
+  styleId: string,
+  base: string,
+  sz: number | null,
+  align: "left" | "center" | "right" | null,
+): string {
+  return (
+    `<w:style w:type="paragraph" w:styleId="${styleId}">` +
+    `<w:name w:val="${styleId}"/><w:basedOn w:val="${base}"/><w:qFormat/>` +
+    `<w:pPr>${align && align !== "left" ? `<w:jc w:val="${align}"/>` : ""}</w:pPr>` +
+    (sz !== null
+      ? `<w:rPr><w:sz w:val="${sz}"/><w:szCs w:val="${sz}"/></w:rPr>`
+      : "") +
+    "</w:style>"
+  );
+}
+
+export function generateStylesXml(extraStyles = ""): string {
   const headings = [1, 2, 3, 4, 5, 6].map(headingStyle).join("");
   return (
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n' +
@@ -99,6 +137,7 @@ export function generateStylesXml(): string {
     `<w:style w:type="character" w:styleId="${S.footnoteRef}">` +
     '<w:name w:val="footnote reference"/><w:rPr>' +
     '<w:vertAlign w:val="superscript"/></w:rPr></w:style>' +
+    extraStyles +
     "</w:styles>"
   );
 }

@@ -21,29 +21,39 @@ function makeHandlers() {
     handleSave: vi.fn(),
     handleSaveAs: vi.fn(),
     handleReload: vi.fn(),
-    handleExit: vi.fn(),
+    handleCloseWindow: vi.fn(),
+    handleQuitAll: vi.fn(),
     handlePrint: vi.fn(),
     togglePalette: vi.fn(),
     cycleViewMode: vi.fn(),
     nextTab: vi.fn(),
     prevTab: vi.fn(),
+    moveTabLeft: vi.fn(),
+    moveTabRight: vi.fn(),
+    closeTab: vi.fn(),
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     resetZoom: vi.fn(),
     handleFormatDocument: vi.fn(),
     handleFormatParagraph: vi.fn(),
     handleAbout: vi.fn(),
-    handleShowWarnings: vi.fn(),
+    handleFind: vi.fn(),
+    handleReplace: vi.fn(),
+    handleFindNext: vi.fn(),
+    handleFindPrev: vi.fn(),
+    handleUndo: vi.fn(),
+    handleRedo: vi.fn(),
     handleFormat: vi.fn(),
+    handleShowWarnings: vi.fn(),
   } satisfies PageCommandHandlers;
 }
 
 type H = ReturnType<typeof makeHandlers>;
 
-function setup(): H {
+function setup(mac = false): H {
   clearCommands();
   const h = makeHandlers();
-  registerCommands(buildPageCommands(h));
+  registerCommands(buildPageCommands(h, mac));
   return h;
 }
 
@@ -122,12 +132,93 @@ describe("keyboard matrix", () => {
     expect(h.nextTab).toHaveBeenCalledTimes(1); // bare Tab is left alone
   });
 
+  it("tab.moveLeft / tab.moveRight fire on Ctrl+Shift+PageUp/PageDown", () => {
+    // The move-tab keys of Firefox/Chrome/VS Code: reordering must not
+    // switch tabs, and plain PageUp/PageDown stays free.
+    const h = setup();
+    press({ code: "PageUp", ctrlKey: true, shiftKey: true });
+    expect(h.moveTabLeft).toHaveBeenCalledTimes(1);
+    expect(h.nextTab).not.toHaveBeenCalled();
+    press({ code: "PageDown", ctrlKey: true, shiftKey: true });
+    expect(h.moveTabRight).toHaveBeenCalledTimes(1);
+    press({ code: "PageUp" });
+    press({ code: "PageDown", ctrlKey: true });
+    expect(h.moveTabLeft).toHaveBeenCalledTimes(1);
+    expect(h.moveTabRight).toHaveBeenCalledTimes(1);
+  });
+
+  it("tab.close fires on Ctrl+W, the browser chord (quit stays Ctrl+Q)", () => {
+    const h = setup();
+    press({ code: "KeyW", ctrlKey: true });
+    expect(h.closeTab).toHaveBeenCalledTimes(1);
+    press({ code: "KeyW", ctrlKey: true, shiftKey: true });
+    expect(h.closeTab).toHaveBeenCalledTimes(1); // Shift+W stays free
+    expect(h.handleCloseWindow).not.toHaveBeenCalled();
+    expect(h.handleQuitAll).not.toHaveBeenCalled();
+  });
+
   it("view.cycle requires Shift", () => {
     const h = setup();
     press({ code: "KeyV", ctrlKey: true });
     expect(h.cycleViewMode).not.toHaveBeenCalled();
     press({ code: "KeyV", ctrlKey: true, shiftKey: true });
     expect(h.cycleViewMode).toHaveBeenCalledTimes(1);
+  });
+
+  it("find and replace split on Mod+F / Mod+H, and neither takes Shift", () => {
+    const h = setup();
+    press({ code: "KeyF", ctrlKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1);
+    press({ code: "KeyF", ctrlKey: true, shiftKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1); // not again
+    press({ code: "KeyH", ctrlKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    press({ code: "KeyH", ctrlKey: true, shiftKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1); // not again
+  });
+
+  it("find next / previous split on Shift+F3", () => {
+    const h = setup();
+    press({ code: "F3" });
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+    expect(h.handleFindPrev).not.toHaveBeenCalled();
+    press({ code: "F3", shiftKey: true });
+    expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("macOS uses its own find chords (F3 and Cmd+H are system keys)", () => {
+    const h = setup(true);
+    press({ code: "KeyF", ctrlKey: true });
+    expect(h.handleFind).toHaveBeenCalledTimes(1);
+    // replace is Option+Cmd+F (Xcode / VS Code convention)
+    press({ code: "KeyF", metaKey: true, altKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    expect(h.handleFind).toHaveBeenCalledTimes(1); // Cmd+F still finds
+    // next/previous are Cmd+G / Shift+Cmd+G
+    press({ code: "KeyG", metaKey: true });
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+    press({ code: "KeyG", metaKey: true, shiftKey: true });
+    expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
+    // the Windows/Linux chords stay unbound there
+    press({ code: "KeyH", metaKey: true });
+    expect(h.handleReplace).toHaveBeenCalledTimes(1);
+    press({ code: "F3" });
+    expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("undo / redo split on Shift, and redo also takes Ctrl+Y", () => {
+    const h = setup();
+    press({ code: "KeyZ", key: "z", ctrlKey: true });
+    expect(h.handleUndo).toHaveBeenCalledTimes(1);
+    expect(h.handleRedo).not.toHaveBeenCalled();
+    press({ code: "KeyZ", key: "Z", ctrlKey: true, shiftKey: true });
+    expect(h.handleRedo).toHaveBeenCalledTimes(1);
+    expect(h.handleUndo).toHaveBeenCalledTimes(1);
+    press({ code: "KeyY", key: "y", ctrlKey: true });
+    expect(h.handleRedo).toHaveBeenCalledTimes(2);
+    press({ code: "KeyZ", key: "z" });
+    expect(h.handleUndo).toHaveBeenCalledTimes(1); // bare Z does nothing
   });
 
   it("zoom matches e.key symbols, not codes", () => {

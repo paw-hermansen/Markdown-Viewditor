@@ -5,7 +5,7 @@ the real webview, native dialogs and OS integration, and a smoke pass over
 every major area. Everything algorithmic is pinned by the automated suites
 (`npm test`, `cargo test`) — this plan deliberately does not repeat them.
 
-**Budget: ≤ 1 hour per platform** (the scenario times below sum to ~60
+**Budget: ~70 minutes per platform** (the scenario times below sum to ~72
 minutes). Run the scenarios in order; later ones reuse earlier setup.
 
 - Build & launch: `npm run tauri dev` (or install a built binary). Test
@@ -24,7 +24,7 @@ a duplicated section). Checks moved to automation in this revision:
 | Former manual check                                                        | Now covered by                                                                  |
 | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
 | Formatting keyboard shortcuts (old S4)                                     | `src/lib/components/Editor/__tests__/EditorKeyboard.test.ts`                    |
-| Find / replace-all (old S3)                                                | `src/lib/components/Editor/__tests__/EditorSearch.test.ts`                      |
+| Find / replace-all (old S3)                                                | `src/lib/components/Editor/__tests__/EditorFind.test.ts`, `src/lib/components/Search/__tests__/FindBar.test.ts` |
 | Split-handle drag, snapping, double-click (old S2)                         | `src/lib/components/Layout/__tests__/AppLayout.test.ts` ("split resize handle") |
 | Custom theme discovery & parsing (old S11)                                 | `src/lib/utils/__tests__/user-themes.test.ts`                                   |
 | Encoding (BOM / CRLF / Latin-1), read-only errors, `.bak` backups (old S8) | `cargo test` — `src-tauri/src/commands/file.rs`                                 |
@@ -39,11 +39,12 @@ scenarios keep only the human-eye pass over the real output.
 | --- | --------------------------------------------------------- | --- |
 | S1  | Launch, layout & `Rendering-All.md` walkthrough           | 8   |
 | S2  | `MathChemMermaid-All.md` + `VegaLite-All.md` walkthroughs | 10  |
+| S2b | `docs/Layout.md` walkthrough                               | 3   |
 | S3  | Editing session                                           | 7   |
 | S4  | Tabs, files, unsaved & external changes                   | 10  |
 | S5  | Zoom & themes                                             | 7   |
 | S6  | Compatibility levels                                      | 4   |
-| S7  | Export & print                                            | 20  |
+| S7  | Export & print                                            | 23  |
 | S8  | Command palette, About & quit                             | 4   |
 
 ---
@@ -82,6 +83,17 @@ checks).*
 | 2.6 | Open `VegaLite-All.md`; **read it top to bottom.**                                                         | Every chart renders as its notes say: layers (smooth curve + points + dashed trend line + loess), marker shapes and series colors, bars (log axis legend readable), Unicode labels; §7 `theme=dark` stays a dark box while the app theme is light, `fitToWidth=false` scrolls, the directive chart is right-aligned; §9 shows `square.png` and the data-URI pixel with no warning line; both error cases show red blocks without breaking the document.                                           |
 | 2.7 | In §6b look at the KaTeX labels, then switch the app theme dark ↔ light.                                   | Formulas render like the plain labels (no `$` visible) and sit on the text baseline; on the theme switch the math recolors with the labels — light gray on dark, dark gray on light.                                                                                                                                                                                                                                                                                                              |
 
+## S2b — Layout blocks walkthrough
+
+*Split view. File: `docs/Layout.md` (its examples describe their own expected
+rendering).*
+
+| #    | Do                                                                                        | Expect                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---- | ----------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 2b.1 | **Read `docs/Layout.md` top to bottom.**                                                  | Every example renders as its text says: the two-cell row, the reaction equation on one line at natural sizes, five cells wrapping into three rows, the `span=2` header row, the 70/30 and 60/40 column splits, the snug `+` column, the grid with its `border=false` hole, the boxed result cell, the 150%/75% scaled cells, and the `scale=2` structure keeping its size in its scrolling cell. |
+| 2b.2 | Look closely at any bordered grid, then at the mixed-height rows (the scroll example).   | Borders form one clean grid: single lines between cells, never doubled or offset; row rectangles have uniform height across cells with different content heights.                                                                                                                                                                                                                           |
+| 2b.3 | Scroll the viewer through the file.                                                       | Scroll sync keeps up through the layout blocks without drift or oscillation.                                                                                                                                                                                                                                                                                                                                    |
+
 ## S3 — Editing session
 
 *New file (`Ctrl+N`).*
@@ -111,6 +123,9 @@ steps (use a second editor or a terminal).*
 | 4.6 | Open a temp file, change it in another editor, refocus the app; decline the reload, then `Ctrl+S`; then accept a later external change.                                  | "Modified by another application" dialog (Cancel / Reload); declining shows a warning icon and Ctrl+S asks before overwriting; accepting reloads and clears the warning.                                                                                                                                                                                                          |
 | 4.7 | Repeat 4.6 with local unsaved edits; then delete the file externally.                                                                                                    | Dialog warns that reload discards your changes; on deletion: "This file no longer exists…", and Ctrl+S opens Save As without recreating the old path.                                                                                                                                                                                                                             |
 | 4.8 | Try opening a file without read permission and saving into a read-only directory.                                                                                        | "Failed to open the file." / "Failed to save the file." toasts; no crash.                                                                                                                                                                                                                                                                                                         |
+| 4.9 | With several tabs open, drag one past another with the mouse; then (touch screen) tap-hold a tab and drag it.                                                               | The tabs reorder live while dragging and keep the new order (also after a restart); the pressed tab picks up (grab cursor, darker surface) and lifts as a shadowed card while its neighbours slide into place; the touch hold shows a filling accent bar; a press without movement still just selects the tab and a tap on touch selects without reordering; the × never starts a drag. |
+| 4.10 | Press `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` on the active tab (on macOS: `Cmd` instead of `Ctrl`).                                                                    | The active tab moves one position left/right and stays active (its content, dirty mark and scroll position intact); clamps at the ends without wrapping; bare `PageUp`/`PageDown` stay free.                                                                                                                                                                                      |
+| 4.11 | Right-click a tab (or `Shift+F10` on a focused one; touch: hold still past ~1s); try the items on an Untitled and a file tab.                                              | Menu opens at the pointer with Close Tab (`Ctrl+W`), Close Other Tabs, Close Tabs to the Right, Move Left/Right, Copy Path and the platform's reveal item; items act on the clicked tab without switching to it; batch closes prompt per unsaved tab and Cancel keeps the rest open; Copy Path confirms with a toast and the file actions are disabled for Untitled tabs; Escape dismisses back to the tab.                                       |
 
 ## S5 — Zoom & themes
 
@@ -121,7 +136,7 @@ persist.*
 | #   | Do                                                                                                                                              | Expect                                                                                                                                  |
 | --- | ----------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
 | 5.1 | `Ctrl++` up to 300%, `Ctrl+-` down to 70%, `Ctrl+0`; use the status-bar −/+/Reset; `Ctrl`+wheel.                                                | Everything scales (editor, viewer, toolbars, status bar); indicator matches; split handle stays easy to grab.                           |
-| 5.2 | At 200% glance at a formula, the sequence diagram, the gantt chart and the mindmap.                                                             | Math and diagrams scale with the text; labels stay attached to their arrows, bars and boxes; nothing clipped or drifting.               |
+| 5.2 | At 200% glance at a formula, the sequence diagram, the gantt chart, the mindmap, and a bordered layout grid in `docs/Layout.md`.                                                             | Math and diagrams scale with the text; labels stay attached to their arrows, bars and boxes; nothing clipped or drifting; layout borders stay single lines and scaled cells stay proportional.               |
 | 5.3 | At 300%: open the Export as… menu, the theme dropdown and the compatibility popup; close a tab with unsaved edits. At 70% check the status bar. | Menus, popup and dialog fit and stay fully clickable (scroll instead of clipping); status bar text never clipped at small zoom.         |
 | 5.4 | In split view put a line mid-screen; zoom up to 300% step by step, then back.                                                                   | Visible content stays anchored; no jumping between steps.                                                                               |
 | 5.5 | **macOS 12 (Monterey) / after engine upgrades:** restart the app at 150% zoom and open the math/mermaid doc.                                    | Diagrams identical to a 100%-start render: labels centered, boxes sized to their text.                                                  |
@@ -137,7 +152,7 @@ persist.*
 | 6.1 | Click the level button; switch Basic/GitHub/Advanced while watching the popover.          | Popover stays glued to the level button while switching.                                                                                                                                            |
 | 6.2 | At "Basic": look at the editor gutter and the warning badge; hover a gutter marker.       | Warnings on lines with tables, strikethrough, highlight, tasks, autolinks, footnotes, raw HTML, math, frontmatter and mermaid; badge shows the count; tooltip names the feature and required level. |
 | 6.3 | Click the warning badge.                                                                  | Violation list ordered GitHub-first, then Advanced-only, alphabetical within each group.                                                                                                            |
-| 6.4 | Switch to "GitHub"; then open `MathChemMermaid-All.md`.                                   | Tables/strike/tasks/autolinks/footnotes/raw HTML/dollar-math/mermaid warnings clear; highlight, frontmatter, chemistry and LaTeX math remain; the math doc warns on its LaTeX/chemistry fences.     |
+| 6.4 | Switch to "GitHub"; then open `MathChemMermaid-All.md` and `docs/Layout.md`.                                   | Tables/strike/tasks/autolinks/footnotes/raw HTML/dollar-math/mermaid warnings clear; highlight, frontmatter, chemistry and LaTeX math remain; the math doc warns on its LaTeX/chemistry fences; the layout doc warns on its containers (`layout-blocks`) and on every brace-carrying `:::`/`|||` line (`extension-settings`), and goes clear at Advanced.     |
 | 6.5 | Switch to "Advanced", then "Custom" and toggle a feature.                                 | Advanced: all clear, no badge. Custom: "Custom (n/13)" and warnings follow the toggles.                                                                                                             |
 | 6.6 | At "Basic" type `==x==` repeatedly.                                                       | Warnings appear after a short pause (~200 ms debounce), not on every keystroke.                                                                                                                     |
 
@@ -162,6 +177,7 @@ persist.*
 | 7.7c  | Print again and in the dialog pick "Save to file" / "Microsoft Print to PDF", then print.                    | The save job runs and the dialog closes; the preview window stays — print again to another destination via its viewer's print button, or close it (which deletes the preview file). No crash. Same expectations as 7.7 for the printed pages.                                          |
 | 7.7d  | *(Where the dialog cannot open — e.g. Linux without xdg-desktop-portal.)* Print. Simulation without touching the system: `DBUS_SESSION_BUS_ADDRESS=unix:path=/tmp/opencode/no-such-bus npm run tauri dev`. | **Linux/macOS:** a warning toast carrying the cause ("Print failed" + "print dialog unavailable: …") — **no viewer is opened and no file path is mentioned**; the preview file (`print-preview-*.pdf`) is deleted right away (want a file? Export ▾ → Export as PDF). **Windows:** the system viewer opens (verified launch) with toast "Print dialog unavailable — PDF opened in the viewer instead" — and if no viewer opens either, an error toast naming the PDF's file path instead. (The decision is pinned by `print-preview.test.ts`.) |
 | 7.7e  | *(Where the WebView2 built-in PDF viewer is unavailable — e.g. the `AlwaysOpenPdfExternally` policy on a managed Windows device.)* Print. | The load guard fires instead of a dead dialog: the print window closes itself and the 7.7d fallback runs (toast + PDF in the viewer) — never a blank print preview, never a hang, never a crash. On ordinary machines this row cannot trigger; skip it there. |
+| 7.7f  | Open a **second document window** and press Print there (not from the main window).                                                        | The dialog attaches to the *calling* window (modal on it — never stranded on "main"); the whole 7.7–7.7c contract (cancel, print-to-file, preview deletion) behaves identically there.                                                                                     |
 | 7.8   | *(Optional, printer connected)* In the print dialog from 7.7, print one page.                                                                                     | The printed page matches the PDF as shown (theme background included when "Background graphics" is on).                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | 7.8b  | *(Optional, duplex printer)* In the print dialog pick double-sided (long edge) and print pages 1–4. | Sheets come out double-sided in page order (1\|2, 3\|4) with no skipped or reordered pages. Skip where no duplex device is available. |
 | 7.9   | Export `MathChemMermaid-All.md` as DOCX (default options); open it in LibreOffice Writer, then in Google Docs / Word.                                          | Opens with **no repair prompt anywhere**. Headings show in the navigation pane; lists are real lists (no literal bullets); tables have borders, a shaded repeating header row, and fit the page; code is in printer-friendly colors; equations are editable native equations; footnotes are real footnotes; links work; every diagram family renders as an image matching the viewer (theme colors, complete arrows, molecules).                                                                                                                             |
@@ -178,6 +194,8 @@ persist.*
 | 7.14  | In Print (or Export as PDF) walk "Header & footer" through None / Page numbers / Full (a multi-page doc).                       | None = the bare page; Page numbers (default) = footer "N / M" centered on every page, never overlapping the body; Full = header with the document title left + date right (today's date) plus the same footer. The furniture is present in Export PDF output and in the print preview alike, in the theme's ink (readable on dark themes with "Current theme"), and the choice is remembered separately for Print and Export PDF (seeded from the other's choice on first use).                                                                                                                                                                                          |
 | 7.15  | Produce a warning (e.g. export a doc whose link points at a missing anchor) and a failure (print with no portal — 7.7d's simulation). Then wait for the toasts to expire and look at the toolbar. | Warnings/errors are toasts only — **no modal interrupts the print flow**. The ⚠ indicator (left of the update-ready/About icons) appears with a count badge; its list shows datetime · file · action · preview per entry (export entries keep "Exported to"); a row opens the warning dialog with that context header; "Clear" empties the list and hides the icon. Entries survive an app restart and age out after 24 h. "Latest Warnings" in the CommandPalette opens the same list.                                                                                                      |
 
+| 7.16  | Export `docs/Layout.md` as HTML, then as ODT and DOCX (open them in LibreOffice / Word), then as PDF; compare each with the viewer. | All four show the viewer's grid geometry: uniform row heights, single collapsed border lines (never doubled), the `border=false` hole left empty and the boxed result framed, the 70/30 and 60/40 splits, the snug `+` column, scaled cells' text and diagrams visibly scaled (ODT/DOCX round text sizes to half-points — acceptable), the equation rows flowing at natural width, and the `scale=2` structure keeping its size inside its cell. HTML matches the viewer exactly (same theme). |
+
 **DOCX schema gate (8.13):** before a release, validate exported DOCX
 fixtures against the bundled ISO/IEC 29500-4 schemas — zero errors required:
 
@@ -186,7 +204,8 @@ python3 .agents/skills/docx/scripts/office/validate.py exported-file.docx
 ```
 
 Fixtures should cover prose/headings, lists, tables, math (both option modes),
-diagrams, images, footnotes, and the frontmatter card (EXPORT-PLAN 8.13).
+diagrams, images, footnotes, a layout grid (multi-row, spans, borders, scaled
+cell), and the frontmatter card (EXPORT-PLAN 8.13).
 
 ## S8 — Command palette, About & quit
 
@@ -201,6 +220,17 @@ before starting — step 8.5 verifies they persist.*
 | 8.4 | Edit two tabs and quit (`Ctrl+Q`); try Cancel, Discard and Save First (incl. cancelling the save dialog). | The dialog runs once per unsaved tab; Cancel aborts the quit with all tabs intact, Discard drops that tab's changes and continues, Save First saves then continues; a cancelled save dialog aborts the quit.                   |
 | 8.5 | Arrange the window (resize/move or maximize), quit, reopen.                                               | Window position/size/maximized restored; the open tabs and the active tab come back (each remaining file is read on its first switch), with their view mode and split ratio; theme, zoom and compatibility level are restored. |
 
+## S9 — Embedded-font allowlist & bundle-size gate
+
+*Release gate for the font-allowlist work (bundle-size reduction plan) —
+run per platform and record the results before release.*
+
+| #   | Do                                                                                                                                   | Expect                                                                                                                                                                                                                       |
+| --- | ------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 9.1 | On each shipped platform (Linux, macOS, Windows), export `MathChemMermaid-All.md` as PDF from a light and from a dark theme.          | Code blocks render in one monospace family (per-machine — the font book resolves the code stack); the task-list ☐/☑ in `Rendering-All.md` are the same size and from one family; body text is the machine's usual sans (per-machine resolution is accepted — 7.12 applies); word spaces and digits are of normal width (2–4×-wide gaps/digits mean a symbol font is leading the text list — the 2026-12-12 regression). |
+| 9.2 | On a minimal Linux without DejaVu fonts (container/VM): repeat 9.1.                                                                  | The export still completes; absent families degrade to another system face (warnings only, never a failed export) — and spaces and digits stay at the text face's normal width (never the emoji font's 1.245em advance). Record whether the substitute look is acceptable — the go/no-go for the system-only ("B") font setting.    |
+| 9.3 | Before release, measure the bundles (§ bundle-size plan): `npm run tauri build -- --bundles deb`, plus the Windows/macOS bundles.     | Sizes land in the plan's expected band; the Windows bundle stays under the `release.md` budget (the fonts ship in every platform binary).                                                                                     |
+
 ---
 
 ## Coverage map
@@ -212,15 +242,16 @@ before starting — step 8.5 verifies they persist.*
 | Scroll sync                                                                   | S1     | `scroll-sync.test.ts`                                                                  |
 | Rendering: headings, footnotes, lists, tables, code, HTML, frontmatter, links | S1     | `markdown*.test.ts`, `Viewer.test.ts`                                                  |
 | Images (all source variants)                                                  | S1     | `markdown.test.ts`, `image-src.test.ts`, `image-title.test.ts`                         |
+| Layout blocks (`:::`, `|||`)                                                      | S2b, S5, S6, S7 | `extensions/layout/*`, `cell-fallback.test.ts`, `export/__tests__/*-layout.test.ts` |
 | Math & chemistry                                                              | S2     | `markdown-math.test.ts`, `katex/*`                                                     |
 | Mermaid                                                                       | S2     | `mermaid/*`                                                                            |
 | SMILES                                                                        | S2     | `smiles/*`                                                                             |
 | Editor typing, status bar                                                     | S3     | `editor.test.ts`, `StatusBar.test.ts`                                                  |
 | Toolbar & keyboard formatting                                                 | S3     | `editor-format.test.ts`, `EditorToolbar.test.ts`, `EditorKeyboard.test.ts`             |
 | Format Document / Current Paragraph                                           | S3     | `markdown-formatter.test.ts`, `Editor.test.ts`, `keyboard-matrix.test.ts`              |
-| Find / replace                                                                | S3     | `EditorSearch.test.ts`                                                                 |
+| Find / replace                                                                | S3     | `EditorFind.test.ts`, `FindBar.test.ts`, `find.test.ts`                              |
 | File open/save, unsaved-changes dialogs, reload                               | S4     | `file.test.ts`, `confirm.test.ts`, `page.test.ts`, `file.rs`                           |
-| Tabs (open/switch/close, per-tab state, restore)                              | S4     | `TabBar.test.ts`, `tab-labels.test.ts`                                                 |
+| Tabs (open/switch/close/reorder, per-tab state, restore)                       | S4     | `TabBar.test.ts`, `tabs.test.ts`, `tab-labels.test.ts`                                 |
 | Encoding (BOM/CRLF/Latin-1), read-only, backups                               | S4     | `cargo test` — `src-tauri/src/commands/file.rs`                                        |
 | External modification & deletion                                              | S4     | — (needs real file-system watching)                                                    |
 | Zoom & scroll anchoring                                                       | S5     | `zoom.test.ts`, `zoom-scroll-anchor.test.ts`                                           |
@@ -233,6 +264,8 @@ before starting — step 8.5 verifies they persist.*
 | Latest-warnings log & toolbar ⚠ indicator                                     | S7     | `warnings-log.test.ts`, `WarningsIndicator.test.ts`, `warning-dialog.test.ts`         |
 | Command palette & About dialog                                                | S8     | `CommandPalette.test.ts`, `AboutDialog.test.ts`                                        |
 | Quit & persistence                                                            | S8     | `settings.test.ts`                                                                     |
+| PDF export fonts (allowlist, ballot glyphs) & bundle size                    | S9     | `cargo test` — `typst_export.rs` (`embedded_fonts_are_registered`, `checkmark_fonts_cover_both_glyphs`) |
+| Dependency dedupe (single zbus / D-Bus stack)                                 | —      | `cargo-lock-dedup.test.ts`                                                             |
 
 ## Engine upgrades
 

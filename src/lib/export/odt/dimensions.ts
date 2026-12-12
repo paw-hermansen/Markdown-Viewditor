@@ -22,21 +22,19 @@ export const VIEWER_TO_PAGE_SCALE = viewerToPageScale(
 export function fitFrameToPage(
   logicalWidthPx: number,
   logicalHeightPx: number,
+  contentWidthPx: number = ODT_PAGE_CONTENT_WIDTH_PX,
 ): FrameDims {
-  return fitFrameToPageAt(
-    ODT_PAGE_CONTENT_WIDTH_PX,
-    logicalWidthPx,
-    logicalHeightPx,
-  );
+  return fitFrameToPageAt(contentWidthPx, logicalWidthPx, logicalHeightPx);
 }
 
 export function computeMermaidFrameDims(
   naturalWidthPx: number,
   naturalHeightPx: number,
   opts: { maxWidth: number; fitToWidth: boolean },
+  contentWidthPx: number = ODT_PAGE_CONTENT_WIDTH_PX,
 ): FrameDims {
   return computeMermaidFrameDimsAt(
-    ODT_PAGE_CONTENT_WIDTH_PX,
+    contentWidthPx,
     naturalWidthPx,
     naturalHeightPx,
     opts,
@@ -47,9 +45,10 @@ export function computeVegaLiteFrameDims(
   naturalWidthPx: number,
   naturalHeightPx: number,
   opts: { fitToWidth: boolean },
+  contentWidthPx: number = ODT_PAGE_CONTENT_WIDTH_PX,
 ): FrameDims {
   return computeVegaLiteFrameDimsAt(
-    ODT_PAGE_CONTENT_WIDTH_PX,
+    contentWidthPx,
     naturalWidthPx,
     naturalHeightPx,
     opts,

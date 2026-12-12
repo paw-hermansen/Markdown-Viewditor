@@ -1,15 +1,20 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capability for main window",
-  "windows": ["main"],
+  "description": "Default capability for app windows (main and the doc-* tab windows)",
+  "windows": ["main", "doc-*"],
   "permissions": [
     "core:default",
     "core:path:default",
     "core:webview:allow-set-webview-zoom",
+    "core:webview:allow-create-webview-window",
+    "core:window:allow-get-all-windows",
+    "core:window:allow-set-focus",
+    "core:window:allow-maximize",
     "dialog:default",
     "fs:default",
     "clipboard-manager:default",
+    "clipboard-manager:allow-write-text",
     "store:default",
     "opener:default",
     "updater:default",
@@ -21,6 +26,10 @@
     {
       "identifier": "opener:allow-open-url",
       "allow": [{ "url": "**" }]
+    },
+    {
+      "identifier": "opener:allow-reveal-item-in-dir",
+      "allow": [{ "path": "**" }]
     }
   ]
 }

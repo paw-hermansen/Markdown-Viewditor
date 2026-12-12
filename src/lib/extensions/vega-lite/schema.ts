@@ -19,6 +19,14 @@ export const VEGA_LITE_OPTIONS_SCHEMA: FenceOptionSchema = {
     values: ["left", "center", "right"],
     description: "Chart alignment (same semantics as mermaid's align)",
   },
+  scale: {
+    type: "number",
+    default: 1,
+    min: 0.25,
+    max: 4,
+    description:
+      "Display-size multiplier (viewBox-fitted SVG resize; layout cells multiply this automatically)",
+  },
   fitToWidth: {
     type: "boolean",
     default: true,
@@ -35,6 +43,8 @@ export const VEGA_LITE_OPTIONS_SCHEMA: FenceOptionSchema = {
 
 export interface VegaLiteRenderOptions {
   align: "left" | "center" | "right";
+  /** Display-size multiplier (root SVG width/height resize). */
+  scale: number;
   fitToWidth: boolean;
   theme: "auto" | "light" | "dark";
 }
@@ -53,8 +63,10 @@ export function narrowVegaLiteOptions(
       : "center";
   const theme =
     merged.theme === "light" || merged.theme === "dark" ? merged.theme : "auto";
+  const scaleRaw = Number(merged.scale);
   return {
     align,
+    scale: Number.isFinite(scaleRaw) && scaleRaw > 0 ? scaleRaw : 1,
     fitToWidth: merged.fitToWidth !== false,
     theme,
   };

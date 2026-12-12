@@ -13,6 +13,11 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["protocol-asset"] }
+# Second launches (e.g. "Open with" while the app runs) forward their file
+# arguments to the running instance instead of starting a new one. Must be
+# registered first in the builder — plugins run in registration order and
+# this one has to see the launch before any other plugin does.
+tauri-plugin-single-instance = "2"
 tauri-plugin-fs = "2"
 tauri-plugin-dialog = "2"
 tauri-plugin-clipboard-manager = "2"
@@ -42,36 +47,47 @@ open = "5"
 # Typeset PDF export (frontend generator lives in src/lib/export/typst/).
 # Exact version pins: the typst crates are an engine contract — upgrades are
 # deliberate and re-validated against the export snapshot tests and the W0
-# spike artifacts (see .opencode/plans/typst-pdf-export.md §8). `typst-assets`
-# ships the embedded fallback fonts (Libertinus Serif, New Computer Modern,
-# DejaVu Sans Mono — see THIRD-PARTY-LICENSES.md); system fonts are loaded as
-# fallback only, never relied on by generated markup.
+# spike artifacts (see .opencode/plans/typst-pdf-export.md §8). No fonts
+# are embedded (the `typst-assets` `fonts` feature stays **off** — it would
+# embed 17 faces, ~10 MB): the compile font book is the machine's system
+# fonts and all text resolves per machine (the 2026-11-30 Fonts decision,
+# plan §2; bundle-size plan W3).
 #
-# Accepted duplicate (plan §5.1): typst pulls usvg/resvg 0.47 + fontdb 0.23,
-# while the ODT SVG rasterizer (svg.rs) uses usvg/resvg 0.48 + fontdb 0.24.
-# Kept as-is so the proven svg.rs code stays on its tested versions; only
-# binary size pays. Revisit at the next resvg/typst upgrade.
+# Accepted duplicate is now resolved (bundle-size plan W5): typst pulls
+# usvg/resvg 0.47 + fontdb 0.23, and the ODT SVG rasterizer (svg.rs) runs on
+# that same line — one copy of each in the binary. The svg.rs contract
+# tests and the ODT/DOCX snapshot suites pin the migration; typst stays
+# version-pinned above, so a future typst upgrade that moves its usvg line
+# must move svg.rs with it (or re-accept the duplicate with a measurement).
 typst = "=0.15.1"
 typst-pdf = "=0.15.1"
-typst-assets = { version = "=0.15.1", features = ["fonts"] }
-# System-font fallback for the Typst font book (shares usvg 0.48's copy).
-fontdb = "0.24"
+typst-assets = "=0.15.1"
+# System-font fallback for the Typst font book (shares the usvg 0.47
+# line's fontdb 0.23 — see the typst block).
+fontdb = "0.23"
 
 # SVG rasterization for ODT export. WebKitGTK on Linux refuses to decode
 # SVG data URIs through the image element, so we fall back to a pure-Rust
 # resvg pipeline. Default features (text + filter + pattern) are kept so
 # the rasterizer matches the browser's fidelity on every SVG construct.
-# Only linked into Linux bundles — Windows/macOS continue using the
-# WebView's native SVG-as-image support via the JS-only Image fallback.
+# Version-aligned with typst's usvg/resvg line (see the typst block — one
+# copy of the stack in the binary). Only linked into Linux bundles —
+# Windows/macOS continue using the WebView's native SVG-as-image support
+# via the JS-only Image fallback.
 [target.'cfg(target_os = "linux")'.dependencies]
-resvg = "0.48"
-usvg = "0.48"
+resvg = "0.47"
+usvg = "0.47"
 tiny-skia = "0.12"
 # System print dialog via xdg-desktop-portal Print (commands/print_dialog.rs).
 # Default features (the `tokio` runtime) match Tauri's async runtime. The
 # parent-window identifier is X11-xid-only on purpose — the Wayland export
 # future is `!Send` (see `parent_window` in print_dialog.rs).
-ashpd = { version = "0.14", features = ["print"] }
+# Pinned to the zbus **5** line (=0.13.13) on purpose: 0.14 jumped to
+# zbus 6 and dragged a second, complete D-Bus stack into the binary while
+# tauri-plugin-opener/-single-instance stay on zbus 5 (bundle-size plan
+# W4 — one zbus in Cargo.lock is an asserted invariant). Move back to
+# ashpd >=0.14 only together with those plugins' zbus 6 upgrade.
+ashpd = { version = "=0.13.13", features = ["print"] }
 raw-window-handle = "0.6"
 
 # PDFKit drives the system print dialog (NSPrintPanel via an NSPrintOperation

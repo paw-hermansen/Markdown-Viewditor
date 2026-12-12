@@ -91,6 +91,7 @@ const SPEC_SRC = JSON.stringify({
 
 const DEFAULT_OPTS = {
   align: "center",
+  scale: 1,
   fitToWidth: true,
   // theme=auto resolves to light: ODT is a neutral document (white page,
   // no theme background). Explicit pins are honored (the SMILES contract).

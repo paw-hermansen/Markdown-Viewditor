@@ -1,4 +1,5 @@
-import type { Command } from "./registry.svelte";
+import type { Command, CommandShortcut } from "./registry.svelte";
+import { isMacPlatform } from "$lib/utils/keyboard";
 
 /**
  * The app's command table, extracted from `+page.svelte` so the keyboard
@@ -13,25 +14,56 @@ export interface PageCommandHandlers {
   handleSave: () => void;
   handleSaveAs: () => void;
   handleReload: () => void;
-  handleExit: () => void;
+  /** Close this window (dismissed for good while other windows remain). */
+  handleCloseWindow: () => void;
+  /** Quit the app: every open window is restored at the next start. */
+  handleQuitAll: () => void;
   handlePrint: () => void;
   togglePalette: () => void;
   cycleViewMode: () => void;
   nextTab: () => void;
   prevTab: () => void;
+  /** Reorder the active tab (Ctrl+Shift+PageUp/PageDown). */
+  moveTabLeft: () => void;
+  moveTabRight: () => void;
+  /** Close the active tab (Ctrl+W). */
+  closeTab: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   resetZoom: () => void;
   handleFormatDocument: () => void;
   handleFormatParagraph: () => void;
   handleAbout: () => void;
+  /** Find & replace in the active document (any view mode). */
+  handleFind: () => void;
+  handleReplace: () => void;
+  handleFindNext: () => void;
+  handleFindPrev: () => void;
+  /** Document history (works whatever pane has focus). */
+  handleUndo: () => void;
+  handleRedo: () => void;
   /** Editor formatting (CodeMirror handles the actual key). */
   handleFormat: (format: string) => void;
   /** Open the "latest warnings" log popover (toolbar ⚠ indicator). */
   handleShowWarnings: () => void;
 }
 
-export function buildPageCommands(h: PageCommandHandlers): Command[] {
+export function buildPageCommands(
+  h: PageCommandHandlers,
+  mac: boolean = isMacPlatform(),
+): Command[] {
+  // macOS has its own conventions here — and its system owns the Windows
+  // chords: F3 is Mission Control, ⌘H is Hide. There, replace is ⌥⌘F and
+  // next/previous are ⌘G / ⇧⌘G (Xcode, VS Code, Safari).
+  const findReplaceShortcut: CommandShortcut = mac
+    ? { code: "KeyF", mod: true, alt: true }
+    : { code: "KeyH", mod: true, shift: false };
+  const findNextShortcut: CommandShortcut = mac
+    ? { keys: ["g"], code: "KeyG", mod: true, shift: false }
+    : { code: "F3", shift: false };
+  const findPrevShortcut: CommandShortcut = mac
+    ? { keys: ["g"], code: "KeyG", mod: true, shift: true }
+    : { code: "F3", shift: true };
   return [
     // ── app commands (matchable: the global keydown matcher fires these) ──
     {
@@ -71,10 +103,19 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
     },
     {
       id: "file.quit",
-      title: "Quit",
+      title: "Quit All",
       category: "File",
       shortcut: { code: "KeyQ", mod: true, shift: false },
-      run: h.handleExit,
+      run: h.handleQuitAll,
+    },
+    {
+      // No keyboard shortcut: Ctrl+Shift+W would shadow the Ctrl+W tab
+      // chord (see tab.close below), and the titlebar ✕ is the primary
+      // way to close a window.
+      id: "window.close",
+      title: "Close Window",
+      category: "File",
+      run: h.handleCloseWindow,
     },
     {
       id: "file.print",
@@ -82,6 +123,14 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
       category: "File",
       shortcut: { code: "KeyP", mod: true, shift: false },
       run: h.handlePrint,
+    },
+    {
+      // Browsers' Ctrl+W — the app quits on Ctrl+Q, so this is safe here.
+      id: "tab.close",
+      title: "Close Tab",
+      category: "File",
+      shortcut: { code: "KeyW", mod: true, shift: false },
+      run: h.closeTab,
     },
     {
       id: "palette.toggle",
@@ -112,6 +161,21 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
       run: h.prevTab,
     },
     {
+      // Firefox/Chrome/VS Code's move-tab keys.
+      id: "tab.moveLeft",
+      title: "Move Tab Left",
+      category: "View",
+      shortcut: { code: "PageUp", mod: true, shift: true },
+      run: h.moveTabLeft,
+    },
+    {
+      id: "tab.moveRight",
+      title: "Move Tab Right",
+      category: "View",
+      shortcut: { code: "PageDown", mod: true, shift: true },
+      run: h.moveTabRight,
+    },
+    {
       id: "view.zoom-in",
       title: "Zoom In",
       category: "View",
@@ -132,6 +196,55 @@ export function buildPageCommands(h: PageCommandHandlers): Command[] {
       category: "View",
       shortcut: { keys: ["0"], code: "Numpad0", mod: true, shift: "any" },
       run: h.resetZoom,
+    },
+    {
+      id: "edit.find",
+      title: "Find in Document",
+      category: "Edit",
+      // alt: false keeps ⌥⌘F for Replace on macOS.
+      shortcut: { code: "KeyF", mod: true, shift: false, alt: false },
+      run: h.handleFind,
+    },
+    {
+      id: "edit.replace",
+      title: "Replace in Document",
+      category: "Edit",
+      note: "toggles the replace row",
+      shortcut: findReplaceShortcut,
+      run: h.handleReplace,
+    },
+    {
+      id: "edit.find-next",
+      title: "Find Next",
+      category: "Edit",
+      shortcut: findNextShortcut,
+      run: h.handleFindNext,
+    },
+    {
+      id: "edit.find-prev",
+      title: "Find Previous",
+      category: "Edit",
+      shortcut: findPrevShortcut,
+      run: h.handleFindPrev,
+    },
+    {
+      id: "edit.undo",
+      title: "Undo",
+      category: "Edit",
+      note: "works in every view mode",
+      shortcut: { keys: ["z"], mod: true, shift: false },
+      run: h.handleUndo,
+    },
+    {
+      id: "edit.redo",
+      title: "Redo",
+      category: "Edit",
+      note: "or Ctrl+Y",
+      // Listed keys win over the code match so Mod+Y counts too; Mod+Z
+      // reaches this command only with Shift, since undo (above) takes the
+      // plain chord first.
+      shortcut: { code: "KeyZ", keys: ["y"], mod: true, shift: "any" },
+      run: h.handleRedo,
     },
     {
       id: "format.document",

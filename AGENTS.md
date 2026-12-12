@@ -7,7 +7,8 @@
 
 - **Backend**: Rust (Tauri v2)
 - **Frontend**: Svelte 5 + SvelteKit
-- **Platforms**: Linux, macOS, Windows, Android, iOS
+- **Platforms**: Linux, macOS, Windows (desktop only — Android/iOS are not
+  release targets; touch screens on desktop are)
 
 ## Key Commands
 
@@ -18,12 +19,6 @@ npm run dev                    # or: npm run tauri dev
 
 # Build
 npm run build                  # or: npm run tauri build
-
-# Mobile
-npm run tauri android init
-npm run tauri android dev
-npm run tauri ios init
-npm run tauri ios dev
 
 # Lint & Typecheck
 npm run lint
@@ -59,5 +54,6 @@ Design and implementation plans live in `.opencode/plans/`:
 
 - `extension-system.md` — Extension architecture (lazy-loading, fence attributes, KaTeX refactor, mermaid, ABC, SMILES)
 - `smiles-extension.md` — SMILES molecular structures extension (smiles-drawer, scale/align/theme options, ODT export)
+- `layout-extension.md` — Layout blocks (`:::` containers with `|||` cells: grids, 3-tier options, all exports)
 - `EXPORT-PLAN.md` — Export pipeline design
-- `PLAN-SEARCH.md` — Search implementation plan
+- `PLAN-SEARCH.md` — Search implementation (shipped as app-wide find; see `.agents/guides/patterns.md`)

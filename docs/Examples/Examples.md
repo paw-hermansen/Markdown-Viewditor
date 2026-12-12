@@ -171,6 +171,11 @@ See [Math.md](Math.md) and [Chemistry.md](Chemistry.md) for formula syntax.
 
 See [Mermaid.md](Mermaid.md) for examples and syntax.
 
+## Layout Blocks
+
+See [Layout.md](Layout.md) for side-by-side cells, column widths, borders and
+export behavior.
+
 ## Compatibility Levels
 
 Not all features work everywhere. The status bar lets you pick a compatibility level — the editor warns about features that exceed it:

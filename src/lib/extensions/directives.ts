@@ -196,15 +196,16 @@ export function getDirectiveState(
 
 /**
  * Tracks fenced code block state across consecutive lines.
- * Used by raw-text scanners to skip directives inside fences.
+ * Used by raw-text scanners (directives, layout blocks) to skip directives
+ * and `:::`/`|||` markers inside fences.
  */
-interface FenceState {
+export interface FenceState {
   inFence: boolean;
   fenceChar: string;
   fenceLen: number;
 }
 
-function isInsideFence(line: string, state: FenceState): boolean {
+export function isInsideFence(line: string, state: FenceState): boolean {
   const trimmed = line.trimStart();
 
   if (!state.inFence) {

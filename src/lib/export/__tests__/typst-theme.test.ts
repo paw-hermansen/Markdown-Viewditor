@@ -1,12 +1,23 @@
 // @vitest-environment jsdom
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { generateTypst } from "../typst/generate";
 import {
   DEFAULT_THEME,
   buildPreamble,
+  sampleNeutralTheme,
   sampleTheme,
   type ThemeSample,
 } from "../typst/theme";
+
+// vitest's CSS transform returns empty for `*.css?raw` (the production
+// Vite pipeline returns the file text — `utils/themes.ts` relies on that
+// for theme injection). The neutral-sampling *mechanism* is what these
+// tests pin, so the raw module is mocked with the neutral theme's key
+// rules (white page, dark ink).
+vi.mock("$lib/styles/highlight/printer-friendly.css?raw", () => ({
+  default: `#viewer-content { background: #ffffff; color: #1f2328; }
+#viewer-content h1 { color: #111111; }`,
+}));
 
 /** A sparse viewer with a theme stylesheet — no blockquote/code/etc. */
 function mountViewer(css: string): HTMLElement {
@@ -164,6 +175,71 @@ describe("sampleTheme", () => {
   });
 });
 
+describe("sampleNeutralTheme", () => {
+  /** The live theme stylesheet (utils/theme-css.ts injects id="hljs-theme"). */
+  function mountLiveTheme(css: string): HTMLStyleElement {
+    const style = document.createElement("style");
+    style.id = "hljs-theme";
+    style.textContent = css;
+    document.head.appendChild(style);
+    return style;
+  }
+
+  const DARK_THEME = `
+    #viewer-content { background-color: rgb(13, 17, 23); }
+    #viewer-content p { color: rgb(201, 209, 217); }
+    #viewer-content h1 { color: rgb(230, 237, 243); }
+  `;
+
+  it("samples the neutral look although the live theme is dark", async () => {
+    mountLiveTheme(DARK_THEME);
+    const viewer = mountViewer("");
+    const sample = await sampleNeutralTheme(viewer);
+    // Printer Friendly / Neutral: white page, dark ink — the dark live
+    // theme must not leak into the sample.
+    expect(sample.pageFill).toBe("rgb(255, 255, 255)");
+    expect(sample.textFill).toBe("rgb(31, 35, 40)");
+    expect(sample.headingFills[0]).not.toBe("rgb(230, 237, 243)");
+  });
+
+  it("restores the live theme afterwards (same position, no leftover override)", async () => {
+    const before = document.createElement("style");
+    before.textContent = "body { color: red; }";
+    document.head.appendChild(before);
+    const live = mountLiveTheme(DARK_THEME);
+    const after = document.createElement("style");
+    after.textContent = "body { color: blue; }";
+    document.head.appendChild(after);
+
+    const viewer = mountViewer("");
+    await sampleNeutralTheme(viewer);
+    expect(document.getElementById("typst-neutral-sample")).toBeNull();
+    // Re-inserted at its exact cascade position: before the sheet that
+    // followed it.
+    expect(live.nextElementSibling).toBe(after);
+    // The live theme is in effect again: the next sample is dark.
+    expect(sampleTheme(viewer).pageFill).toBe("rgb(13, 17, 23)");
+  });
+
+  it("leaves other head content untouched when there is no live theme", async () => {
+    const other = document.createElement("style");
+    other.textContent = "body { color: red; }";
+    document.head.appendChild(other);
+    const viewer = mountViewer("");
+    await sampleNeutralTheme(viewer);
+    expect(document.head.contains(other)).toBe(true);
+    expect(document.getElementById("hljs-theme")).toBeNull();
+    expect(document.getElementById("typst-neutral-sample")).toBeNull();
+  });
+
+  it("works without a live theme stylesheet at all", async () => {
+    const viewer = mountViewer("");
+    const sample = await sampleNeutralTheme(viewer);
+    expect(sample.pageFill).toBe("rgb(255, 255, 255)");
+    expect(document.getElementById("typst-neutral-sample")).toBeNull();
+  });
+});
+
 describe("buildPreamble", () => {
   it("pins A4/10mm and paints the page fill full-bleed", () => {
     const sample: ThemeSample = {
@@ -209,6 +285,48 @@ describe("buildPreamble", () => {
     const preamble = buildPreamble(DEFAULT_THEME);
     expect(preamble).not.toContain("raw.where(block: false): it => box");
     expect(preamble).not.toContain("raw.where(block: true): it => block");
+  });
+
+  it("keeps the bare page for headerFooter none (the default)", () => {
+    const preamble = buildPreamble(DEFAULT_THEME);
+    expect(preamble).toContain(
+      '#set page(paper: "a4", margin: 10mm, fill: rgb("#ffffff"))',
+    );
+  });
+
+  it("emits the page-number footer for headerFooter pages", () => {
+    const preamble = buildPreamble(DEFAULT_THEME, { headerFooter: "pages" });
+    expect(preamble).toContain(
+      '#set page(paper: "a4", margin: (x: 10mm, top: 10mm, bottom: 16mm)',
+    );
+    expect(preamble).toContain(
+      'footer: context align(center, text(size: 8pt, fill: rgb("#000000"))[#counter(page).display() / #counter(page).final().first()])',
+    );
+    expect(preamble).not.toContain("header: context");
+  });
+
+  it("emits the title/date header and page numbers for headerFooter full", () => {
+    const preamble = buildPreamble(DEFAULT_THEME, {
+      headerFooter: "full",
+      title: 'Say "hi"',
+    });
+    expect(preamble).toContain("margin: (x: 10mm, top: 18mm, bottom: 16mm)");
+    // The title is a string literal (contract §1) — quotes escaped.
+    expect(preamble).toContain('[#"Say \\"hi\\""]');
+    // The date goes through the injectable clock (contract §6).
+    expect(preamble).toContain(
+      '#datetime.today().display("[year]-[month]-[day]")',
+    );
+    expect(preamble).toContain("header: context grid(columns: (1fr, auto)");
+    expect(preamble).toContain("footer: context align(center");
+    // Furniture ink follows the theme text fill.
+    const dark: ThemeSample = {
+      ...DEFAULT_THEME,
+      textFill: "rgb(201, 209, 217)",
+    };
+    expect(buildPreamble(dark, { headerFooter: "full", title: "T" })).toContain(
+      "text(size: 8pt, fill: rgb(201, 209, 217))",
+    );
   });
 });
 

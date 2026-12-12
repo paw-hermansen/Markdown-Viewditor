@@ -31,7 +31,14 @@ import {
   OPTION_RASTERIZE_MATH,
   OPTION_RASTERIZE_SVG,
   TYPST_PDF_OPTION_ID,
+  TYPST_PDF_STYLE_OPTION_ID,
+  PRINT_STYLE_OPTION_ID,
+  PRINT_FRONTMATTER_OPTION_ID,
+  PRINT_HEADER_FOOTER_OPTION_ID,
+  TYPST_PDF_HEADER_FOOTER_OPTION_ID,
 } from "./option-ids";
+import { isPdfStyleValue } from "./output-style";
+import { isPdfHeaderFooterValue } from "./header-footer";
 
 export interface OptionSetting {
   /** The remembered value, or the option's declared default when unset. */
@@ -41,7 +48,9 @@ export interface OptionSetting {
 }
 
 type BooleanSettingKey = {
-  [K in keyof Settings]: Settings[K] extends boolean ? K : never;
+  // `-?`: optional settings (e.g. `printOutputStyle`, "not chosen yet")
+  // would otherwise contribute `undefined` to the indexed union.
+  [K in keyof Settings]-?: Settings[K] extends boolean ? K : never;
 }[keyof Settings];
 
 function booleanSetting(key: BooleanSettingKey): OptionSetting {
@@ -86,4 +95,63 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
   [HTML_BUNDLE_OPTION_ID]: booleanSetting("htmlBundleIncludeFrontmatter"),
   // Shared toggle setting, own option id (ids are unique per exporter).
   [TYPST_PDF_OPTION_ID]: booleanSetting("pdfIncludeFrontmatter"),
+  // The Export PDF dialog's Theme choice (output-style.ts policy). Unknown
+  // values keep the old value, like the resolution settings above.
+  [TYPST_PDF_STYLE_OPTION_ID]: {
+    get: () => settingsState.pdfOutputStyle,
+    set: (value) => {
+      if (isPdfStyleValue(value)) updateSetting("pdfOutputStyle", value);
+    },
+  },
+  // The Print dialog remembers its Theme choice separately. First use
+  // seeds it from the Export PDF value (the historical shared setting)
+  // and persists it under its own name from then on.
+  [PRINT_STYLE_OPTION_ID]: {
+    get: () => {
+      if (settingsState.printOutputStyle === undefined) {
+        updateSetting("printOutputStyle", settingsState.pdfOutputStyle);
+      }
+      return settingsState.printOutputStyle;
+    },
+    set: (value) => {
+      if (isPdfStyleValue(value)) updateSetting("printOutputStyle", value);
+    },
+  },
+  // The Print dialog remembers its frontmatter-card choice separately —
+  // same seeding from the Export PDF value as the Theme choice above.
+  [PRINT_FRONTMATTER_OPTION_ID]: {
+    get: () => {
+      if (settingsState.printIncludeFrontmatter === undefined) {
+        updateSetting(
+          "printIncludeFrontmatter",
+          settingsState.pdfIncludeFrontmatter,
+        );
+      }
+      return settingsState.printIncludeFrontmatter;
+    },
+    set: (value) => updateSetting("printIncludeFrontmatter", !!value),
+  },
+  // The Print dialog remembers its header/footer choice separately —
+  // same seeding from the Export PDF value as the Theme choice above.
+  [PRINT_HEADER_FOOTER_OPTION_ID]: {
+    get: () => {
+      if (settingsState.printHeaderFooter === undefined) {
+        updateSetting("printHeaderFooter", settingsState.pdfHeaderFooter);
+      }
+      return settingsState.printHeaderFooter;
+    },
+    set: (value) => {
+      if (isPdfHeaderFooterValue(value))
+        updateSetting("printHeaderFooter", value);
+    },
+  },
+  // Shared by the print dialog and the Export PDF dialog (same page
+  // furniture — see header-footer.ts).
+  [TYPST_PDF_HEADER_FOOTER_OPTION_ID]: {
+    get: () => settingsState.pdfHeaderFooter,
+    set: (value) => {
+      if (isPdfHeaderFooterValue(value))
+        updateSetting("pdfHeaderFooter", value);
+    },
+  },
 };

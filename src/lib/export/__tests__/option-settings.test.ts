@@ -31,6 +31,7 @@ vi.mock("../math-render", async (importOriginal) => ({
 
 import type { ExportContext } from "../types";
 import { OPTION_SETTING } from "../option-settings";
+import { PRINT_ONLY_OPTION_IDS } from "../option-ids";
 import { listExporters, ensureExporters } from "../registry.svelte";
 import { settingsState } from "$lib/stores/settings.svelte";
 
@@ -44,9 +45,14 @@ const CTX: ExportContext = {
 
 async function declaredOptionIds(): Promise<string[]> {
   await ensureExporters();
-  return listExporters().flatMap((e) =>
-    (e.optionGroups?.(CTX) ?? []).flatMap((g) => g.options.map((o) => o.id)),
-  );
+  return [
+    ...listExporters().flatMap((e) =>
+      (e.optionGroups?.(CTX) ?? []).flatMap((g) => g.options.map((o) => o.id)),
+    ),
+    // The Print button's dialog declares options of its own (not through
+    // an exporter) — same completeness contract.
+    ...PRINT_ONLY_OPTION_IDS,
+  ];
 }
 
 describe("OPTION_SETTING", () => {
@@ -102,5 +108,54 @@ describe("OPTION_SETTING", () => {
     OPTION_SETTING["html-bundle.includeFrontmatter"].set(false);
     expect(settingsState.htmlBundleIncludeFrontmatter).toBe(false);
     expect(OPTION_SETTING["html-bundle.includeFrontmatter"].get()).toBe(false);
+  });
+
+  it("seeds the print Theme choice from the Export PDF choice on first use", () => {
+    settingsState.pdfOutputStyle = "theme";
+    settingsState.printOutputStyle = undefined;
+    // First read copies the export choice and persists it under the
+    // print setting's own name.
+    expect(OPTION_SETTING["print.style"].get()).toBe("theme");
+    expect(settingsState.printOutputStyle).toBe("theme");
+    // Later export-side changes no longer leak into print.
+    OPTION_SETTING["typst-pdf.style"].set("neutral-always");
+    expect(OPTION_SETTING["print.style"].get()).toBe("theme");
+  });
+
+  it("seeds the print frontmatter and header/footer choices the same way", () => {
+    settingsState.pdfIncludeFrontmatter = false;
+    settingsState.pdfHeaderFooter = "full";
+    settingsState.printIncludeFrontmatter = undefined;
+    settingsState.printHeaderFooter = undefined;
+    expect(OPTION_SETTING["print.includeFrontmatter"].get()).toBe(false);
+    expect(settingsState.printIncludeFrontmatter).toBe(false);
+    expect(OPTION_SETTING["print.headerFooter"].get()).toBe("full");
+    expect(settingsState.printHeaderFooter).toBe("full");
+    // Later export-side changes no longer leak into print.
+    OPTION_SETTING["typst-pdf.includeFrontmatter"].set(true);
+    OPTION_SETTING["typst-pdf.headerFooter"].set("none");
+    expect(OPTION_SETTING["print.includeFrontmatter"].get()).toBe(false);
+    expect(OPTION_SETTING["print.headerFooter"].get()).toBe("full");
+  });
+
+  it("keeps the two Theme choices independent once print has its own", () => {
+    settingsState.printOutputStyle = "neutral-always";
+    OPTION_SETTING["typst-pdf.style"].set("theme");
+    expect(settingsState.pdfOutputStyle).toBe("theme");
+    expect(OPTION_SETTING["print.style"].get()).toBe("neutral-always");
+    OPTION_SETTING["print.style"].set("neutral-dark");
+    expect(settingsState.printOutputStyle).toBe("neutral-dark");
+    expect(settingsState.pdfOutputStyle).toBe("theme");
+    // Unknown values keep the old value, like the other choosers.
+    OPTION_SETTING["print.style"].set("bogus");
+    expect(settingsState.printOutputStyle).toBe("neutral-dark");
+  });
+
+  it("coerces the print frontmatter toggle to booleans on write", () => {
+    settingsState.printIncludeFrontmatter = true;
+    OPTION_SETTING["print.includeFrontmatter"].set(0);
+    expect(settingsState.printIncludeFrontmatter).toBe(false);
+    OPTION_SETTING["print.includeFrontmatter"].set(1);
+    expect(settingsState.printIncludeFrontmatter).toBe(true);
   });
 });

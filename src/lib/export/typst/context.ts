@@ -65,6 +65,12 @@ export interface TypstBuildContext {
   codeBlockColor: string;
   codeBlockFill: string;
   hljsColors: Record<string, string>;
+  /**
+   * Neutral printer-friendly output (PDF output-style policy): diagrams
+   * pin `theme=auto` → light — the ODT/DOCX neutral contract — instead
+   * of following the viewer theme.
+   */
+  neutralStyle: boolean;
   /** HTML-comment directive state maps (line-indexed), pre-scanned. */
   mathDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   mermaidDirectiveStateMap: Array<[number, Record<string, unknown>]>;
@@ -116,6 +122,7 @@ export function createBuildContext(
     codeBlockColor: "#000000",
     codeBlockFill: "rgba(0, 0, 0, 0)",
     hljsColors: { ...HLJS_COLORS },
+    neutralStyle: false,
     mathDirectiveStateMap: [],
     mermaidDirectiveStateMap: [],
     smilesDirectiveStateMap: [],

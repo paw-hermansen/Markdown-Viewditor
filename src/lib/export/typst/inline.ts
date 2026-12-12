@@ -13,6 +13,7 @@
  * skipped; un-mapped markdown styling degrades to its inner text.
  */
 import type Token from "markdown-it/lib/token.mjs";
+import { isTransparentColor } from "$lib/utils/color";
 import {
   resolveImage,
   sniffSvgDimensions,
@@ -140,14 +141,12 @@ const NAMED_COLORS: Record<string, string> = {
   orange: "#ffa500",
 };
 
-/** True for CSS colors that paint nothing (rule omission is then safer). */
-export function isTransparent(color: string): boolean {
-  return (
-    !color ||
-    color === "transparent" ||
-    /^rgba?\(\s*0\s*,\s*0\s*,\s*0\s*,\s*0\s*\)$/.test(color.replace(/\s+/g, ""))
-  );
-}
+/**
+ * True for CSS colors that paint nothing (rule omission is then safer).
+ * Shared implementation with the page-fill/dark-background checks
+ * (`$lib/utils/color`).
+ */
+export const isTransparent = isTransparentColor;
 
 /** Translate a CSS color to a Typst `rgb(…)` call, or null to ignore it. */
 export function cssColorToTypst(value: string): string | null {

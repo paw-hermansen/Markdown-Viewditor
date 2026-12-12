@@ -107,6 +107,7 @@ describe("AboutDialog", () => {
         handleUndo: vi.fn(),
         handleRedo: vi.fn(),
         handleFormat: vi.fn(),
+        handleShowWarnings: vi.fn(),
       }),
     );
     render(AboutDialog, { props: { open: true, onClose: vi.fn() } });

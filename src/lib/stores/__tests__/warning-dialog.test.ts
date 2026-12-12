@@ -30,4 +30,12 @@ describe("warning dialog store", () => {
     dismissWarningDialog();
     await second;
   });
+
+  it("carries the log-entry context through", async () => {
+    const context = { at: 1_000_000_000, fileName: "doc.md", action: "Print" };
+    const shown = showWarningDialog(["w"], "", context);
+    expect(warningDialogState.current?.context).toEqual(context);
+    dismissWarningDialog();
+    await shown;
+  });
 });

@@ -3,9 +3,16 @@ import type { OptionGroup } from "$lib/export/types";
 export interface ExportConfirmRequest {
   /** Dialog title shown in the header (e.g. "Export HTML", "Print"). */
   title: string;
-  /** What kind of theme the export uses. ODT renders neutral; HTML/PDF use the viewer theme. */
+  /**
+   * The output theme rule when the dialog carries no Theme option:
+   * ODT/DOCX render neutral; HTML/Bundle use the viewer theme. With a
+   * Theme option (print / Export PDF) the option resolves instead.
+   */
   themeKind: "neutral" | "viewer";
-  /** Theme label shown to the user (only meaningful when `themeKind === "viewer"`). */
+  /**
+   * The viewer theme's name — shown in the resolved "Output theme" line
+   * whenever the output keeps the viewer theme.
+   */
   themeLabel: string;
   /** Action label on the primary button ("Export", "Print", "Save", …). */
   actionLabel: string;
@@ -15,6 +22,12 @@ export interface ExportConfirmRequest {
   optionGroups: OptionGroup[];
   /** Current values for each option id (read from settings or defaults). */
   currentOptions: Record<string, unknown>;
+  /**
+   * The document's page background is dark (dark-background ink check —
+   * `utils/color.ts`). The dialog shows the short ink warning when the
+   * current output style would carry that dark background to paper.
+   */
+  darkBackground?: boolean;
   /** Resolve callback registered by the dialog component. */
   resolve: (value: ExportConfirmResult) => void;
 }

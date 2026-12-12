@@ -1,6 +1,15 @@
+export interface WarningDialogContext {
+  /** Epoch ms of the event (the "latest warnings" log entry). */
+  at: number;
+  fileName: string | null;
+  action: string;
+}
+
 export interface WarningDialogState {
   warnings: string[];
   savedPath: string;
+  /** Event context header (datetime · file · action), when opened from a log entry. */
+  context?: WarningDialogContext;
 }
 
 export const warningDialogState = $state<{
@@ -13,14 +22,15 @@ let dismissed: (() => void) | null = null;
 
 /**
  * Show the dialog; the returned promise resolves when the user dismisses
- * it. Callers that need to act after the warnings are read (the Print flow
- * opens the PDF afterwards) await it; others fire and forget.
+ * it. Most callers fire and forget (the dialog is now the detail view of
+ * the "latest warnings" log as well as the export warning surface).
  */
 export function showWarningDialog(
   warnings: string[],
   savedPath: string,
+  context?: WarningDialogContext,
 ): Promise<void> {
-  warningDialogState.current = { warnings, savedPath };
+  warningDialogState.current = { warnings, savedPath, context };
   return new Promise((resolve) => {
     // A superseded, still-open dialog resolves too — never leak waiters.
     dismissed?.();

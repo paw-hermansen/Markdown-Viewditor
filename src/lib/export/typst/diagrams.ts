@@ -5,13 +5,17 @@
  * dispatch, plan §5.5), all feeding a shared SVG embed:
  *
  * - **Mermaid** — `renderMermaidSvgForTypst` (the theme-aware export
- *   variant; label conversion + paint/font materialization happen there).
+ *   variant; label conversion + paint/font materialization happen there);
+ *   neutral output renders through `renderMermaidSvgForExport` instead
+ *   (the neutral light look).
  * - **SMILES** — `renderSmilesSvg` with `theme=auto` *unforced*: unlike the
  *   neutral ODT/DOCX exports (which pin auto→light), the typeset PDF is
  *   theme-capable, so `resolveSmilesOptions` resolves auto to the active
- *   viewer theme.
+ *   viewer theme — except in neutral output (`ctx.neutralStyle`), which
+ *   pins auto→light like the neutral exports.
  * - **Vega-Lite** — `renderVegaLiteSvgForTypst` (viewer theme + concrete
- *   export font), local image hrefs inlined to data: URIs first.
+ *   export font), local image hrefs inlined to data: URIs first; neutral
+ *   output renders through `renderVegaLiteSvgForExport`.
  *
  * Sizing is the shared exporter frame math (`../dimensions.ts`) bound to
  * the page content width — never `width: 100%` — emitted as
@@ -36,7 +40,10 @@ import { applyCellFallbacks } from "$lib/extensions/cell-fallback";
 import type { FenceOptionSchema } from "$lib/extensions/types";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
-import { renderMermaidSvgForTypst } from "$lib/extensions/mermaid/renderer";
+import {
+  renderMermaidSvgForExport,
+  renderMermaidSvgForTypst,
+} from "$lib/extensions/mermaid/renderer";
 import { SMILES_OPTIONS_SCHEMA } from "$lib/extensions/smiles/schema";
 import {
   ensureSmilesLoaded,
@@ -49,6 +56,7 @@ import {
 } from "$lib/extensions/vega-lite/schema";
 import {
   ensureVegaLoaded,
+  renderVegaLiteSvgForExport,
   renderVegaLiteSvgForTypst,
 } from "$lib/extensions/vega-lite/renderer";
 import { inlineSvgImageHrefs } from "$lib/export/svg-images";
@@ -208,7 +216,12 @@ export async function renderDiagramFence(
         typeof merged.fitToWidth === "boolean" ? merged.fitToWidth : true,
     };
     try {
-      const svgXml = await renderMermaidSvgForTypst(content, opts);
+      // Neutral output uses the export variant (Mermaid's light "default"
+      // theme — the neutral ODT/DOCX look); otherwise the theme-aware
+      // typeset variant (dark themes get dark diagrams on the dark page).
+      const svgXml = ctx.neutralStyle
+        ? await renderMermaidSvgForExport(content, opts)
+        : await renderMermaidSvgForTypst(content, opts);
       const dims = sniffSvgDimensions(
         new TextEncoder().encode(svgXml),
         label,
@@ -250,8 +263,12 @@ export async function renderDiagramFence(
       language,
     );
     // theme=auto resolves to the active viewer theme — deliberately NOT
-    // forced to light like the neutral ODT/DOCX exports (plan §5.5).
+    // forced to light like the neutral ODT/DOCX exports (plan §5.5) —
+    // except in neutral output, where auto pins to light exactly as the
+    // neutral contract does (odt/media.ts): an explicitly pinned theme is
+    // the writer's deliberate choice and is honored.
     const opts = resolveSmilesOptions(merged);
+    if (ctx.neutralStyle && opts.theme === "auto") opts.theme = "light";
     try {
       await ensureSmilesLoaded();
       const svgXml = renderSmilesSvg(content, opts);
@@ -299,15 +316,16 @@ export async function renderDiagramFence(
       language,
     );
     const opts = narrowVegaLiteOptions(merged);
+    // Neutral output: pin auto→light (the SMILES `theme=auto` contract
+    // above) and render with the neutral export variant.
+    if (ctx.neutralStyle && opts.theme === "auto") opts.theme = "light";
     try {
       await ensureVegaLoaded();
       // theme=auto resolves via the viewer theme in the "typst" render
       // variant (not the neutral export's forced light look).
-      const rendered = await renderVegaLiteSvgForTypst(
-        content,
-        opts,
-        ctx.filePath,
-      );
+      const rendered = ctx.neutralStyle
+        ? await renderVegaLiteSvgForExport(content, opts, ctx.filePath)
+        : await renderVegaLiteSvgForTypst(content, opts, ctx.filePath);
       ctx.warnings.push(...rendered.warnings);
       const invoke =
         ctx.invokeImpl ??

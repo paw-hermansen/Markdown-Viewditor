@@ -84,7 +84,10 @@
     confirmOk,
   } from "$lib/stores/confirm.svelte";
   import { tabLabels, UNTITLED } from "$lib/utils/tab-labels";
-  import { showWarningDialog } from "$lib/stores/warning-dialog.svelte";
+  import {
+    recordWarningEvent,
+    warningsLogState,
+  } from "$lib/stores/warnings-log.svelte";
   import { toast } from "$lib/stores/toast.svelte";
   import {
     startExporting,
@@ -128,8 +131,15 @@ import type { FindMatch } from "$lib/utils/find-matches";
     getExporter,
     listExporters,
   } from "$lib/export/registry.svelte";
-  import { TYPST_PDF_OPTION_ID } from "$lib/export/option-ids";
+  import {
+    PRINT_FRONTMATTER_OPTION_ID,
+    PRINT_STYLE_OPTION_ID,
+    PRINT_HEADER_FOOTER_OPTION_ID,
+  } from "$lib/export/option-ids";
   import { OPTION_SETTING } from "$lib/export/option-settings";
+  import { DEFAULT_PDF_STYLE } from "$lib/export/output-style";
+  import { DEFAULT_PDF_HEADER_FOOTER } from "$lib/export/header-footer";
+  import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
   import { getThemeLabel } from "$lib/utils/themes";
   import { showExportConfirmDialog } from "$lib/stores/export-confirm-dialog.svelte";
   import { checkForUpdates, updaterState, initUpdaterEnabled } from "$lib/stores/update.svelte";
@@ -984,6 +994,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
       await handlePrintBody();
     } catch (e) {
       console.error("Print failed:", e);
+      reportFailure("Print", e);
       toast.error("Print failed", String(e));
     } finally {
       printInFlight = false;
@@ -1003,6 +1014,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
       return;
     }
     await viewerComponent?.waitForRender();
+    const viewerContent = viewerComponent?.getViewerContentElement();
 
     // Render markdown to detect frontmatter for the option dialog.
     const { html, frontmatter, tokens } = await renderMarkdown(
@@ -1017,7 +1029,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
         label: "Frontmatter",
         options: [
           {
-            id: TYPST_PDF_OPTION_ID,
+            id: PRINT_FRONTMATTER_OPTION_ID,
             label: "Include frontmatter card",
             hint: "Show the frontmatter or skill card at the top of the exported document.",
             kind: "toggle" as const,
@@ -1026,15 +1038,57 @@ import type { FindMatch } from "$lib/utils/find-matches";
           },
         ],
       },
+      {
+        id: "style",
+        label: "Theme",
+        options: [
+          {
+            id: PRINT_STYLE_OPTION_ID,
+            label: "Theme",
+            kind: "select" as const,
+            value: DEFAULT_PDF_STYLE,
+            choices: [
+              { value: "theme", label: "Current theme" },
+              { value: "neutral-dark", label: "Neutral when dark" },
+              { value: "neutral-always", label: "Always neutral" },
+            ],
+          },
+        ],
+      },
+      {
+        id: "headerFooter",
+        label: "Header & footer",
+        options: [
+          {
+            id: PRINT_HEADER_FOOTER_OPTION_ID,
+            label: "Header & footer",
+            hint: "Printed page furniture: page numbers in the footer; the full variant adds the document title and date to the header.",
+            kind: "select" as const,
+            value: DEFAULT_PDF_HEADER_FOOTER,
+            choices: [
+              { value: "none", label: "None" },
+              { value: "pages", label: "Page numbers" },
+              { value: "full", label: "Full (title + date + pages)" },
+            ],
+          },
+        ],
+      },
     ];
 
     let resolvedIncludeFrontmatter = Boolean(
-      OPTION_SETTING[TYPST_PDF_OPTION_ID]?.get() ?? true,
+      OPTION_SETTING[PRINT_FRONTMATTER_OPTION_ID]?.get() ?? true,
     );
+    let resolvedStyle: unknown =
+      OPTION_SETTING[PRINT_STYLE_OPTION_ID]?.get() ?? DEFAULT_PDF_STYLE;
+    let resolvedHeaderFooter: unknown =
+      OPTION_SETTING[PRINT_HEADER_FOOTER_OPTION_ID]?.get() ??
+      DEFAULT_PDF_HEADER_FOOTER;
 
     if (!settingsState.exportConfirmDismissed) {
       const currentOptions: Record<string, unknown> = {
-        [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter,
+        [PRINT_FRONTMATTER_OPTION_ID]: resolvedIncludeFrontmatter,
+        [PRINT_STYLE_OPTION_ID]: resolvedStyle,
+        [PRINT_HEADER_FOOTER_OPTION_ID]: resolvedHeaderFooter,
       };
       const result = await showExportConfirmDialog({
         title: 'Print',
@@ -1044,12 +1098,19 @@ import type { FindMatch } from "$lib/utils/find-matches";
         exportOnly: false,
         optionGroups: pdfOptionGroups,
         currentOptions,
+        darkBackground: isDarkColor(resolveViewerPageFill(viewerContent)),
       });
       if (!result.confirmed) return;
       if (result.options) {
-        resolvedIncludeFrontmatter = !!result.options[TYPST_PDF_OPTION_ID];
-        OPTION_SETTING[TYPST_PDF_OPTION_ID]?.set(
-          result.options[TYPST_PDF_OPTION_ID],
+        resolvedIncludeFrontmatter = !!result.options[PRINT_FRONTMATTER_OPTION_ID];
+        OPTION_SETTING[PRINT_FRONTMATTER_OPTION_ID]?.set(
+          result.options[PRINT_FRONTMATTER_OPTION_ID],
+        );
+        resolvedStyle = result.options[PRINT_STYLE_OPTION_ID];
+        OPTION_SETTING[PRINT_STYLE_OPTION_ID]?.set(resolvedStyle);
+        resolvedHeaderFooter = result.options[PRINT_HEADER_FOOTER_OPTION_ID];
+        OPTION_SETTING[PRINT_HEADER_FOOTER_OPTION_ID]?.set(
+          resolvedHeaderFooter,
         );
       }
     }
@@ -1061,11 +1122,10 @@ import type { FindMatch } from "$lib/utils/find-matches";
       "$lib/export/print-preview"
     );
 
-    // The wait overlay covers ONLY the compile — everything after needs
-    // the user (the warning dialog) or another app (the system viewer).
-    // Showing the dialog under the overlay would freeze it: the overlay's
-    // backdrop (z-index 260) sits above the dialog (250) and swallows
-    // every click.
+    // The wait overlay covers ONLY the compile — after it the print
+    // dialog (another app) takes over directly. Showing any of our own
+    // UI under the overlay would freeze it: the overlay's backdrop
+    // (z-index 260) sits above dialogs (250) and swallows every click.
     let result;
     startExporting();
     try {
@@ -1078,7 +1138,11 @@ import type { FindMatch } from "$lib/utils/find-matches";
           frontmatter,
           fileName,
           tokens,
-          options: { [TYPST_PDF_OPTION_ID]: resolvedIncludeFrontmatter },
+          options: {
+            [PRINT_FRONTMATTER_OPTION_ID]: resolvedIncludeFrontmatter,
+            [PRINT_STYLE_OPTION_ID]: resolvedStyle,
+            [PRINT_HEADER_FOOTER_OPTION_ID]: resolvedHeaderFooter,
+          },
         }),
       );
     } finally {
@@ -1087,11 +1151,10 @@ import type { FindMatch } from "$lib/utils/find-matches";
 
     if (!result.savedPath) return;
     if (result.warnings.length > 0) {
-      // Warnings surface like every other export — one dialog, the full
-      // list — and the PDF opens after dismissal: the system viewer
-      // takes focus and would bury per-warning toasts. The preview is a
-      // temp file, so the dialog's "Exported to" line is left out.
-      await showWarningDialog(result.warnings, "");
+      // Never a modal mid-flow: warnings are a toast now and land in the
+      // "latest warnings" log (⚠ in the toolbar) where the full list is
+      // one click away. The preview is a temp file — no "Exported to".
+      reportWarnings("Print", result.warnings);
     }
     const outcome = await printPreview(result.savedPath);
     if (outcome === "printed") {
@@ -1106,6 +1169,43 @@ import type { FindMatch } from "$lib/utils/find-matches";
   }
 
   /**
+   * Non-fatal warnings: one toast (never a modal — the mid-flow warning
+   * dialog is gone) plus an entry in the "latest warnings" log (⚠ in the
+   * toolbar), where the full list is one click away even after the toast
+   * has expired.
+   */
+  function reportWarnings(
+    action: string,
+    warnings: string[],
+    savedPath?: string | null,
+  ) {
+    if (warnings.length === 0) return;
+    void recordWarningEvent({
+      action,
+      fileName: fileName || null,
+      kind: "warning",
+      warnings,
+      savedPath: savedPath ?? null,
+    });
+    const n = warnings.length;
+    const detail = warnings[0] + (n > 1 ? `\n…and ${n - 1} more (⚠ in the toolbar)` : "");
+    toast.warning(
+      `${n} ${n === 1 ? "warning" : "warnings"} during ${action}`,
+      savedPath ? `Exported to: ${savedPath}\n${detail}` : detail,
+    );
+  }
+
+  /** A failed operation: the toast stays the signal, the log keeps it. */
+  function reportFailure(action: string, error: unknown) {
+    void recordWarningEvent({
+      action,
+      fileName: fileName || null,
+      kind: "error",
+      warnings: [String(error)],
+    });
+  }
+
+  /**
    * Registry-fed export entry point. Used by the ViewerToolbar "Export ▾"
    * dropdown and the CommandPalette export commands. 'html' builds a
    * self-contained standalone document; the others surface their
@@ -1116,6 +1216,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     // handlePrintBody's up-front guard. (The panes are always mounted, so
     // the presence of the viewer element says nothing about the view mode.)
     if (viewMode === "editor") return;
+    const viewerContent = viewerComponent?.getViewerContentElement();
 
     // The exporters load lazily on first use (keeps the export pipeline
     // out of the startup bundle) — make sure they are there before the
@@ -1124,6 +1225,8 @@ import type { FindMatch } from "$lib/utils/find-matches";
 
     const exporter = getExporter(id);
     if (!exporter) return;
+
+    const titleMap: Record<string, string> = { html: 'Export HTML', 'html-bundle': 'Export HTML Bundle', odt: 'Export ODT', docx: 'Export DOCX', 'typst-pdf': 'Export PDF' };
 
     // Render markdown early so frontmatter is available for option groups.
     const { html, frontmatter, tokens } = await renderMarkdown(
@@ -1167,7 +1270,6 @@ import type { FindMatch } from "$lib/utils/find-matches";
         }
       }
       const isNeutral = id === 'odt' || id === 'docx';
-      const titleMap: Record<string, string> = { html: 'Export HTML', 'html-bundle': 'Export HTML Bundle', odt: 'Export ODT', docx: 'Export DOCX', 'typst-pdf': 'Export PDF' };
       const result = await showExportConfirmDialog({
         title: titleMap[id] ?? 'Export',
         themeKind: isNeutral ? 'neutral' : 'viewer',
@@ -1176,6 +1278,12 @@ import type { FindMatch } from "$lib/utils/find-matches";
         exportOnly: true,
         optionGroups,
         currentOptions,
+        // Same dark-background ink check as the Print dialog (the PDF is
+        // usually printed — the ink risk is identical).
+        darkBackground:
+          id === "typst-pdf"
+            ? isDarkColor(resolveViewerPageFill(viewerContent))
+            : false,
       });
       if (!result.confirmed) return;
       // Persist the chosen option values so future exports reflect the
@@ -1203,12 +1311,17 @@ import type { FindMatch } from "$lib/utils/find-matches";
         }),
       );
       if (result.warnings.length > 0) {
-        showWarningDialog(result.warnings, result.savedPath ?? "");
+        reportWarnings(
+          titleMap[id] ?? "Export",
+          result.warnings,
+          result.savedPath,
+        );
       } else if (result.savedPath) {
         toast.info("Exported", result.savedPath);
       }
     } catch (e) {
       console.error("Export failed:", e);
+      reportFailure(titleMap[id] ?? "Export", e);
       toast.error("Export failed", String(e));
     } finally {
       stopExporting();
@@ -1414,6 +1527,11 @@ import type { FindMatch } from "$lib/utils/find-matches";
         handleUndo: () => runHistory("undo"),
         handleRedo: () => runHistory("redo"),
         handleFormat,
+        handleShowWarnings: () => {
+          // Opens the toolbar ⚠ indicator's popover (bounded by its
+          // entries: the indicator hides when the log is empty).
+          warningsLogState.panelOpen = true;
+        },
       },
     ),
   );
@@ -1665,7 +1783,14 @@ import type { FindMatch } from "$lib/utils/find-matches";
     if (primary) await activateTab(primary);
     if (missing.length > 0) {
       // Files the app was asked to open but could not find. Reported as one
-      // list; the rest of the startup went through regardless.
+      // list; the rest of the startup went through regardless. Also kept in
+      // the "latest warnings" log — the toast is easy to miss.
+      void recordWarningEvent({
+        action: "Open at startup",
+        fileName: null,
+        kind: "error",
+        warnings: missing,
+      });
       toast.error(
         missing.length === 1 ? MSG.fileNotFound : MSG.filesNotFound,
         missing.join("\n"),

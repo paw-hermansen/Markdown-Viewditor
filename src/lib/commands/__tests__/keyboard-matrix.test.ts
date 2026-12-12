@@ -44,6 +44,7 @@ function makeHandlers() {
     handleUndo: vi.fn(),
     handleRedo: vi.fn(),
     handleFormat: vi.fn(),
+    handleShowWarnings: vi.fn(),
   } satisfies PageCommandHandlers;
 }
 

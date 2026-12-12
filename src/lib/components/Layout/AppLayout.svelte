@@ -10,6 +10,7 @@ import { getFileName } from '$lib/stores/file.svelte';
 import { updateStatus } from '$lib/stores/update.svelte';
   import ViewToggle from './ViewToggle.svelte';
   import StatusBar from './StatusBar.svelte';
+  import WarningsIndicator from './WarningsIndicator.svelte';
   import { onMount, onDestroy } from 'svelte';
 
   interface Props {
@@ -215,6 +216,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
       <ViewToggle {viewMode} onchange={onViewModeChange} />
     </div>
     <div class="toolbar-right">
+      <WarningsIndicator />
       {#if updateAvailable}
         <button class="toolbar-btn update-available" onclick={() => void runCommand("help.about")} title="Update available: v{updateVersion}" aria-label="Update available">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

@@ -1076,6 +1076,34 @@ mod tests {
         assert_eq!(first, second);
     }
 
+    /// The "Header & footer" furniture the frontend generator emits
+    /// (`typst/theme.ts#pageFurniture`) must compile clean against the
+    /// pinned Typst and stay byte-stable: the header date reads
+    /// `datetime.today()` — the injectable clock above — never a
+    /// generator-side date. Mirrors the TS emission byte for byte.
+    #[test]
+    fn header_footer_furniture_compiles_and_is_byte_stable() {
+        let ink = "rgb(0, 0, 0)";
+        let title = "Doc Title";
+        let title_cell = format!("text(size: 8pt, fill: {ink})[#\"{title}\"]");
+        let date_cell = format!(
+            "align(right, text(size: 8pt, fill: {ink})[#datetime.today().display(\"[year]-[month]-[day]\")])"
+        );
+        let header =
+            format!("header: context grid(columns: (1fr, auto), gutter: 8pt, {title_cell}, {date_cell})");
+        let footer = format!(
+            "footer: context align(center, text(size: 8pt, fill: {ink})[#counter(page).display() / #counter(page).final().first()])"
+        );
+        let main = format!(
+            "#set page(paper: \"a4\", margin: (x: 10mm, top: 18mm, bottom: 16mm), fill: rgb(255, 255, 255), {header}, {footer})\nHello.\n"
+        );
+        let (first, warnings) =
+            compile_typst_to_bytes_at(&main, &[], Some(1_000_000_000)).unwrap();
+        assert!(warnings.is_empty(), "clean fixture: {warnings:?}");
+        let (second, _) = compile_typst_to_bytes_at(&main, &[], Some(1_000_000_000)).unwrap();
+        assert_eq!(first, second);
+    }
+
     /// The PDF's Created/Modified metadata carries the generation instant —
     /// 2001-09-09 01:46:40 UTC for the pinned clock, and the real date for
     /// the production clock (the "everything says 1970" regression).

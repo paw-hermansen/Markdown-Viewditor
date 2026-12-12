@@ -8,6 +8,21 @@ export type OdtRasterResolution = 1 | 2 | 3 | 4;
 /** Image resolution multiplier for rasterized DOCX outputs (math/diagrams/SVG fallbacks). */
 export type DocxRasterResolution = 1 | 2 | 3 | 4;
 
+/**
+ * Visual style of PDF output (print + Export PDF, shared): the current
+ * viewer theme, or the neutral Printer Friendly style — always, or only
+ * when the viewer's page background is dark. See
+ * `$lib/export/output-style.ts`.
+ */
+export type PdfOutputStyle = "theme" | "neutral-dark" | "neutral-always";
+
+/**
+ * Header/footer furniture of PDF output (print + Export PDF, shared):
+ * none, footer page numbers, or full (header title + date + footer page
+ * numbers). See `$lib/export/header-footer.ts`.
+ */
+export type PdfHeaderFooterMode = "none" | "pages" | "full";
+
 export interface FileInfo {
   path: string;
   name: string;
@@ -79,6 +94,21 @@ export interface Settings {
   htmlBundleIncludeFrontmatter: boolean;
   /** Include frontmatter/skill card in PDF exports. */
   pdfIncludeFrontmatter: boolean;
+  /** Last-chosen PDF output style (Export PDF dialog). */
+  pdfOutputStyle: PdfOutputStyle;
+  /**
+   * Last-chosen output style of the Print dialog — remembered separately
+   * from the Export PDF choice. Unset = not chosen yet: it then follows
+   * `pdfOutputStyle` (seeded and persisted under its own name on first
+   * use — see `option-settings.ts`).
+   */
+  printOutputStyle?: PdfOutputStyle;
+  /** Print dialog's frontmatter-card choice — seeded from `pdfIncludeFrontmatter` on first use. */
+  printIncludeFrontmatter?: boolean;
+  /** Print dialog's header/footer choice — seeded from `pdfHeaderFooter` on first use. */
+  printHeaderFooter?: PdfHeaderFooterMode;
+  /** Last-chosen PDF header/footer mode (print + Export PDF dialog). */
+  pdfHeaderFooter: PdfHeaderFooterMode;
   /** Include frontmatter/skill card in ODT exports. */
   odtIncludeFrontmatter: boolean;
   /** Render math formulas as PNG images instead of native OMML equations. */

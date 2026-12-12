@@ -21,6 +21,9 @@
 import { HLJS_COLORS } from "../highlight";
 import { GenericResolver, resolveFontFamily } from "../svg-fonts";
 import { cssColorToTypst, isTransparent } from "./inline";
+import { resolveViewerPageFill } from "$lib/utils/color";
+import type { PdfHeaderFooterMode } from "$lib/types";
+import { textLiteral } from "./esc";
 import { pxToPt } from "./geometry";
 
 export interface ThemeSample {
@@ -165,17 +168,9 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
 
     // Page fill: the viewer content's painted background, falling back to
     // the app shell's body background (what the user sees around the
-    // column), then white — the resolvePageBackground() contract.
-    const contentCs = viewerContent
-      ? window.getComputedStyle(viewerContent)
-      : null;
-    const bodyCs = window.getComputedStyle(document.body);
-    const pageFill =
-      (contentCs &&
-        !isTransparent(contentCs.backgroundColor) &&
-        contentCs.backgroundColor) ||
-      (!isTransparent(bodyCs.backgroundColor) && bodyCs.backgroundColor) ||
-      DEFAULT_THEME.pageFill;
+    // column), then white — the resolvePageBackground() contract (shared
+    // implementation with the dark-background ink check).
+    const pageFill = resolveViewerPageFill(viewerContent);
 
     const headingSizesPx: number[] = [];
     const headingFills: string[] = [];
@@ -287,6 +282,46 @@ export function sampleTheme(viewerContent?: HTMLElement): ThemeSample {
   }
 }
 
+/**
+ * Sample the neutral Printer Friendly / Neutral style without switching
+ * the app's theme. Used for the PDF output-style policy (`neutral-dark` /
+ * `neutral-always` — see `$lib/export/output-style.ts`).
+ *
+ * The live theme is one `<style id="hljs-theme">` in `document.head`
+ * (`utils/theme-css.ts`); the neutral theme file carries the same
+ * selectors. For the duration of the synchronous sample the live sheet is
+ * out of the DOM (removed and re-inserted at its exact position
+ * afterwards — an `media="not all"` disable is ignored by some engines'
+ * style resolution) and the neutral CSS is injected after the remaining
+ * sheets. No style change is ever painted (one task, no awaits between
+ * removal and restore), the viewer never re-renders, and the app's theme
+ * state is untouched.
+ */
+export async function sampleNeutralTheme(
+  viewerContent?: HTMLElement,
+): Promise<ThemeSample> {
+  const mod = await import("$lib/styles/highlight/printer-friendly.css?raw");
+  const liveTheme = document.getElementById("hljs-theme");
+  const liveNext = liveTheme?.nextSibling ?? null;
+  liveTheme?.remove();
+  const override = document.createElement("style");
+  override.id = "typst-neutral-sample";
+  override.textContent = mod.default;
+  document.head.appendChild(override);
+  try {
+    return sampleTheme(viewerContent);
+  } finally {
+    override.remove();
+    if (liveTheme) {
+      if (liveNext && liveNext.parentNode === document.head) {
+        document.head.insertBefore(liveTheme, liveNext);
+      } else {
+        document.head.appendChild(liveTheme);
+      }
+    }
+  }
+}
+
 /** Concrete family names of a CSS font stack (generics stripped). */
 export function fontNames(stack: string): string[] {
   return stack
@@ -304,6 +339,57 @@ function fontList(stack: string): string {
   return `(${names.map((name) => JSON.stringify(name)).join(", ")})`;
 }
 
+/** Page setup extras for `buildPreamble` (the "Header & footer" option). */
+export interface PreambleOptions {
+  /** Page furniture mode (default `"none"` — today's bare page). */
+  headerFooter?: PdfHeaderFooterMode;
+  /** Document title for the `"full"` header (string-literal escaped). */
+  title?: string;
+}
+
+/**
+ * Page margins + header/footer arguments for the `#set page` rule.
+ *
+ * The furniture is baked into the PDF — system print dialogs add no
+ * header/footer of their own to a ready-made PDF (verified per platform:
+ * the portal/GTK dialogs have no such feature, macOS's
+ * `NSPrintHeaderAndFooter` is an app-side NSView-printing feature the
+ * PDFKit panel does not expose, and Chromium's "Headers and footers" is
+ * generated for web content). The title goes through `esc.ts` string
+ * literals (contract §1); the date reads `datetime.today()` — the
+ * compile-side injectable clock (contract §6, `compile_typst_to_bytes_at`
+ * pins it), never a raw generator-side clock.
+ */
+function pageFurniture(
+  sample: ThemeSample,
+  mode: PdfHeaderFooterMode,
+  title: string | undefined,
+): { margin: string; args: string } {
+  if (mode === "none") return { margin: "10mm", args: "" };
+  const ink = fill(sample.textFill) ?? "rgb(0, 0, 0)";
+  // `context` around both: `counter(page)` and `datetime.today()` are
+  // contextual (the latter reads the Rust side's injectable clock).
+  // `counter(page).final()` is the counter's *array* value — `.first()`
+  // renders the total.
+  const footer = `footer: context align(center, text(size: 8pt, fill: ${ink})[#counter(page).display() / #counter(page).final().first()])`;
+  if (mode === "pages") {
+    return {
+      margin: "(x: 10mm, top: 10mm, bottom: 16mm)",
+      args: `, ${footer}`,
+    };
+  }
+  // "full": title (left) + date (right) in the header, page numbers below.
+  // Cells carry their own `text` styling — a grid (block) must not sit
+  // inside a `text` (inline) wrapper.
+  const titleCell = `text(size: 8pt, fill: ${ink})[${title ? textLiteral(title) : ""}]`;
+  const dateCell = `align(right, text(size: 8pt, fill: ${ink})[#datetime.today().display("[year]-[month]-[day]")])`;
+  const header = `header: context grid(columns: (1fr, auto), gutter: 8pt, ${titleCell}, ${dateCell})`;
+  return {
+    margin: "(x: 10mm, top: 18mm, bottom: 16mm)",
+    args: `, ${header}, ${footer}`,
+  };
+}
+
 const GENERIC_FAMILY_RE =
   /^(sans-serif|serif|monospace|system-ui|ui-|fantasy|cursive)/;
 
@@ -313,11 +399,21 @@ function fill(css: string): string | null {
 }
 
 /** Compose the Typst `#set`/`#show` preamble for a sampled theme. */
-export function buildPreamble(sample: ThemeSample): string {
+export function buildPreamble(
+  sample: ThemeSample,
+  opts: PreambleOptions = {},
+): string {
   const rules: string[] = [];
 
+  const furniture = pageFurniture(
+    sample,
+    opts.headerFooter ?? "none",
+    opts.title,
+  );
   const pageFill = fill(sample.pageFill) ?? "rgb(255, 255, 255)";
-  rules.push(`#set page(paper: "a4", margin: 10mm, fill: ${pageFill})`);
+  rules.push(
+    `#set page(paper: "a4", margin: ${furniture.margin}, fill: ${pageFill}${furniture.args})`,
+  );
 
   const textFill = fill(sample.textFill);
   const bodyFont = fontList(sample.bodyFont);

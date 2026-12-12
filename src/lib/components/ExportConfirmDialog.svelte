@@ -4,7 +4,10 @@
     resolveExportConfirm,
   } from '$lib/stores/export-confirm-dialog.svelte';
   import { exportConfirmSettingLabel } from '$lib/stores/settings.svelte';
+  import { THEME_OPTION_IDS } from '$lib/export/option-ids';
+  import { usesNeutralStyle } from '$lib/export/output-style';
   import type { OptionGroup } from '$lib/export/types';
+  import { getThemeById } from '$lib/utils/themes';
   import { focusTrap } from '$lib/utils/focus-trap';
   import SelectField from '$lib/components/SelectField.svelte';
 
@@ -14,6 +17,41 @@
   let optionGroups = $state<OptionGroup[]>([]);
   /** Action button — bound to the dialog so the focus trap can land on it. */
   let confirmButton: HTMLButtonElement | undefined = $state(undefined);
+
+  /**
+   * The name of the neutral theme — straight from the theme registry so
+   * it can never drift from the theme selector's spelling.
+   */
+  const NEUTRAL_THEME_LABEL =
+    getThemeById('printer-friendly')?.label ?? 'Printer Friendly / Neutral';
+
+  /** The id of the Theme control in this dialog — one per context (`typst-pdf.style` for Export PDF, `print.style` for Print) — or null when the exporter has no Theme option. */
+  let themeOptionId = $derived(
+    THEME_OPTION_IDS.find((id) =>
+      optionGroups.some((g) => g.options.some((o) => o.id === id)),
+    ) ?? null,
+  );
+
+  /**
+   * Whether this output will use the neutral theme: the Theme option's
+   * live resolution (its dark-background policy), or — without the
+   * option — the exporter's fixed rule (`themeKind`).
+   */
+  let outputUsesNeutral = $derived(
+    themeOptionId
+      ? usesNeutralStyle(
+          currentOptions[themeOptionId],
+          Boolean(exportConfirmState.current?.darkBackground),
+        )
+      : exportConfirmState.current?.themeKind === 'neutral',
+  );
+
+  /** The theme this output will actually use — updates with the select. */
+  let outputThemeName = $derived(
+    outputUsesNeutral
+      ? NEUTRAL_THEME_LABEL
+      : (exportConfirmState.current?.themeLabel ?? ''),
+  );
 
   function disabledFor(group: OptionGroup): boolean {
     return group.options.every((opt) => {
@@ -73,20 +111,18 @@
         <h2 class="title">{req.title}</h2>
       </div>
 
-      <!-- Theme description -->
-      <p id="export-confirm-message" class="message">
-        {#if req.themeKind === 'neutral'}
-          This export always uses a neutral, printer-friendly style.
-        {:else if req.exportOnly}
-          Exports use the current viewer theme.
-        {:else}
-          Exports and prints use the current viewer theme.
-        {/if}
+      <!-- The theme this output will actually use — re-derived live when
+           the Theme option below changes. -->
+      <p id="export-confirm-message" class="theme-line">
+        Output theme: <strong>{outputThemeName}</strong>
       </p>
-      {#if req.themeKind === 'viewer'}
-        <p class="theme-line">Current theme: <strong>{req.themeLabel}</strong></p>
-        <p class="hint">
-          To export with a neutral style, select "Printer Friendly / Neutral" in the theme selector before exporting.
+
+      <!-- Dark-background ink warning: only when the resolved output
+           would carry the dark background to paper. -->
+      {#if req.darkBackground && !outputUsesNeutral}
+        <p class="ink-warning">
+          <span class="ink-warning-icon" aria-hidden="true">{'\u26A0'}</span>
+          <span>Dark background — prints dark and uses a lot of ink.</span>
         </p>
       {/if}
 
@@ -225,26 +261,30 @@
     margin: 0;
   }
 
-  .message {
-    font-size: 13px;
-    line-height: 1.5;
-    color: var(--text-primary);
-    margin: 0 0 8px 28px;
-  }
-
   .theme-line {
     font-size: 13px;
     line-height: 1.5;
     color: var(--text-primary);
-    margin: 0 0 12px 28px;
+    margin: 0 0 16px 28px;
   }
 
-  .hint {
+  .ink-warning {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
     font-size: 12px;
     line-height: 1.5;
-    color: var(--text-secondary);
+    color: var(--text-primary);
     margin: 0 0 16px 28px;
-    font-style: italic;
+    padding: 8px 10px;
+    background: var(--bg-tertiary);
+    border: 1px solid var(--accent-warning, #f59e0b);
+    border-radius: 6px;
+  }
+
+  .ink-warning-icon {
+    color: var(--accent-warning, #f59e0b);
+    flex-shrink: 0;
   }
 
   .options {

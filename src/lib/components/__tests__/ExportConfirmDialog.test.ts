@@ -5,6 +5,10 @@ import { tick } from "svelte";
 import { checkA11y } from "$lib/utils/__tests__/a11y-helper";
 import ExportConfirmDialog from "$lib/components/ExportConfirmDialog.svelte";
 import type { OptionGroup } from "$lib/export/types";
+import {
+  TYPST_PDF_STYLE_OPTION_ID,
+  PRINT_STYLE_OPTION_ID,
+} from "$lib/export/option-ids";
 
 import {
   exportConfirmState,
@@ -358,5 +362,225 @@ describe("export-confirm-dialog select options", () => {
 
     const exportButton = screen.getByRole("button", { name: "Export" });
     expect(document.activeElement).toBe(exportButton);
+  });
+});
+
+describe("export-confirm-dialog output theme line", () => {
+  const NEUTRAL_LABEL = "Printer Friendly / Neutral";
+  const styleGroup: OptionGroup[] = [
+    {
+      id: "style",
+      label: "Theme",
+      options: [
+        {
+          id: TYPST_PDF_STYLE_OPTION_ID,
+          label: "Theme",
+          kind: "select",
+          value: "neutral-dark",
+          choices: [
+            { value: "theme", label: "Current theme" },
+            { value: "neutral-dark", label: "Neutral when dark" },
+            { value: "neutral-always", label: "Always neutral" },
+          ],
+        },
+      ],
+    },
+  ];
+
+  beforeEach(() => {
+    exportConfirmState.current = null;
+  });
+
+  function open(
+    overrides: Partial<Parameters<typeof showExportConfirmDialog>[0]> = {},
+  ) {
+    return showExportConfirmDialog({
+      title: "Print",
+      themeKind: "viewer",
+      themeLabel: "GitHub Dark",
+      actionLabel: "Print",
+      exportOnly: false,
+      optionGroups: [],
+      currentOptions: {},
+      ...overrides,
+    });
+  }
+
+  it("names the neutral theme for always-neutral exporters (ODT/DOCX)", async () => {
+    const promise = open({
+      themeKind: "neutral",
+      themeLabel: "",
+      title: "Export ODT",
+    });
+    render(ExportConfirmDialog);
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      `Output theme: ${NEUTRAL_LABEL}`,
+    );
+    resolveExportConfirm({ confirmed: false });
+    await promise;
+  });
+
+  it("names the viewer theme for viewer-theme exporters (HTML)", async () => {
+    const promise = open({ title: "Export HTML", exportOnly: true });
+    render(ExportConfirmDialog);
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      "Output theme: GitHub Dark",
+    );
+    resolveExportConfirm({ confirmed: false });
+    await promise;
+  });
+
+  it("resolves the Theme option to neutral for the default policy on dark backgrounds", async () => {
+    const promise = open({
+      optionGroups: styleGroup,
+      currentOptions: { [TYPST_PDF_STYLE_OPTION_ID]: "neutral-dark" },
+      darkBackground: true,
+    });
+    render(ExportConfirmDialog);
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      `Output theme: ${NEUTRAL_LABEL}`,
+    );
+    expect(screen.queryByText(/Dark background/)).toBeNull();
+    resolveExportConfirm({ confirmed: false });
+    await promise;
+  });
+
+  it("keeps the viewer theme with ink warning when Current theme is picked on dark", async () => {
+    const promise = open({
+      optionGroups: styleGroup,
+      currentOptions: { [TYPST_PDF_STYLE_OPTION_ID]: "theme" },
+      darkBackground: true,
+    });
+    render(ExportConfirmDialog);
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      "Output theme: GitHub Dark",
+    );
+    expect(screen.getByText(/Dark background/)).toBeInTheDocument();
+    resolveExportConfirm({ confirmed: false });
+    await promise;
+  });
+
+  it("keeps light backgrounds on the viewer theme without a warning", async () => {
+    const promise = open({
+      optionGroups: styleGroup,
+      currentOptions: { [TYPST_PDF_STYLE_OPTION_ID]: "neutral-dark" },
+      darkBackground: false,
+    });
+    render(ExportConfirmDialog);
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      "Output theme: GitHub Dark",
+    );
+    expect(screen.queryByText(/Dark background/)).toBeNull();
+    resolveExportConfirm({ confirmed: false });
+    await promise;
+  });
+
+  it("re-derives the line live when the Theme select changes", async () => {
+    const promise = open({
+      optionGroups: styleGroup,
+      currentOptions: { [TYPST_PDF_STYLE_OPTION_ID]: "theme" },
+      darkBackground: true,
+    });
+    render(ExportConfirmDialog);
+    await tick();
+    const line = screen.getByText(/Output theme:/);
+    expect(line).toHaveTextContent("Output theme: GitHub Dark");
+    expect(screen.getByText(/Dark background/)).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    await tick();
+    await fireEvent.click(
+      screen.getByRole("option", { name: "Neutral when dark" }),
+    );
+    await tick();
+
+    expect(line).toHaveTextContent(`Output theme: ${NEUTRAL_LABEL}`);
+    expect(screen.queryByText(/Dark background/)).toBeNull();
+
+    resolveExportConfirm({ confirmed: false });
+    await promise;
+  });
+
+  it("drops the old explanatory copy", async () => {
+    const promise = open();
+    render(ExportConfirmDialog);
+    await tick();
+    expect(screen.queryByText(/current viewer theme/)).toBeNull();
+    expect(
+      screen.queryByText(
+        /select "Printer Friendly \/ Neutral" in the theme selector/,
+      ),
+    ).toBeNull();
+    expect(screen.queryByText(/neutral, printer-friendly style/)).toBeNull();
+    resolveExportConfirm({ confirmed: false });
+    await promise;
+  });
+});
+
+describe("export-confirm-dialog Theme option ids", () => {
+  beforeEach(() => {
+    exportConfirmState.current = null;
+  });
+
+  function styleGroupFor(id: string): OptionGroup[] {
+    return [
+      {
+        id: "style",
+        label: "Theme",
+        options: [
+          {
+            id,
+            label: "Theme",
+            kind: "select",
+            value: "theme",
+            choices: [
+              { value: "theme", label: "Current theme" },
+              { value: "neutral-dark", label: "Neutral when dark" },
+            ],
+          },
+        ],
+      },
+    ];
+  }
+
+  it("resolves the live line through the Print dialog's own Theme id", async () => {
+    // The Print dialog remembers its Theme choice separately, so its
+    // control carries `print.style` — the line must resolve through it
+    // exactly like the exporter's `typst-pdf.style`.
+    const promise = showExportConfirmDialog({
+      title: "Print",
+      themeKind: "viewer",
+      themeLabel: "GitHub Dark",
+      actionLabel: "Print",
+      exportOnly: false,
+      optionGroups: styleGroupFor(PRINT_STYLE_OPTION_ID),
+      currentOptions: { [PRINT_STYLE_OPTION_ID]: "theme" },
+      darkBackground: true,
+    });
+    render(ExportConfirmDialog);
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      "Output theme: GitHub Dark",
+    );
+    expect(screen.getByText(/Dark background/)).toBeInTheDocument();
+
+    await fireEvent.click(screen.getByRole("button", { name: "Theme" }));
+    await tick();
+    await fireEvent.click(
+      screen.getByRole("option", { name: "Neutral when dark" }),
+    );
+    await tick();
+    expect(screen.getByText(/Output theme:/)).toHaveTextContent(
+      "Output theme: Printer Friendly / Neutral",
+    );
+    expect(screen.queryByText(/Dark background/)).toBeNull();
+
+    resolveExportConfirm({ confirmed: false });
+    await promise;
   });
 });

@@ -101,7 +101,12 @@ Pinned by
 
 Mermaid (and the other diagram families) render through the shared variant
 chain (`renderMermaidSvgForTypst`, `bakeTextStyles` cfg) — same geometry as the
-viewer, theme-aware paint. Math inside diagram labels is KaTeX PNG at the same
+viewer, theme-aware paint. In **neutral output** (the "Theme" option —
+§7) the families switch to their neutral export variants
+(`renderMermaidSvgForExport`, `renderVegaLiteSvgForExport`) and
+`theme=auto` pins to light — the ODT/DOCX neutral contract; an
+explicitly pinned `theme=` is the writer's choice and stays honored.
+Math inside diagram labels is KaTeX PNG at the same
 `targetFontSize` rule as body math. The measurement path is
 `captureElementToPng`-free on purpose: the PNG fallback valve is
 `rasterizeSvg` (usvg/resvg), because WebKitGTK cannot rasterize data-URI SVGs
@@ -162,6 +167,25 @@ no `body.print-friendly` special case (the export-print guide's old claim is
 stale). Prose is always dark ink on the light Printer Friendly page, same as
 the ODT/DOCX printer-friendly contract.
 
+**Output theme (the "Theme" option, `export/output-style.ts`).** Print and
+Export PDF carry a persisted style policy: `"theme"` (the viewer's look),
+`"neutral-dark"` (default — the neutral Printer Friendly look when the
+viewer's page background is dark, theme otherwise) and `"neutral-always"`.
+Each dialog remembers its choice under its own option id and setting
+(`typst-pdf.style` → `pdfOutputStyle`; `print.style` → `printOutputStyle`,
+seeded from the export value and persisted under its own name on first
+print — `option-settings.ts`).
+The dark check is `utils/color.ts` (`resolveViewerPageFill` — the same
+resolution order this section's page fill uses — plus WCAG luminance; the
+dialog's ink warning and the PDF's page fill can never disagree).
+Neutral output samples through `sampleNeutralTheme()`: the live
+`<style id="hljs-theme">` is swapped out for `printer-friendly.css` for one
+synchronous probe pass and re-inserted at its exact position — no theme
+switch, no re-render, nothing painted in between (an `media="not all"`
+disable is not honored by all engines' style resolution — remove/re-insert
+is the contract). The neutral sample then threads through math ink, card
+chrome and the diagrams' neutral variants (§4) like any sample.
+
 ## Anchor links and details
 
 Internal `#fragment` links resolve through `knownSlugs`, which mirrors the
@@ -200,6 +224,39 @@ is the `table` default inset (`0% + 5pt` per side) plus one stroke
 width. Pinned by the `table-widths.test.ts` model tests and the "fits
 code identifiers" regression in `typst.test.ts` (the docs/Smiles.md
 attribute table — the columns whose code identifiers used to overlap).
+
+## Page furniture (header & footer)
+
+The "Header & footer" option (`export/header-footer.ts`, in both the
+Print and Export PDF dialogs; each remembers its own choice —
+`pdfHeaderFooter` / `printHeaderFooter`, seeded from the export value on
+first use; default `"pages"`) bakes page furniture into the PDF — system print dialogs add none of their own to a
+ready-made PDF (the portal/GTK dialogs have no such feature, macOS's
+`NSPrintHeaderAndFooter` is an app-side NSView-printing feature the PDFKit
+panel does not expose, Chromium's "Headers and footers" is generated for
+web content). Modes: `"none"` (the bare page), `"pages"` (footer `N / M`
+centered), `"full"` (header with the document title left + date right,
+same footer). `theme.ts#pageFurniture` emits:
+
+- Margins grow to carry the furniture (`(x: 10mm, top: 10mm, bottom:
+16mm)` for pages; `top: 18mm` for full); `none` keeps the bare
+  `margin: 10mm` so existing output is byte-identical.
+- The title goes through `esc.ts` string literals (contract §1); the date
+  reads `datetime.today().display("[year]-[month]-[day]")` — the
+  compile-side injectable clock (contract §6). Never a generator-side
+  date.
+- Both blocks are `context`-wrapped: `counter(page)` and `datetime.today()`
+  are contextual. The total is `counter(page).final().first()` — `final()`
+  returns the counter's _array_ value, which has no `.display()` (the
+  pinned Typst rejects "type array has no method display").
+- Furniture ink is the theme text fill at 8pt; the header's cells carry
+  their own `text` styling — a `grid` (block) must not sit inside a
+  `text` (inline) wrapper.
+
+Pinned by the Rust contract test
+`header_footer_furniture_compiles_and_is_byte_stable` (mirrors the TS
+emission byte for byte) and the `buildPreamble` cases in
+`typst-theme.test.ts`.
 
 ## SVG ink traps (`svg-normalize.ts`)
 

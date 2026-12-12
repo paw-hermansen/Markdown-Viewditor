@@ -44,6 +44,8 @@ export interface PageCommandHandlers {
   handleRedo: () => void;
   /** Editor formatting (CodeMirror handles the actual key). */
   handleFormat: (format: string) => void;
+  /** Open the "latest warnings" log popover (toolbar ⚠ indicator). */
+  handleShowWarnings: () => void;
 }
 
 export function buildPageCommands(
@@ -264,6 +266,12 @@ export function buildPageCommands(
       category: "Help",
       shortcut: { code: "F1", mod: false, shift: false },
       run: h.handleAbout,
+    },
+    {
+      id: "view.warnings",
+      title: "Latest Warnings",
+      category: "View",
+      run: h.handleShowWarnings,
     },
 
     // ── editor formatting (matchable: false — CodeMirror owns the binding) ──

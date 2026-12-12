@@ -14,9 +14,12 @@ use commands::file::{
 use commands::print_dialog::print_pdf;
 use commands::svg::rasterize_svg;
 use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
+use commands::warnings::{
+    clear_warnings, list_warnings, record_warning, remove_warning, WarningsLog,
+};
 use commands::window::{
-    flush_window_state, force_close_window, list_windows, quit_app, report_tabs,
-    save_window_state, save_window_state_debounced, window_for_path, window_geometry,
+    flush_window_state, force_close_window, list_windows, quit_app, report_tabs, save_window_state,
+    save_window_state_debounced, window_for_path, window_geometry,
 };
 use state::{MissingFiles, OpenedUrls, WindowRegistry};
 
@@ -237,6 +240,7 @@ pub fn run() {
         .manage(OpenedUrls(std::sync::Mutex::new(cli_file)))
         .manage(MissingFiles(std::sync::Mutex::new(cli_missing)))
         .manage(WindowRegistry::default())
+        .manage(WarningsLog::default())
         .invoke_handler(tauri::generate_handler![
             read_file,
             read_file_as_base64,
@@ -259,6 +263,10 @@ pub fn run() {
             rasterize_svg,
             compile_typst_pdf,
             print_pdf,
+            list_warnings,
+            record_warning,
+            remove_warning,
+            clear_warnings,
             is_updater_enabled
         ])
         // Every document window tracks its own geometry; the transient
@@ -291,6 +299,10 @@ pub fn run() {
             // and this call removes the migration entirely). Must run before
             // any store file is opened below.
             migrate::migrate(app);
+
+            // Load the app-wide warnings log (opens its store — after the
+            // migration above, like every other store file).
+            commands::warnings::init(app.handle());
 
             // Restore the main window's geometry before the frontend loads
             // (windowState:<label>; the legacy "windowState" key is the

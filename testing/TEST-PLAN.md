@@ -259,6 +259,7 @@ run per platform and record the results before release.*
 | Command palette & About dialog                                                | S8     | `CommandPalette.test.ts`, `AboutDialog.test.ts`                                        |
 | Quit & persistence                                                            | S8     | `settings.test.ts`                                                                     |
 | PDF export fonts (allowlist, ballot glyphs) & bundle size                    | S9     | `cargo test` — `typst_export.rs` (`embedded_fonts_are_registered`, `checkmark_fonts_cover_both_glyphs`) |
+| Dependency dedupe (single zbus / D-Bus stack)                                 | —      | `cargo-lock-dedup.test.ts`                                                             |
 
 ## Engine upgrades
 

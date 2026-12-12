@@ -77,7 +77,12 @@ tiny-skia = "0.12"
 # Default features (the `tokio` runtime) match Tauri's async runtime. The
 # parent-window identifier is X11-xid-only on purpose — the Wayland export
 # future is `!Send` (see `parent_window` in print_dialog.rs).
-ashpd = { version = "0.14", features = ["print"] }
+# Pinned to the zbus **5** line (=0.13.13) on purpose: 0.14 jumped to
+# zbus 6 and dragged a second, complete D-Bus stack into the binary while
+# tauri-plugin-opener/-single-instance stay on zbus 5 (bundle-size plan
+# W4 — one zbus in Cargo.lock is an asserted invariant). Move back to
+# ashpd >=0.14 only together with those plugins' zbus 6 upgrade.
+ashpd = { version = "=0.13.13", features = ["print"] }
 raw-window-handle = "0.6"
 
 # PDFKit drives the system print dialog (NSPrintPanel via an NSPrintOperation

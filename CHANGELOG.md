@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- perf: one D-Bus stack and one SVG stack per binary — the Linux print dialog dependency is pinned onto the zbus line the Tauri plugins already link (ashpd 0.13) and the ODT SVG rasterizer now shares Typst's usvg/resvg line; the duplicate copies (~1 MB raw each) leave every platform binary. `cargo-lock-dedup.test.ts` pins both invariants.
 - perf(export): drop the embedded Typst font set entirely — PDF export text, code and ballot glyphs (☐☑) resolve per machine against the system font book (the 2026-11-30 Fonts decision; faces and wrapping may differ across machines). The embedded Libertinus Serif / New Computer Modern / DejaVu Sans Mono fonts leave the distribution — ~6.6 MB off the bundles on every platform. If deterministic code faces are ever demanded, the "A" allowlist setting of the bundle-size plan (three embedded faces) is a one-commit revert.
 - feat(math): `align=left|center|right` for display math (fence attributes + `<!-- math: -->` directives), carried through the HTML, ODT, DOCX and Typst exports. `fleqn` stays as an alias for `align=left`.
 

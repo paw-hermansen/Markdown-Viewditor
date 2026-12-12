@@ -4,9 +4,11 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import Page from "../+page.svelte";
 import { hasUnsavedChanges, getSavedContent } from "$lib/stores/editor.svelte";
 import { settingsState } from "$lib/stores/settings.svelte";
-import { tabPath, tabsState } from "$lib/stores/tabs.svelte";
+import { tabPath, tabById, tabsState } from "$lib/stores/tabs.svelte";
+import { emitTo } from "@tauri-apps/api/event";
 import { MSG } from "$lib/constants/messages";
-import { clearCommands } from "$lib/commands/registry.svelte";
+import { clearCommands, getCommand } from "$lib/commands/registry.svelte";
+import { Window } from "@tauri-apps/api/window";
 import { editorStub, resetEditorStub } from "./EditorStub.svelte";
 import { viewerStub, resetViewerStub } from "./ViewerStub.svelte";
 
@@ -30,6 +32,7 @@ const {
   mockFileState,
   mockSetZoom,
   mockToastError,
+  mockFlushSettings,
 } = vi.hoisted(() => {
   const mockFileState = {
     currentFile: null as string | null,
@@ -82,6 +85,7 @@ const {
     mockFileState,
     mockSetZoom: vi.fn().mockResolvedValue(undefined),
     mockToastError: vi.fn(),
+    mockFlushSettings: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -95,8 +99,34 @@ function stubOpenedUrls(opened: string[], missing: string[] = []) {
 }
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mockInvoke }));
+
+// Captures the page's event handlers by event name so tests can fire real
+// events at the component (the listen mock resolves to an unlisten stub).
+const { mockListen, capturedHandlers } = vi.hoisted(() => {
+  const capturedHandlers: Record<
+    string,
+    (event: { payload: unknown }) => unknown
+  > = {};
+  const mockListen = vi.fn(
+    (
+      name: string,
+      handler: (event: { payload: unknown }) => unknown,
+      options?: unknown,
+    ) => {
+      capturedHandlers[name] = handler;
+      // `options` is read by tests through mock.calls (listener scoping).
+      void options;
+      return Promise.resolve(vi.fn());
+    },
+  );
+  return { mockListen, capturedHandlers };
+});
+
 vi.mock("@tauri-apps/api/event", () => ({
-  listen: vi.fn().mockResolvedValue(vi.fn()),
+  listen: mockListen,
+  once: vi.fn().mockResolvedValue(vi.fn()),
+  emit: vi.fn().mockResolvedValue(undefined),
+  emitTo: vi.fn().mockResolvedValue(undefined),
 }));
 vi.mock("@tauri-apps/plugin-dialog", () => ({
   open: vi.fn(),
@@ -108,10 +138,36 @@ vi.mock("@tauri-apps/plugin-opener", () => ({
 }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
+    label: "main",
     onCloseRequested: vi.fn(() => () => {}),
     onFocusChanged: vi.fn(() => () => {}),
+    setFocus: vi.fn(() => Promise.resolve()),
   }),
+  Window: { getAll: vi.fn(() => Promise.resolve([])) },
 }));
+vi.mock("@tauri-apps/api/webviewWindow", () => {
+  // Constructable mock: `new WebviewWindow(...)` records the call (for
+  // assertions) and hands back an instance with just what the page touches.
+  class MockWebviewWindow {
+    once() {
+      return () => {};
+    }
+    maximize() {
+      return Promise.resolve();
+    }
+    static getByLabel() {
+      return Promise.resolve(null);
+    }
+  }
+  return {
+    WebviewWindow: Object.assign(
+      vi.fn(function () {
+        return new MockWebviewWindow();
+      }),
+      { getByLabel: () => Promise.resolve(null) },
+    ),
+  };
+});
 vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ setZoom: mockSetZoom }),
 }));
@@ -179,6 +235,7 @@ vi.mock("$lib/stores/settings.svelte", () => ({
     activeTab: 0,
     recentFiles: [],
     zoomLevel: 1,
+    windowSessions: {} as Record<string, unknown>,
   },
   loadSettings: vi.fn().mockResolvedValue(undefined),
   updateViewMode: vi.fn(),
@@ -188,6 +245,8 @@ vi.mock("$lib/stores/settings.svelte", () => ({
   updateSplitRatio: vi.fn(),
   updateSetting: vi.fn(),
   saveSettings: vi.fn(),
+  flushSettings: mockFlushSettings,
+  dropWindowSession: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock("$lib/stores/viewer.svelte", () => ({
@@ -278,7 +337,324 @@ describe("+page.svelte", () => {
     settingsState.openTabs = [];
     settingsState.activeTab = 0;
     settingsState.lastOpenedFile = null;
+    settingsState.windowSessions = {};
+    for (const key of Object.keys(capturedHandlers))
+      delete capturedHandlers[key];
+    // Window.getAll must reset per test: the Quit tests stub extra windows,
+    // and a leaked stub makes the quit gate wait on windows that are not
+    // there (the rest of the suite then times out).
+    vi.mocked(Window.getAll).mockImplementation(() => Promise.resolve([]));
     vi.mocked(hasUnsavedChanges).mockReturnValue(false);
+  });
+
+  it("restores the doc windows that were open at the last exit", async () => {
+    const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+    settingsState.windowSessions = {
+      main: { openTabs: [], activeTab: 0, theme: "github-dark", zoom: 1 },
+      "doc-1": { openTabs: [], activeTab: 0, theme: "nord", zoom: 1 },
+    };
+    stubOpenedUrls([]);
+    render(Page);
+
+    // The saved doc window is recreated; main itself never is.
+    await waitFor(() => {
+      expect(WebviewWindow).toHaveBeenCalledWith(
+        "doc-1",
+        expect.objectContaining({ url: "/" }),
+      );
+    });
+    expect(WebviewWindow).toHaveBeenCalledTimes(1);
+  });
+
+  it("scopes every addressed event listener to this window", async () => {
+    stubOpenedUrls([]);
+    render(Page);
+    await waitFor(() => expect(capturedHandlers["open-file"]).toBeTruthy());
+    const registration = (name: string) =>
+      mockListen.mock.calls.find((c) => c[0] === name)?.[2];
+
+    // A plain `listen` receives events even when they were `emitTo`'d to
+    // another window — unscoped, a double-clicked file would open in every
+    // window (and every window would toast about missing ones). These all
+    // subscribe to this window's label only.
+    expect(registration("open-file")).toEqual({ target: "main" });
+    expect(registration("activate-tab")).toEqual({ target: "main" });
+    expect(registration("missing-files")).toEqual({ target: "main" });
+    expect(registration("transfer-tab")).toEqual({ target: "main" });
+    expect(registration("quit-request")).toEqual({ target: "main" });
+    // "window-ready" is the one deliberate broadcast: it is filtered by its
+    // payload label instead (every window answers its own creator).
+    expect(registration("window-ready")).toBeUndefined();
+  });
+
+  describe("tab transfers between windows", () => {
+    const transferPayload = (over: Record<string, unknown> = {}) => ({
+      id: "t1",
+      from: "doc-1",
+      to: "main",
+      path: "/home/user/a.md",
+      content: "# doc",
+      saved: "# doc",
+      viewMode: "split",
+      splitRatio: 0.5,
+      pending: false,
+      file: {
+        currentFile: "/home/user/a.md",
+        currentFileMtime: 1,
+        currentFileSize: 2,
+        changeStatus: "unchanged",
+        externallyModified: false,
+        isReadOnly: false,
+        forceSaveAs: false,
+      },
+      ...over,
+    });
+
+    async function fireTransfer(payload: Record<string, unknown>) {
+      await waitFor(() =>
+        expect(capturedHandlers["transfer-tab"]).toBeTruthy(),
+      );
+      await capturedHandlers["transfer-tab"]!({ payload });
+    }
+
+    it("ignores a transfer addressed to another window", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(capturedHandlers["transfer-tab"]).toBeTruthy(),
+      );
+      const before = tabsState.tabs.length;
+
+      await fireTransfer(transferPayload({ to: "doc-9", id: "t-x" }));
+
+      expect(tabsState.tabs.length).toBe(before);
+      // And it must not ack either — only the addressee answers.
+      expect(vi.mocked(emitTo)).not.toHaveBeenCalled();
+    });
+
+    it("opens the transferred document as a tab and acks the sender", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await fireTransfer(transferPayload());
+
+      // The fresh Untitled placeholder is replaced by the transfer.
+      expect(tabsState.tabs.length).toBe(1);
+      expect(tabPath(tabById(tabsState.activeId))).toBe("/home/user/a.md");
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "transfer-ack",
+          expect.objectContaining({ accepted: true }),
+        ),
+      );
+    });
+
+    it("reuses the existing tab when the file is already open here (per-window dedupe)", async () => {
+      settingsState.openTabs = [
+        { path: "/home/user/a.md", viewMode: "split", splitRatio: 0.5 },
+      ];
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(mockReadFile).toHaveBeenCalledWith("/home/user/a.md"),
+      );
+
+      await fireTransfer(transferPayload());
+
+      const matching = tabsState.tabs.filter(
+        (t) => tabPath(t) === "/home/user/a.md",
+      );
+      expect(matching.length).toBe(1); // no duplicate tab
+      expect(matching[0].id).toBe(tabsState.activeId);
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "transfer-ack",
+          expect.objectContaining({ accepted: true }),
+        ),
+      );
+    });
+
+    it("adopts unsaved changes into a clean existing tab", async () => {
+      settingsState.openTabs = [
+        { path: "/home/user/a.md", viewMode: "split", splitRatio: 0.5 },
+        { path: "/home/user/b.md", viewMode: "split", splitRatio: 0.5 },
+      ];
+      settingsState.activeTab = 1; // b.md active, a.md parked and clean
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() => expect(mockReadFile).toHaveBeenCalled());
+
+      await fireTransfer(
+        transferPayload({ content: "# doc\nunsaved work", saved: "# doc" }),
+      );
+
+      const matching = tabsState.tabs.filter(
+        (t) => tabPath(t) === "/home/user/a.md",
+      );
+      expect(matching.length).toBe(1);
+      expect(matching[0].content).toBe("# doc\nunsaved work"); // buffer kept
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "transfer-ack",
+          expect.objectContaining({ accepted: true }),
+        ),
+      );
+    });
+
+    it("refuses a dirty transfer when the existing tab is dirty too", async () => {
+      settingsState.openTabs = [
+        { path: "/home/user/a.md", viewMode: "split", splitRatio: 0.5 },
+        { path: "/home/user/b.md", viewMode: "split", splitRatio: 0.5 },
+      ];
+      settingsState.activeTab = 1;
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() => expect(mockReadFile).toHaveBeenCalled());
+      // The parked a.md tab has unsaved changes of its own.
+      tabById(
+        tabsState.tabs.find((t) => tabPath(t) === "/home/user/a.md")!.id,
+      ).content = "my own draft";
+
+      await fireTransfer(
+        transferPayload({ content: "# other\ndraft", saved: "# other" }),
+      );
+
+      // No duplicate, nothing overwritten, and the sender is told to keep
+      // its tab (accepted: false).
+      expect(tabsState.tabs.length).toBe(2);
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "transfer-ack",
+          expect.objectContaining({ accepted: false }),
+        ),
+      );
+    });
+  });
+
+  describe("Quit All", () => {
+    it("answers a quit request with this window's gate verdict", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(capturedHandlers["quit-request"]).toBeTruthy(),
+      );
+      vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+      mockConfirmSaveDiscardCancel.mockResolvedValue("cancel");
+
+      await capturedHandlers["quit-request"]!({
+        payload: { id: "q1", from: "doc-1", to: "main" },
+      });
+
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "quit-response",
+          {
+            id: "q1",
+            ok: false,
+          },
+        ),
+      );
+    });
+
+    it("flushes its session before agreeing to quit", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(capturedHandlers["quit-request"]).toBeTruthy(),
+      );
+
+      await capturedHandlers["quit-request"]!({
+        payload: { id: "q2", from: "doc-1", to: "main" },
+      });
+
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "quit-response",
+          {
+            id: "q2",
+            ok: true,
+          },
+        ),
+      );
+      expect(mockFlushSettings).toHaveBeenCalled();
+    });
+
+    it("ignores a quit request addressed to another window", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      await waitFor(() =>
+        expect(capturedHandlers["quit-request"]).toBeTruthy(),
+      );
+
+      await capturedHandlers["quit-request"]!({
+        payload: { id: "q3", from: "doc-1", to: "doc-9" },
+      });
+
+      expect(vi.mocked(emitTo)).not.toHaveBeenCalled();
+    });
+
+    it("quits once every window agrees", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      vi.mocked(Window.getAll).mockResolvedValue([
+        { label: "main" },
+        { label: "doc-1" },
+      ] as never);
+
+      getCommand("file.quit")!.run();
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "quit-request",
+          expect.objectContaining({ to: "doc-1" }),
+        ),
+      );
+      // The other window's gate answers ok → the app exits.
+      const id = (
+        vi
+          .mocked(emitTo)
+          .mock.calls.find((c) => c[1] === "quit-request")![2] as {
+          id: string;
+        }
+      ).id;
+      await capturedHandlers["quit-response"]!({ payload: { id, ok: true } });
+
+      await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("quit_app"));
+    });
+
+    it("aborts the quit when a window cancels", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      vi.mocked(Window.getAll).mockResolvedValue([
+        { label: "main" },
+        { label: "doc-1" },
+      ] as never);
+
+      getCommand("file.quit")!.run();
+      await waitFor(() =>
+        expect(vi.mocked(emitTo)).toHaveBeenCalledWith(
+          "doc-1",
+          "quit-request",
+          expect.objectContaining({ to: "doc-1" }),
+        ),
+      );
+      const id = (
+        vi
+          .mocked(emitTo)
+          .mock.calls.find((c) => c[1] === "quit-request")![2] as {
+          id: string;
+        }
+      ).id;
+      await capturedHandlers["quit-response"]!({ payload: { id, ok: false } });
+      await new Promise((r) => setTimeout(r, 30));
+
+      expect(mockInvoke).not.toHaveBeenCalledWith("quit_app");
+    });
   });
 
   it("opens the initial file reported by Tauri on mount", async () => {
@@ -380,13 +756,14 @@ describe("+page.svelte", () => {
     });
   });
 
-  it("triggers Quit on Ctrl+Q", async () => {
+  it("triggers Quit All on Ctrl+Q", async () => {
     vi.mocked(hasUnsavedChanges).mockReturnValue(false);
     render(Page);
     await fireEvent.keyDown(window, { code: "KeyQ", ctrlKey: true });
 
+    // Quit All keeps every window's session and exits the app.
     await waitFor(() => {
-      expect(mockInvoke).toHaveBeenCalledWith("save_window_state");
+      expect(mockInvoke).toHaveBeenCalledWith("quit_app");
     });
   });
 
@@ -502,9 +879,7 @@ describe("+page.svelte", () => {
 
     await fireEvent.keyDown(window, { code: "KeyQ", ctrlKey: true });
 
-    await waitFor(() =>
-      expect(mockInvoke).toHaveBeenCalledWith("save_window_state"),
-    );
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("quit_app"));
     expect(mockConfirmSaveDiscardCancel).toHaveBeenCalledTimes(2);
     // Each dialog is titled with the document it concerns.
     expect(mockConfirmSaveDiscardCancel.mock.calls.map((c) => c[2])).toEqual([
@@ -539,6 +914,78 @@ describe("+page.svelte", () => {
         "one.md",
       ),
     );
+  });
+
+  it("Close Other Tabs keeps the clicked tab and prompts per unsaved tab", async () => {
+    vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+    const { getByLabelText } = render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(3));
+    // Parked tabs compare content "" against the saved baseline "x" → dirty.
+    tabsState.tabs[0].file.currentFile = "/a/one.md";
+    tabsState.tabs[1].file.currentFile = "/b/two.md";
+    tabsState.tabs[2].file.currentFile = "/c/three.md";
+    mockFileState.currentFile = "/c/three.md";
+    tabsState.tabs[1].saved = "x";
+    tabsState.tabs[2].saved = "x";
+
+    // The close button's event bubbles to the tab, which owns the menu.
+    const close = await waitFor(() => getByLabelText("Close one.md"));
+    await fireEvent.contextMenu(close);
+    await fireEvent.click(
+      screen.getByRole("menuitem", { name: /^Close Other Tabs$/ }),
+    );
+
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(1));
+    expect(tabsState.tabs[0].file.currentFile).toBe("/a/one.md"); // the clicked one
+    expect(mockConfirmSaveDiscardCancel).toHaveBeenCalledTimes(2);
+  });
+
+  it("Close Other Tabs aborts the batch on Cancel and keeps the rest open", async () => {
+    vi.mocked(hasUnsavedChanges).mockReturnValue(true);
+    mockConfirmSaveDiscardCancel.mockResolvedValueOnce("cancel");
+    const { getByLabelText } = render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(3));
+    tabsState.tabs[0].file.currentFile = "/a/one.md";
+    tabsState.tabs[1].saved = "x";
+    tabsState.tabs[2].saved = "x";
+
+    const close = await waitFor(() => getByLabelText("Close one.md"));
+    await fireEvent.contextMenu(close);
+    await fireEvent.click(
+      screen.getByRole("menuitem", { name: /^Close Other Tabs$/ }),
+    );
+
+    await waitFor(() =>
+      expect(mockConfirmSaveDiscardCancel).toHaveBeenCalledTimes(1),
+    );
+    // The cancelled tab and everything after it stay open.
+    expect(tabsState.tabs).toHaveLength(3);
+  });
+
+  it("Close Tabs to the Right closes the tabs after the clicked one", async () => {
+    vi.mocked(hasUnsavedChanges).mockReturnValue(false);
+    const { getByLabelText } = render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(3));
+    tabsState.tabs[0].file.currentFile = "/a/one.md";
+
+    const close = await waitFor(() => getByLabelText("Close one.md"));
+    await fireEvent.contextMenu(close);
+    await fireEvent.click(
+      screen.getByRole("menuitem", { name: /^Close Tabs to the Right$/ }),
+    );
+
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(1));
+    expect(tabsState.tabs[0].file.currentFile).toBe("/a/one.md");
+    expect(mockConfirmSaveDiscardCancel).not.toHaveBeenCalled(); // clean tabs
   });
 
   it("zooms in on Ctrl+= and Ctrl++ (character-based, layout-safe)", async () => {

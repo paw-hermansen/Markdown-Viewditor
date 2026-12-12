@@ -19,7 +19,7 @@ Coding conventions and the core architectural patterns used throughout the app.
 - Use `snake_case` functions, `PascalCase` types
 - Use `#[tauri::command]` for IPC
 - Return `Result<T, E>` for error handling
-- Use `lib.rs` for all logic (mobile requirement)
+- Use `lib.rs` for all logic (Tauri's entry-point requirement)
 
 ### CSS
 
@@ -53,7 +53,13 @@ and a tab switch is `parkActive()` + `loadTab()`.
   tabs and view modes"). Open and the command line accept several
   files; an already-open file switches to its tab. Closing a tab or quitting
   prompts Save/Discard/Cancel per unsaved tab. `Ctrl+Tab` / `Ctrl+Shift+Tab`
-  switch tabs.
+  switch tabs. Tab order is the `tabsState.tabs` array order: tabs reorder by
+  drag and drop (a stationary long-press on touch screens) and with
+  `Ctrl+Shift+PageUp` / `Ctrl+Shift+PageDown` on the active tab. Right-click a
+  tab (Shift+F10, or keep holding on touch) for its context menu: close
+  options (batch closes prompt per unsaved tab; Cancel aborts the batch),
+  move left/right, copy path and reveal in the file manager; `Ctrl+W`
+  closes the active tab.
 
 ### Tauri v2 Entry Point
 
@@ -199,13 +205,13 @@ words` matches `**some** ~~words~~`), a literal source pass (finds syntax
 
 ## Common Mistakes to Avoid
 
-| Mistake                                                               | Solution                                                                                                                      |
-| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
-| `let` without `$state()`                                              | Use `$state()` for reactive vars                                                                                              |
-| `on:click` syntax                                                     | Use `onclick` (Svelte 5)                                                                                                      |
-| `<slot>`                                                              | Use `{@render children()}`                                                                                                    |
-| `&str` in async commands                                              | Use `String` (owned type)                                                                                                     |
-| Missing capabilities                                                  | Add to `capabilities/default.json`                                                                                            |
-| Commands not registered                                               | Add to `generate_handler![]`                                                                                                  |
-| Per-document state in a new global                                    | Park it in the tab snapshot (`stores/tabs.svelte.ts`)                                                                         |
-| `fs::canonicalize` output crossing to the frontend or an OS-shell API | Use `dunce::canonicalize` — the Windows `\\?\` verbatim prefix breaks `openPath` (ShellExecute) and leaks into resolved links |
+| Mistake                                                               | Solution                                                                                                                                                                                                          |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `let` without `$state()`                                              | Use `$state()` for reactive vars                                                                                                                                                                                  |
+| `on:click` syntax                                                     | Use `onclick` (Svelte 5)                                                                                                                                                                                          |
+| `<slot>`                                                              | Use `{@render children()}`                                                                                                                                                                                        |
+| `&str` in async commands                                              | Use `String` (owned type)                                                                                                                                                                                         |
+| Missing capability for a plugin command                               | Add the explicit `allow-*` identifier to `capabilities/default.json` — a plugin's `default` set can be **empty** (clipboard-manager's is) — and grow the surface list in `src/lib/__tests__/capabilities.test.ts` |
+| Commands not registered                                               | Add to `generate_handler![]`                                                                                                                                                                                      |
+| Per-document state in a new global                                    | Park it in the tab snapshot (`stores/tabs.svelte.ts`)                                                                                                                                                             |
+| `fs::canonicalize` output crossing to the frontend or an OS-shell API | Use `dunce::canonicalize` — the Windows `\\?\` verbatim prefix breaks `openPath` (ShellExecute) and leaks into resolved links                                                                                     |

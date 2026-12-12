@@ -14,12 +14,20 @@ export interface PageCommandHandlers {
   handleSave: () => void;
   handleSaveAs: () => void;
   handleReload: () => void;
-  handleExit: () => void;
+  /** Close this window (dismissed for good while other windows remain). */
+  handleCloseWindow: () => void;
+  /** Quit the app: every open window is restored at the next start. */
+  handleQuitAll: () => void;
   handlePrint: () => void;
   togglePalette: () => void;
   cycleViewMode: () => void;
   nextTab: () => void;
   prevTab: () => void;
+  /** Reorder the active tab (Ctrl+Shift+PageUp/PageDown). */
+  moveTabLeft: () => void;
+  moveTabRight: () => void;
+  /** Close the active tab (Ctrl+W). */
+  closeTab: () => void;
   zoomIn: () => void;
   zoomOut: () => void;
   resetZoom: () => void;
@@ -93,10 +101,19 @@ export function buildPageCommands(
     },
     {
       id: "file.quit",
-      title: "Quit",
+      title: "Quit All",
       category: "File",
       shortcut: { code: "KeyQ", mod: true, shift: false },
-      run: h.handleExit,
+      run: h.handleQuitAll,
+    },
+    {
+      // No keyboard shortcut: Ctrl+Shift+W would shadow the Ctrl+W tab
+      // chord (see tab.close below), and the titlebar ✕ is the primary
+      // way to close a window.
+      id: "window.close",
+      title: "Close Window",
+      category: "File",
+      run: h.handleCloseWindow,
     },
     {
       id: "file.print",
@@ -104,6 +121,14 @@ export function buildPageCommands(
       category: "File",
       shortcut: { code: "KeyP", mod: true, shift: false },
       run: h.handlePrint,
+    },
+    {
+      // Browsers' Ctrl+W — the app quits on Ctrl+Q, so this is safe here.
+      id: "tab.close",
+      title: "Close Tab",
+      category: "File",
+      shortcut: { code: "KeyW", mod: true, shift: false },
+      run: h.closeTab,
     },
     {
       id: "palette.toggle",
@@ -132,6 +157,21 @@ export function buildPageCommands(
       category: "View",
       shortcut: { code: "Tab", mod: true, shift: true },
       run: h.prevTab,
+    },
+    {
+      // Firefox/Chrome/VS Code's move-tab keys.
+      id: "tab.moveLeft",
+      title: "Move Tab Left",
+      category: "View",
+      shortcut: { code: "PageUp", mod: true, shift: true },
+      run: h.moveTabLeft,
+    },
+    {
+      id: "tab.moveRight",
+      title: "Move Tab Right",
+      category: "View",
+      shortcut: { code: "PageDown", mod: true, shift: true },
+      run: h.moveTabRight,
     },
     {
       id: "view.zoom-in",

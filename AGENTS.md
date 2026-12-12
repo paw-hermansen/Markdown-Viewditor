@@ -7,7 +7,8 @@
 
 - **Backend**: Rust (Tauri v2)
 - **Frontend**: Svelte 5 + SvelteKit
-- **Platforms**: Linux, macOS, Windows, Android, iOS
+- **Platforms**: Linux, macOS, Windows (desktop only — Android/iOS are not
+  release targets; touch screens on desktop are)
 
 ## Key Commands
 
@@ -18,12 +19,6 @@ npm run dev                    # or: npm run tauri dev
 
 # Build
 npm run build                  # or: npm run tauri build
-
-# Mobile
-npm run tauri android init
-npm run tauri android dev
-npm run tauri ios init
-npm run tauri ios dev
 
 # Lint & Typecheck
 npm run lint

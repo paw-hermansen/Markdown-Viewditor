@@ -21,12 +21,16 @@ function makeHandlers() {
     handleSave: vi.fn(),
     handleSaveAs: vi.fn(),
     handleReload: vi.fn(),
-    handleExit: vi.fn(),
+    handleCloseWindow: vi.fn(),
+    handleQuitAll: vi.fn(),
     handlePrint: vi.fn(),
     togglePalette: vi.fn(),
     cycleViewMode: vi.fn(),
     nextTab: vi.fn(),
     prevTab: vi.fn(),
+    moveTabLeft: vi.fn(),
+    moveTabRight: vi.fn(),
+    closeTab: vi.fn(),
     zoomIn: vi.fn(),
     zoomOut: vi.fn(),
     resetZoom: vi.fn(),
@@ -125,6 +129,31 @@ describe("keyboard matrix", () => {
     expect(h.nextTab).toHaveBeenCalledTimes(1);
     press({ code: "Tab" });
     expect(h.nextTab).toHaveBeenCalledTimes(1); // bare Tab is left alone
+  });
+
+  it("tab.moveLeft / tab.moveRight fire on Ctrl+Shift+PageUp/PageDown", () => {
+    // The move-tab keys of Firefox/Chrome/VS Code: reordering must not
+    // switch tabs, and plain PageUp/PageDown stays free.
+    const h = setup();
+    press({ code: "PageUp", ctrlKey: true, shiftKey: true });
+    expect(h.moveTabLeft).toHaveBeenCalledTimes(1);
+    expect(h.nextTab).not.toHaveBeenCalled();
+    press({ code: "PageDown", ctrlKey: true, shiftKey: true });
+    expect(h.moveTabRight).toHaveBeenCalledTimes(1);
+    press({ code: "PageUp" });
+    press({ code: "PageDown", ctrlKey: true });
+    expect(h.moveTabLeft).toHaveBeenCalledTimes(1);
+    expect(h.moveTabRight).toHaveBeenCalledTimes(1);
+  });
+
+  it("tab.close fires on Ctrl+W, the browser chord (quit stays Ctrl+Q)", () => {
+    const h = setup();
+    press({ code: "KeyW", ctrlKey: true });
+    expect(h.closeTab).toHaveBeenCalledTimes(1);
+    press({ code: "KeyW", ctrlKey: true, shiftKey: true });
+    expect(h.closeTab).toHaveBeenCalledTimes(1); // Shift+W stays free
+    expect(h.handleCloseWindow).not.toHaveBeenCalled();
+    expect(h.handleQuitAll).not.toHaveBeenCalled();
   });
 
   it("view.cycle requires Shift", () => {

@@ -31,8 +31,14 @@ import {
   findTabByPath,
   tabById,
   parkActive,
+  moveTab,
+  moveTabBy,
+  snapshotTab,
+  insertTransferTab,
+  type TabTransfer,
 } from "../tabs.svelte";
 import { fileState } from "$lib/stores/file.svelte";
+import { editorState } from "$lib/stores/editor.svelte";
 
 // `tabsState` is a deep `$state` proxy: reads return reactive copies of the
 // raw objects handed to createTab, so identity assertions go through `id`.
@@ -135,6 +141,172 @@ describe("tabs store", () => {
       parkActive("split");
 
       expect(tabById(tab.id).anchor).toBeNull();
+    });
+  });
+
+  describe("moveTab / moveTabBy", () => {
+    function threeTabs(): [number, number, number] {
+      const a = createTab("split", 50, "/a/a.md");
+      const b = createTab("split", 50, "/b/b.md");
+      const c = createTab("split", 50, "/c/c.md");
+      tabsState.tabs = [a, b, c];
+      return [a.id, b.id, c.id];
+    }
+
+    it("moves a tab to a later index", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(a, 2)).toBe(2);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([b, c, a]);
+    });
+
+    it("moves a tab to an earlier index", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(c, 0)).toBe(0);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, a, b]);
+    });
+
+    it("clamps the target index to the array bounds", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(a, 99)).toBe(2);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([b, c, a]);
+
+      expect(moveTab(a, -5)).toBe(0);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, b, c]);
+    });
+
+    it("is a no-op for a same-index move", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(b, 1)).toBe(1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, b, c]);
+    });
+
+    it("ignores an unknown id", () => {
+      const [a, b, c] = threeTabs();
+
+      expect(moveTab(42, 0)).toBe(-1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, b, c]);
+    });
+
+    it("keeps the active tab active (id-based, no park/load)", () => {
+      const [a, b, c] = threeTabs();
+      tabsState.activeId = b;
+
+      moveTab(b, 2);
+
+      expect(tabsState.activeId).toBe(b);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, c, b]);
+    });
+
+    it("moveTabBy steps one position and clamps without wrapping", () => {
+      const [a, b, c] = threeTabs();
+
+      moveTabBy(c, -1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, c, b]);
+
+      moveTabBy(c, -1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, a, b]);
+
+      // Clamped at the left edge: no wrap to the right end.
+      moveTabBy(c, -1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, a, b]);
+
+      // Clamped at the right edge: no wrap to the left end.
+      moveTabBy(b, 1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, a, b]);
+
+      moveTabBy(a, 1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([c, b, a]);
+    });
+
+    it("moveTabBy ignores an unknown id", () => {
+      const [a, b, c] = threeTabs();
+
+      moveTabBy(42, 1);
+      expect(tabsState.tabs.map((t) => t.id)).toEqual([a, b, c]);
+    });
+  });
+
+  describe("tab transfer snapshots", () => {
+    // Regression: a restored-but-not-yet-read (pending) tab used to
+    // transfer its empty placeholder as if it were the document — the
+    // target window showed an empty editor for a full file, one Save away
+    // from truncating it on disk.
+    it("marks a pending tab as pending — its content is NOT the document", () => {
+      const tab = createTab("split", 50, "/docs/Layout.md", true);
+      tabsState.tabs = [tab];
+
+      const snap = snapshotTab(tab, "split");
+
+      expect(snap.pending).toBe(true);
+      expect(snap.path).toBe("/docs/Layout.md");
+    });
+
+    it("carries the parked content of a loaded inactive tab", () => {
+      const tab = createTab("split", 50, "/a.md");
+      tab.content = "draft text";
+      tab.saved = "saved text";
+      tabsState.tabs = [tab];
+
+      const snap = snapshotTab(tab, "split");
+
+      expect(snap.pending).toBe(false);
+      expect(snap.content).toBe("draft text");
+      expect(snap.saved).toBe("saved text");
+    });
+
+    it("snapshots the active tab from the live stores (unsaved buffer included)", () => {
+      const tab = createTab("split", 50, "/a.md");
+      tabsState.tabs = [tab];
+      tabsState.activeId = tab.id;
+      editorState.content = "live content";
+      fileState.currentFile = "/a.md";
+
+      const snap = snapshotTab(tab, "editor");
+
+      expect(snap.pending).toBe(false);
+      expect(snap.content).toBe("live content");
+      expect(snap.viewMode).toBe("editor");
+      expect(snap.path).toBe("/a.md");
+    });
+
+    const transfer = (over: Partial<TabTransfer> = {}): TabTransfer => ({
+      path: "/docs/Layout.md",
+      content: "",
+      saved: "",
+      viewMode: "split",
+      splitRatio: 50,
+      file: {
+        currentFile: "/docs/Layout.md",
+        currentFileMtime: 1,
+        currentFileSize: 2,
+        changeStatus: "unchanged",
+        externallyModified: false,
+        isReadOnly: false,
+        forceSaveAs: false,
+      },
+      pending: false,
+      ...over,
+    });
+
+    it("insertTransferTab keeps the pending flag so the target reads the file", () => {
+      const inserted = insertTransferTab(transfer({ pending: true }));
+
+      expect(inserted.pending).toBe(true);
+      expect(inserted.file.currentFile).toBe("/docs/Layout.md");
+    });
+
+    it("insertTransferTab carries content for a fully loaded tab", () => {
+      const inserted = insertTransferTab(
+        transfer({ content: "draft text", viewMode: "viewer" }),
+      );
+
+      expect(inserted.pending).toBe(false);
+      expect(inserted.content).toBe("draft text");
+      expect(inserted.viewMode).toBe("viewer");
     });
   });
 });

@@ -39,6 +39,8 @@
     settingsState,
     updateViewMode,
     updateSetting,
+    flushSettings,
+    dropWindowSession,
   } from "$lib/stores/settings.svelte";
   import {
     tabsState,
@@ -49,10 +51,14 @@
     tabDirty,
     findTabByPath,
     neighborOf,
+    moveTabBy,
     removeTab,
     parkActive,
     loadTab,
+    snapshotTab,
+    insertTransferTab,
     type DocTab,
+    type TabTransfer,
   } from "$lib/stores/tabs.svelte";
   import {
     zoomIn,
@@ -87,8 +93,9 @@
   } from "$lib/stores/exporting.svelte";
   import { MSG } from "$lib/constants/messages";
   import { invoke } from "@tauri-apps/api/core";
-  import { getCurrentWindow } from "@tauri-apps/api/window";
-  import { listen } from "@tauri-apps/api/event";
+  import { getCurrentWindow, Window } from "@tauri-apps/api/window";
+  import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
+  import { listen, emit, emitTo } from "@tauri-apps/api/event";
   import { createScrollSync } from "$lib/utils/scroll-sync";
   import { onMount, onDestroy, tick } from "svelte";
   import { renderMarkdown } from "$lib/utils/markdown";
@@ -146,9 +153,276 @@ import type { FindMatch } from "$lib/utils/find-matches";
   let unlistenCloseRequested: (() => void) | undefined;
   let unlistenFocusChanged: (() => void) | undefined;
   let unlistenOpenFile: (() => void) | undefined;
+  let unlistenActivateTab: (() => void) | undefined;
+  let unlistenMissingFiles: (() => void) | undefined;
   let unregisterZoomAnchor: (() => void) | undefined;
   let isCheckingExternalChanges = false;
   let isSaving = false;
+
+  /** This window's label ("main", or "doc-N" for a moved/copied tab). */
+  const windowLabel = (function currentWindowLabel(): string {
+    try {
+      return getCurrentWindow().label || "main";
+    } catch {
+      // Outside Tauri (tests, `npm run dev` in a plain browser).
+      return "main";
+    }
+  })();
+
+  /**
+   * Tell the backend which tabs this window shows (the window registry), so
+   * files opened from the OS land in the window that already has them, and
+   * the tab menu can name the other windows. Best-effort: a failed report
+   * only degrades routing.
+   */
+  function reportTabs() {
+    const paths = tabsState.tabs
+      .map(tabPath)
+      .filter((p): p is string => p !== null);
+    const active = tabsState.tabs.find((t) => t.id === tabsState.activeId);
+    void invoke("report_tabs", {
+      label: windowLabel,
+      title: active ? docName(active) : UNTITLED,
+      paths,
+    }).catch(() => {});
+  }
+
+  // ── Tab transfers between windows (Move/Copy to Window) ──────────────────
+  // A transfer carries the live document — unsaved buffer included. The
+  // target acknowledges once the tab is in; only then does a *move* drop
+  // the source tab, so a dirty buffer is never lost to a dead window.
+
+  /** A tab transfer event payload (see stores/tabs.svelte.ts). */
+  interface TransferPayload extends TabTransfer {
+    /** Unique id, echoed back in the target's `transfer-ack`. */
+    id: string;
+    /** Sender's window label (where the ack goes). */
+    from: string;
+    /** Addressee's window label — nobody else may act on this transfer. */
+    to: string;
+  }
+
+  /** Ack for a transfer: `accepted` false means the target kept its own
+   *  copy of the document and the sender must keep its tab. */
+  interface TransferAck {
+    id: string;
+    accepted: boolean;
+  }
+
+  /** "window-ready" resolvers for windows this window is creating. */
+  const windowReadyWaiters = new Map<string, () => void>();
+  let unlistenTransferTab: (() => void) | undefined;
+  let unlistenWindowReady: (() => void) | undefined;
+  let unlistenQuitRequest: (() => void) | undefined;
+
+  /** True when any window other than this one is open. */
+  async function otherWindowsExist(): Promise<boolean> {
+    try {
+      const all = await Window.getAll();
+      return all.some((w) => w.label !== windowLabel);
+    } catch {
+      return false;
+    }
+  }
+
+  /** Next free document-window label "doc-<n>": never one that is open or
+   *  persisted in a session (so a relaunch restores it under the same name). */
+  async function nextWindowLabel(): Promise<string> {
+    const used = new Set(Object.keys(settingsState.windowSessions));
+    for (const w of await Window.getAll().catch(() => [])) used.add(w.label);
+    let n = 1;
+    while (used.has(`doc-${n}`)) n++;
+    return `doc-${n}`;
+  }
+
+  /**
+   * Create the document window `label` (geometry from `window_geometry`
+   * when the label has been seen before) and resolve once its frontend
+   * reports ready to receive a transfer.
+   */
+  async function createDocWindow(label: string): Promise<void> {
+    const geometry = await invoke<{
+      x: number;
+      y: number;
+      width: number;
+      height: number;
+      maximized: boolean;
+    } | null>("window_geometry", { label }).catch(() => null);
+
+    const ready = new Promise<void>((resolve) => {
+      windowReadyWaiters.set(label, () => {
+        windowReadyWaiters.delete(label);
+        resolve();
+      });
+      // A window whose frontend never comes up must not wedge the flow —
+      // the transfer that follows reports its own failure.
+      setTimeout(() => {
+        if (windowReadyWaiters.delete(label)) resolve();
+      }, 5000);
+    });
+
+    const win = new WebviewWindow(label, {
+      url: "/",
+      title: "Markdown Viewditor",
+      ...(geometry
+        ? {
+            x: Math.round(geometry.x),
+            y: Math.round(geometry.y),
+            width: Math.round(geometry.width),
+            height: Math.round(geometry.height),
+          }
+        : {}),
+    });
+    // Surface a failed creation early instead of waiting out the timeout.
+    win.once("tauri://error", () => {
+      // Let the flow continue; the transfer that follows reports its own
+      // failure to the user.
+      windowReadyWaiters.get(label)?.();
+    });
+    await ready;
+    if (geometry?.maximized) {
+      void WebviewWindow.getByLabel(label)
+        .then((w) => w?.maximize().catch(() => {}))
+        .catch(() => {});
+    }
+  }
+
+  /** Deliver a transfer to window `dest` and wait for its ack. Resolves
+   *  whether the target accepted the document (see {@link TransferAck}). */
+  async function sendTransfer(
+    dest: string,
+    transfer: TransferPayload,
+  ): Promise<boolean> {
+    let unlisten: (() => void) | undefined;
+    try {
+      return await new Promise<boolean>((resolve, reject) => {
+        const timer = setTimeout(
+          () => reject(new Error(`window ${dest} did not respond`)),
+          3000,
+        );
+        void listen<TransferAck>(
+          "transfer-ack",
+          (event) => {
+            if (event.payload.id !== transfer.id) return;
+            clearTimeout(timer);
+            resolve(event.payload.accepted);
+          },
+          // Scoped to this window: acks for other senders' transfers must
+          // not reach this waiter at all.
+          { target: windowLabel },
+        )
+          .then((un) => {
+            unlisten = un;
+            void emitTo(dest, "transfer-tab", transfer).catch((e) => {
+              clearTimeout(timer);
+              reject(e);
+            });
+          })
+          .catch((e) => {
+            clearTimeout(timer);
+            reject(e);
+          });
+      });
+    } finally {
+      unlisten?.();
+    }
+  }
+
+  /**
+   * Move or copy the tab to another window: `target` is a window label, or
+   * null for a fresh "New Window". The tab is dropped on a move only after
+   * the target acknowledged the transfer.
+   */
+  async function transferTabToWindow(
+    tabId: number,
+    target: string | null,
+    move: boolean,
+  ) {
+    if (!tabById(tabId)) return;
+    try {
+      let dest = target;
+      if (!dest) {
+        dest = await nextWindowLabel();
+        await createDocWindow(dest);
+      }
+      if (!tabById(tabId)) return; // closed while the window was opening
+      // Snapshot at send time so the transfer carries the document as it
+      // is now — creating a window can take a moment.
+      const transfer: TransferPayload = {
+        id: `${windowLabel}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+        from: windowLabel,
+        to: dest,
+        ...snapshotTab(tabById(tabId), viewMode),
+      };
+      const accepted = await sendTransfer(dest, transfer);
+      if (!move) return;
+      if (accepted) {
+        await closeTab(tabId, { skipUnsavedPrompt: true });
+      } else {
+        toast.info(
+          "Not moved",
+          "That window already has this file open with unsaved changes — this tab stays here.",
+        );
+      }
+    } catch (e) {
+      toast.error(
+        move ? "Failed to move the tab" : "Failed to copy the tab",
+        String(e),
+      );
+    }
+  }
+
+  /**
+   * A tab arrived from another window: show it here. Returns whether the
+   * sender may drop its tab — the document is safe in this window.
+   *
+   * Per-window dedupe: a file already open here activates its existing
+   * tab instead of stacking a duplicate. A transfer carrying unsaved
+   * changes adopts them into that tab when it is clean and inactive; when
+   * both sides hold unsaved changes (or the existing tab is live and
+   * busy), the transfer is refused — work is never lost either way.
+   */
+  async function applyTransfer(transfer: TabTransfer): Promise<boolean> {
+    const existing = transfer.path ? findTabByPath(transfer.path) : undefined;
+    const transferDirty = transfer.content !== transfer.saved;
+    if (existing) {
+      const adopt =
+        transferDirty &&
+        !tabDirty(existing) &&
+        existing.id !== tabsState.activeId;
+      if (adopt) {
+        existing.pending = false;
+        existing.content = transfer.content;
+        existing.saved = transfer.saved;
+        existing.file = { ...transfer.file };
+        existing.viewMode = transfer.viewMode;
+        existing.splitRatio = transfer.splitRatio;
+      }
+      await activateTab(existing);
+      focusThisWindow();
+      return !transferDirty || adopt;
+    }
+
+    const first = tabsState.tabs[0];
+    // A fresh window starts with one empty Untitled placeholder — the
+    // transfer replaces it (same rule as the startup restore).
+    const placeholder =
+      tabsState.tabs.length === 1 && !tabPath(first) && !tabDirty(first);
+    const tab = insertTransferTab(transfer);
+    await activateTab(tab);
+    if (placeholder && first.id !== tabsState.activeId) removeTab(first.id);
+    focusThisWindow();
+    return true;
+  }
+
+  /** Bring this window to the front (a courtesy after a transfer). */
+  function focusThisWindow() {
+    try {
+      void getCurrentWindow().setFocus();
+    } catch {
+      // outside Tauri (tests, plain-browser dev)
+    }
+  }
 
   function handleFormat(format: string) {
     if (editorComponent) {
@@ -290,14 +564,23 @@ import type { FindMatch } from "$lib/utils/find-matches";
     await activateTab(insertTab(createTab(viewMode, settingsState.splitRatio)));
   }
 
-  /** Close a tab, confirming unsaved changes. The last tab is replaced by an empty one. */
-  async function closeTab(id: number) {
+  /**
+   * Close a tab, confirming unsaved changes. The last tab is replaced by an
+   * empty one. Resolves false only when the user cancelled and the tab is
+   * still open (true = closed or already gone) — batch closes abort on false.
+   * `skipUnsavedPrompt` is for transfers: the document moved (buffer
+   * included) and there is nothing left to lose.
+   */
+  async function closeTab(
+    id: number,
+    opts?: { skipUnsavedPrompt?: boolean },
+  ): Promise<boolean> {
     const tab = tabById(id);
-    if (!tab) return;
-    if (tabDirty(tab)) {
+    if (!tab) return true;
+    if (!opts?.skipUnsavedPrompt && tabDirty(tab)) {
       await activateTab(tab);
       if (!(await confirmUnsavedChanges(MSG.closeTabUnsaved, docName(tab))))
-        return;
+        return false;
     }
     if (tabsState.tabs.length === 1) {
       await newTab();
@@ -306,6 +589,27 @@ import type { FindMatch } from "$lib/utils/find-matches";
       await activateTab(neighborOf(id, isLast ? -1 : 1));
     }
     removeTab(id);
+    return true;
+  }
+
+  /**
+   * Close every tab except `id` (context menu: Close Other Tabs). Each
+   * unsaved tab prompts as usual; Cancel aborts the rest of the batch and
+   * the remaining tabs stay open.
+   */
+  async function closeOthers(id: number) {
+    for (const t of [...tabsState.tabs]) {
+      if (t.id === id) continue;
+      if (!(await closeTab(t.id))) break;
+    }
+  }
+
+  /** Close the tabs right of `id` in visible order (same prompt rules). */
+  async function closeToRight(id: number) {
+    const ids = tabsState.tabs.map((t) => t.id);
+    for (const other of ids.slice(ids.indexOf(id) + 1)) {
+      if (!(await closeTab(other))) break;
+    }
   }
 
   /**
@@ -466,13 +770,30 @@ import type { FindMatch } from "$lib/utils/find-matches";
     }
   }
 
-  /** Shared exit flow used by both window-close and Ctrl+Q. Returns true if the app closed. */
-  async function handleExit(): Promise<boolean> {
+  /**
+   * Unsaved-changes gate for every tab in this window, in tab order.
+   * Returns false when the user cancelled.
+   */
+  async function confirmAllUnsaved(message: string): Promise<boolean> {
     for (const tab of [...tabsState.tabs]) {
       if (!tabDirty(tab)) continue;
       await activateTab(tab);
-      if (!(await confirmUnsavedChanges(MSG.exitUnsaved, docName(tab))))
-        return false;
+      if (!(await confirmUnsavedChanges(message, docName(tab)))) return false;
+    }
+    return true;
+  }
+
+  /** Close this window (titlebar ✕, palette "Close Window"). Returns true
+   *  if the window closed. */
+  async function handleCloseWindow(): Promise<boolean> {
+    if (!(await confirmAllUnsaved(MSG.closeWindowUnsaved))) return false;
+    // A window explicitly closed while others remain must not be resurrected
+    // at the next launch; the last window keeps its session — the "tabs come
+    // back next time" behavior.
+    if (await otherWindowsExist()) {
+      await dropWindowSession();
+    } else {
+      await flushSettings();
     }
     try {
       await invoke("save_window_state");
@@ -481,6 +802,80 @@ import type { FindMatch } from "$lib/utils/find-matches";
     }
     await invoke("force_close_window");
     return true;
+  }
+
+  // ── Quit All (Ctrl+Q): every open window is restored at the next start ──
+
+  /** Quit gate request, addressed to one window (the initiator walks the
+   *  windows one at a time so at most one dialog is open). */
+  interface QuitRequest {
+    id: string;
+    from: string;
+    to: string;
+  }
+
+  interface QuitResponse {
+    id: string;
+    ok: boolean;
+  }
+
+  /** Ask one window to run its unsaved gate. False = the user cancelled. */
+  function requestQuitGate(label: string, id: string): Promise<boolean> {
+    return new Promise<boolean>((resolve, reject) => {
+      let unlisten: (() => void) | undefined;
+      const timer = setTimeout(() => {
+        unlisten?.();
+        reject(new Error(`window ${label} did not respond`));
+      }, 5000);
+      void listen<QuitResponse>(
+        "quit-response",
+        (event) => {
+          if (event.payload.id !== id) return;
+          clearTimeout(timer);
+          unlisten?.();
+          resolve(event.payload.ok);
+        },
+        { target: windowLabel },
+      )
+        .then((un) => {
+          unlisten = un;
+          void emitTo(label, "quit-request", {
+            id,
+            from: windowLabel,
+            to: label,
+          }).catch((e) => {
+            clearTimeout(timer);
+            unlisten?.();
+            reject(e);
+          });
+        })
+        .catch((e) => {
+          clearTimeout(timer);
+          reject(e);
+        });
+    });
+  }
+
+  /**
+   * Quit All (Ctrl+Q, palette "Quit All"): the whole window set is kept
+   * and restored at the next start. Unsaved changes are gated one window
+   * at a time; a cancel anywhere aborts the quit and nothing closes.
+   */
+  async function handleQuitAll(): Promise<void> {
+    try {
+      if (!(await confirmAllUnsaved(MSG.exitUnsaved))) return;
+      await flushSettings();
+      const others = (await Window.getAll().catch(() => []))
+        .map((w) => w.label)
+        .filter((label) => label !== windowLabel && label !== "print");
+      for (const label of others) {
+        const id = `${windowLabel}-quit-${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        if (!(await requestQuitGate(label, id))) return;
+      }
+      await invoke("quit_app");
+    } catch (e) {
+      toast.error("Quit failed", String(e));
+    }
   }
 
   /** Check the active file on disk (window focus, tab switch): offer reload or flag deletion. */
@@ -915,6 +1310,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     }
     updateSetting("openTabs", open);
     updateSetting("activeTab", active);
+    reportTabs();
   });
 
   // ── Find & replace (app-wide: one session, same matches in every mode) ──
@@ -994,12 +1390,16 @@ import type { FindMatch } from "$lib/utils/find-matches";
         handleSave: () => { void handleSave(); },
         handleSaveAs: () => { void handleSaveAs(); },
         handleReload: () => { void handleReload(); },
-        handleExit: () => { void handleExit(); },
+        handleCloseWindow: () => { void handleCloseWindow(); },
+        handleQuitAll: () => { void handleQuitAll(); },
         handlePrint: () => { void handlePrint(); },
         togglePalette: () => { showCommandPalette = !showCommandPalette; },
         cycleViewMode,
         nextTab: () => void activateTab(neighborOf(tabsState.activeId, 1)),
         prevTab: () => void activateTab(neighborOf(tabsState.activeId, -1)),
+        moveTabLeft: () => moveTabBy(tabsState.activeId, -1),
+        moveTabRight: () => moveTabBy(tabsState.activeId, 1),
+        closeTab: () => void closeTab(tabsState.activeId),
         zoomIn: () => void zoomIn(),
         zoomOut: () => void zoomOut(),
         resetZoom: () => void resetZoom(),
@@ -1104,7 +1504,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     unlistenCloseRequested = await getCurrentWindow().onCloseRequested(
       async (event) => {
         event.preventDefault();
-        await handleExit();
+        await handleCloseWindow();
       },
     );
 
@@ -1116,15 +1516,106 @@ import type { FindMatch } from "$lib/utils/find-matches";
 
     // Register the open-file listener BEFORE draining opened_urls so that no
     // RunEvent::Opened delivery (macOS Apple Event) is lost between the drain
-    // and listener registration.
-    unlistenOpenFile = await listen<string[]>("open-file", async (event) => {
-      for (const path of event.payload) await openFile(path);
-    });
+    // and listener registration. Scoped to this window's label: the OS-open
+    // routing addresses one window (`emit_to`), and a plain `listen` would
+    // receive it too — every window would open the same file.
+    unlistenOpenFile = await listen<string[]>(
+      "open-file",
+      async (event) => {
+        for (const path of event.payload) await openFile(path);
+      },
+      { target: windowLabel },
+    );
 
-    const { opened: initialUrls, missing } = await invoke<{
-      opened: string[];
-      missing: string[];
-    }>("opened_urls");
+    // Tab transfers from other windows (Move/Copy to Window). The listener
+    // is scoped to this window's label and the payload carries its
+    // addressee: a plain `listen` receives every emission — including
+    // transfers `emitTo`'d elsewhere — and this window must never act on
+    // somebody else's transfer. The ack tells the sender the document
+    // arrived safely (or that it must keep its tab).
+    unlistenTransferTab = await listen<TransferPayload>(
+      "transfer-tab",
+      async (event) => {
+        const transfer = event.payload;
+        if (transfer.to !== windowLabel) return;
+        const accepted = await applyTransfer(transfer);
+        void emitTo(transfer.from, "transfer-ack", {
+          id: transfer.id,
+          accepted,
+        }).catch(() => {});
+      },
+      { target: windowLabel },
+    );
+
+    // Handshake for windows this window creates: resolves the waiters in
+    // createDocWindow so the transfer can be sent.
+    unlistenWindowReady = await listen<{ label: string }>(
+      "window-ready",
+      (event) => {
+        windowReadyWaiters.get(event.payload.label)?.();
+      },
+    );
+
+    // Quit All coordination: when the quitting window asks, run this
+    // window's unsaved gate (one window at a time) and answer ok/cancel.
+    unlistenQuitRequest = await listen<QuitRequest>(
+      "quit-request",
+      async (event) => {
+        const { id, from, to } = event.payload;
+        if (to !== windowLabel) return;
+        const ok = await confirmAllUnsaved(MSG.exitUnsaved);
+        if (ok) await flushSettings();
+        void emitTo(from, "quit-response", { id, ok }).catch(() => {});
+      },
+      { target: windowLabel },
+    );
+
+    // Tell whoever created this window (if anyone) that its frontend can
+    // receive transfers now. Registered above first, so no transfer can be
+    // lost in between.
+    void emit("window-ready", { label: windowLabel }).catch(() => {});
+
+    // OS-opened files the routing found already open in this window: switch
+    // to the tab instead of opening a duplicate (findTabByPath dedupes, this
+    // is the cross-window hand-off of "activate-tab"). Scoped like
+    // "open-file" — unscoped, the other windows would fail to find the tab
+    // and fall through to opening the file themselves.
+    unlistenActivateTab = await listen<string[]>(
+      "activate-tab",
+      async (event) => {
+        for (const path of event.payload) {
+          const tab = findTabByPath(path);
+          if (tab) await activateTab(tab);
+          else await openFile(path);
+        }
+      },
+      { target: windowLabel },
+    );
+
+    // Files the app was asked to open but that no longer exist (second-launch
+    // forwards). Reported exactly like the startup batch below. Scoped like
+    // "open-file" — one toast in the addressed window, not in all of them.
+    unlistenMissingFiles = await listen<string[]>(
+      "missing-files",
+      (event) => {
+        const missing = event.payload;
+        if (missing.length === 0) return;
+        toast.error(
+          missing.length === 1 ? MSG.fileNotFound : MSG.filesNotFound,
+          missing.join("\n"),
+          10_000,
+        );
+      },
+      { target: windowLabel },
+    );
+
+    // Only main drains the startup files: the drain is one-shot and belongs
+    // to the window that was launched with them (a child must never steal
+    // them). Children start from their own session only.
+    const isMainWindow = windowLabel === "main";
+    const { opened: initialUrls, missing } = isMainWindow
+      ? await invoke<{ opened: string[]; missing: string[] }>("opened_urls")
+      : { opened: [], missing: [] };
     if (savedTabs.length > 0) {
       // Restore lazily: only the active tab's file is read now. Paths are
       // canonicalized and deduped first so a file persisted twice — or also
@@ -1150,6 +1641,10 @@ import type { FindMatch } from "$lib/utils/find-matches";
       );
       // Unless a failed read fell back to it.
       if (first.id !== tabsState.activeId) removeTab(first.id);
+    } else if (!isMainWindow) {
+      // A child window starts with an empty document — no welcome content
+      // and no lastOpenedFile (main owns both fallbacks).
+      closeFile();
     } else if (initialUrls.length === 0 && settingsState.lastOpenedFile) {
       await loadContentIntoEditor(settingsState.lastOpenedFile);
     } else if (initialUrls.length === 0) {
@@ -1178,6 +1673,20 @@ import type { FindMatch } from "$lib/utils/find-matches";
       );
     }
 
+    // Bring back the windows that were open at the last exit — main owns
+    // this. Each doc-N window restores its own session on mount (the
+    // restore above is per-window) and its geometry comes from
+    // `window_geometry`; the sessions of explicitly closed windows were
+    // dropped at close time, so only live ones come back.
+    if (isMainWindow) {
+      for (const label of Object.keys(settingsState.windowSessions)) {
+        if (label === windowLabel || label === "print") continue;
+        // Fire and resolve independently: one window failing to come up
+        // must not block the others.
+        void createDocWindow(label).catch(() => {});
+      }
+    }
+
     if (updaterState.enabled && settingsState.autoCheckUpdates) {
       setTimeout(() => {
         void checkForUpdates();
@@ -1191,6 +1700,11 @@ import type { FindMatch } from "$lib/utils/find-matches";
     unlistenCloseRequested?.();
     unlistenFocusChanged?.();
     unlistenOpenFile?.();
+    unlistenActivateTab?.();
+    unlistenMissingFiles?.();
+    unlistenTransferTab?.();
+    unlistenWindowReady?.();
+    unlistenQuitRequest?.();
     unregisterZoomAnchor?.();
     window.removeEventListener("wheel", handleZoomWheel);
     if (scrollSync) {
@@ -1211,6 +1725,10 @@ import type { FindMatch } from "$lib/utils/find-matches";
     <TabBar
       onSelect={(id) => void activateTab(tabById(id))}
       onClose={(id) => void closeTab(id)}
+      onCloseOthers={(id) => void closeOthers(id)}
+      onCloseToRight={(id) => void closeToRight(id)}
+      onMoveToWindow={(id, target) => void transferTabToWindow(id, target, true)}
+      onCopyToWindow={(id, target) => void transferTabToWindow(id, target, false)}
     />
   {/snippet}
   {#snippet findBar()}

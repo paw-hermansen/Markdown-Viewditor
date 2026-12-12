@@ -47,13 +47,11 @@ open = "5"
 # Typeset PDF export (frontend generator lives in src/lib/export/typst/).
 # Exact version pins: the typst crates are an engine contract — upgrades are
 # deliberate and re-validated against the export snapshot tests and the W0
-# spike artifacts (see .opencode/plans/typst-pdf-export.md §8). Only the
-# faces generated markup names are embedded (the allowlist in
-# `commands/typst_export.rs`, vendored in `assets/fonts/` — see
-# THIRD-PARTY-LICENSES.md); the crate's `fonts` feature stays **off** — it
-# would embed 17 faces (~10 MB) that the allowlist ships in 3. All other
-# text resolves per machine against the system font book (the 2026-11-30
-# Fonts decision, plan §2).
+# spike artifacts (see .opencode/plans/typst-pdf-export.md §8). No fonts
+# are embedded (the `typst-assets` `fonts` feature stays **off** — it would
+# embed 17 faces, ~10 MB): the compile font book is the machine's system
+# fonts and all text resolves per machine (the 2026-11-30 Fonts decision,
+# plan §2; bundle-size plan W3).
 #
 # Accepted duplicate (plan §5.1): typst pulls usvg/resvg 0.47 + fontdb 0.23,
 # while the ODT SVG rasterizer (svg.rs) uses usvg/resvg 0.48 + fontdb 0.24.

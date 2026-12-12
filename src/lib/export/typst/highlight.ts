@@ -11,9 +11,10 @@
  *    the Rust exporter), so code indentation and tabs survive.
  *
  * Lines join with `#linebreak()` (hljs spans can span lines — each span is
- * split at `\n`). The block is monospaced via DejaVu Sans Mono (the embedded
- * allowlist face in the Rust font runtime — deterministic on every machine)
- * and colored from
+ * split at `\n`). The block is monospaced via the sampled code stack (the
+ * DejaVu Sans Mono fallback resolves wherever the machine's font book has
+ * it — code faces are per-machine, see the font contract in
+ * guides/typst-export.md) and colored from
  * the theme's sampled `.hljs-*` rules (`ctx.hljsColors`); unstyled tokens
  * inherit the theme's code ink.
  */
@@ -22,7 +23,11 @@ import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import { cssColorToTypst, isTransparent } from "./inline";
 
-/** Fallback code stack — DejaVu Sans Mono is the embedded allowlist face. */
+/**
+ * Fallback code stack — DejaVu Sans Mono where the machine has it; the
+ * compile-side book pass swaps any missing name for a real family
+ * (per-machine code faces, see guides/typst-export.md).
+ */
 const CODE_FONT_FALLBACK = ["DejaVu Sans Mono"];
 
 /** Format a font stack as a Typst font list `("A", "B")`. */

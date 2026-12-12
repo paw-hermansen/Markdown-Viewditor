@@ -43,38 +43,25 @@ use crate::error::AppError;
 const MAIN_PATH: &str = "/main.typ";
 
 /// The embedded-face allowlist (bundle-size contract, plan
-/// `.opencode/plans/bundle-size-reduction.md` W1): only the faces generated
-/// markup names are compiled into the binary — the code face (+Bold) and a
-/// serif rescue for the unknown/serif fallback guarantee. Byte-identical
-/// copies of the `typst-assets` faces, vendored in `assets/fonts/`
-/// (licenses: THIRD-PARTY-LICENSES.md). The `typst-assets` `fonts` feature
-/// stays **off**: it embeds 17 faces (~10 MB) that this allowlist ships in
-/// three. Keeping the list empty would be the system-only "B" setting of
-/// the plan.
-const EMBEDDED_FONTS: &[&[u8]] = &[
-    include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/assets/fonts/DejaVuSansMono.ttf"
-    ))
-    .as_slice(),
-    include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/assets/fonts/DejaVuSansMono-Bold.ttf"
-    ))
-    .as_slice(),
-    include_bytes!(concat!(
-        env!("CARGO_MANIFEST_DIR"),
-        "/assets/fonts/LibertinusSerif-Regular.otf"
-    ))
-    .as_slice(),
-];
+/// `.opencode/plans/bundle-size-reduction.md` W1/W3). **Empty — the plan's
+/// system-only "B" setting**: no font bytes are embedded at all and the
+/// compile font book is the machine's system fonts (fontdb fallback below).
+/// Code and ballot glyphs resolve per machine (DejaVu Sans Mono where it
+/// exists, otherwise the viewer's own stacks / platform symbol fonts);
+/// cross-machine output may differ in wrapping and faces — accepted, the
+/// 2026-11-30 Fonts decision (`.opencode/plans/typst-pdf-export.md` §2).
+/// The "A" setting (revert to commit `cb4327c`'s allowlist: DejaVu Sans
+/// Mono Regular/Bold + Libertinus Serif Regular, vendored in
+/// `assets/fonts/`) restores deterministic code/checkmark faces if the S9
+/// platform matrix ever demands it.
+const EMBEDDED_FONTS: &[&[u8]] = &[];
 
 /// Process-wide font runtime (book + fonts), built once: the embedded
-/// allowlist first (deterministic code face and serif rescue on every
-/// machine), then system fonts for everything else. Body text resolves
-/// per machine against this book (2026-11-30 Fonts decision,
-/// `.opencode/plans/typst-pdf-export.md` §2 — cross-machine wrapping may
-/// differ, accepted); generated markup names only allowlisted or
+/// allowlist (empty today — see `EMBEDDED_FONTS`) is registered first, then
+/// the machine's system fonts. All text — body, code, ballot glyphs —
+/// resolves per machine against this book (2026-11-30 Fonts decision,
+/// `.opencode/plans/typst-pdf-export.md` §2 — cross-machine wrapping and
+/// faces may differ, accepted); generated markup names only allowlisted or
 /// book-resolved families, never bare CSS generics.
 struct FontRuntime {
     book: LazyHash<FontBook>,
@@ -86,7 +73,8 @@ fn font_runtime() -> &'static FontRuntime {
     FONT_RUNTIME.get_or_init(|| {
         let mut fonts = Vec::new();
 
-        // Embedded allowlist first (see EMBEDDED_FONTS), system fonts after.
+        // Embedded allowlist first (empty today — see EMBEDDED_FONTS),
+        // system fonts after: the whole book is the machine's fonts.
         for &data in EMBEDDED_FONTS {
             fonts.extend(Font::iter(Bytes::new(data)));
         }
@@ -1084,10 +1072,11 @@ mod tests {
         }
     }
 
-    /// The allowlist contract (`assets/fonts/README.md`): every embedded
-    /// face is registered in the book ahead of the system fallback. Under
-    /// the plan's "B" setting the list is empty and only system fonts
-    /// remain — then this asserts nothing about families.
+    /// The allowlist contract (`EMBEDDED_FONTS`): under the system-only "B"
+    /// setting there are no embedded faces and this asserts nothing — the
+    /// book coverage lives in `checkmark_fonts_cover_both_glyphs` and the
+    /// compile nets. With a non-empty allowlist (the "A" setting, commit
+    /// `cb4327c`) every listed family must be in the book.
     #[test]
     fn embedded_fonts_are_registered() {
         let book = &font_runtime().book;

@@ -137,8 +137,6 @@
     { name: 'block2', license: 'MIT', copyright: 'Mads Marquart', url: 'https://github.com/madsmtm/objc2' },
     { name: 'typst / typst-pdf / typst-assets', license: 'MIT / Apache-2.0', copyright: 'The Typst Project Developers', url: 'https://typst.app' },
     { name: 'fontdb', license: 'MIT / Apache-2.0', copyright: 'Yevhenii Reizner', url: 'https://github.com/RazrFalcon/fontdb' },
-    { name: 'Libertinus Serif (embedded font)', license: 'SIL OFL 1.1', copyright: 'The Libertinus Project Authors', url: 'https://github.com/alerque/libertinus' },
-    { name: 'DejaVu Sans Mono (embedded font)', license: 'Bitstream Vera / Arev', copyright: 'Bitstream, Inc., Tavmjong Bah', url: 'https://dejavu-fonts.github.io/License.html' },
   ];
 </script>
 

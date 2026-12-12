@@ -3,8 +3,10 @@
    * The "latest warnings" indicator: a ⚠ button in the main toolbar (left
    * of the update-ready / About icons) that appears while the log holds
    * entries of the last 24 hours. Clicking opens the entry list; a row
-   * opens the shared warning dialog with the entry's context; "Clear"
-   * empties the log (and hides this button).
+   * opens the shared warning dialog with the entry's context; the × on a
+   * row dismisses just that entry and "Clear" empties the log. The log is
+   * app-wide (owned by Rust) — dismiss and Clear take effect in every
+   * window at once, and this view is always the current shared state.
    *
    * Placement + dismissal follow the StatusBar popover contract
    * (`createPopupController`): right-anchored under the button, outside
@@ -14,6 +16,7 @@
   import {
     warningsLogState,
     clearWarningsLog,
+    removeWarningEntry,
     type WarningLogEntry,
   } from '$lib/stores/warnings-log.svelte';
   import { showWarningDialog } from '$lib/stores/warning-dialog.svelte';
@@ -101,7 +104,7 @@
         <h2 class="popover-title">Latest warnings</h2>
         <ul class="entry-list">
           {#each entries as entry (entry.id)}
-            <li>
+            <li class="entry-item">
               <button class="entry-row" onclick={() => openEntry(entry)}>
                 <span class="entry-icon {entry.kind}" aria-hidden="true">{'\u26A0'}</span>
                 <span class="entry-text">
@@ -111,6 +114,14 @@
                   <span class="entry-meta">{formatTime(entry.at)} · {summary(entry)}</span>
                   <span class="entry-preview">{entry.warnings[0]}</span>
                 </span>
+              </button>
+              <button
+                class="dismiss-btn"
+                onclick={() => void removeWarningEntry(entry.id)}
+                title="Dismiss this entry"
+                aria-label={`Dismiss ${entry.action}${entry.fileName ? ` · ${entry.fileName}` : ''}`}
+              >
+                {'\u00D7'}
               </button>
             </li>
           {/each}
@@ -204,7 +215,15 @@
     gap: 2px;
   }
 
+  .entry-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 2px;
+  }
+
   .entry-row {
+    flex: 1;
+    min-width: 0;
     display: flex;
     align-items: flex-start;
     gap: 8px;
@@ -217,6 +236,25 @@
     border-radius: 6px;
     cursor: pointer;
     font-size: 12px;
+  }
+
+  .dismiss-btn {
+    flex-shrink: 0;
+    align-self: center;
+    width: 22px;
+    height: 22px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 15px;
+    line-height: 1;
+  }
+
+  .dismiss-btn:hover {
+    background: var(--bg-hover);
+    color: var(--text-primary);
   }
 
   .entry-row:hover {

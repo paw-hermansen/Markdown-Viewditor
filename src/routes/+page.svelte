@@ -1180,7 +1180,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     savedPath?: string | null,
   ) {
     if (warnings.length === 0) return;
-    recordWarningEvent({
+    void recordWarningEvent({
       action,
       fileName: fileName || null,
       kind: "warning",
@@ -1197,7 +1197,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
 
   /** A failed operation: the toast stays the signal, the log keeps it. */
   function reportFailure(action: string, error: unknown) {
-    recordWarningEvent({
+    void recordWarningEvent({
       action,
       fileName: fileName || null,
       kind: "error",
@@ -1785,7 +1785,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
       // Files the app was asked to open but could not find. Reported as one
       // list; the rest of the startup went through regardless. Also kept in
       // the "latest warnings" log — the toast is easy to miss.
-      recordWarningEvent({
+      void recordWarningEvent({
         action: "Open at startup",
         fileName: null,
         kind: "error",

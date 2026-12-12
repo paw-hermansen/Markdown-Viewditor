@@ -4,16 +4,21 @@
  * that expired (or to a dialog that interrupted the print flow — that
  * mid-flow modal is gone; warnings surface as a toast *and* land here).
  *
+ * **Mirror, never owner.** The log is app-wide state owned by Rust
+ * (`src-tauri/src/commands/warnings.rs` — one clock, one id counter, one
+ * `warnings.json`): every window shows the same entries, and recording,
+ * dismissing one entry or clearing takes effect in every window at once.
+ * This store only mirrors the `{rev, entries}` snapshots Rust broadcasts
+ * (`warnings-changed`) or returns from a mutation — a snapshot older than
+ * the one already applied is dropped (IPC races must not resurrect state).
+ * `panelOpen` is window-local UI state and stays here.
+ *
  * The toolbar shows a ⚠ indicator while the log is non-empty
  * (`Layout/WarningsIndicator.svelte`); clicking a row opens the shared
- * warning dialog with the entry's context (datetime, file, action).
- *
- * Entries are persisted (their own `warnings.json` store — they are
- * data, not settings) and pruned to 24 h on load and on insert, capped
- * at {@link MAX_ENTRIES} so a pathological run cannot grow without
- * bound. Newest first.
+ * warning dialog with the entry's context.
  */
-import { Store } from "@tauri-apps/plugin-store";
+import { invoke } from "@tauri-apps/api/core";
+import { listen, type UnlistenFn } from "@tauri-apps/api/event";
 
 export interface WarningLogEntry {
   id: number;
@@ -31,9 +36,11 @@ export interface WarningLogEntry {
   savedPath?: string | null;
 }
 
-const STORE_FILE = "warnings.json";
-const MAX_AGE_MS = 24 * 60 * 60 * 1000;
-const MAX_ENTRIES = 50;
+interface WarningLogSnapshot {
+  /** Rust's change counter — stale snapshots lose the race and are dropped. */
+  rev: number;
+  entries: WarningLogEntry[];
+}
 
 export const warningsLogState = $state<{
   entries: WarningLogEntry[];
@@ -44,45 +51,49 @@ export const warningsLogState = $state<{
   panelOpen: false,
 });
 
-let store: Store | null = null;
-let saveTimeout: ReturnType<typeof setTimeout> | null = null;
-let nextId = 1;
+let appliedRev = -1;
+let unlisten: UnlistenFn | null = null;
 
-function prune(): void {
-  const cutoff = Date.now() - MAX_AGE_MS;
-  const kept = warningsLogState.entries.filter((e) => e.at >= cutoff);
-  if (kept.length > MAX_ENTRIES) kept.length = MAX_ENTRIES;
-  warningsLogState.entries = kept;
+function applySnapshot(snapshot: WarningLogSnapshot): void {
+  // IPC payloads are data: a malformed or missing snapshot is ignored,
+  // never applied (and never able to corrupt the mirror).
+  if (
+    !snapshot ||
+    typeof snapshot.rev !== "number" ||
+    !Array.isArray(snapshot.entries)
+  ) {
+    return;
+  }
+  if (snapshot.rev < appliedRev) return;
+  appliedRev = snapshot.rev;
+  warningsLogState.entries = snapshot.entries;
 }
 
-function scheduleSave(): void {
-  if (saveTimeout) clearTimeout(saveTimeout);
-  saveTimeout = setTimeout(() => {
-    saveTimeout = null;
-    void (async () => {
-      try {
-        await store?.set("entries", warningsLogState.entries);
-        await store?.save();
-      } catch (error) {
-        console.error("Failed to save warnings log:", error);
-      }
-    })();
-  }, 500);
-}
-
-/** Load the persisted log (startup; call once, after `loadSettings()`). */
-export async function loadWarningsLog(): Promise<void> {
+/**
+ * Seed this window's mirror from the shared log and subscribe to the
+ * broadcast (startup; call once). Late windows — `Copy to Window` and
+ * friends — get the current entries here and are in step by construction.
+ */
+export async function initWarningsLog(): Promise<void> {
   try {
-    store = await Store.load(STORE_FILE);
-    const saved = await store.get<WarningLogEntry[]>("entries");
-    if (saved) {
-      warningsLogState.entries = saved;
-      nextId = saved.reduce((max, e) => Math.max(max, e.id), 0) + 1;
-      prune();
-    }
+    applySnapshot(await invoke<WarningLogSnapshot>("list_warnings"));
   } catch (error) {
     console.error("Failed to load warnings log:", error);
   }
+  if (unlisten) return;
+  try {
+    unlisten = await listen<WarningLogSnapshot>("warnings-changed", (event) =>
+      applySnapshot(event.payload),
+    );
+  } catch (error) {
+    console.error("Failed to subscribe to the warnings log:", error);
+  }
+}
+
+/** Drop the broadcast subscription (teardown; tests and hot reload). */
+export function destroyWarningsLog(): void {
+  unlisten?.();
+  unlisten = null;
 }
 
 export interface WarningEvent {
@@ -93,21 +104,33 @@ export interface WarningEvent {
   savedPath?: string | null;
 }
 
-/** Append one event (newest first) and persist. */
-export function recordWarningEvent(event: WarningEvent): void {
+/** Append one event to the shared log (newest first, every window). */
+export async function recordWarningEvent(event: WarningEvent): Promise<void> {
   if (event.warnings.length === 0) return;
-  warningsLogState.entries.unshift({
-    id: nextId++,
-    at: Date.now(),
-    ...event,
-  });
-  prune();
-  scheduleSave();
+  try {
+    applySnapshot(
+      await invoke<WarningLogSnapshot>("record_warning", { event }),
+    );
+  } catch (error) {
+    console.error("Failed to record warning:", error);
+  }
 }
 
-/** Empty the log (the indicator disappears with it). */
-export function clearWarningsLog(): void {
-  warningsLogState.entries = [];
+/** Dismiss one entry by id (gone in every window). */
+export async function removeWarningEntry(id: number): Promise<void> {
+  try {
+    applySnapshot(await invoke<WarningLogSnapshot>("remove_warning", { id }));
+  } catch (error) {
+    console.error("Failed to dismiss warning:", error);
+  }
+}
+
+/** Empty the shared log (the indicator disappears in every window). */
+export async function clearWarningsLog(): Promise<void> {
   warningsLogState.panelOpen = false;
-  scheduleSave();
+  try {
+    applySnapshot(await invoke<WarningLogSnapshot>("clear_warnings"));
+  } catch (error) {
+    console.error("Failed to clear warnings log:", error);
+  }
 }

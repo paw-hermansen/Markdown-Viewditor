@@ -1,136 +1,153 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 
-const mockStore = {
-  get: vi.fn(),
-  set: vi.fn(),
-  save: vi.fn(),
-};
-
-vi.mock("@tauri-apps/plugin-store", () => ({
-  Store: {
-    load: vi.fn(() => Promise.resolve(mockStore)),
+/**
+ * The store is a mirror of the Rust-owned log: it never computes state
+ * itself — it forwards mutations (`record_warning`, `remove_warning`,
+ * `clear_warnings`) and applies the `{rev, entries}` snapshots that come
+ * back or arrive on the `warnings-changed` broadcast. These tests pin that
+ * contract; the state machine (ids, 24 h prune, 50-entry cap) is pinned on
+ * the Rust side (`src-tauri/src/commands/warnings.rs`).
+ */
+const mocks = vi.hoisted(() => ({
+  invoke: vi.fn(),
+  unlisten: vi.fn(),
+  listenHandler: {
+    current: null as null | ((event: { payload: unknown }) => void),
   },
+}));
+
+vi.mock("@tauri-apps/api/core", () => ({ invoke: mocks.invoke }));
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(
+    (_event: string, handler: (e: { payload: unknown }) => void) => {
+      mocks.listenHandler.current = handler;
+      return Promise.resolve(mocks.unlisten);
+    },
+  ),
 }));
 
 import {
   warningsLogState,
-  loadWarningsLog,
+  destroyWarningsLog,
+  initWarningsLog,
   recordWarningEvent,
+  removeWarningEntry,
   clearWarningsLog,
 } from "../warnings-log.svelte";
 
-const HOUR = 60 * 60 * 1000;
+/** Snapshots carry Rust's revision counter — every one here is fresh. */
+let rev = 0;
+function snapshot(entries: unknown[]) {
+  return { rev: ++rev, entries };
+}
 
-function entry(action: string, warnings = ["w"]) {
-  return { action, fileName: "doc.md", kind: "warning" as const, warnings };
+function entry(action: string, id = 1) {
+  return {
+    id,
+    at: 1_760_000_000_000,
+    fileName: "doc.md",
+    action,
+    kind: "warning" as const,
+    warnings: ["w"],
+  };
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useFakeTimers();
+  // Store module state (the subscription) survives between tests — drop it.
+  destroyWarningsLog();
+  mocks.listenHandler.current = null;
   warningsLogState.entries = [];
   warningsLogState.panelOpen = false;
 });
 
-afterEach(() => {
-  vi.useRealTimers();
-});
-
-describe("warnings log store", () => {
-  it("records events newest-first with their context", () => {
-    recordWarningEvent(entry("Print", ["a", "b"]));
-    recordWarningEvent(entry("Export ODT", ["c"]));
-    expect(warningsLogState.entries).toHaveLength(2);
-    expect(warningsLogState.entries[0].action).toBe("Export ODT");
-    expect(warningsLogState.entries[1].warnings).toEqual(["a", "b"]);
-    expect(warningsLogState.entries[1].kind).toBe("warning");
-    expect(warningsLogState.entries[1].fileName).toBe("doc.md");
-    expect(warningsLogState.entries[1].id).toBeLessThan(
-      warningsLogState.entries[0].id,
-    );
+describe("warnings log store (mirror of the shared log)", () => {
+  it("init seeds the mirror from Rust and subscribes to the broadcast", async () => {
+    mocks.invoke.mockResolvedValue(snapshot([entry("Print")]));
+    await initWarningsLog();
+    expect(mocks.invoke).toHaveBeenCalledWith("list_warnings");
+    expect(warningsLogState.entries.map((e) => e.action)).toEqual(["Print"]);
+    expect(mocks.listenHandler.current).not.toBeNull();
   });
 
-  it("ignores events without warnings", () => {
-    recordWarningEvent(entry("Print", []));
+  it("applies broadcast snapshots — other windows' mutations arrive live", async () => {
+    mocks.invoke.mockResolvedValue(snapshot([]));
+    await initWarningsLog();
+    mocks.invoke.mockResolvedValue(snapshot([entry("Export PDF", 2)]));
+    mocks.listenHandler.current?.({
+      payload: snapshot([entry("Export PDF", 2)]),
+    });
+    // A dismiss elsewhere arrives the same way.
+    mocks.listenHandler.current?.({ payload: snapshot([]) });
     expect(warningsLogState.entries).toHaveLength(0);
   });
 
-  it("prunes entries older than 24 hours", () => {
-    vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
-    recordWarningEvent(entry("Old"));
-    vi.setSystemTime(new Date("2026-12-06T11:59:00Z"));
-    recordWarningEvent(entry("Fresh"));
-    expect(warningsLogState.entries.map((e) => e.action)).toEqual([
-      "Fresh",
-      "Old",
-    ]);
-    // Two minutes later the old entry ages out.
-    vi.setSystemTime(new Date("2026-12-06T12:01:00Z"));
-    recordWarningEvent(entry("Newest"));
-    expect(warningsLogState.entries.map((e) => e.action)).toEqual([
-      "Newest",
-      "Fresh",
-    ]);
+  it("drops a stale snapshot that lost an IPC race", async () => {
+    mocks.invoke.mockResolvedValue(snapshot([entry("New", 2)]));
+    await initWarningsLog();
+    const freshRev = rev;
+    // An older snapshot (lower rev) must not resurrect the previous state.
+    mocks.listenHandler.current?.({
+      payload: { rev: freshRev - 1, entries: [entry("Old", 1)] },
+    });
+    expect(warningsLogState.entries.map((e) => e.action)).toEqual(["New"]);
   });
 
-  it("caps the log at 50 entries", () => {
-    for (let i = 0; i < 60; i++) {
-      recordWarningEvent(entry(`E${i}`));
-    }
-    expect(warningsLogState.entries).toHaveLength(50);
-    // The newest 50 survive.
-    expect(warningsLogState.entries[0].action).toBe("E59");
-    expect(warningsLogState.entries[49].action).toBe("E10");
+  it("records events through Rust and mirrors the result", async () => {
+    mocks.invoke.mockResolvedValue(snapshot([entry("Print")]));
+    const event = {
+      action: "Print",
+      fileName: "doc.md",
+      kind: "warning" as const,
+      warnings: ["a", "b"],
+      savedPath: null,
+    };
+    await recordWarningEvent(event);
+    expect(mocks.invoke).toHaveBeenCalledWith("record_warning", { event });
+    expect(warningsLogState.entries.map((e) => e.action)).toEqual(["Print"]);
   });
 
-  it("persists the log debounced", async () => {
-    // Persistence goes through the store handle that loadWarningsLog()
-    // opens at startup.
-    await loadWarningsLog();
-    recordWarningEvent(entry("Print"));
-    expect(mockStore.set).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(500);
-    await vi.runAllTimersAsync();
-    expect(mockStore.set).toHaveBeenCalledWith("entries", [
-      expect.objectContaining({ action: "Print" }),
-    ]);
-    expect(mockStore.save).toHaveBeenCalled();
+  it("ignores events without warnings", async () => {
+    await recordWarningEvent({
+      action: "Print",
+      fileName: null,
+      kind: "warning",
+      warnings: [],
+    });
+    expect(mocks.invoke).not.toHaveBeenCalled();
+    expect(warningsLogState.entries).toHaveLength(0);
   });
 
-  it("loads persisted entries and prunes stale ones", async () => {
-    vi.setSystemTime(new Date("2026-12-05T12:00:00Z"));
-    mockStore.get.mockResolvedValue([
-      {
-        id: 7,
-        at: Date.now() - 2 * HOUR,
-        fileName: "doc.md",
-        action: "Print",
-        kind: "warning",
-        warnings: ["w"],
-      },
-      {
-        id: 8,
-        at: Date.now() - 25 * HOUR, // stale
-        fileName: null,
-        action: "Export PDF",
-        kind: "error",
-        warnings: ["e"],
-      },
-    ]);
-    await loadWarningsLog();
-    expect(warningsLogState.entries.map((e) => e.id)).toEqual([7]);
-    // Loaded ids do not collide with future ones.
-    recordWarningEvent(entry("New"));
-    expect(warningsLogState.entries[0].id).toBeGreaterThan(7);
+  it("dismisses one entry by id, wherever it was recorded", async () => {
+    mocks.invoke.mockResolvedValue(snapshot([entry("Keep", 2)]));
+    await removeWarningEntry(1);
+    expect(mocks.invoke).toHaveBeenCalledWith("remove_warning", { id: 1 });
+    expect(warningsLogState.entries.map((e) => e.id)).toEqual([2]);
   });
 
-  it("clear empties the log and closes the panel", () => {
-    recordWarningEvent(entry("Print"));
+  it("clear empties the shared log and closes the panel", async () => {
+    warningsLogState.entries = [entry("Print")];
     warningsLogState.panelOpen = true;
-    clearWarningsLog();
+    mocks.invoke.mockResolvedValue(snapshot([]));
+    await clearWarningsLog();
+    expect(mocks.invoke).toHaveBeenCalledWith("clear_warnings");
     expect(warningsLogState.entries).toHaveLength(0);
     expect(warningsLogState.panelOpen).toBe(false);
-    vi.advanceTimersByTime(500);
-    vi.runAllTimersAsync();
+  });
+
+  it("init is idempotent — one broadcast subscription per window", async () => {
+    mocks.invoke.mockResolvedValue(snapshot([]));
+    await initWarningsLog();
+    await initWarningsLog();
+    expect(mocks.invoke).toHaveBeenCalledTimes(2);
+    const { listen } = await import("@tauri-apps/api/event");
+    expect(listen).toHaveBeenCalledTimes(1);
+  });
+
+  it("destroy drops the broadcast subscription", async () => {
+    mocks.invoke.mockResolvedValue(snapshot([]));
+    await initWarningsLog();
+    destroyWarningsLog();
+    expect(mocks.unlisten).toHaveBeenCalled();
   });
 });

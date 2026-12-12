@@ -32,6 +32,16 @@ vi.mock("@tauri-apps/api/webview", () => ({
   getCurrentWebview: () => ({ setZoom: mockSetZoom }),
 }));
 
+vi.mock("@tauri-apps/api/core", () => ({
+  invoke: vi.fn((cmd: string) =>
+    Promise.resolve(cmd === "list_warnings" ? { rev: 0, entries: [] } : null),
+  ),
+}));
+
+vi.mock("@tauri-apps/api/event", () => ({
+  listen: vi.fn(() => Promise.resolve(vi.fn())),
+}));
+
 vi.mock("$lib/utils/themes", () => ({
   applyTheme: vi.fn().mockResolvedValue(undefined),
   registerUserThemes: vi.fn(),

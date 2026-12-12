@@ -1,19 +1,19 @@
 <script lang="ts">
   import '../app.css';
   import { loadSettings, settingsState } from '$lib/stores/settings.svelte';
-  import { loadWarningsLog } from '$lib/stores/warnings-log.svelte';
+  import { initWarningsLog, destroyWarningsLog } from '$lib/stores/warnings-log.svelte';
   import { applySavedZoom } from '$lib/stores/zoom.svelte';
   import { loadUserThemes } from '$lib/utils/user-themes';
   import { applyTheme } from '$lib/utils/themes';
   import { setTheme } from '$lib/stores/viewer.svelte';
-  import { onMount } from 'svelte';
+  import { onMount, onDestroy } from 'svelte';
 
   let { children } = $props();
   let ready = $state(false);
 
   onMount(async () => {
     await loadSettings();
-    await loadWarningsLog();
+    await initWarningsLog();
     await loadUserThemes();
     setTheme(settingsState.viewerTheme);
     await applyTheme(settingsState.viewerTheme);
@@ -23,6 +23,8 @@
 
     document.addEventListener('contextmenu', (e) => e.preventDefault());
   });
+
+  onDestroy(() => destroyWarningsLog());
 </script>
 
 {#if ready}

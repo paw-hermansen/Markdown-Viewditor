@@ -129,15 +129,29 @@ this guide used to document retired in Phase 2 of that migration.
 
 Non-fatal export/print warnings and failed operations (print/export
 failures, files not found at startup) surface as a toast **and** land in
-the "latest warnings" log (`stores/warnings-log.svelte.ts`, persisted in
-its own `warnings.json` — data, not settings; pruned to 24 h and 50
-entries, newest first). No modal ever interrupts the print flow. The ⚠
-indicator in the main toolbar (`Layout/WarningsIndicator.svelte`, left of
-the update-ready/About icons, hidden while empty, count badge) opens the
-entry list (datetime · file · action · preview); a row opens the shared
-`WarningDialog` with the entry's context header — the dialog doubles as
-the log's detail view. "Clear" empties the log. The CommandPalette's
-"Latest Warnings" command (`view.warnings`) opens the same panel.
+the "latest warnings" log. No modal ever interrupt the print flow.
+
+The log is **app-wide state with one owner**: Rust
+(`commands/warnings.rs`, persisted in its own `warnings.json` — data, not
+settings; pruned to 24 h and 50 entries, newest first; entry ids and
+timestamps assigned in Rust). Every mutation — record, the per-row
+dismiss, "Clear" — saves and broadcasts a `warnings-changed` snapshot
+(`{rev, entries}`) to **all** windows, the mutating one included, and
+`stores/warnings-log.svelte.ts` only mirrors those snapshots (it never
+computes or owns entries; a snapshot older than the applied `rev` is
+dropped so an IPC race cannot resurrect state). Windows opened later
+(`Copy to Window`) fetch `list_warnings` at init. So every window always
+shows the same live log, dismiss/Clear take effect everywhere at once,
+and entries survive a restart until they age out — `panelOpen` is the
+only window-local part.
+
+The ⚠ indicator in the main toolbar (`Layout/WarningsIndicator.svelte`,
+left of the update-ready/About icons, hidden while empty, count badge)
+opens the entry list (datetime · file · action · preview); a row opens
+the shared `WarningDialog` with the entry's context header — the dialog
+doubles as the log's detail view. A row's dismiss button drops just that
+entry; "Clear" empties the log. The CommandPalette's "Latest Warnings"
+command (`view.warnings`) opens the same panel.
 
 ## DOCX Export Contract
 

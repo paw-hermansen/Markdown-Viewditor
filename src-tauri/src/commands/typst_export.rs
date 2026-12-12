@@ -7,8 +7,9 @@
 //! §5.1):
 //!
 //! - **No bytes over IPC.** Fonts are loaded on this side once per process
-//!   (embedded `typst-assets` fonts first, system fonts as fallback — mirroring
-//!   the `FONT_RUNTIME` pattern in `svg.rs`), and the PDF is written straight
+//!   (the embedded allowlist in `EMBEDDED_FONTS` first, system fonts as
+//!   fallback — mirroring the `FONT_RUNTIME` pattern in `svg.rs`), and the
+//!   PDF is written straight
 //!   to `save_path`. Tauri command IPC serializes `Vec<u8>` as JSON number
 //!   arrays (~4× bloat), so neither fonts nor PDF bytes travel through JS.
 //! - **Determinism with real metadata.** Every clock (`datetime.today()`, the
@@ -41,11 +42,40 @@ use crate::error::AppError;
 /// (e.g. `image("dot.png")` resolves to `/{name}` in the same virtual root).
 const MAIN_PATH: &str = "/main.typ";
 
-/// Process-wide font runtime (book + fonts), built once: embedded
-/// `typst-assets` fonts first so generated markup that names them always
-/// resolves identically on every machine, then system fonts as fallback for
-/// glyphs the embedded set lacks (CJK etc.). Generated markup must never
-/// *depend* on system fonts — they only rescue missing glyphs.
+/// The embedded-face allowlist (bundle-size contract, plan
+/// `.opencode/plans/bundle-size-reduction.md` W1): only the faces generated
+/// markup names are compiled into the binary — the code face (+Bold) and a
+/// serif rescue for the unknown/serif fallback guarantee. Byte-identical
+/// copies of the `typst-assets` faces, vendored in `assets/fonts/`
+/// (licenses: THIRD-PARTY-LICENSES.md). The `typst-assets` `fonts` feature
+/// stays **off**: it embeds 17 faces (~10 MB) that this allowlist ships in
+/// three. Keeping the list empty would be the system-only "B" setting of
+/// the plan.
+const EMBEDDED_FONTS: &[&[u8]] = &[
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/fonts/DejaVuSansMono.ttf"
+    ))
+    .as_slice(),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/fonts/DejaVuSansMono-Bold.ttf"
+    ))
+    .as_slice(),
+    include_bytes!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/assets/fonts/LibertinusSerif-Regular.otf"
+    ))
+    .as_slice(),
+];
+
+/// Process-wide font runtime (book + fonts), built once: the embedded
+/// allowlist first (deterministic code face and serif rescue on every
+/// machine), then system fonts for everything else. Body text resolves
+/// per machine against this book (2026-11-30 Fonts decision,
+/// `.opencode/plans/typst-pdf-export.md` §2 — cross-machine wrapping may
+/// differ, accepted); generated markup names only allowlisted or
+/// book-resolved families, never bare CSS generics.
 struct FontRuntime {
     book: LazyHash<FontBook>,
     fonts: Vec<Font>,
@@ -56,9 +86,8 @@ fn font_runtime() -> &'static FontRuntime {
     FONT_RUNTIME.get_or_init(|| {
         let mut fonts = Vec::new();
 
-        // Embedded fonts (Libertinus Serif, New Computer Modern + Math,
-        // DejaVu Sans Mono — see THIRD-PARTY-LICENSES.md).
-        for data in typst_assets::fonts() {
+        // Embedded allowlist first (see EMBEDDED_FONTS), system fonts after.
+        for &data in EMBEDDED_FONTS {
             fonts.extend(Font::iter(Bytes::new(data)));
         }
 
@@ -439,15 +468,19 @@ fn covers_chars(book: &typst::text::FontBook, family: &str, chars: &[char]) -> b
 }
 
 /// Expand the `__checkmarks__` sentinel: candidate families first (the
-/// document's own stacks, then a cross-platform symbol list), keeping
-/// only those covering every required glyph. Empty input list falls back
-/// to the plain names (size mismatch beats missing glyphs).
+/// document's own stacks, then the embedded code face, then a cross-platform
+/// symbol list), keeping only those covering every required glyph. The
+/// embedded DejaVu Sans Mono covers U+2610–2612 and leads the symbol list so
+/// ☐ and ☑ come from one deterministic family whenever it is in the book.
+/// Empty input list falls back to the plain names (size mismatch beats
+/// missing glyphs).
 fn expand_symbol_fonts(
     names: &[String],
     chars: &[char],
     book: &typst::text::FontBook,
 ) -> Vec<String> {
     const CANDIDATES: &[&str] = &[
+        "DejaVu Sans Mono",
         "DejaVu Sans",
         "Segoe UI Symbol",
         "Apple Symbols",
@@ -884,6 +917,16 @@ mod tests {
                 "{family} misses a glyph"
             );
         }
+        // The embedded code face covers U+2610–2612 and leads the symbol
+        // candidates, so when it is in the book (the A allowlist) ☐ and ☑
+        // come from one deterministic family on every machine.
+        if find_family(book, "DejaVu Sans Mono").is_some() {
+            assert_eq!(
+                expanded.first().map(String::as_str),
+                Some("DejaVu Sans Mono"),
+                "the embedded code face must win the symbol candidates"
+            );
+        }
     }
 
     #[test]
@@ -1041,12 +1084,22 @@ mod tests {
         }
     }
 
+    /// The allowlist contract (`assets/fonts/README.md`): every embedded
+    /// face is registered in the book ahead of the system fallback. Under
+    /// the plan's "B" setting the list is empty and only system fonts
+    /// remain — then this asserts nothing about families.
     #[test]
     fn embedded_fonts_are_registered() {
-        assert!(
-            !font_runtime().fonts.is_empty(),
-            "typst-assets embedded fonts must always be present"
-        );
+        let book = &font_runtime().book;
+        if EMBEDDED_FONTS.is_empty() {
+            return;
+        }
+        for family in ["DejaVu Sans Mono", "Libertinus Serif"] {
+            assert!(
+                find_family(book, family).is_some(),
+                "{family} (embedded allowlist) must be in the book"
+            );
+        }
     }
 
     /// The generator's table shape (fractional tracks + stroke + header

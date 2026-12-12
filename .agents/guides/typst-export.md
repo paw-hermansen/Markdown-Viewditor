@@ -75,13 +75,16 @@ them):
   are literals and are never rewritten.
 
 Body/code fonts resolve from the **viewer's own computed stacks** (§12.1
-decision: system-book route, no bundling): the theme probe samples the
+decision: system-book route, no full bundling): the theme probe samples the
 computed `font-family` of the probe's `p`/`pre code`, `GenericResolver` maps
 CSS generics to the concrete faces the browser uses (canvas probe), and the
 compile-side pass guarantees the names exist. Output is byte-stable _per
 machine_; cross-machine wrapping may differ (font metrics) — accepted, the
-fidelity bar is "looks like the app on this machine". DejaVu Sans Mono
-(embedded in `typst-assets`) is the code floor. Pinned by
+fidelity bar is "looks like the app on this machine". The compile font book
+is the embedded **allowlist** (DejaVu Sans Mono Regular/Bold — the code
+floor — and Libertinus Serif Regular as the serif rescue; vendored in
+`src-tauri/assets/fonts/`, the `typst-assets` `fonts` feature stays off for
+bundle size) plus system fonts for everything else. Pinned by
 `svg_label_fonts_never_fall_back_to_serif`, `body_font_never_falls_back_to_serif`,
 `resolves_typst_font_lists_against_the_book`.
 

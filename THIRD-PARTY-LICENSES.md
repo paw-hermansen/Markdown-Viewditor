@@ -1739,7 +1739,7 @@ DEALINGS IN THE SOFTWARE.
 
 ---
 
-## Libertinus Serif (font embedded via typst-assets)
+## Libertinus Serif (embedded font — serif fallback face)
 
 **License:** SIL Open Font License 1.1
 
@@ -1835,23 +1835,7 @@ IN THE FONT SOFTWARE.
 
 ---
 
-## New Computer Modern / New Computer Modern Math (fonts embedded via typst-assets)
-
-**License:** LaTeX Project Public License (LPPL) 1.3c
-
-**Copyright:** Copyright (c) Christos C. Kouramanidis
-
-**Website:** https://ctan.org/pkg/newcomputermodern
-
-**License Text:**
-
-Licensed under the LaTeX Project Public License (LPPL), version 1.3c or,
-at your option, any later version. The full license text is available at
-https://latex-project.org/lppl/ and must be distributed with the fonts.
-
----
-
-## DejaVu Sans Mono (font embedded via typst-assets)
+## DejaVu Sans Mono (embedded fonts — Regular, Bold; the code face)
 
 **License:** Bitstream Vera Font License (+ Arev additions, public domain)
 

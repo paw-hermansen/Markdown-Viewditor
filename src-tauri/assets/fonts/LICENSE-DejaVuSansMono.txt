@@ -1,0 +1,11 @@
+DejaVu Sans Mono — Bitstream Vera Font License (+ Arev additions, public domain)
+Copyright (c) 2003 Bitstream, Inc. All Rights Reserved;
+DejaVu changes by Tavmjong Bah (released into the public domain)
+https://dejavu-fonts.github.io/License.html
+
+Fonts are (c) Bitstream (see below). DejaVu changes are in the public
+domain. The Bitstream Vera Font License applies to the Bitstream Vera font
+family; the full text is available at
+https://dejavu-fonts.github.io/License.html and grants permission to
+redistribute the fonts (unmodified or with the documented DejaVu changes)
+with software, provided the fonts are not sold by themselves.

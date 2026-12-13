@@ -6,8 +6,7 @@
   import { shortcutKeys } from '$lib/commands/registry.svelte';
   import { updateStatus, checkForUpdates, updaterState } from '$lib/stores/update.svelte';
   import { settingsState, updateSetting } from '$lib/stores/settings.svelte';
-  import { focusTrap } from '$lib/utils/focus-trap';
-  import Icon from '$lib/components/Icon.svelte';
+  import Dialog from '$lib/components/Dialog.svelte';
   import licenseText from '../../../../LICENSE?raw';
 
   interface Props {
@@ -69,10 +68,6 @@
       uiState = 'error';
       updateMessage = err instanceof Error ? err.message : String(err);
     }
-  }
-
-  function handleBackdropClick(e: MouseEvent) {
-    if (e.target === e.currentTarget) onClose();
   }
 
   async function handleLink(url: string) {
@@ -143,12 +138,16 @@
 </script>
 
 {#if open}
-  <div class="backdrop" role="presentation" onclick={handleBackdropClick}>
-    <div class="dialog" role="dialog" aria-label="About Markdown Viewditor" aria-modal="true" tabindex="-1" use:focusTrap={{ onEscape: onClose }}>
-      <button class="close-btn" onclick={onClose} aria-label="Close">
-        <Icon name="x" size={18} />
-      </button>
-
+  <Dialog
+    open
+    role="dialog"
+    ariaLabel="About Markdown Viewditor"
+    dismissible
+    onDismiss={onClose}
+    onClose={onClose}
+    maxWidth="560px"
+    padding="0"
+  >
       <div class="header">
         <h1>Markdown Viewditor</h1>
         <p class="version">Version {appVersion || '0.1.0'}</p>
@@ -169,7 +168,7 @@
             <h2>Updates</h2>
             <div class="update-row">
               <button
-                class="update-btn"
+                class="btn"
                 onclick={handleCheckForUpdates}
                 disabled={uiState === 'checking' || uiState === 'downloading' || uiState === 'installing'}
               >
@@ -184,7 +183,7 @@
                 {/if}
               </button>
               {#if updateStatus.available}
-                <button class="update-btn primary" onclick={handleDownloadAndInstall} disabled={uiState === 'downloading' || uiState === 'installing'}>
+                <button class="btn primary" onclick={handleDownloadAndInstall} disabled={uiState === 'downloading' || uiState === 'installing'}>
                   Download &amp; Install {updateStatus.version}
                 </button>
               {/if}
@@ -398,67 +397,10 @@
           </div>
         {/if}
       </div>
-    </div>
-  </div>
+  </Dialog>
 {/if}
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: var(--z-modal);
-    animation: fade-in 150ms ease-out;
-  }
-
-  @keyframes fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
-  }
-
-  .dialog {
-    position: relative;
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    max-width: 560px;
-    width: 90vw;
-    max-height: 85vh;
-    overflow-y: auto;
-    animation: slide-up 150ms ease-out;
-  }
-
-  @keyframes slide-up {
-    from { transform: translateY(16px); opacity: 0; }
-    to { transform: translateY(0); opacity: 1; }
-  }
-
-  .close-btn {
-    position: absolute;
-    top: 12px;
-    right: 12px;
-    width: 32px;
-    height: 32px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    background: transparent;
-    color: var(--text-secondary);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    transition: all 150ms ease-in-out;
-  }
-
-  .close-btn:hover {
-    background: var(--bg-hover);
-    color: var(--text-primary);
-  }
-
   .header {
     padding: 28px 28px 0;
   }
@@ -481,38 +423,6 @@
     gap: 8px;
     flex-wrap: wrap;
     margin-bottom: 6px;
-  }
-
-  .update-btn {
-    padding: 6px 12px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 150ms ease-in-out;
-  }
-
-  .update-btn:hover:not(:disabled) {
-    background: var(--bg-hover);
-  }
-
-  .update-btn:disabled {
-    opacity: 0.6;
-    cursor: default;
-  }
-
-  .update-btn.primary {
-    background: var(--accent);
-    color: #fff;
-    border-color: var(--accent);
-  }
-
-  .update-btn.primary:hover:not(:disabled) {
-    background: var(--accent);
-    border-color: var(--accent);
-    opacity: 0.85;
   }
 
   .update-msg {

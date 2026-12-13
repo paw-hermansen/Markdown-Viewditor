@@ -389,8 +389,8 @@
   }
 
   .dropdown-item.active {
-    background: var(--accent);
-    color: white;
+    background: var(--accent-tint);
+    color: var(--accent);
   }
 
   .item-text {
@@ -412,6 +412,7 @@
   }
 
   .dropdown-item.active .item-description {
-    color: rgba(255, 255, 255, 0.8);
+    color: var(--accent);
+    opacity: 0.8;
   }
 </style>

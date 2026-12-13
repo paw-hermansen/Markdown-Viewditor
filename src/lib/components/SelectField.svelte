@@ -261,7 +261,7 @@
     z-index: var(--z-dropdown);
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     padding: 4px;
     /* Viewport-relative so the list scrolls within the screen at high zoom. */
     max-height: min(200px, 30vh);
@@ -279,7 +279,7 @@
     width: 100%;
     padding: 4px 8px;
     border: none;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-primary);
     font-size: 12px;
@@ -295,7 +295,7 @@
   }
 
   .option.selected {
-    background: var(--bg-hover);
+    background: var(--accent-tint);
     font-weight: 600;
     color: var(--accent);
   }

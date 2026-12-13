@@ -298,19 +298,18 @@
     width: 100%;
     padding: 7px 12px;
     border: none;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-sm);
     background: transparent;
     color: var(--text-primary);
     font-size: 13px;
     text-align: left;
     white-space: nowrap;
     cursor: pointer;
+    transition: background 150ms ease-in-out;
   }
 
-  .item:hover:not(.disabled),
-  .item:focus-visible {
+  .item:hover:not(.disabled) {
     background: var(--bg-hover);
-    outline: none;
   }
 
   .item:focus-visible {

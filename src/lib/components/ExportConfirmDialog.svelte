@@ -8,8 +8,8 @@
   import { usesNeutralStyle } from '$lib/export/output-style';
   import type { OptionGroup } from '$lib/export/types';
   import { getThemeById } from '$lib/utils/themes';
-  import { focusTrap } from '$lib/utils/focus-trap';
   import Icon from '$lib/components/Icon.svelte';
+  import Dialog from '$lib/components/Dialog.svelte';
   import SelectField from '$lib/components/SelectField.svelte';
 
   /** Working copy of the option values — mutated as the user toggles. */
@@ -65,12 +65,6 @@
     currentOptions = { ...currentOptions, [id]: value };
   }
 
-  function handleBackdropClick(e: MouseEvent) {
-    if (e.target === e.currentTarget) {
-      resolveExportConfirm({ confirmed: false });
-    }
-  }
-
   function handleCancel() {
     resolveExportConfirm({ confirmed: false });
   }
@@ -94,19 +88,16 @@
 
 {#if exportConfirmState.current}
   {@const req = exportConfirmState.current}
-  <div class="backdrop" role="presentation" onclick={handleBackdropClick}>
-    <div
-      class="dialog"
-      role="alertdialog"
-      aria-modal="true"
-      aria-label={req.title}
-      aria-describedby="export-confirm-message"
-      tabindex="-1"
-      use:focusTrap={{
-        initialFocus: confirmButton,
-        onEscape: () => resolveExportConfirm({ confirmed: false }),
-      }}
-    >
+  <Dialog
+    open
+    role="alertdialog"
+    ariaLabel={req.title}
+    ariaDescribedby="export-confirm-message"
+    dismissible
+    onDismiss={() => resolveExportConfirm({ confirmed: false })}
+    initialFocus={confirmButton}
+    maxWidth="480px"
+  >
       <div class="icon-row">
         <span class="icon" aria-hidden="true"><Icon name="info" size={20} /></span>
         <h2 class="title">{req.title}</h2>
@@ -194,55 +185,10 @@
           {req.actionLabel}
         </button>
       </div>
-    </div>
-  </div>
+  </Dialog>
 {/if}
 
 <style>
-  .backdrop {
-    position: fixed;
-    inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: var(--z-modal);
-    animation: fade-in 120ms ease-out;
-  }
-
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-
-  .dialog {
-    background: var(--bg-secondary);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--shadow-lg);
-    max-width: 480px;
-    width: 90vw;
-    max-height: 90vh;
-    overflow-y: auto;
-    padding: 20px;
-    animation: slide-up 120ms ease-out;
-  }
-
-  @keyframes slide-up {
-    from {
-      transform: translateY(12px);
-      opacity: 0;
-    }
-    to {
-      transform: translateY(0);
-      opacity: 1;
-    }
-  }
-
   .icon-row {
     display: flex;
     align-items: center;
@@ -380,38 +326,8 @@
     font-style: italic;
   }
 
+  /* Delta on the shared .actions contract in Dialog.svelte. */
   .actions {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
     margin-top: 4px;
-  }
-
-  .btn {
-    padding: 7px 14px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    background: var(--bg-tertiary);
-    color: var(--text-primary);
-    font-size: 13px;
-    cursor: pointer;
-    transition: all 150ms ease-in-out;
-    min-width: 72px;
-  }
-
-  .btn:hover:not(:disabled) {
-    background: var(--bg-hover);
-  }
-
-  .btn.primary {
-    background: var(--accent);
-    color: #fff;
-    border-color: var(--accent);
-  }
-
-  .btn.primary:hover:not(:disabled) {
-    background: var(--accent);
-    border-color: var(--accent);
-    opacity: 0.85;
   }
 </style>

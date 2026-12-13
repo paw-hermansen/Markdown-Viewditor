@@ -232,3 +232,31 @@ mark.viewer-find-hit-active {
     scroll-behavior: auto !important;
   }
 }
+
+/* Shared motion primitives (referenced from scoped styles; see
+   .opencode/plans/visual-refresh.md Phase 4). */
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}

@@ -234,17 +234,22 @@
     border: none;
     background: transparent;
     color: var(--text-primary);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-sm);
     cursor: pointer;
     text-align: left;
     font-family: inherit;
     font-size: 14px;
     gap: 12px;
+    transition: background 150ms ease-in-out;
   }
 
-  .command-item:hover,
-  .command-item.selected {
+  .command-item:hover {
     background: var(--bg-hover);
+  }
+
+  .command-item.selected {
+    background: var(--accent-tint);
+    color: var(--accent);
   }
 
   .command-label {

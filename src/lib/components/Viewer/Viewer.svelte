@@ -17,6 +17,7 @@
   } from '$lib/utils/zoom-scroll-anchor';
   import { openUrl, openPath } from '@tauri-apps/plugin-opener';
   import type { Frontmatter } from '$lib/types';
+  import Spinner from '$lib/components/Spinner.svelte';
   import '$lib/styles/markdown.css';
 
   function isMarkdownFile(path: string): boolean {
@@ -517,7 +518,7 @@
         aria-live={loading ? "assertive" : "polite"}
         aria-label={loading ? "Loading document" : "Rendering document"}
       >
-        <div class="loading-spinner" aria-hidden="true"></div>
+        <Spinner />
         <span class="loading-label">{loading ? "Loading…" : "Rendering…"}</span>
       </div>
     </div>
@@ -573,7 +574,7 @@
     align-items: center;
     justify-content: center;
     z-index: 10;
-    animation: loading-fade-in 120ms ease-out;
+    animation: fade-in 120ms ease-out;
     cursor: default;
   }
 
@@ -582,15 +583,6 @@
      render runs. */
   .loading-overlay.rendering-overlay {
     pointer-events: none;
-  }
-
-  @keyframes loading-fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
   }
 
   .loading-overlay-content {
@@ -602,33 +594,7 @@
     border-radius: var(--radius-lg);
     box-shadow: var(--shadow-lg);
     padding: 16px 24px;
-    animation: loading-slide-up 120ms ease-out;
-  }
-
-  @keyframes loading-slide-up {
-    from {
-      transform: translateY(12px);
-      opacity: 0;
-    }
-    to {
-      transform: translateY(0);
-      opacity: 1;
-    }
-  }
-
-  .loading-spinner {
-    width: 20px;
-    height: 20px;
-    border: 2px solid var(--border);
-    border-top-color: var(--accent);
-    border-radius: var(--radius-full);
-    animation: loading-spin 600ms linear infinite;
-  }
-
-  @keyframes loading-spin {
-    to {
-      transform: rotate(360deg);
-    }
+    animation: slide-up 120ms ease-out;
   }
 
   .loading-label {

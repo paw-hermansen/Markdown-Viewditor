@@ -413,7 +413,7 @@
     right: 0;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
+    border-radius: var(--radius-md);
     box-shadow: var(--shadow-md);
     padding: 8px;
     z-index: var(--z-dropdown);
@@ -485,7 +485,7 @@
     color: var(--text-primary);
     cursor: pointer;
     padding: 4px 6px;
-    border-radius: var(--radius-xs);
+    border-radius: var(--radius-sm);
     font: inherit;
   }
 
@@ -494,8 +494,8 @@
   }
 
   .level-option.active {
-    background: var(--accent-tint, rgba(127, 127, 127, 0.2));
-    color: var(--text-primary);
+    background: var(--accent-tint);
+    color: var(--accent);
   }
 
   .popover-divider {

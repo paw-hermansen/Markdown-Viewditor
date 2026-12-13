@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ViewMode } from '$lib/types';
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon, { type IconName } from '../Icon.svelte';
 
   interface Props {
@@ -40,6 +41,7 @@
       aria-checked={viewMode === mode.value}
       class:active={viewMode === mode.value}
       onclick={() => onchange(mode.value)}
+      use:tooltip
       title={mode.label}
     >
       <span class="icon"><Icon name={mode.icon} size={14} /></span>

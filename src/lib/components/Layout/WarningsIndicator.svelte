@@ -21,6 +21,7 @@
   } from '$lib/stores/warnings-log.svelte';
   import { showWarningDialog } from '$lib/stores/warning-dialog.svelte';
   import { createPopupController } from '$lib/utils/popup';
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon from '$lib/components/Icon.svelte';
 
   let popRef = $state<HTMLDivElement | undefined>(undefined);
@@ -83,6 +84,7 @@
       bind:this={buttonRef}
       class="toolbar-btn warnings-btn"
       onclick={toggle}
+      use:tooltip
       title="Latest warnings (last 24 hours)"
       aria-label="Latest warnings"
       aria-expanded={open}
@@ -115,6 +117,7 @@
               <button
                 class="dismiss-btn"
                 onclick={() => void removeWarningEntry(entry.id)}
+                use:tooltip
                 title="Dismiss this entry"
                 aria-label={`Dismiss ${entry.action}${entry.fileName ? ` · ${entry.fileName}` : ''}`}
               >

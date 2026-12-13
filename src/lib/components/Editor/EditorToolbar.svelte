@@ -1,5 +1,6 @@
 <script lang="ts">
   import { commandTitle } from '$lib/commands/registry.svelte';
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon, { type IconName } from '../Icon.svelte';
 
   let { onFormat }: { onFormat: (format: string) => void } = $props();
@@ -48,6 +49,7 @@
   {#each formats as format}
     <button
       class="toolbar-btn {format.cls}"
+      use:tooltip
       title={commandTitle(`edit.${format.id}`)}
       aria-label={commandTitle(`edit.${format.id}`)}
       onmousedown={(e) => { e.preventDefault(); }}

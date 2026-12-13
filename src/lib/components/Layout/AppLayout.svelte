@@ -11,6 +11,8 @@ import { updateStatus } from '$lib/stores/update.svelte';
   import ViewToggle from './ViewToggle.svelte';
   import StatusBar from './StatusBar.svelte';
   import WarningsIndicator from './WarningsIndicator.svelte';
+  import Tooltip from '../Tooltip.svelte';
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon from '../Icon.svelte';
   import { onMount, onDestroy } from 'svelte';
 
@@ -173,28 +175,28 @@ import { updateStatus } from '$lib/stores/update.svelte';
 <div class="app-layout">
   <header class="toolbar" aria-label="Main toolbar">
     <div class="toolbar-left">
-      <button class="toolbar-btn" onclick={() => void runCommand("file.new")} title={commandTitle("file.new")} aria-label="New file" disabled={isLoading}>
+      <button class="toolbar-btn" onclick={() => void runCommand("file.new")} use:tooltip title={commandTitle("file.new")} aria-label="New file" disabled={isLoading}>
         <Icon name="file-plus" size={16} />
       </button>
-      <button class="toolbar-btn" onclick={() => void runCommand("file.open")} title={commandTitle("file.open")} aria-label="Open file" disabled={isLoading}>
+      <button class="toolbar-btn" onclick={() => void runCommand("file.open")} use:tooltip title={commandTitle("file.open")} aria-label="Open file" disabled={isLoading}>
         <Icon name="folder" size={16} />
       </button>
-      <button class="toolbar-btn" onclick={() => void runCommand("file.save")} title={commandTitle("file.save")} aria-label="Save" disabled={isLoading}>
+      <button class="toolbar-btn" onclick={() => void runCommand("file.save")} use:tooltip title={commandTitle("file.save")} aria-label="Save" disabled={isLoading}>
         <Icon name="save" size={16} />
         {#if isModified}
           <span class="modified-dot">●</span>
         {/if}
       </button>
-      <button class="toolbar-btn" onclick={() => void runCommand("file.save-as")} title={commandTitle("file.save-as")} aria-label="Save as" disabled={isLoading}>
+      <button class="toolbar-btn" onclick={() => void runCommand("file.save-as")} use:tooltip title={commandTitle("file.save-as")} aria-label="Save as" disabled={isLoading}>
         <Icon name="copy" size={16} />
       </button>
       <span class="separator"></span>
-      <button class="toolbar-btn" onclick={() => void runCommand("file.reload")} title={commandTitle("file.reload")} aria-label="Reload" disabled={isLoading || !fileName}>
+      <button class="toolbar-btn" onclick={() => void runCommand("file.reload")} use:tooltip title={commandTitle("file.reload")} aria-label="Reload" disabled={isLoading || !fileName}>
         <Icon name="refresh-cw" size={16} />
       </button>
       {#if fileName}
         <span class="separator"></span>
-        <span class="file-name" title={fileState.currentFile ?? ''}>{fileName}{#if isModified} *{/if}{#if fileState.isReadOnly} <span class="readonly-indicator" title="Read-only"><Icon name="lock" size={12} /></span>{/if}{#if fileState.externallyModified} <span class="external-change-warning" title="Externally modified"><Icon name="alert-triangle" size={12} /></span>{/if}</span>
+        <span class="file-name" use:tooltip title={fileState.currentFile ?? ''}>{fileName}{#if isModified} *{/if}{#if fileState.isReadOnly} <span class="readonly-indicator" use:tooltip title="Read-only"><Icon name="lock" size={12} /></span>{/if}{#if fileState.externallyModified} <span class="external-change-warning" use:tooltip title="Externally modified"><Icon name="alert-triangle" size={12} /></span>{/if}</span>
       {/if}
     </div>
     <div class="toolbar-center">
@@ -203,11 +205,11 @@ import { updateStatus } from '$lib/stores/update.svelte';
     <div class="toolbar-right">
       <WarningsIndicator />
       {#if updateAvailable}
-        <button class="toolbar-btn update-available" onclick={() => void runCommand("help.about")} title="Update available: v{updateVersion}" aria-label="Update available">
+        <button class="toolbar-btn update-available" onclick={() => void runCommand("help.about")} use:tooltip title="Update available: v{updateVersion}" aria-label="Update available">
           <Icon name="download" size={16} />
         </button>
       {/if}
-      <button class="toolbar-btn" onclick={() => void runCommand("help.about")} title={commandTitle("help.about")} aria-label="About">
+      <button class="toolbar-btn" onclick={() => void runCommand("help.about")} use:tooltip title={commandTitle("help.about")} aria-label="About">
         <Icon name="info" size={16} />
       </button>
     </div>
@@ -234,6 +236,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
   </main>
 
   <StatusBar {viewMode} />
+  <Tooltip />
 </div>
 
 <style>

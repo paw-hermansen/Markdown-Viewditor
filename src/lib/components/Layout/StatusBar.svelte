@@ -4,6 +4,7 @@
   import { levelState } from '$lib/stores/markdown-levels.svelte';
   import { zoomIn, zoomOut, resetZoom, zoomLabel } from '$lib/stores/zoom.svelte';
   import { modLabel } from '$lib/utils/keyboard';
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon from '$lib/components/Icon.svelte';
   import { createPopupController, exclusiveGroup } from '$lib/utils/popup';
   import {
@@ -204,6 +205,7 @@
       <button
         class="level-btn"
         onclick={onLevelButtonClick}
+        use:tooltip
         title="Markdown compatibility level"
         aria-label="Markdown compatibility level"
         aria-expanded={openId === 'level'}
@@ -226,7 +228,7 @@
           <div class="popover-divider"></div>
           <div class="toggles-list">
             {#each toggles as t}
-              <label class="toggle-row" title={t.label}>
+              <label class="toggle-row" use:tooltip title={t.label}>
                 <input
                   type="checkbox"
                   checked={enabledSet.has(t.id)}
@@ -246,6 +248,7 @@
         class="violation-badge"
         class:hidden={violations.length === 0}
         onclick={onViolationBadgeClick}
+        use:tooltip
         title={`${violations.length} feature violation${violations.length === 1 ? '' : 's'}`}
         aria-label={`${violations.length} markdown feature violations`}
         aria-expanded={openId === 'violations'}
@@ -278,6 +281,7 @@
       <button
         class="level-btn"
         onclick={onZoomButtonClick}
+        use:tooltip
         title={modLabel('Zoom level (Ctrl++ / Ctrl+- / Ctrl+0)')}
         aria-label="Zoom level"
         aria-expanded={openId === 'zoom'}
@@ -290,6 +294,7 @@
             <button
               class="zoom-step-btn"
               onclick={(e) => { e.stopPropagation(); void zoomOut(); }}
+              use:tooltip
               title={modLabel('Zoom out (Ctrl+-)')}
               aria-label="Zoom out"
             ><Icon name="minus" size={12} /></button>
@@ -297,6 +302,7 @@
             <button
               class="zoom-step-btn"
               onclick={(e) => { e.stopPropagation(); void zoomIn(); }}
+              use:tooltip
               title={modLabel('Zoom in (Ctrl++)')}
               aria-label="Zoom in"
             ><Icon name="plus" size={12} /></button>
@@ -304,6 +310,7 @@
           <button
             class="zoom-reset-btn"
             onclick={(e) => { e.stopPropagation(); void resetZoom(); }}
+            use:tooltip
             title={modLabel('Reset zoom (Ctrl+0)')}
           >Reset (100%)</button>
         </div>

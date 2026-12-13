@@ -6,6 +6,7 @@
   import { isMacPlatform } from '$lib/utils/keyboard';
   import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon from '../Icon.svelte';
   import { writeText } from '@tauri-apps/plugin-clipboard-manager';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
@@ -508,12 +509,14 @@
           class="tab-label"
           role="tab"
           aria-selected={tab.id === tabsState.activeId}
+          use:tooltip
           title={labels[i]}
           onclick={() => handleSelect(tab.id)}
           onkeydown={(e) => handleLabelKeydown(e, tab.id)}
         >{labels[i]}{#if tabDirty(tab)}<span class="dirty"> ●</span>{/if}</button>
         <button
           class="tab-close"
+          use:tooltip
           title="Close"
           aria-label="Close {labels[i]}"
           onmousedown={(e) => e.stopPropagation()}

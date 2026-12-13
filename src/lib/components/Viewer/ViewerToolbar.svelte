@@ -6,6 +6,7 @@
   import { settingsState, updateSetting, exportConfirmSettingLabel } from '$lib/stores/settings.svelte';
   import { modLabel } from '$lib/utils/keyboard';
   import { listExporters, ensureExporters } from '$lib/export/registry.svelte';
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon from '$lib/components/Icon.svelte';
 
   interface Props {
@@ -37,6 +38,7 @@
       <button
         class="toolbar-button"
         onclick={() => handleExportAction(exportChoices[0].value)}
+        use:tooltip
         title={exportChoices[0].label}
         aria-label={exportChoices[0].label}
       >
@@ -74,7 +76,7 @@
     {/if}
 
     {#if onPrint}
-      <button class="toolbar-button" onclick={() => onPrint?.()} title={modLabel('Print (Ctrl+P)')} aria-label="Print">
+      <button class="toolbar-button" onclick={() => onPrint?.()} use:tooltip title={modLabel('Print (Ctrl+P)')} aria-label="Print">
         <Icon name="printer" size={14} />
         <span>Print</span>
       </button>

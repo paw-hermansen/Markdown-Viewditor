@@ -9,6 +9,7 @@
     setOption,
   } from "$lib/stores/find.svelte";
   import { editorState } from "$lib/stores/editor.svelte";
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon from '$lib/components/Icon.svelte';
 
   let queryInput = $state<HTMLInputElement | undefined>();
@@ -93,6 +94,7 @@
     <button
       class="find-btn nav"
       type="button"
+      use:tooltip
       title="Previous match (Shift+Enter)"
       aria-label="Previous match"
       disabled={findState.matches.length === 0}
@@ -101,6 +103,7 @@
     <button
       class="find-btn nav"
       type="button"
+      use:tooltip
       title="Next match (Enter)"
       aria-label="Next match"
       disabled={findState.matches.length === 0}
@@ -110,6 +113,7 @@
       class="find-btn toggle"
       class:active={findState.caseSensitive}
       type="button"
+      use:tooltip
       title="Match case"
       aria-label="Match case"
       aria-pressed={findState.caseSensitive}
@@ -120,6 +124,7 @@
       class="find-btn toggle"
       class:active={findState.wholeWord}
       type="button"
+      use:tooltip
       title="Whole word"
       aria-label="Whole word"
       aria-pressed={findState.wholeWord}
@@ -129,6 +134,7 @@
       class="find-btn toggle"
       class:active={findState.regexp}
       type="button"
+      use:tooltip
       title="Regular expression"
       aria-label="Regular expression"
       aria-pressed={findState.regexp}
@@ -137,6 +143,7 @@
     <button
       class="find-btn"
       type="button"
+      use:tooltip
       title="Close (Esc)"
       aria-label="Close find"
       onclick={() => closeFind()}><Icon name="x" size={14} /></button
@@ -160,6 +167,7 @@
       <button
         class="find-btn wide"
         type="button"
+        use:tooltip
         title="Replace (Enter)"
         disabled={findState.activeIndex < 0}
         onclick={() => replaceActive()}>Replace</button
@@ -167,6 +175,7 @@
       <button
         class="find-btn wide"
         type="button"
+        use:tooltip
         title="Replace all"
         disabled={findState.matches.length === 0}
         onclick={() => replaceAll()}>Replace All</button

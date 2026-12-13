@@ -9,6 +9,7 @@
 <script lang="ts" generics="T extends string">
   import type { Snippet } from 'svelte';
   import { createPopupController, listNav } from '$lib/utils/popup';
+  import { tooltip } from '$lib/utils/tooltip';
   import Icon from './Icon.svelte';
 
   interface Props {
@@ -152,6 +153,7 @@
   <button
     class="main-button"
     onclick={fire}
+    use:tooltip={title}
     {title}
     {disabled}
     aria-haspopup="menu"

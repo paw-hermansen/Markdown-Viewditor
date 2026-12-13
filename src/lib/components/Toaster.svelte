@@ -1,6 +1,14 @@
 <script lang="ts">
   import { toastState, dismiss } from '$lib/stores/toast.svelte';
+  import { fade } from 'svelte/transition';
   import Icon, { type IconName } from './Icon.svelte';
+
+  // JS-driven transitions don't reach the app.css reduced-motion override.
+  const outDuration =
+    typeof matchMedia === 'function' &&
+    matchMedia('(prefers-reduced-motion: reduce)').matches
+      ? 0
+      : 120;
 
   function iconFor(kind: string): IconName {
     if (kind === 'error') return 'x-circle';
@@ -12,7 +20,7 @@
 {#if toastState.items.length > 0}
   <div class="toaster" role="region" aria-label="Notifications">
     {#each toastState.items as item (item.id)}
-      <div class="toast {item.kind}" role="alert">
+      <div class="toast {item.kind}" role="alert" out:fade={{ duration: outDuration }}>
         <span class="icon" aria-hidden="true"><Icon name={iconFor(item.kind)} size={16} /></span>
         <div class="content">
           <div class="message">{item.message}</div>
@@ -53,7 +61,6 @@
     box-shadow: var(--shadow-md);
     font-size: 13px;
     color: var(--text-primary);
-    cursor: pointer;
     animation: slide-in 150ms ease-out;
   }
 

@@ -115,7 +115,11 @@
     border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 13px;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
   }
 
   .toolbar-button:hover {

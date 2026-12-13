@@ -123,7 +123,11 @@
     color: var(--text-secondary);
     border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
     z-index: 1;
   }
 
@@ -149,7 +153,11 @@
     color: var(--text-primary);
     font-size: 13px;
     cursor: pointer;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
     min-width: 72px;
   }
 

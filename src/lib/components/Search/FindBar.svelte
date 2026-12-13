@@ -249,8 +249,11 @@
   }
 
   .find-input:focus {
-    outline: 2px solid var(--accent-tint);
     border-color: var(--accent);
+  }
+
+  .find-input:focus-visible {
+    outline: 2px solid var(--accent-tint);
   }
 
   .find-count {

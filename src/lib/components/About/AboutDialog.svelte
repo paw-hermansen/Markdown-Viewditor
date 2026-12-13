@@ -15,10 +15,11 @@
   }
 
   let { open, onClose }: Props = $props();
-  let activeTab = $state<'about' | 'themes' | 'shortcuts' | 'dependencies' | 'license'>('about');
+  let activeTab = $state<'about' | 'shortcuts' | 'dependencies' | 'license'>('about');
   let appVersion = $state('');
   let uiState = $state<'idle' | 'checking' | 'downloading' | 'installing' | 'up-to-date' | 'error'>('idle');
   let updateMessage = $state('');
+  let downloadPct = $state(0);
 
   $effect(() => {
     if (open) {
@@ -34,6 +35,7 @@
     if (uiState === 'checking' || uiState === 'downloading' || uiState === 'installing') return;
     uiState = 'checking';
     updateMessage = '';
+    downloadPct = 0;
     const found = await checkForUpdates();
     if (found) {
       uiState = 'idle';
@@ -49,6 +51,7 @@
     try {
       uiState = 'downloading';
       updateMessage = 'Downloading...';
+      downloadPct = 0;
       let total = 0;
       let downloaded = 0;
       await updateStatus.pendingUpdate.downloadAndInstall((event) => {
@@ -57,7 +60,8 @@
         } else if (event.event === 'Progress') {
           downloaded += event.data.chunkLength ?? 0;
           if (total > 0) {
-            updateMessage = `Downloading... ${Math.round((downloaded / total) * 100)}%`;
+            downloadPct = Math.min(100, Math.round((downloaded / total) * 100));
+            updateMessage = `Downloading... ${downloadPct}%`;
           }
         }
       });
@@ -191,6 +195,18 @@
                 <span class="update-msg" class:error={uiState === 'error'}>{updateMessage}</span>
               {/if}
             </div>
+            {#if uiState === 'downloading'}
+              <div
+                class="progress"
+                role="progressbar"
+                aria-valuemin="0"
+                aria-valuemax="100"
+                aria-valuenow={downloadPct}
+                aria-label="Download progress"
+              >
+                <div class="progress-fill" style:width="{downloadPct}%"></div>
+              </div>
+            {/if}
             <label class="auto-check-toggle">
               <input
                 type="checkbox"
@@ -425,6 +441,22 @@
     margin-bottom: 6px;
   }
 
+  .progress {
+    width: 100%;
+    height: 4px;
+    margin: 8px 0 6px;
+    background: var(--bg-tertiary);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+  }
+
+  .progress-fill {
+    height: 100%;
+    background: var(--accent);
+    border-radius: var(--radius-full);
+    transition: width 150ms ease-out;
+  }
+
   .update-msg {
     font-size: 13px;
     color: var(--text-secondary);
@@ -466,7 +498,11 @@
     cursor: pointer;
     border-bottom: 2px solid transparent;
     margin-bottom: -1px;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
   }
 
   .tab:hover {

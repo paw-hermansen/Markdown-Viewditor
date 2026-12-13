@@ -329,7 +329,11 @@ import { updateStatus } from '$lib/stores/update.svelte';
     color: var(--text-secondary);
     border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
     position: relative;
   }
 

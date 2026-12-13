@@ -232,7 +232,11 @@
     cursor: pointer;
     font-size: 13px;
     font-family: inherit;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
   }
 
   .main-button:hover:not(:disabled) {
@@ -260,7 +264,11 @@
     color: var(--text-secondary);
     border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     cursor: pointer;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
   }
 
   .caret-button:hover:not(:disabled) {
@@ -307,6 +315,7 @@
   }
 
   .dropdown {
+    animation: fade-in 100ms ease-out;
     position: absolute;
     top: 100%;
     margin-top: 4px;
@@ -382,7 +391,11 @@
     cursor: pointer;
     font-size: 13px;
     font-family: inherit;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
     text-align: left;
   }
 

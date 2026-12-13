@@ -6,6 +6,7 @@
   import { loadUserThemes } from '$lib/utils/user-themes';
   import { applyTheme } from '$lib/utils/themes';
   import { setTheme } from '$lib/stores/viewer.svelte';
+  import Spinner from '$lib/components/Spinner.svelte';
   import { onMount, onDestroy } from 'svelte';
 
   let { children } = $props();
@@ -29,4 +30,19 @@
 
 {#if ready}
   {@render children()}
+{:else}
+  <!-- The window paints its (correct) skin immediately; this fills the
+       brief settings-load wait so startup is never a blank frame. -->
+  <div class="boot" role="status" aria-label="Starting">
+    <Spinner size={20} />
+  </div>
 {/if}
+
+<style>
+  .boot {
+    height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+</style>

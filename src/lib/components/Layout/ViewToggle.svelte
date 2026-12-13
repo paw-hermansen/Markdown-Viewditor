@@ -38,6 +38,7 @@
   {#each modes as mode}
     <button
       role="radio"
+      tabindex="-1"
       aria-checked={viewMode === mode.value}
       class:active={viewMode === mode.value}
       onclick={() => onchange(mode.value)}
@@ -69,7 +70,11 @@
     color: var(--text-secondary);
     border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
     font-size: 13px;
   }
 

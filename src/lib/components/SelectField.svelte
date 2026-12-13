@@ -257,6 +257,7 @@
   }
 
   .popup {
+    animation: fade-in 100ms ease-out;
     position: fixed;
     z-index: var(--z-dropdown);
     background: var(--bg-secondary);

@@ -415,6 +415,7 @@
   }
 
   .popover {
+    animation: fade-in 100ms ease-out;
     position: absolute;
     bottom: calc(100% + 4px);
     right: 0;

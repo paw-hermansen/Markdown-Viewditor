@@ -167,9 +167,11 @@
     justify-content: center;
     padding-top: 15vh;
     z-index: var(--z-palette);
+    animation: fade-in 120ms ease-out;
   }
 
   .palette {
+    animation: slide-up 120ms ease-out;
     width: 480px;
     max-width: 90vw;
     background: var(--bg-secondary);
@@ -198,10 +200,14 @@
     flex: 1;
     background: transparent;
     border: none;
-    outline: none;
     color: var(--text-primary);
     font-size: 15px;
     font-family: inherit;
+  }
+
+  .search-input:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
   }
 
   .search-input::placeholder {

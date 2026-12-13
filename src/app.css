@@ -217,6 +217,12 @@ mark.viewer-find-hit-active {
   color: white;
 }
 
+/* Press feedback for every button; the 1px drop is the app's pressed
+   language (TabBar's pick-up state uses it too). */
+button:active:not(:disabled) {
+  translate: 0 1px;
+}
+
 :focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;

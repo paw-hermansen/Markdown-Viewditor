@@ -153,7 +153,11 @@
     color: var(--accent-warning);
     border-radius: var(--radius-sm);
     cursor: pointer;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
     position: relative;
   }
 
@@ -178,6 +182,7 @@
   }
 
   .warnings-popover {
+    animation: fade-in 100ms ease-out;
     position: absolute;
     top: 100%;
     right: 0;

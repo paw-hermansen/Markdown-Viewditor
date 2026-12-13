@@ -20,6 +20,13 @@ function applyThemeType(type: "light" | "dark") {
   if (typeof document !== "undefined") {
     document.documentElement.setAttribute("data-theme", type);
     document.documentElement.setAttribute("data-theme-id", viewerState.theme);
+    // Mirror for the pre-paint script in app.html — next startup skips the
+    // wrong-skin flash while the settings store loads.
+    try {
+      localStorage.setItem("mv-theme-type", type);
+    } catch {
+      /* storage unavailable */
+    }
   }
 }
 

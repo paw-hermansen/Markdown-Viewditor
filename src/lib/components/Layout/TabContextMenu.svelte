@@ -279,6 +279,7 @@
   }
 
   .menu {
+    animation: fade-in 100ms ease-out;
     position: fixed;
     background: var(--bg-secondary);
     border: 1px solid var(--border);

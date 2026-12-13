@@ -4,6 +4,17 @@
     <meta charset="utf-8" />
     <link rel="icon" href="%sveltekit.assets%/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // Apply the last-used theme type before first paint — without this,
+      // the window flashes the default (dark) skin until the settings store
+      // loads. Mirrored from stores/viewer.svelte.ts#setTheme.
+      try {
+        document.documentElement.dataset.theme =
+          localStorage.getItem("mv-theme-type") || "dark";
+      } catch (e) {
+        /* non-browser contexts */
+      }
+    </script>
     %sveltekit.head%
   </head>
   <body data-sveltekit-prerender="true">

@@ -49,6 +49,7 @@
   {#each formats as format}
     <button
       class="toolbar-btn {format.cls}"
+      tabindex="-1"
       use:tooltip
       title={commandTitle(`edit.${format.id}`)}
       aria-label={commandTitle(`edit.${format.id}`)}
@@ -91,7 +92,11 @@
     font-size: 14px;
     font-weight: 600;
     white-space: nowrap;
-    transition: all 150ms ease-in-out;
+    transition:
+      background 150ms ease-in-out,
+      color 150ms ease-in-out,
+      border-color 150ms ease-in-out,
+      opacity 150ms ease-in-out;
   }
 
   .toolbar-btn:hover {

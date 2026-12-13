@@ -39,7 +39,9 @@ export const tooltip: Action<HTMLElement, string | undefined> = (
     savedTitle = null;
   }
 
-  function onPointerEnter(): void {
+  function onPointerEnter(e: PointerEvent): void {
+    // No tooltips while a drag is in progress (parity with native titles).
+    if (e.buttons > 0) return;
     const text = textOf(node, param);
     suppressNative();
     scheduleTooltip(node, text);

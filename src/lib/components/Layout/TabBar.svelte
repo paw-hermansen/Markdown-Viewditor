@@ -6,6 +6,8 @@
   import { isMacPlatform } from '$lib/utils/keyboard';
   import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { Spring } from 'svelte/motion';
+  import { untrack } from 'svelte';
   import { tooltip } from '$lib/utils/tooltip';
   import Icon from '../Icon.svelte';
   import { writeText } from '@tauri-apps/plugin-clipboard-manager';
@@ -67,12 +69,16 @@
   let pressId: number | null = null;
   let dragStartX = 0;
   let lastX = 0;
+  let dragVx = 0;
+  let lastMoveT = 0;
   let autoDir = 0;
   let autoRaf = 0;
   let longPressTimer = 0;
   let menuTimer = 0;
   let openedMenu = false;
   let justDragged = false;
+  // Tabs flanking the dragged one — drawn slightly squeezed while dragging.
+  let squeezeIds = $state<number[]>([]);
 
   function tabEls(): HTMLElement[] {
     if (!strip) return [];
@@ -83,13 +89,48 @@
     return Number(el.dataset.id);
   }
 
-  /** Insertion index among the OTHER tabs: how many of their centers are left of x. */
+  // Swap thresholds, measured from the edge the neighbor shares with the
+  // dragged tab's slot: it yields the first time once the pointer is a
+  // third of its width past that edge (early — the drag must feel light).
+  // Every return across the same boundary needs a sixth of the width more
+  // travel than the crossing before it, so the pair of thresholds brackets
+  // a hysteresis band where the claim is held — the tab cannot flutter at
+  // the boundary. The last crossing's threshold is remembered per tab.
+  const YIELD = 1 / 3;
+  const STEP = 1 / 6;
+  let crossed = new Map<number, { line: number; dir: 'left' | 'right' }>();
+
+  /** Insertion index among the OTHER tabs: how many the pointer has claimed. */
   function dropIndexFor(clientX: number): number {
-    let to = 0;
-    for (const el of tabEls()) {
-      if (idOf(el) === dragId) continue;
-      const rect = el.getBoundingClientRect();
-      if (rect.left + rect.width / 2 < clientX) to++;
+    const others = tabEls()
+      .filter((el) => idOf(el) !== dragId)
+      .sort(
+        (a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left,
+      );
+    let to = tabsState.tabs.findIndex((t) => t.id === dragId);
+    // Claim tabs to the right — or re-cross them on the way back.
+    while (to < others.length) {
+      const el = others[to];
+      const r = el.getBoundingClientRect();
+      const prev = crossed.get(idOf(el));
+      const line = prev
+        ? prev.line + r.width * STEP // returning across: w/6 past the last line
+        : r.left + r.width * YIELD; // first crossing: a third in
+      if (clientX <= line) break;
+      crossed.set(idOf(el), { line, dir: 'right' });
+      to++;
+    }
+    // ... and to the left.
+    while (to > 0) {
+      const el = others[to - 1];
+      const r = el.getBoundingClientRect();
+      const prev = crossed.get(idOf(el));
+      const line = prev
+        ? prev.line - r.width * STEP // returning across: w/6 past the last line
+        : r.right - r.width * YIELD; // first crossing: a third in
+      if (clientX >= line) break;
+      crossed.set(idOf(el), { line, dir: 'left' });
+      to--;
     }
     return to;
   }
@@ -104,14 +145,35 @@
           : 0;
   }
 
+  /** Tilt on the lifted tab + squeeze of the tabs it is wedged between. */
+  function applyDragDecorations() {
+    if (dragId === null) return;
+    const dragEl = tabEls().find((el) => idOf(el) === dragId);
+    if (dragEl && !prefersReducedMotion()) {
+      dragEl.style.rotate = `${Math.max(-4, Math.min(4, dragVx * 2))}deg`;
+    }
+    const ids = tabsState.tabs.map((t) => t.id);
+    const i = ids.indexOf(dragId);
+    squeezeIds =
+      prefersReducedMotion() || i === -1
+        ? []
+        : [ids[i - 1], ids[i + 1]].filter((n): n is number => n !== undefined);
+  }
+
   /** Reorder live while the pointer — or the strip under a still pointer — moves. */
   function updateDrag(clientX: number) {
-    if (dragId === null) return;
+    if (dragId === null || !strip) return;
+    // Smoothed pointer velocity feeds the tilt on the lifted tab.
+    const now = performance.now();
+    const dt = now - lastMoveT;
+    if (dt > 0) dragVx += ((clientX - lastX) / dt - dragVx) * 0.3;
+    lastMoveT = now;
     lastX = clientX;
     updateAutoScroll(clientX);
     const to = dropIndexFor(clientX);
     if (to !== tabsState.tabs.findIndex((t) => t.id === dragId))
       moveTab(dragId, to);
+    applyDragDecorations();
   }
 
   // While the pointer sits in an edge zone the strip scrolls under it, so
@@ -131,7 +193,11 @@
     // the hold bar keeps filling (it marks the whole hold-to-menu span).
     pressedId = null;
     dragId = id;
+    crossed = new Map();
     lastX = dragStartX;
+    lastMoveT = performance.now();
+    dragVx = 0;
+    applyDragDecorations();
     autoRaf = requestAnimationFrame(autoScrollStep);
   }
 
@@ -141,6 +207,11 @@
     pressedId = null;
     holdingId = null;
     if (dragId !== null) {
+      // Ease the tilt back out; the squeeze releases with the drag.
+      tabEls()
+        .find((el) => idOf(el) === dragId)
+        ?.style.removeProperty('rotate');
+      squeezeIds = [];
       // Swallow the click this gesture ends with (it would select the tab),
       // self-clearing so a later activation is never eaten.
       justDragged = true;
@@ -150,6 +221,7 @@
     }
     pressId = null;
     dragId = null;
+    crossed = new Map();
     autoDir = 0;
     cancelAnimationFrame(autoRaf);
     autoRaf = 0;
@@ -455,13 +527,45 @@
 
   // ── FLIP: tabs slide into their new slots on any reorder ────────────────
   // Positions are captured before the DOM patch ($effect.pre) and compared
-  // after ($effect); the delta animates away over 150ms. Covers drag
-  // reorders, the move-tab commands and insert/remove shifts alike. Uses
-  // WAAPI rather than CSS transitions, so the app.css reduced-motion
-  // override doesn't reach it — the check is explicit here. `el.animate` is
-  // absent in jsdom and on old engines: skipped (reorders just snap).
-  const FLIP_MS = 150;
+  // after ($effect). Each tab's delta becomes a spring that flies its offset
+  // back to zero with momentum; the instantaneous jump a reorder needs (the
+  // tab must visually continue from where it was) is kept OUTSIDE the spring
+  // in `jumps`, so an interrupted spring keeps its velocity — whiplashing a
+  // tab between slots chains the motion instead of restarting it. Covers
+  // drag reorders, the move-tab commands and insert/remove shifts alike.
+  // Springs are JS-driven, so the app.css reduced-motion override doesn't
+  // reach them — the check is explicit here.
+  const springs = new Map<number, Spring<number>>();
+  const jumps = new Map<number, number>();
   let flipFrom = new Map<number, number>();
+  // Bumped when a spring is created so the repaint effect picks it up.
+  let springVersion = $state(0);
+
+  function prefersReducedMotion(): boolean {
+    // (typeof guard: jsdom has no matchMedia.)
+    return (
+      typeof matchMedia === 'function' &&
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    );
+  }
+
+  function springFor(id: number): Spring<number> {
+    let s = springs.get(id);
+    if (!s) {
+      s = new Spring(0, { stiffness: 0.2, damping: 0.72 });
+      springs.set(id, s);
+      springVersion++;
+    }
+    return s;
+  }
+
+  function paintFlip() {
+    for (const el of tabEls()) {
+      const id = idOf(el);
+      const x = (springs.get(id)?.current ?? 0) + (jumps.get(id) ?? 0);
+      el.style.transform = x > 0.05 || x < -0.05 ? `translateX(${x}px)` : '';
+    }
+  }
 
   $effect.pre(() => {
     void tabsState.tabs.map((t) => t.id);
@@ -469,24 +573,41 @@
     for (const el of tabEls()) flipFrom.set(idOf(el), el.getBoundingClientRect().left);
   });
 
+  // One-shot per reorder: fold each layout delta into the tab's jump and
+  // re-target its spring (the repaint effect handles the frames after).
   $effect(() => {
-    void tabsState.tabs.map((t) => t.id);
-    // (typeof guard: jsdom has no matchMedia.)
-    if (
-      typeof matchMedia === 'function' &&
-      matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return;
+    const ids = tabsState.tabs.map((t) => t.id);
+    for (const id of [...springs.keys()]) {
+      if (!ids.includes(id)) {
+        springs.delete(id);
+        jumps.delete(id);
+      }
+    }
+    if (prefersReducedMotion()) return;
     for (const el of tabEls()) {
       const from = flipFrom.get(idOf(el));
       if (from === undefined) continue;
       const dx = from - el.getBoundingClientRect().left;
       if (dx === 0) continue;
-      el.animate?.([{ transform: `translateX(${dx}px)` }, { transform: 'none' }], {
-        duration: FLIP_MS,
-        easing: 'ease-in-out',
-      });
+      const id = idOf(el);
+      const jump = (jumps.get(id) ?? 0) + dx;
+      jumps.set(id, jump);
+      springFor(id).target = -jump;
     }
+    // Each capture folds exactly once: consuming the map makes any
+    // re-run of this effect a no-op instead of double-counting deltas.
+    flipFrom = new Map();
+    // untracked: painting must not subscribe this effect to the springs'
+    // ticks — it would re-fold the same delta on every frame.
+    untrack(paintFlip);
+  });
+
+  // Per-frame repaint while any spring flies (reads the springs' reactive
+  // `current`, so this re-runs on every tick).
+  $effect(() => {
+    void springVersion;
+    for (const s of springs.values()) void s.current;
+    paintFlip();
   });
 </script>
 
@@ -499,6 +620,7 @@
         class:pressed={tab.id === pressedId}
         class:holding={tab.id === holdingId}
         class:dragging={tab.id === dragId}
+        class:squeezed={squeezeIds.includes(tab.id)}
         role="presentation"
         data-id={tab.id}
         onmousedown={(e) => handleMouseDown(e, tab.id)}
@@ -607,6 +729,7 @@
       background 150ms ease-in-out,
       translate 150ms ease-in-out,
       scale 150ms ease-in-out,
+      rotate 150ms ease-out,
       box-shadow 150ms ease-in-out;
   }
 
@@ -651,17 +774,24 @@
   }
 
   /* While reordering, the tab is lifted out of the strip as a raised card
-     that trails the pointer. The lift uses the independent translate/scale
-     properties so FLIP transform animations can compose with it. */
+     that trails the pointer, tilting with drag velocity (set inline) and
+     ramping to its lifted scale/shadow. The lift uses the independent
+     translate/scale/rotate properties so FLIP transform animations can
+     compose with it. */
   .tab.dragging {
     background: var(--bg-primary);
     color: var(--text-primary);
     border-radius: var(--radius-sm);
-    box-shadow: var(--shadow-md);
-    translate: 0 -2px;
-    scale: 1.02;
+    box-shadow: var(--shadow-lg);
+    translate: 0 -4px;
+    scale: 1.05;
     z-index: 2;
     cursor: grabbing;
+  }
+
+  /* The two tabs the dragged one is wedged between give a little room. */
+  .tab.squeezed {
+    scale: 0.96;
   }
 
   .tab-label {

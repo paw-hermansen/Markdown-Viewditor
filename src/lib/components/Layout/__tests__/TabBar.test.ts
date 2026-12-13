@@ -315,16 +315,11 @@ describe("TabBar", () => {
       expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
     });
 
-    it("slides tabs into their new slots (FLIP)", async () => {
-      const animate = vi.fn();
-      const proto = Element.prototype as typeof Element.prototype & {
-        animate?: unknown;
-      };
-      proto.animate = animate;
-      try {
-        const { strip } = setup();
-        stubLayout(strip);
+    it("slides tabs into their new slots (spring FLIP)", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
 
+      try {
         await fireEvent.mouseDown(
           tabEl(strip, 0).querySelector(".tab-label")!,
           {
@@ -333,23 +328,87 @@ describe("TabBar", () => {
           },
         );
         await fireEvent.mouseMove(document, { clientX: 260 });
-        await fireEvent.mouseUp(document);
 
         // Old order a|b|c at x = 0/100/200 → new order b|c|a: the dragged
-        // tab slides -200px back into place, both siblings +100px.
-        const starts = animate.mock.calls.map((call) => {
-          const frames = call[0] as [{ transform: string }];
-          return frames[0].transform;
-        });
-        expect(starts.sort()).toEqual([
+        // tab jumps -200px back into place, both siblings +100px — written
+        // as spring offsets on the reorder flush.
+        const transforms = () =>
+          [...strip.querySelectorAll<HTMLElement>(".tab")].map(
+            (el) => el.style.transform,
+          );
+        expect(transforms()).toEqual([
+          "translateX(100px)",
+          "translateX(100px)",
           "translateX(-200px)",
-          "translateX(100px)",
-          "translateX(100px)",
         ]);
-        expect(animate.mock.calls[0][1]).toMatchObject({ duration: 150 });
+
+        await fireEvent.mouseUp(document);
+        // The springs fly the offsets back to identity and clear them.
+        await waitFor(() => expect(transforms()).toEqual(["", "", ""]));
       } finally {
-        Reflect.deleteProperty(proto, "animate");
+        // Never leave the document listeners attached on assertion failure.
+        await fireEvent.mouseUp(document);
       }
+    });
+
+    it("squeezes the tab flanking the dragged one while dragging", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
+
+      await fireEvent.mouseDown(tabEl(strip, 0).querySelector(".tab-label")!, {
+        clientX: 50,
+        button: 0,
+      });
+      await fireEvent.mouseMove(document, { clientX: 260 });
+
+      // Order b|c|a with a dragged last: c sits wedged and gives room.
+      const squeezed = [
+        ...strip.querySelectorAll<HTMLElement>(".tab.squeezed"),
+      ];
+      expect(squeezed.length).toBe(1);
+      expect(squeezed[0].dataset.id).toBe(tabEl(strip, 1).dataset.id);
+
+      await fireEvent.mouseUp(document);
+      expect(strip.querySelectorAll(".tab.squeezed").length).toBe(0);
+    });
+
+    it("swaps once the pointer is a third into the neighbor", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
+
+      await fireEvent.mouseDown(tabEl(strip, 0).querySelector(".tab-label")!, {
+        clientX: 50,
+        button: 0,
+      });
+      // Just short of a third into the second tab (its left edge + 33px):
+      // no swap yet.
+      await fireEvent.mouseMove(document, { clientX: 131 });
+      expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
+      // A third in: the neighbor gives way.
+      await fireEvent.mouseMove(document, { clientX: 134 });
+      expect(order()).toEqual(["/b/readme.md", "/a/readme.md", null]);
+      await fireEvent.mouseUp(document);
+    });
+
+    it("holds the claim inside the hysteresis band", async () => {
+      const { strip } = setup();
+      stubLayout(strip);
+
+      await fireEvent.mouseDown(tabEl(strip, 0).querySelector(".tab-label")!, {
+        clientX: 50,
+        button: 0,
+      });
+      await fireEvent.mouseMove(document, { clientX: 140 });
+      expect(order()).toEqual(["/b/readme.md", "/a/readme.md", null]);
+      // The return line sits a sixth of the tab's width short of the yield
+      // line (claimed at 133.3 → hold until below 116.7): wiggling inside
+      // the band must not flip the tab back.
+      await fireEvent.mouseMove(document, { clientX: 120 });
+      expect(order()).toEqual(["/b/readme.md", "/a/readme.md", null]);
+      // Past the band: the neighbor takes its slot back.
+      await fireEvent.mouseMove(document, { clientX: 110 });
+      expect(order()).toEqual(["/a/readme.md", "/b/readme.md", null]);
+      await fireEvent.mouseUp(document);
     });
 
     it("auto-scrolls the strip when the pointer holds at an edge", async () => {

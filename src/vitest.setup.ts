@@ -19,6 +19,21 @@ if (typeof Range !== "undefined" && !Range.prototype.getClientRects) {
   Range.prototype.getClientRects = () => [] as unknown as DOMRectList;
 }
 
+// jsdom does not implement matchMedia. svelte/motion queries
+// prefers-reduced-motion at import time, and components check it too.
+if (typeof window !== "undefined" && !window.matchMedia) {
+  window.matchMedia = ((query: string) => ({
+    matches: false,
+    media: query,
+    onchange: null,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    addListener: () => {},
+    removeListener: () => {},
+    dispatchEvent: () => false,
+  })) as unknown as typeof window.matchMedia;
+}
+
 if (typeof window !== "undefined") {
   window.__TAURI_INTERNALS__ = {
     invoke: vi.fn(),

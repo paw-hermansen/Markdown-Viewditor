@@ -150,14 +150,29 @@ export function buildPageCommands(
       id: "tab.next",
       title: "Next Tab",
       category: "View",
-      shortcut: { code: "Tab", mod: true, shift: false },
+      note: "or Ctrl+PageDown",
+      shortcut: {
+        code: "Tab",
+        mod: true,
+        shift: false,
+        // The standard alternate (browsers, IDEs). Shift stays off:
+        // Ctrl+Shift+PageDown is Move Tab Right.
+        alias: { code: "PageDown", mod: true, shift: false },
+      },
       run: h.nextTab,
     },
     {
       id: "tab.prev",
       title: "Previous Tab",
       category: "View",
-      shortcut: { code: "Tab", mod: true, shift: true },
+      note: "or Ctrl+PageUp",
+      shortcut: {
+        code: "Tab",
+        mod: true,
+        shift: true,
+        // Shift stays off: Ctrl+Shift+PageUp is Move Tab Left.
+        alias: { code: "PageUp", mod: true, shift: false },
+      },
       run: h.prevTab,
     },
     {

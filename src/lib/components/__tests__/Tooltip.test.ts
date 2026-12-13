@@ -22,6 +22,19 @@ describe("Tooltip", () => {
     expect(screen.queryAllByRole("tooltip").length).toBe(1);
   });
 
+  it("renders a two-line link display with a muted origin", async () => {
+    render(Tooltip);
+    tooltipState.text = "docs/CustomThemes.md";
+    tooltipState.sub = "github.com/paw-hermansen/Markdown-Viewditor";
+    tooltipState.anchor = { x: 10, y: 10, w: 10, h: 10 };
+    tooltipState.visible = true;
+    await tick();
+    expect(screen.getByText("docs/CustomThemes.md")).toBeTruthy();
+    expect(
+      screen.getByText("github.com/paw-hermansen/Markdown-Viewditor"),
+    ).toBeTruthy();
+  });
+
   it("splits a trailing shortcut into keycap chips", async () => {
     render(Tooltip);
     await show("New File (Ctrl+N)");

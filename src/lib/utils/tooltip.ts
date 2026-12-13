@@ -1,6 +1,8 @@
 /**
  * `use:tooltip` — upgrades a control's native `title` tooltip to the
  * in-house one (stores/tooltip.svelte.ts + components/Tooltip.svelte).
+ * Content is either the string shown as-is (with a trailing shortcut
+ * parsed into keycap chips) or `{ main, sub }` for a two-line display.
  *
  * The `title` attribute stays in the DOM (tests and assistive tech rely on
  * it); it is removed only while the pointer or keyboard focus is on the
@@ -13,13 +15,17 @@ import {
   scheduleTooltip,
   showTooltip,
   hideTooltip,
+  type TooltipContent,
 } from "$lib/stores/tooltip.svelte";
 
-function textOf(node: HTMLElement, param: string | undefined): string {
+function contentOf(
+  node: HTMLElement,
+  param: TooltipContent | undefined,
+): TooltipContent {
   return param ?? node.getAttribute("title") ?? "";
 }
 
-export const tooltip: Action<HTMLElement, string | undefined> = (
+export const tooltip: Action<HTMLElement, TooltipContent | undefined> = (
   node,
   param,
 ) => {
@@ -42,9 +48,9 @@ export const tooltip: Action<HTMLElement, string | undefined> = (
   function onPointerEnter(e: PointerEvent): void {
     // No tooltips while a drag is in progress (parity with native titles).
     if (e.buttons > 0) return;
-    const text = textOf(node, param);
+    const content = contentOf(node, param);
     suppressNative();
-    scheduleTooltip(node, text);
+    scheduleTooltip(node, content);
   }
 
   function onPointerLeave(): void {
@@ -60,9 +66,9 @@ export const tooltip: Action<HTMLElement, string | undefined> = (
   function onFocusIn(): void {
     // Mouse clicks focus too; only keyboard focus shows a tooltip.
     if (!node.matches(":focus-visible")) return;
-    const text = textOf(node, param);
+    const content = contentOf(node, param);
     suppressNative();
-    showTooltip(node, text);
+    showTooltip(node, content);
   }
 
   function onFocusOut(): void {
@@ -85,7 +91,7 @@ export const tooltip: Action<HTMLElement, string | undefined> = (
   window.addEventListener("keydown", onScrollOrKey, true);
 
   return {
-    update(newParam?: string) {
+    update(newParam?: TooltipContent) {
       param = newParam;
     },
     destroy() {

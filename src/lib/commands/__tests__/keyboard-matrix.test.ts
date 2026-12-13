@@ -132,6 +132,21 @@ describe("keyboard matrix", () => {
     expect(h.nextTab).toHaveBeenCalledTimes(1); // bare Tab is left alone
   });
 
+  it("tab.next / tab.prev take Ctrl+PageDown/PageUp as aliases", () => {
+    const h = setup();
+    press({ code: "PageDown", ctrlKey: true });
+    expect(h.nextTab).toHaveBeenCalledTimes(1);
+    press({ code: "PageUp", ctrlKey: true });
+    expect(h.prevTab).toHaveBeenCalledTimes(1);
+    // Shift stays reserved for Move Tab Left/Right.
+    press({ code: "PageDown", ctrlKey: true, shiftKey: true });
+    expect(h.nextTab).toHaveBeenCalledTimes(1);
+    expect(h.moveTabRight).toHaveBeenCalledTimes(1);
+    press({ code: "PageUp", ctrlKey: true, shiftKey: true });
+    expect(h.prevTab).toHaveBeenCalledTimes(1);
+    expect(h.moveTabLeft).toHaveBeenCalledTimes(1);
+  });
+
   it("tab.moveLeft / tab.moveRight fire on Ctrl+Shift+PageUp/PageDown", () => {
     // The move-tab keys of Firefox/Chrome/VS Code: reordering must not
     // switch tabs, and plain PageUp/PageDown stays free.
@@ -279,6 +294,12 @@ describe("keyboard matrix", () => {
       new KeyboardEvent("keydown", { code: "KeyN", ctrlKey: true }),
       {
         exporting: true,
+      },
+    );
+    handleGlobalKeydown(
+      new KeyboardEvent("keydown", { code: "KeyN", ctrlKey: true }),
+      {
+        modalOpen: true,
       },
     );
     expect(h.handleNew).not.toHaveBeenCalled();

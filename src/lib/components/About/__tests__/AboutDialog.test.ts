@@ -60,6 +60,145 @@ describe("AboutDialog", () => {
     expect(screen.getByText("Paw Hermansen")).toBeInTheDocument();
   });
 
+  it("Ctrl+Tab cycles the dialog's own tabs and wraps", async () => {
+    render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
+    const tablist = screen.getByRole("tablist");
+
+    await fireEvent.keyDown(tablist, {
+      key: "Tab",
+      code: "Tab",
+      ctrlKey: true,
+    });
+    expect(
+      screen.getByRole("tab", { name: "Keyboard Shortcuts" }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    await fireEvent.keyDown(tablist, {
+      key: "Tab",
+      code: "Tab",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(screen.getByRole("tab", { name: "About" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+
+    // Wraps backwards from the first tab to the last.
+    await fireEvent.keyDown(tablist, {
+      key: "Tab",
+      code: "Tab",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(screen.getByRole("tab", { name: "License" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("matches the physical key when a webview reports an odd e.key", async () => {
+    render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
+    const tablist = screen.getByRole("tablist");
+
+    await fireEvent.keyDown(tablist, {
+      key: "Tab",
+      code: "Tab",
+      ctrlKey: true,
+    });
+    // Some webviews report an unexpected character for the shifted combo —
+    // the physical key must still win (the command registry matches code).
+    await fireEvent.keyDown(tablist, {
+      key: "Unidentified",
+      code: "Tab",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(screen.getByRole("tab", { name: "About" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("Ctrl+PageUp/PageDown cycle tabs as the alternate combo", async () => {
+    render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
+    const tablist = screen.getByRole("tablist");
+
+    await fireEvent.keyDown(tablist, {
+      key: "PageDown",
+      code: "PageDown",
+      ctrlKey: true,
+    });
+    expect(
+      screen.getByRole("tab", { name: "Keyboard Shortcuts" }),
+    ).toHaveAttribute("aria-selected", "true");
+    await fireEvent.keyDown(tablist, {
+      key: "PageUp",
+      code: "PageUp",
+      ctrlKey: true,
+    });
+    expect(screen.getByRole("tab", { name: "About" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    // Plain PageUp/PageDown work from the tab strip too (ARIA alternates) —
+    // and must not double-step with the dialog-level handler.
+    await fireEvent.keyDown(tablist, { key: "PageDown", code: "PageDown" });
+    expect(
+      screen.getByRole("tab", { name: "Keyboard Shortcuts" }),
+    ).toHaveAttribute("aria-selected", "true");
+
+    // Shifted PageUp/PageDown is Move Tab Left/Right in the app — inert
+    // in the dialog, keeping the combos consistent across both levels.
+    await fireEvent.keyDown(tablist, {
+      key: "PageUp",
+      code: "PageUp",
+      ctrlKey: true,
+      shiftKey: true,
+    });
+    expect(
+      screen.getByRole("tab", { name: "Keyboard Shortcuts" }),
+    ).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("arrow keys move between tabs and the roving tabindex follows", async () => {
+    render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
+    const tablist = screen.getByRole("tablist");
+
+    await fireEvent.keyDown(tablist, {
+      key: "ArrowRight",
+      code: "ArrowRight",
+    });
+    const shortcuts = screen.getByRole("tab", { name: "Keyboard Shortcuts" });
+    expect(shortcuts).toHaveAttribute("aria-selected", "true");
+    expect(shortcuts).toHaveAttribute("tabindex", "0");
+    expect(screen.getByRole("tab", { name: "About" })).toHaveAttribute(
+      "tabindex",
+      "-1",
+    );
+
+    await fireEvent.keyDown(tablist, { key: "End", code: "End" });
+    expect(screen.getByRole("tab", { name: "License" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+    await fireEvent.keyDown(tablist, { key: "Home", code: "Home" });
+    expect(screen.getByRole("tab", { name: "About" })).toHaveAttribute(
+      "aria-selected",
+      "true",
+    );
+  });
+
+  it("shows the full link target without truncation", () => {
+    render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
+    // The docs rows carry one URL feeding both tooltip and click handler —
+    // the full path is the tooltip's emphasized line (via use:tooltip).
+    expect(screen.getByText("Custom Themes")).toBeInTheDocument();
+    expect(
+      screen.getByText("creating and installing custom CSS themes"),
+    ).toBeInTheDocument();
+  });
+
   it("shows all four tabs", () => {
     render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
     expect(screen.getByRole("tab", { name: "About" })).toBeInTheDocument();

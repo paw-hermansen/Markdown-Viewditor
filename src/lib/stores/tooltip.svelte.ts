@@ -13,9 +13,14 @@ export interface AnchorRect {
   h: number;
 }
 
+/** Tooltip content: plain text, or a two-line link display. */
+export type TooltipContent = string | { main: string; sub?: string };
+
 export const tooltipState = $state({
   visible: false,
   text: "",
+  /** Muted line above the main text (e.g. a link's origin). */
+  sub: "",
   /** The hovered/focused element's viewport rect (CSS px). */
   anchor: { x: 0, y: 0, w: 0, h: 0 } as AnchorRect,
 });
@@ -30,25 +35,38 @@ function rectOf(el: HTMLElement): AnchorRect {
   return { x: r.left, y: r.top, w: r.width, h: r.height };
 }
 
+function normalize(content: TooltipContent): { text: string; sub: string } {
+  return typeof content === "string"
+    ? { text: content, sub: "" }
+    : { text: content.main, sub: content.sub ?? "" };
+}
+
+function apply(el: HTMLElement, content: TooltipContent): void {
+  const { text, sub } = normalize(content);
+  tooltipState.text = text;
+  tooltipState.sub = sub;
+  tooltipState.anchor = rectOf(el);
+  tooltipState.visible = true;
+}
+
 /** Show after a hover-intent delay (pointer interaction). */
-export function scheduleTooltip(el: HTMLElement, text: string): void {
+export function scheduleTooltip(
+  el: HTMLElement,
+  content: TooltipContent,
+): void {
   cancelTooltip();
-  if (!text) return;
+  if (!normalize(content).text) return;
   showTimer = setTimeout(() => {
     showTimer = null;
-    tooltipState.text = text;
-    tooltipState.anchor = rectOf(el);
-    tooltipState.visible = true;
+    apply(el, content);
   }, SHOW_DELAY_MS);
 }
 
 /** Show immediately (keyboard focus). */
-export function showTooltip(el: HTMLElement, text: string): void {
+export function showTooltip(el: HTMLElement, content: TooltipContent): void {
   cancelTooltip();
-  if (!text) return;
-  tooltipState.text = text;
-  tooltipState.anchor = rectOf(el);
-  tooltipState.visible = true;
+  if (!normalize(content).text) return;
+  apply(el, content);
 }
 
 /** Abort a pending show without touching visibility. */

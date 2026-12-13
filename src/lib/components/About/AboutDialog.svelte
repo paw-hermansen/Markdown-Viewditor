@@ -7,6 +7,8 @@
   import { updateStatus, checkForUpdates, updaterState } from '$lib/stores/update.svelte';
   import { settingsState, updateSetting } from '$lib/stores/settings.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
+  import { tick } from 'svelte';
+  import { tooltip } from '$lib/utils/tooltip';
   import licenseText from '../../../../LICENSE?raw';
 
   interface Props {
@@ -20,6 +22,123 @@
   let uiState = $state<'idle' | 'checking' | 'downloading' | 'installing' | 'up-to-date' | 'error'>('idle');
   let updateMessage = $state('');
   let downloadPct = $state(0);
+
+  // The dialog's own tab strip. Ctrl+Tab cycles these — it must never
+  // cycle the document tabs behind the dialog.
+  const TAB_IDS = ['about', 'shortcuts', 'dependencies', 'license'] as const;
+
+  /** Link tooltip content: path emphasized, origin muted — never truncated. */
+  function linkTip(url: string): { main: string; sub?: string } {
+    // GitHub tree/blob URLs share their repo root across every docs link;
+    // lead with the path and mute the shared origin.
+    const m = url.match(
+      /^https?:\/\/([^/]+\/[^/]+\/[^/]+)\/(?:tree|blob)\/[^/]+\/(.+)$/,
+    );
+    if (m) return { main: m[2], sub: m[1] };
+    return { main: url.replace(/^https?:\/\//, '') };
+  }
+
+  function focusActiveTab() {
+    document.getElementById(`tab-${activeTab}`)?.focus();
+  }
+
+  /** Ctrl+Tab / Ctrl+Shift+Tab — claimed at the window level while the
+      dialog is open (focus is trapped inside it), so the window-level
+      document-tab cycling never acts behind the dialog. Ctrl+PageUp /
+      Ctrl+PageDown ride along as the alternate convention. Matching is on
+      the physical key (e.code), like the command registry — some webviews
+      report an odd e.key for the shifted combo. */
+  function onDialogKeydown(e: KeyboardEvent) {
+    if (!open || e.altKey || e.metaKey || !e.ctrlKey) return;
+    let dir = 0;
+    if (e.code === 'Tab') dir = e.shiftKey ? -1 : 1;
+    // No-shift only: Ctrl+Shift+PageUp/Down is Move Tab Left/Right in the
+    // app — the dialog has no reorderable tabs, so it stays inert here.
+    else if (e.code === 'PageDown' && !e.shiftKey) dir = 1;
+    else if (e.code === 'PageUp' && !e.shiftKey) dir = -1;
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+    const i = TAB_IDS.indexOf(activeTab);
+    activeTab = TAB_IDS[(i + dir + TAB_IDS.length) % TAB_IDS.length];
+    focusActiveTab();
+  }
+
+  /** The ARIA tabs keyboard model: arrows/PageUp/PageDown/Home/End move
+      and activate (matched on the physical key). Modifier combos belong
+      to the dialog-level handler. */
+  function onTablistKeydown(e: KeyboardEvent) {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const i = TAB_IDS.indexOf(activeTab);
+    let next = -1;
+    switch (e.code) {
+      case 'ArrowRight':
+      case 'PageDown':
+        next = (i + 1) % TAB_IDS.length;
+        break;
+      case 'ArrowLeft':
+      case 'PageUp':
+        next = (i - 1 + TAB_IDS.length) % TAB_IDS.length;
+        break;
+      case 'Home':
+        next = 0;
+        break;
+      case 'End':
+        next = TAB_IDS.length - 1;
+        break;
+      default:
+        return;
+    }
+    e.preventDefault();
+    activeTab = TAB_IDS[next];
+    focusActiveTab();
+  }
+
+  // Focus lands on the active tab when the dialog opens.
+  $effect(() => {
+    if (open) tick().then(focusActiveTab);
+  });
+
+  // The Documentation list is a resource index, not a bullet list: one
+  // link row per guide, with a single URL feeding both the tooltip and
+  // the click handler.
+  const docs = [
+    {
+      title: 'Markdown Examples',
+      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Examples/Examples.md',
+      desc: 'syntax reference for all supported markdown features',
+    },
+    {
+      title: 'Custom Themes',
+      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/CustomThemes.md',
+      desc: 'creating and installing custom CSS themes',
+    },
+    {
+      title: 'Math Formulas',
+      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Math.md',
+      desc: 'KaTeX math rendering and delimiter syntax',
+    },
+    {
+      title: 'Chemical Formulas',
+      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Chemistry.md',
+      desc: 'mhchem equations and physical units',
+    },
+    {
+      title: 'Mermaid Diagrams',
+      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Mermaid.md',
+      desc: 'flowcharts, sequence diagrams, and more',
+    },
+    {
+      title: 'Molecular Structures',
+      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Smiles.md',
+      desc: 'SMILES input, display options and export behavior',
+    },
+    {
+      title: 'Layout Blocks',
+      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Layout.md',
+      desc: 'side-by-side cells in rows and grids',
+    },
+  ];
 
   $effect(() => {
     if (open) {
@@ -141,6 +260,8 @@
   ];
 </script>
 
+<svelte:window onkeydown={onDialogKeydown} />
+
 {#if open}
   <Dialog
     open
@@ -157,11 +278,11 @@
         <p class="version">Version {appVersion || '0.1.0'}</p>
       </div>
 
-      <div class="tabs" role="tablist">
-        <button class="tab" class:active={activeTab === 'about'} role="tab" id="tab-about" aria-selected={activeTab === 'about'} aria-controls="panel-about" onclick={() => activeTab = 'about'}>About</button>
-        <button class="tab" class:active={activeTab === 'shortcuts'} role="tab" id="tab-shortcuts" aria-selected={activeTab === 'shortcuts'} aria-controls="panel-shortcuts" onclick={() => activeTab = 'shortcuts'}>Keyboard Shortcuts</button>
-        <button class="tab" class:active={activeTab === 'dependencies'} role="tab" id="tab-dependencies" aria-selected={activeTab === 'dependencies'} aria-controls="panel-dependencies" onclick={() => activeTab = 'dependencies'}>Dependencies</button>
-        <button class="tab" class:active={activeTab === 'license'} role="tab" id="tab-license" aria-selected={activeTab === 'license'} aria-controls="panel-license" onclick={() => activeTab = 'license'}>License</button>
+      <div class="tabs" role="tablist" tabindex="-1" onkeydown={onTablistKeydown}>
+        <button class="tab" class:active={activeTab === 'about'} role="tab" tabindex={activeTab === 'about' ? 0 : -1} id="tab-about" aria-selected={activeTab === 'about'} aria-controls="panel-about" onclick={() => activeTab = 'about'}>About</button>
+        <button class="tab" class:active={activeTab === 'shortcuts'} role="tab" tabindex={activeTab === 'shortcuts' ? 0 : -1} id="tab-shortcuts" aria-selected={activeTab === 'shortcuts'} aria-controls="panel-shortcuts" onclick={() => activeTab = 'shortcuts'}>Keyboard Shortcuts</button>
+        <button class="tab" class:active={activeTab === 'dependencies'} role="tab" tabindex={activeTab === 'dependencies' ? 0 : -1} id="tab-dependencies" aria-selected={activeTab === 'dependencies'} aria-controls="panel-dependencies" onclick={() => activeTab = 'dependencies'}>Dependencies</button>
+        <button class="tab" class:active={activeTab === 'license'} role="tab" tabindex={activeTab === 'license' ? 0 : -1} id="tab-license" aria-selected={activeTab === 'license'} aria-controls="panel-license" onclick={() => activeTab = 'license'}>License</button>
       </div>
 
       <div class="tab-content">
@@ -227,14 +348,14 @@
           <section>
             <h2>Project</h2>
             <p>
-              <button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor')}>github.com/paw-hermansen/Markdown-Viewditor</button>
+              <button class="link" use:tooltip={linkTip('https://github.com/paw-hermansen/Markdown-Viewditor')} onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor')}>github.com/paw-hermansen/Markdown-Viewditor</button>
             </p>
           </section>
 
           <section>
             <h2>Privacy Policy</h2>
             <p>
-              <button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/blob/main/PRIVACY-POLICY.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/blob/main/PRIVACY-POLICY.md')}>PRIVACY-POLICY.md</button>
+              <button class="link" use:tooltip={linkTip('https://github.com/paw-hermansen/Markdown-Viewditor/blob/main/PRIVACY-POLICY.md')} onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/blob/main/PRIVACY-POLICY.md')}>PRIVACY-POLICY.md</button>
             </p>
           </section>
 
@@ -242,8 +363,8 @@
             <h2>AI-Augmented Development</h2>
             <p>
               This application was built by a human Senior Software Developer with the help of
-              <button class="link" data-href="https://opencode.ai" onclick={() => handleLink('https://opencode.ai')}>OpenCode</button>,
-              an AI-powered coding assistant. Development used multiple AI models and specialized skill files.
+              <button class="link" use:tooltip={linkTip('https://opencode.ai')} onclick={() => handleLink('https://opencode.ai')}>OpenCode</button>,
+              an AI-powered coding assistant, drawing on several AI models and specialized skill files.
             </p>
           </section>
 
@@ -259,15 +380,14 @@
           <section>
             <h2>Documentation</h2>
             <p>Detailed guides and references are available on GitHub:</p>
-            <ul>
-              <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Examples.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Examples/Examples.md')}>Markdown Examples</button> &mdash; syntax reference for all supported markdown features</li>
-              <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/CustomThemes.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/CustomThemes.md')}>Custom Themes</button> &mdash; creating and installing custom CSS themes</li>
-              <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Math.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Math.md')}>Math Formulas</button> &mdash; KaTeX math rendering and delimiter syntax</li>
-              <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Chemistry.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Chemistry.md')}>Chemical Formulas</button> &mdash; mhchem equations and physical units</li>
-              <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Mermaid.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Mermaid.md')}>Mermaid Diagrams</button> &mdash; flowcharts, sequence diagrams, and more</li>
-              <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Smiles.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Smiles.md')}>Molecular Structures</button> &mdash; SMILES input, display options and export behavior</li>
-              <li><button class="link" data-href="https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Layout.md" onclick={() => handleLink('https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Layout.md')}>Layout Blocks</button> &mdash; side-by-side cells in rows and grids</li>
-            </ul>
+            <div class="doc-rows">
+              {#each docs as doc}
+                <div class="doc-row">
+                  <button class="link" use:tooltip={linkTip(doc.url)} onclick={() => handleLink(doc.url)}>{doc.title}</button>
+                  <span class="doc-desc">{doc.desc}</span>
+                </div>
+              {/each}
+            </div>
           </section>
           </div>
         {/if}
@@ -385,7 +505,7 @@
         {#if activeTab === 'dependencies'}
           <div role="tabpanel" id="panel-dependencies" aria-labelledby="tab-dependencies">
           <section>
-            <h2>Third-Party Libraries</h2>
+            <h2>Third-Party Libraries ({dependencies.length})</h2>
             <table class="deps-table">
               <thead>
                 <tr><th>Library</th><th>License</th><th>Copyright</th></tr>
@@ -393,7 +513,7 @@
               <tbody>
                 {#each dependencies as dep}
                   <tr>
-                    <td><button class="link" data-href={dep.url} onclick={() => handleLink(dep.url)}>{dep.name}</button></td>
+                    <td><button class="link" use:tooltip={linkTip(dep.url)} onclick={() => handleLink(dep.url)}>{dep.name}</button></td>
                     <td>{dep.license}</td>
                     <td class="muted">{dep.copyright}</td>
                   </tr>
@@ -565,31 +685,27 @@
     text-decoration: underline;
   }
 
-  .link[data-href]::after {
-    content: attr(data-href);
-    position: absolute;
-    bottom: calc(100% + 6px);
-    left: 0;
-    background: var(--bg-primary);
-    color: var(--text-primary);
-    border: 1px solid var(--border);
-    padding: 4px 8px;
-    border-radius: var(--radius-xs);
-    font-size: 0.8em;
-    font-family: var(--font-mono);
-    white-space: nowrap;
-    max-width: 400px;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    pointer-events: none;
-    z-index: var(--z-tooltip);
-    box-shadow: var(--shadow-sm);
-    visibility: hidden;
-    text-decoration: none;
+  /* Documentation rows: a resource index — link title with its
+     description beneath, separated by hairlines. */
+  .doc-rows {
+    margin-top: 4px;
   }
 
-  .link[data-href]:hover::after {
-    visibility: visible;
+  .doc-row {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 9px 0;
+  }
+
+  .doc-row + .doc-row {
+    border-top: 1px solid var(--border);
+  }
+
+  .doc-desc {
+    font-size: 13px;
+    color: var(--text-muted);
+    line-height: 1.5;
   }
 
   .shortcut-key {
@@ -626,6 +742,10 @@
 
   .deps-table td:nth-child(3) {
     font-size: 12px;
+  }
+
+  .deps-table tbody tr:nth-child(even) {
+    background: var(--bg-tertiary);
   }
 
   .license-text {

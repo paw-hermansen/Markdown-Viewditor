@@ -58,13 +58,16 @@
 
 {#if tooltipState.visible && tooltipState.text}
   <div class="tooltip" bind:this={el} role="tooltip">
-    <span class="main">{parsed.main}</span>
-    {#if parsed.groups}
-      {#each parsed.groups as group, i}
-        {#if i > 0}<span class="alt">or</span>{/if}
-        {#each group as key}<kbd>{key}</kbd>{/each}
-      {/each}
-    {/if}
+    {#if tooltipState.sub}<span class="sub">{tooltipState.sub}</span>{/if}
+    <div class="row">
+      <span class="main">{parsed.main}</span>
+      {#if parsed.groups}
+        {#each parsed.groups as group, i}
+          {#if i > 0}<span class="alt">or</span>{/if}
+          {#each group as key}<kbd>{key}</kbd>{/each}
+        {/each}
+      {/if}
+    </div>
   </div>
 {/if}
 
@@ -75,8 +78,9 @@
     top: 0;
     z-index: var(--z-tooltip);
     display: flex;
-    align-items: center;
-    gap: 4px;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
     /* max-content: the width must never depend on the left offset (the
        placement runs on transform), or edge tooltips squeeze vertical. */
     width: max-content;
@@ -93,6 +97,17 @@
     overflow-wrap: anywhere;
     pointer-events: none;
     animation: fade-in 100ms ease-out;
+  }
+
+  .row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .sub {
+    color: var(--text-muted);
+    font-size: 11px;
   }
 
   .main {

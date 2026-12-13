@@ -142,6 +142,9 @@ import type { FindMatch } from "$lib/utils/find-matches";
   import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
   import { getThemeLabel } from "$lib/utils/themes";
   import { showExportConfirmDialog } from "$lib/stores/export-confirm-dialog.svelte";
+  import { exportConfirmState } from "$lib/stores/export-confirm-dialog.svelte";
+  import { confirmState } from "$lib/stores/confirm.svelte";
+  import { warningDialogState } from "$lib/stores/warning-dialog.svelte";
   import { checkForUpdates, updaterState, initUpdaterEnabled } from "$lib/stores/update.svelte";
 
   let viewMode = $state<ViewMode>(settingsState.viewMode);
@@ -1344,6 +1347,15 @@ import type { FindMatch } from "$lib/utils/find-matches";
     registryHandleGlobalKeydown(e, {
       isLoading: fileState.isLoading,
       exporting: exportingState.active,
+      // Shortcuts must never act on the background behind a modal — the
+      // About dialog's own Ctrl+Tab handling claims its keys first
+      // (the registry skips handled events via e.defaultPrevented).
+      modalOpen:
+        showAbout ||
+        showCommandPalette ||
+        Boolean(confirmState.current) ||
+        Boolean(warningDialogState.current) ||
+        Boolean(exportConfirmState.current),
     });
   }
 

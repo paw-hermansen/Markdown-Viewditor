@@ -16,6 +16,8 @@ export interface CommandShortcut {
   mod?: boolean;
   shift?: boolean | "any";
   alt?: boolean;
+  /** Alternate combo for the same command (own modifiers; see `note`). */
+  alias?: CommandShortcut;
 }
 
 export interface Command {
@@ -118,36 +120,40 @@ export function shortcutKeys(id: string): string[] {
   return shortcutParts(getCommand(id)?.shortcut);
 }
 
+function matchesShortcut(s: CommandShortcut, e: KeyboardEvent): boolean {
+  const isMod = e.metaKey || e.ctrlKey;
+  if (s.mod === true && !isMod) return false;
+  if (s.mod === false && isMod) return false;
+  if (s.shift === true && !e.shiftKey) return false;
+  if (s.shift === false && e.shiftKey) return false;
+  if (s.alt === true && !e.altKey) return false;
+  if (s.alt === false && e.altKey) return false;
+  if (s.code && e.code === s.code) return true;
+  if (s.keys && s.keys.includes(e.key)) return true;
+  return false;
+}
+
 export function handleGlobalKeydown(
   e: KeyboardEvent,
-  guards: { isLoading?: boolean; exporting?: boolean } = {},
+  guards: {
+    isLoading?: boolean;
+    exporting?: boolean;
+    /** A modal is open: no shortcut may act on the hidden background. */
+    modalOpen?: boolean;
+  } = {},
 ): boolean {
-  if (guards.isLoading || guards.exporting) return false;
+  if (guards.isLoading || guards.exporting || guards.modalOpen) return false;
   // Keys another handler already claimed (CodeMirror's keymap calls
   // preventDefault on what it runs) must not also fire a command — Ctrl+Z
   // with the editor focused is editor history, nothing more.
   if (e.defaultPrevented) return false;
 
-  const isMod = e.metaKey || e.ctrlKey;
-
   for (const cmd of commands) {
     const s = cmd.shortcut;
     if (!s) continue;
     if (cmd.matchable === false) continue;
-
-    if (s.mod === true && !isMod) continue;
-    if (s.mod === false && isMod) continue;
-
-    if (s.shift === true && !e.shiftKey) continue;
-    if (s.shift === false && e.shiftKey) continue;
-
-    if (s.alt === true && !e.altKey) continue;
-    if (s.alt === false && e.altKey) continue;
-
-    let matched = false;
-    if (s.code && e.code === s.code) matched = true;
-    if (!matched && s.keys && s.keys.includes(e.key)) matched = true;
-    if (!matched) continue;
+    if (!matchesShortcut(s, e) && !(s.alias && matchesShortcut(s.alias, e)))
+      continue;
 
     if (cmd.enabled && !cmd.enabled()) continue;
 

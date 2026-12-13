@@ -3,13 +3,13 @@
      theme — the theme's light/dark type sets data-theme on <html>). The light
      skin overrides these values via [data-theme="light"] below. */
   color-scheme: dark;
-  --bg-primary: #1a1a2e;
-  --bg-secondary: #16213e;
-  --bg-tertiary: #0f3460;
+  --bg-primary: #15171c;
+  --bg-secondary: #1c1f26;
+  --bg-tertiary: #262a33;
   --bg-hover: rgba(255, 255, 255, 0.08);
   --text-primary: #eaeaea;
-  --text-secondary: #8892b0;
-  --text-muted: #7d879c;
+  --text-secondary: #9aa4b2;
+  --text-muted: #7c8592;
   --accent: #ff6b81;
   --accent-tint: rgba(255, 107, 129, 0.2);
   --accent-danger: #ff6b6b;
@@ -17,14 +17,16 @@
   --accent-warning: #f59e0b;
   --accent-warning-tint: rgba(245, 158, 11, 0.15);
   --accent-snap: #4ade80;
-  --border: #233554;
+  --border: #2f343e;
 
   /* Elevation scale. sm: tooltips/toasts' small companions, md: menus and
-     popovers, lg: modal dialogs and overlay cards, xl: command palette. */
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15);
-  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3);
-  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.3);
+     popovers, lg: modal dialogs and overlay cards, xl: command palette.
+     Defined per skin: black-alpha shadows need more weight to read on a
+     dark surface than on a light one. */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6);
 
   /* Radius scale. 2xs: marks/chips, xs: small controls, sm: buttons,
      md: cards/menus, lg: dialogs, full: pills and circles. */
@@ -76,7 +78,7 @@
     ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas,
     "Liberation Mono", monospace;
   --viewer-bg: var(--bg-primary);
-  --toolbar-highlight: #b8860b;
+  --toolbar-highlight: #d4a72c;
 
   /* Find-in-document highlights: editor marks and viewer match painting.
      OPAQUE on purpose: the editor's translucent marks composite with the
@@ -113,6 +115,10 @@
   --accent-warning-tint: rgba(217, 119, 6, 0.12);
   --accent-snap: #16a34a;
   --border: #e5e7eb;
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
+  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.3);
   --toolbar-highlight: #fde68a;
   --find-hit-bg: rgb(250, 223, 186);
   --find-hit-active-bg: rgb(246, 164, 112);

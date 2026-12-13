@@ -110,7 +110,7 @@
   }
 
   .icon-highlight {
-    background: linear-gradient(to top, var(--toolbar-highlight, #fde68a) 40%, transparent 40%);
+    background: linear-gradient(to top, var(--toolbar-highlight) 40%, transparent 40%);
     padding: 0 3px;
     border-radius: var(--radius-2xs);
   }

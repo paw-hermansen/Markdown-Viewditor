@@ -5,6 +5,7 @@
     type ConfirmButton,
   } from '$lib/stores/confirm.svelte';
   import { focusTrap } from '$lib/utils/focus-trap';
+  import Icon from '$lib/components/Icon.svelte';
 
   function pick(btn: ConfirmButton) {
     resolveConfirm(btn.value);
@@ -29,7 +30,7 @@
     >
       <div class="icon-row">
         <span class="icon" aria-hidden="true">
-          {#if req.kind === 'error'}{'\u26D4'}{:else}{'\u26A0'}{/if}
+          {#if req.kind === 'error'}<Icon name="alert-octagon" size={20} />{:else}<Icon name="alert-triangle" size={20} />{/if}
         </span>
         <h2 class="title">{req.title}</h2>
       </div>

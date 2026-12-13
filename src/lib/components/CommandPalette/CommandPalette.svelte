@@ -5,6 +5,7 @@
     runCommand,
     type Command,
   } from "$lib/commands/registry.svelte";
+  import Icon from "$lib/components/Icon.svelte";
   import { ensureExporters } from "$lib/export/registry.svelte";
   import { focusTrap } from "$lib/utils/focus-trap";
   import { popup } from "$lib/utils/popup";
@@ -116,10 +117,7 @@
   <div class="overlay">
     <div class="palette" role="dialog" aria-label="Command palette" aria-modal="true" use:focusTrap={{ onEscape: onClose, initialFocus: searchInput }} use:popup={{ place: false, onDismiss: (reason) => { if (reason === "outside" || reason === "escape") onClose(); } }}>
       <div class="search-container">
-        <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="8"/>
-          <path d="M21 21l-4.35-4.35"/>
-        </svg>
+        <Icon name="search" size={16} class="search-icon" />
         <input
           bind:this={searchInput}
           bind:value={searchQuery}
@@ -189,7 +187,9 @@
     gap: 10px;
   }
 
-  .search-icon {
+  /* The icon renders inside <Icon>, so its class lands outside this
+     component's scope hash — target it globally. */
+  .search-container :global(.search-icon) {
     color: var(--text-muted);
     flex-shrink: 0;
   }

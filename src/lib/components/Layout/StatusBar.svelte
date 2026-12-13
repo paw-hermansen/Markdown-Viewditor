@@ -4,6 +4,7 @@
   import { levelState } from '$lib/stores/markdown-levels.svelte';
   import { zoomIn, zoomOut, resetZoom, zoomLabel } from '$lib/stores/zoom.svelte';
   import { modLabel } from '$lib/utils/keyboard';
+  import Icon from '$lib/components/Icon.svelte';
   import { createPopupController, exclusiveGroup } from '$lib/utils/popup';
   import {
     listFeatureToggles,
@@ -207,7 +208,7 @@
         aria-label="Markdown compatibility level"
         aria-expanded={openId === 'level'}
       >
-        {levelLabel} <span class="caret">&#x25BE;</span>
+        {levelLabel} <span class="caret"><Icon name="chevron-down" size={12} /></span>
       </button>
       {#if openId === 'level'}
         <div bind:this={levelPopRef} class="popover level-popover" role="dialog" aria-label="Markdown level and feature toggles" tabindex="0" onscroll={onPopoverScroll}>
@@ -249,7 +250,7 @@
         aria-label={`${violations.length} markdown feature violations`}
         aria-expanded={openId === 'violations'}
       >
-        &#x26A0; {violations.length}
+        <Icon name="alert-triangle" size={12} /> {violations.length}
       </button>
       {#if openId === 'violations' && violations.length > 0}
         <div bind:this={violationsPopRef} class="popover violations-popover" role="dialog" aria-label="Feature violations" tabindex="0" onscroll={onPopoverScroll}>
@@ -281,7 +282,7 @@
         aria-label="Zoom level"
         aria-expanded={openId === 'zoom'}
       >
-        {zoomLabel()} <span class="caret">&#x25BE;</span>
+        {zoomLabel()} <span class="caret"><Icon name="chevron-down" size={12} /></span>
       </button>
       {#if openId === 'zoom'}
         <div bind:this={zoomPopRef} class="popover zoom-popover" role="dialog" aria-label="Zoom" tabindex="0">
@@ -291,14 +292,14 @@
               onclick={(e) => { e.stopPropagation(); void zoomOut(); }}
               title={modLabel('Zoom out (Ctrl+-)')}
               aria-label="Zoom out"
-            >&#x2212;</button>
+            ><Icon name="minus" size={12} /></button>
             <span class="zoom-value">{zoomLabel()}</span>
             <button
               class="zoom-step-btn"
               onclick={(e) => { e.stopPropagation(); void zoomIn(); }}
               title={modLabel('Zoom in (Ctrl++)')}
               aria-label="Zoom in"
-            >+</button>
+            ><Icon name="plus" size={12} /></button>
           </div>
           <button
             class="zoom-reset-btn"

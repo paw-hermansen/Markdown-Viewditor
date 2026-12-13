@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ViewMode } from '$lib/types';
+  import Icon, { type IconName } from '../Icon.svelte';
 
   interface Props {
     viewMode: ViewMode;
@@ -8,10 +9,10 @@
 
   let { viewMode, onchange }: Props = $props();
 
-  const modes: { value: ViewMode; label: string; icon: string }[] = [
-    { value: 'editor', label: 'Edit', icon: '✎' },
-    { value: 'split', label: 'Split', icon: '⊞' },
-    { value: 'viewer', label: 'View', icon: '👁' },
+  const modes: { value: ViewMode; label: string; icon: IconName }[] = [
+    { value: 'editor', label: 'Edit', icon: 'edit-3' },
+    { value: 'split', label: 'Split', icon: 'columns' },
+    { value: 'viewer', label: 'View', icon: 'eye' },
   ];
 
   function handleKeydown(e: KeyboardEvent) {
@@ -41,7 +42,7 @@
       onclick={() => onchange(mode.value)}
       title={mode.label}
     >
-      <span class="icon">{mode.icon}</span>
+      <span class="icon"><Icon name={mode.icon} size={14} /></span>
       <span class="label">{mode.label}</span>
     </button>
   {/each}

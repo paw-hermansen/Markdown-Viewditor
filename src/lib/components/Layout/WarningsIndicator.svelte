@@ -21,6 +21,7 @@
   } from '$lib/stores/warnings-log.svelte';
   import { showWarningDialog } from '$lib/stores/warning-dialog.svelte';
   import { createPopupController } from '$lib/utils/popup';
+  import Icon from '$lib/components/Icon.svelte';
 
   let popRef = $state<HTMLDivElement | undefined>(undefined);
   let buttonRef = $state<HTMLButtonElement | undefined>(undefined);
@@ -86,11 +87,7 @@
       aria-label="Latest warnings"
       aria-expanded={open}
     >
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-        <line x1="12" y1="9" x2="12" y2="13"/>
-        <line x1="12" y1="17" x2="12.01" y2="17"/>
-      </svg>
+      <Icon name="alert-triangle" size={16} />
       <span class="count-badge">{entries.length}</span>
     </button>
     {#if open}
@@ -106,7 +103,7 @@
           {#each entries as entry (entry.id)}
             <li class="entry-item">
               <button class="entry-row" onclick={() => openEntry(entry)}>
-                <span class="entry-icon {entry.kind}" aria-hidden="true">{'\u26A0'}</span>
+                <span class="entry-icon {entry.kind}" aria-hidden="true"><Icon name="alert-triangle" size={12} /></span>
                 <span class="entry-text">
                   <span class="entry-main">
                     {entry.action}{#if entry.fileName}&nbsp;·&nbsp;{entry.fileName}{/if}
@@ -121,7 +118,7 @@
                 title="Dismiss this entry"
                 aria-label={`Dismiss ${entry.action}${entry.fileName ? ` · ${entry.fileName}` : ''}`}
               >
-                {'\u00D7'}
+                <Icon name="x" size={12} />
               </button>
             </li>
           {/each}

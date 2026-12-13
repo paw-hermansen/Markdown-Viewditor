@@ -6,6 +6,7 @@
   import { isMacPlatform } from '$lib/utils/keyboard';
   import { invoke } from '@tauri-apps/api/core';
   import { getCurrentWindow } from '@tauri-apps/api/window';
+  import Icon from '../Icon.svelte';
   import { writeText } from '@tauri-apps/plugin-clipboard-manager';
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import TabContextMenu, { type TabMenuEntry } from './TabContextMenu.svelte';
@@ -519,9 +520,7 @@
           ontouchstart={(e) => e.stopPropagation()}
           onclick={() => onClose(tab.id)}
         >
-          <svg width="10" height="10" viewBox="0 0 10 10" aria-hidden="true">
-            <path d="M1 1l8 8M9 1l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
-          </svg>
+          <Icon name="x" size={10} strokeWidth={2.5} />
         </button>
       </div>
     {/each}

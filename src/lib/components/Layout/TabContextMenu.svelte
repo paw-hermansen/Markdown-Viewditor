@@ -25,6 +25,7 @@
   import { listNav, popup } from '$lib/utils/popup';
   // Self-import: the nested menu is the same component (recursion).
   import TabContextMenu from './TabContextMenu.svelte';
+  import Icon from '../Icon.svelte';
 
   interface Props {
     /** Cursor point (viewport coords) the menu opens at. */
@@ -212,7 +213,7 @@
         }}
       >
         <span class="label">{entry.label}</span>
-        <span class="chevron" aria-hidden="true">›</span>
+        <span class="chevron" aria-hidden="true"><Icon name="chevron-right" size={12} /></span>
       </button>
     {:else}
       <button

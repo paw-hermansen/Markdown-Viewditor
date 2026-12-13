@@ -1,10 +1,11 @@
 <script lang="ts">
   import { toastState, dismiss } from '$lib/stores/toast.svelte';
+  import Icon, { type IconName } from './Icon.svelte';
 
-  function iconFor(kind: string): string {
-    if (kind === 'error') return '\u26A0';
-    if (kind === 'warning') return '\u26A0';
-    return '\u2139';
+  function iconFor(kind: string): IconName {
+    if (kind === 'error') return 'x-circle';
+    if (kind === 'warning') return 'alert-triangle';
+    return 'info';
   }
 </script>
 
@@ -12,7 +13,7 @@
   <div class="toaster" role="region" aria-label="Notifications">
     {#each toastState.items as item (item.id)}
       <div class="toast {item.kind}" role="alert">
-        <span class="icon" aria-hidden="true">{iconFor(item.kind)}</span>
+        <span class="icon" aria-hidden="true"><Icon name={iconFor(item.kind)} size={16} /></span>
         <div class="content">
           <div class="message">{item.message}</div>
           {#if item.detail}
@@ -20,7 +21,7 @@
           {/if}
         </div>
         <button class="close" aria-label="Dismiss" onclick={() => dismiss(item.id)}>
-          {'\u00D7'}
+          <Icon name="x" size={14} />
         </button>
       </div>
     {/each}

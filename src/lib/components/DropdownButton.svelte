@@ -9,6 +9,7 @@
 <script lang="ts" generics="T extends string">
   import type { Snippet } from 'svelte';
   import { createPopupController, listNav } from '$lib/utils/popup';
+  import Icon from './Icon.svelte';
 
   interface Props {
     choices: Choice<T>[];
@@ -173,9 +174,7 @@
       aria-haspopup="menu"
       aria-expanded={isOpen}
     >
-      <svg class="chevron" class:open={isOpen} xmlns="http://www.w3.org/2000/svg" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <polyline points="6 9 12 15 18 9" />
-      </svg>
+      <Icon name="chevron-down" size={12} class={isOpen ? 'chevron open' : 'chevron'} />
     </button>
   {/if}
 
@@ -199,9 +198,7 @@
             {/if}
           </span>
           {#if !isMenuMode && choice.value === value}
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
+            <Icon name="check" size={14} strokeWidth={2.5} />
           {/if}
         </button>
       {/each}
@@ -297,11 +294,13 @@
     }
   }
 
-  .chevron {
+  /* The chevron renders inside <Icon>, so its class lands outside this
+     component's scope hash — target it globally. */
+  .caret-button :global(.chevron) {
     transition: transform 150ms ease-in-out;
   }
 
-  .chevron.open {
+  .caret-button :global(.chevron.open) {
     transform: rotate(180deg);
   }
 

@@ -9,6 +9,7 @@
     setOption,
   } from "$lib/stores/find.svelte";
   import { editorState } from "$lib/stores/editor.svelte";
+  import Icon from '$lib/components/Icon.svelte';
 
   let queryInput = $state<HTMLInputElement | undefined>();
   let replaceInput = $state<HTMLInputElement | undefined>();
@@ -95,7 +96,7 @@
       title="Previous match (Shift+Enter)"
       aria-label="Previous match"
       disabled={findState.matches.length === 0}
-      onclick={() => findPrev()}>‹</button
+      onclick={() => findPrev()}><Icon name="chevron-left" size={14} /></button
     >
     <button
       class="find-btn nav"
@@ -103,7 +104,7 @@
       title="Next match (Enter)"
       aria-label="Next match"
       disabled={findState.matches.length === 0}
-      onclick={() => findNext()}>›</button
+      onclick={() => findNext()}><Icon name="chevron-right" size={14} /></button
     >
     <button
       class="find-btn toggle"
@@ -138,7 +139,7 @@
       type="button"
       title="Close (Esc)"
       aria-label="Close find"
-      onclick={() => closeFind()}>✕</button
+      onclick={() => closeFind()}><Icon name="x" size={14} /></button
     >
     </div>
   </div>

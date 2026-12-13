@@ -11,6 +11,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
   import ViewToggle from './ViewToggle.svelte';
   import StatusBar from './StatusBar.svelte';
   import WarningsIndicator from './WarningsIndicator.svelte';
+  import Icon from '../Icon.svelte';
   import { onMount, onDestroy } from 'svelte';
 
   interface Props {
@@ -173,43 +174,27 @@ import { updateStatus } from '$lib/stores/update.svelte';
   <header class="toolbar" aria-label="Main toolbar">
     <div class="toolbar-left">
       <button class="toolbar-btn" onclick={() => void runCommand("file.new")} title={commandTitle("file.new")} aria-label="New file" disabled={isLoading}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M3 1h7l3 3v9a1 1 0 01-1 1H3a1 1 0 01-1-1V2a1 1 0 011-1z" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M10 1v3h3" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M6 8h4M8 6v4" stroke="currentColor" stroke-width="1.5"/>
-        </svg>
+        <Icon name="file-plus" size={16} />
       </button>
       <button class="toolbar-btn" onclick={() => void runCommand("file.open")} title={commandTitle("file.open")} aria-label="Open file" disabled={isLoading}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M2 4h4l2 2h6v7a1 1 0 01-1 1H2V4z" stroke="currentColor" stroke-width="1.5"/>
-        </svg>
+        <Icon name="folder" size={16} />
       </button>
       <button class="toolbar-btn" onclick={() => void runCommand("file.save")} title={commandTitle("file.save")} aria-label="Save" disabled={isLoading}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M12 15H3a1 1 0 01-1-1V2a1 1 0 011-1h8l3 3v10a1 1 0 01-1 1z" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M10 1v3H5V1M5 10h6" stroke="currentColor" stroke-width="1.5"/>
-        </svg>
+        <Icon name="save" size={16} />
         {#if isModified}
           <span class="modified-dot">●</span>
         {/if}
       </button>
       <button class="toolbar-btn" onclick={() => void runCommand("file.save-as")} title={commandTitle("file.save-as")} aria-label="Save as" disabled={isLoading}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M12 15H3a1 1 0 01-1-1V2a1 1 0 011-1h8l3 3v10a1 1 0 01-1 1z" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M10 1v3H5V1" stroke="currentColor" stroke-width="1.5"/>
-          <path d="M5 10h2M5 13h6" stroke="currentColor" stroke-width="1.5"/>
-        </svg>
+        <Icon name="copy" size={16} />
       </button>
       <span class="separator"></span>
       <button class="toolbar-btn" onclick={() => void runCommand("file.reload")} title={commandTitle("file.reload")} aria-label="Reload" disabled={isLoading || !fileName}>
-        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-          <path d="M2 8a6 6 0 0110.47-4M14 8a6 6 0 01-10.47 4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
-          <path d="M12 1v3h-3M4 15v-3h3" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
-        </svg>
+        <Icon name="refresh-cw" size={16} />
       </button>
       {#if fileName}
         <span class="separator"></span>
-        <span class="file-name" title={fileState.currentFile ?? ''}>{fileName}{#if isModified} *{/if}{#if fileState.isReadOnly} <span class="readonly-indicator" title="Read-only">&#x1F512;</span>{/if}{#if fileState.externallyModified} <span class="external-change-warning" title="Externally modified">&#x26A0;</span>{/if}</span>
+        <span class="file-name" title={fileState.currentFile ?? ''}>{fileName}{#if isModified} *{/if}{#if fileState.isReadOnly} <span class="readonly-indicator" title="Read-only"><Icon name="lock" size={12} /></span>{/if}{#if fileState.externallyModified} <span class="external-change-warning" title="Externally modified"><Icon name="alert-triangle" size={12} /></span>{/if}</span>
       {/if}
     </div>
     <div class="toolbar-center">
@@ -219,19 +204,11 @@ import { updateStatus } from '$lib/stores/update.svelte';
       <WarningsIndicator />
       {#if updateAvailable}
         <button class="toolbar-btn update-available" onclick={() => void runCommand("help.about")} title="Update available: v{updateVersion}" aria-label="Update available">
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="12" cy="12" r="10"/>
-            <path d="M12 8v8"/>
-            <path d="M8 14l4 4 4-4"/>
-          </svg>
+          <Icon name="download" size={16} />
         </button>
       {/if}
       <button class="toolbar-btn" onclick={() => void runCommand("help.about")} title={commandTitle("help.about")} aria-label="About">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="10"/>
-          <path d="M12 16v-4"/>
-          <path d="M12 8h.01"/>
-        </svg>
+        <Icon name="info" size={16} />
       </button>
     </div>
   </header>

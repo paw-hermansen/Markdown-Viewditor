@@ -4,6 +4,7 @@
     dismissWarningDialog,
   } from '$lib/stores/warning-dialog.svelte';
   import { focusTrap } from '$lib/utils/focus-trap';
+  import Icon from '$lib/components/Icon.svelte';
 
   function handleBackdropClick(e: MouseEvent) {
     if (e.target === e.currentTarget) dismissWarningDialog();
@@ -27,7 +28,7 @@
       use:focusTrap={{ onEscape: () => dismissWarningDialog() }}
     >
       <div class="icon-row">
-        <span class="icon" aria-hidden="true">{'\u26A0'}</span>
+        <span class="icon" aria-hidden="true"><Icon name="alert-triangle" size={20} /></span>
         <h2 class="title">Warnings</h2>
       </div>
       {#if req.context}

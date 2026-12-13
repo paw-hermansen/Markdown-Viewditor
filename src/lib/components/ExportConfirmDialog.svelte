@@ -9,6 +9,7 @@
   import type { OptionGroup } from '$lib/export/types';
   import { getThemeById } from '$lib/utils/themes';
   import { focusTrap } from '$lib/utils/focus-trap';
+  import Icon from '$lib/components/Icon.svelte';
   import SelectField from '$lib/components/SelectField.svelte';
 
   /** Working copy of the option values — mutated as the user toggles. */
@@ -107,7 +108,7 @@
       }}
     >
       <div class="icon-row">
-        <span class="icon" aria-hidden="true">{'\u2139'}</span>
+        <span class="icon" aria-hidden="true"><Icon name="info" size={20} /></span>
         <h2 class="title">{req.title}</h2>
       </div>
 
@@ -121,7 +122,7 @@
            would carry the dark background to paper. -->
       {#if req.darkBackground && !outputUsesNeutral}
         <p class="ink-warning">
-          <span class="ink-warning-icon" aria-hidden="true">{'\u26A0'}</span>
+          <span class="ink-warning-icon" aria-hidden="true"><Icon name="alert-triangle" size={14} /></span>
           <span>Dark background — prints dark and uses a lot of ink.</span>
         </p>
       {/if}

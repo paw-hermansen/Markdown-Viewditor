@@ -7,6 +7,7 @@
   import { updateStatus, checkForUpdates, updaterState } from '$lib/stores/update.svelte';
   import { settingsState, updateSetting } from '$lib/stores/settings.svelte';
   import { focusTrap } from '$lib/utils/focus-trap';
+  import Icon from '$lib/components/Icon.svelte';
   import licenseText from '../../../../LICENSE?raw';
 
   interface Props {
@@ -137,6 +138,7 @@
     { name: 'block2', license: 'MIT', copyright: 'Mads Marquart', url: 'https://github.com/madsmtm/objc2' },
     { name: 'typst / typst-pdf / typst-assets', license: 'MIT / Apache-2.0', copyright: 'The Typst Project Developers', url: 'https://typst.app' },
     { name: 'fontdb', license: 'MIT / Apache-2.0', copyright: 'Yevhenii Reizner', url: 'https://github.com/RazrFalcon/fontdb' },
+    { name: 'Feather Icons', license: 'MIT', copyright: 'Cole Bemis', url: 'https://feathericons.com' },
   ];
 </script>
 
@@ -144,10 +146,7 @@
   <div class="backdrop" role="presentation" onclick={handleBackdropClick}>
     <div class="dialog" role="dialog" aria-label="About Markdown Viewditor" aria-modal="true" tabindex="-1" use:focusTrap={{ onEscape: onClose }}>
       <button class="close-btn" onclick={onClose} aria-label="Close">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <line x1="18" y1="6" x2="6" y2="18"/>
-          <line x1="6" y1="6" x2="18" y2="18"/>
-        </svg>
+        <Icon name="x" size={18} />
       </button>
 
       <div class="header">

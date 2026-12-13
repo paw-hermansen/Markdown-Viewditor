@@ -1,22 +1,25 @@
 <script lang="ts">
   import { commandTitle } from '$lib/commands/registry.svelte';
+  import Icon, { type IconName } from '../Icon.svelte';
 
   let { onFormat }: { onFormat: (format: string) => void } = $props();
 
-  const formats = [
+  // Character-format letterforms stay typographic (B/I/S/M/H are the
+  // editor convention); structure/insert actions use Feather-style icons.
+  const formats: { id: string; label?: string; icon?: IconName; cls: string }[] = [
     { id: 'bold', label: 'B', cls: 'icon-bold' },
     { id: 'italic', label: 'I', cls: 'icon-italic' },
     { id: 'strikethrough', label: 'S', cls: 'icon-strikethrough' },
     { id: 'highlight', label: 'M', cls: 'icon-highlight' },
     { id: 'heading', label: 'H', cls: 'icon-heading' },
-    { id: 'link', label: '🔗', cls: '' },
-    { id: 'image', label: '🖼', cls: '' },
-    { id: 'code', label: '</>', cls: 'icon-code' },
-    { id: 'bullet', label: '•', cls: '' },
-    { id: 'numbered', label: '1.', cls: '' },
-    { id: 'task', label: '☑', cls: '' },
-    { id: 'quote', label: '❝', cls: '' },
-    { id: 'hr', label: '—', cls: '' }
+    { id: 'link', icon: 'link', cls: '' },
+    { id: 'image', icon: 'image', cls: '' },
+    { id: 'code', icon: 'code', cls: '' },
+    { id: 'bullet', icon: 'list', cls: '' },
+    { id: 'numbered', icon: 'list-ordered', cls: '' },
+    { id: 'task', icon: 'check-square', cls: '' },
+    { id: 'quote', icon: 'quote', cls: '' },
+    { id: 'hr', icon: 'minus', cls: '' }
   ];
 
   function handleToolbarKeydown(e: KeyboardEvent) {
@@ -50,7 +53,11 @@
       onmousedown={(e) => { e.preventDefault(); }}
       onclick={() => onFormat(format.id)}
     >
-      {format.label}
+      {#if format.icon}
+        <Icon name={format.icon} size={16} />
+      {:else}
+        {format.label}
+      {/if}
     </button>
   {/each}
 </div>

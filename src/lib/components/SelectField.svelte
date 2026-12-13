@@ -5,6 +5,7 @@
 <script lang="ts">
   import { untrack } from 'svelte';
   import { createPopupController } from '$lib/utils/popup';
+  import Icon from '$lib/components/Icon.svelte';
 
   interface Choice {
     value: string;
@@ -169,22 +170,7 @@
     onkeydown={onKeydown}
   >
     <span class="value">{currentLabel}</span>
-    <svg
-      class="chevron"
-      class:open
-      xmlns="http://www.w3.org/2000/svg"
-      width="12"
-      height="12"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      stroke-width="2"
-      stroke-linecap="round"
-      stroke-linejoin="round"
-      aria-hidden="true"
-    >
-      <polyline points="6 9 12 15 18 9" />
-    </svg>
+    <Icon name="chevron-down" size={12} class={open ? 'chevron open' : 'chevron'} />
   </button>
 
   {#if open}
@@ -214,20 +200,7 @@
         >
           <span class="option-label">{choice.label}</span>
           {#if choice.value === value}
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              width="14"
-              height="14"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2.5"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              aria-hidden="true"
-            >
-              <polyline points="20 6 9 17 4 12" />
-            </svg>
+            <Icon name="check" size={14} strokeWidth={2.5} />
           {/if}
         </button>
       {/each}
@@ -271,13 +244,15 @@
     white-space: nowrap;
   }
 
-  .chevron {
+  /* The chevron renders inside <Icon>, so its class lands outside this
+     component's scope hash — target it globally. */
+  .trigger :global(.chevron) {
     flex-shrink: 0;
     color: var(--text-secondary);
     transition: transform 150ms ease-in-out;
   }
 
-  .chevron.open {
+  .trigger :global(.chevron.open) {
     transform: rotate(180deg);
   }
 

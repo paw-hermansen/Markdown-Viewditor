@@ -554,15 +554,15 @@
     color: var(--text-primary);
     border: 1px solid var(--border);
     padding: 4px 8px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font-size: 0.8em;
-    font-family: monospace;
+    font-family: var(--font-mono);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
     pointer-events: none;
-    z-index: 1000;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.15);
+    z-index: var(--z-tooltip);
+    box-shadow: var(--shadow-sm);
   }
 
   .loading-overlay {
@@ -599,8 +599,8 @@
     gap: 12px;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
     padding: 16px 24px;
     animation: loading-slide-up 120ms ease-out;
   }
@@ -621,7 +621,7 @@
     height: 20px;
     border: 2px solid var(--border);
     border-top-color: var(--accent);
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     animation: loading-spin 600ms linear infinite;
   }
 

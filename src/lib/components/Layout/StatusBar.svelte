@@ -369,7 +369,7 @@
     color: var(--text-muted);
     cursor: pointer;
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font: inherit;
     min-height: 20px;
   }
@@ -387,10 +387,10 @@
   .violation-badge {
     background: transparent;
     border: 1px solid transparent;
-    color: #f59e0b;
+    color: var(--accent-warning);
     cursor: pointer;
     padding: 1px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font: inherit;
     min-height: 20px;
     min-width: 48px;
@@ -398,8 +398,8 @@
   }
 
   .violation-badge:hover {
-    background: rgba(245, 158, 11, 0.15);
-    border-color: #f59e0b;
+    background: var(--accent-warning-tint);
+    border-color: var(--accent-warning);
   }
 
   .level-popover-area {
@@ -412,10 +412,10 @@
     right: 0;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 6px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-md);
     padding: 8px;
-    z-index: 100;
+    z-index: var(--z-dropdown);
     min-width: 220px;
     /* Never taller than the space above the status bar (opens upward), so the
        popup scrolls instead of running off-screen at high zoom. */
@@ -446,7 +446,7 @@
   }
   :global(.popover::-webkit-scrollbar-thumb) {
     background: var(--scrollbar-thumb);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
   }
   :global(.popover::-webkit-scrollbar-thumb:hover) {
     background: var(--accent);
@@ -484,7 +484,7 @@
     color: var(--text-primary);
     cursor: pointer;
     padding: 4px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     font: inherit;
   }
 
@@ -570,7 +570,7 @@
     min-height: 28px;
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     color: var(--text-primary);
     cursor: pointer;
     font: inherit;
@@ -593,7 +593,7 @@
     margin-top: 8px;
     background: transparent;
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     color: var(--text-primary);
     cursor: pointer;
     padding: 4px 6px;

@@ -273,19 +273,19 @@
        z-index here the wrapper stacks at level 0 — below the app's
        position: relative panes (MAIN.content, .viewer-wrapper) which come
        later in DOM order — and the submenu paints invisibly behind the
-       document. Must stay above the menu's own z-index (100). */
-    z-index: 101;
+       document. Must stay above the menu's own layer (--z-dropdown). */
+    z-index: calc(var(--z-dropdown) + 1);
   }
 
   .menu {
     position: fixed;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     padding: 4px;
     min-width: 180px;
     overflow-y: auto;
-    z-index: 100;
+    z-index: var(--z-dropdown);
     box-shadow: var(--shadow-md);
   }
 
@@ -297,7 +297,7 @@
     width: 100%;
     padding: 7px 12px;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     background: transparent;
     color: var(--text-primary);
     font-size: 13px;

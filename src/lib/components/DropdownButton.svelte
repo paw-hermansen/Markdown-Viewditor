@@ -229,7 +229,7 @@
     border: none;
     background: var(--bg-tertiary);
     color: var(--text-secondary);
-    border-radius: 6px 0 0 6px;
+    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
     cursor: pointer;
     font-size: 13px;
     font-family: inherit;
@@ -247,7 +247,7 @@
   }
 
   .menu-mode .main-button {
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
   }
 
   .caret-button {
@@ -259,7 +259,7 @@
     border-left: 1px solid var(--border);
     background: var(--bg-tertiary);
     color: var(--text-secondary);
-    border-radius: 0 6px 6px 0;
+    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
     cursor: pointer;
     transition: all 150ms ease-in-out;
   }
@@ -311,7 +311,7 @@
     margin-top: 4px;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     padding: 4px;
     min-width: 240px;
     max-width: 320px;
@@ -321,8 +321,8 @@
     overflow-y: auto;
     /* Reserve the scrollbar's strip so scrolling never covers the items. */
     scrollbar-gutter: stable;
-    z-index: 100;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    z-index: var(--z-dropdown);
+    box-shadow: var(--shadow-md);
   }
 
   .dropdown.align-right {
@@ -377,7 +377,7 @@
     border: none;
     background: transparent;
     color: var(--text-primary);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 13px;
     font-family: inherit;

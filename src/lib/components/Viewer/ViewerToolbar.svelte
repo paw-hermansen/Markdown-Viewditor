@@ -121,7 +121,7 @@
     border: none;
     background: var(--bg-tertiary);
     color: var(--text-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 13px;
     transition: all 150ms ease-in-out;

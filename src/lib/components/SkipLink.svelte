@@ -10,15 +10,15 @@
     position: fixed;
     top: 8px;
     left: 8px;
-    z-index: 9999;
+    z-index: var(--z-topmost);
     padding: 8px 16px;
     background: var(--accent);
     color: white;
     font-size: 14px;
     font-weight: 600;
     text-decoration: none;
-    border-radius: 6px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius-sm);
+    box-shadow: var(--shadow-sm);
     width: auto;
     height: auto;
     clip: auto;

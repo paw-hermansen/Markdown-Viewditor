@@ -61,7 +61,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 250;
+    z-index: var(--z-modal);
     animation: fade-in 120ms ease-out;
   }
 
@@ -77,8 +77,8 @@
   .dialog {
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
     max-width: 500px;
     width: 90vw;
     padding: 20px;
@@ -106,7 +106,7 @@
   .icon {
     font-size: 20px;
     line-height: 1;
-    color: var(--accent-warning, #f59e0b);
+    color: var(--accent-warning);
   }
 
   .title {
@@ -157,13 +157,13 @@
     color: var(--text-primary);
     padding: 6px 10px;
     background: var(--bg-tertiary);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     word-break: break-all;
   }
 
   .warning-item::before {
     content: '\2022 ';
-    color: var(--accent-warning, #f59e0b);
+    color: var(--accent-warning);
   }
 
   .actions {
@@ -175,7 +175,7 @@
   .btn {
     padding: 7px 14px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--bg-tertiary);
     color: var(--text-primary);
     font-size: 13px;

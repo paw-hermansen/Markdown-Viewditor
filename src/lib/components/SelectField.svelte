@@ -247,7 +247,7 @@
     gap: 6px;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     padding: 3px 6px;
     font-size: 12px;
     font-family: inherit;
@@ -283,10 +283,10 @@
 
   .popup {
     position: fixed;
-    z-index: 400;
+    z-index: var(--z-dropdown);
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     padding: 4px;
     /* Viewport-relative so the list scrolls within the screen at high zoom. */
     max-height: min(200px, 30vh);
@@ -304,7 +304,7 @@
     width: 100%;
     padding: 4px 8px;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     background: transparent;
     color: var(--text-primary);
     font-size: 12px;

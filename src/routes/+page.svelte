@@ -1125,7 +1125,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     // The wait overlay covers ONLY the compile — after it the print
     // dialog (another app) takes over directly. Showing any of our own
     // UI under the overlay would freeze it: the overlay's backdrop
-    // (z-index 260) sits above dialogs (250) and swallows every click.
+    // (--z-overlay) sits above dialogs (--z-modal) and swallows every click.
     let result;
     startExporting();
     try {

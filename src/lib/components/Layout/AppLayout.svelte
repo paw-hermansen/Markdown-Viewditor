@@ -323,7 +323,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
   }
 
   .external-change-warning {
-    color: var(--accent-warning, #f59e0b);
+    color: var(--accent-warning);
   }
 
   .readonly-indicator {
@@ -347,7 +347,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     transition: all 150ms ease-in-out;
     position: relative;
@@ -403,7 +403,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
        the pane area — 100vh would ignore the toolbars above and push the
        bar past the window at high zoom. */
     bottom: 16px;
-    z-index: 30;
+    z-index: var(--z-findbar);
     display: flex;
     flex-direction: column;
     align-items: flex-end;

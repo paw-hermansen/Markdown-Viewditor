@@ -8,7 +8,8 @@ const STORE_FILE = "settings.json";
 const DEFAULT_SETTINGS: Settings = {
   viewMode: "split",
   editorFontSize: 14,
-  editorFontFamily: "'JetBrains Mono', 'Fira Code', monospace",
+  editorFontFamily:
+    "'JetBrains Mono', 'Fira Code', ui-monospace, 'SF Mono', 'Cascadia Mono', 'Segoe UI Mono', Menlo, Consolas, 'Liberation Mono', monospace",
   editorLineNumbers: true,
   editorWordWrap: false,
   viewerTheme: "github-dark",

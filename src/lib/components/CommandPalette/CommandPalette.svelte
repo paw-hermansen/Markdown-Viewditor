@@ -168,7 +168,7 @@
     align-items: flex-start;
     justify-content: center;
     padding-top: 15vh;
-    z-index: 1000;
+    z-index: var(--z-palette);
   }
 
   .palette {
@@ -176,8 +176,8 @@
     max-width: 90vw;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 16px 48px rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-xl);
     overflow: hidden;
   }
 
@@ -213,7 +213,7 @@
     color: var(--text-muted);
     background: var(--bg-tertiary);
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     flex-shrink: 0;
   }
 
@@ -234,7 +234,7 @@
     border: none;
     background: transparent;
     color: var(--text-primary);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     cursor: pointer;
     text-align: left;
     font-family: inherit;
@@ -264,7 +264,7 @@
     color: var(--text-muted);
     background: var(--bg-tertiary);
     padding: 2px 6px;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
   }
 
   .command-shortcut {
@@ -272,8 +272,8 @@
     color: var(--text-muted);
     background: var(--bg-tertiary);
     padding: 2px 6px;
-    border-radius: 4px;
-    font-family: monospace;
+    border-radius: var(--radius-xs);
+    font-family: var(--font-mono);
   }
 
   .no-results {
@@ -293,7 +293,7 @@
 
   .commands-list::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
-    border-radius: 3px;
+    border-radius: var(--radius-full);
   }
 
   .commands-list::-webkit-scrollbar-thumb:hover {

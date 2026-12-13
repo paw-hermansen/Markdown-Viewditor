@@ -150,8 +150,8 @@
     min-height: 32px;
     border: none;
     background: transparent;
-    color: var(--accent-warning, #f59e0b);
-    border-radius: 6px;
+    color: var(--accent-warning);
+    border-radius: var(--radius-sm);
     cursor: pointer;
     transition: all 150ms ease-in-out;
     position: relative;
@@ -169,8 +169,8 @@
     min-width: 14px;
     height: 14px;
     padding: 0 3px;
-    border-radius: 7px;
-    background: var(--accent-warning, #f59e0b);
+    border-radius: var(--radius-full);
+    background: var(--accent-warning);
     color: #fff;
     font-size: 9px;
     line-height: 14px;
@@ -186,9 +186,9 @@
     max-width: 80vw;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 8px;
-    box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
-    z-index: 400;
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-md);
+    z-index: var(--z-dropdown);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -233,7 +233,7 @@
     background: transparent;
     color: var(--text-primary);
     padding: 6px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 12px;
   }
@@ -246,7 +246,7 @@
     border: none;
     background: transparent;
     color: var(--text-muted);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     font-size: 15px;
     line-height: 1;
@@ -264,11 +264,11 @@
   .entry-icon {
     flex-shrink: 0;
     line-height: 1.4;
-    color: var(--accent-warning, #f59e0b);
+    color: var(--accent-warning);
   }
 
   .entry-icon.error {
-    color: #e06c75;
+    color: var(--accent-danger);
   }
 
   .entry-text {
@@ -304,7 +304,7 @@
     border: 1px solid var(--border);
     background: var(--bg-tertiary);
     color: var(--text-primary);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     padding: 4px 10px;
     font-size: 12px;
     cursor: pointer;

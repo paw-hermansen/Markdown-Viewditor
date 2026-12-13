@@ -654,7 +654,7 @@
   .tab.dragging {
     background: var(--bg-primary);
     color: var(--text-primary);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     box-shadow: var(--shadow-md);
     translate: 0 -2px;
     scale: 1.02;
@@ -690,7 +690,7 @@
     margin-right: 4px;
     padding: 0;
     border: none;
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     background: transparent;
     color: inherit;
     cursor: pointer;

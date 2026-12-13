@@ -205,7 +205,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 250;
+    z-index: var(--z-modal);
     animation: fade-in 120ms ease-out;
   }
 
@@ -221,8 +221,8 @@
   .dialog {
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
     max-width: 480px;
     width: 90vw;
     max-height: 90vh;
@@ -278,12 +278,12 @@
     margin: 0 0 16px 28px;
     padding: 8px 10px;
     background: var(--bg-tertiary);
-    border: 1px solid var(--accent-warning, #f59e0b);
-    border-radius: 6px;
+    border: 1px solid var(--accent-warning);
+    border-radius: var(--radius-sm);
   }
 
   .ink-warning-icon {
-    color: var(--accent-warning, #f59e0b);
+    color: var(--accent-warning);
     flex-shrink: 0;
   }
 
@@ -292,7 +292,7 @@
     padding: 12px;
     background: var(--bg-tertiary);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
 
   .options-empty {
@@ -389,7 +389,7 @@
   .btn {
     padding: 7px 14px;
     border: 1px solid var(--border);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     background: var(--bg-tertiary);
     color: var(--text-primary);
     font-size: 13px;

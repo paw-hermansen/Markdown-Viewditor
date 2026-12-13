@@ -53,7 +53,7 @@
     gap: 4px;
     background: var(--bg-tertiary);
     padding: 4px;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
 
   button {
@@ -64,7 +64,7 @@
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     cursor: pointer;
     transition: all 150ms ease-in-out;
     font-size: 13px;

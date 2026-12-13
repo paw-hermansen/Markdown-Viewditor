@@ -77,7 +77,7 @@
     border: none;
     background: transparent;
     color: var(--text-secondary);
-    border-radius: 4px;
+    border-radius: var(--radius-xs);
     cursor: pointer;
     font-size: 14px;
     font-weight: 600;
@@ -112,7 +112,7 @@
   .icon-highlight {
     background: linear-gradient(to top, var(--toolbar-highlight, #fde68a) 40%, transparent 40%);
     padding: 0 3px;
-    border-radius: 2px;
+    border-radius: var(--radius-2xs);
   }
 
   .icon-heading {
@@ -121,7 +121,7 @@
   }
 
   .icon-code {
-    font-family: monospace;
+    font-family: var(--font-mono);
     font-size: 12px;
     font-weight: 600;
     letter-spacing: -0.5px;

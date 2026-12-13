@@ -24,6 +24,14 @@ Coding conventions and the core architectural patterns used throughout the app.
 ### CSS
 
 - CSS custom properties (variables)
+- Style from the token set in `src/app.css` (radius, elevation, type, spacing,
+  status colors) — never hardcode a value a token covers
+- `z-index` only through the `--z-*` layer tokens (the layering contract lives
+  next to them in `app.css`); stacking inside one component's own context may
+  stay local
+- The `#viewer-content`-scoped variables are a public theme API
+  (`docs/CustomThemes.md`): never rename `--bg-*`, `--text-*`, `--accent*`,
+  `--border` or `--font-*` in it
 - 8px spacing grid
 - Support dark/light themes
 - Responsive design

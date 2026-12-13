@@ -19,7 +19,7 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 260;
+    z-index: var(--z-overlay);
     animation: fade-in 120ms ease-out;
     cursor: default;
   }
@@ -39,8 +39,8 @@
     gap: 12px;
     background: var(--bg-secondary);
     border: 1px solid var(--border);
-    border-radius: 12px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
     padding: 16px 24px;
     animation: slide-up 120ms ease-out;
   }
@@ -61,7 +61,7 @@
     height: 20px;
     border: 2px solid var(--border);
     border-top-color: var(--accent);
-    border-radius: 50%;
+    border-radius: var(--radius-full);
     animation: spin 600ms linear infinite;
   }
 

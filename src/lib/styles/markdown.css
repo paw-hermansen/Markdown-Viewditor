@@ -40,14 +40,14 @@
 .viewer-content code {
   background: var(--bg-tertiary);
   padding: 2px 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   font-family: var(--font-mono);
   font-size: 0.9em;
 }
 
 .viewer-content pre {
   padding: 16px;
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   overflow-x: auto;
   margin-bottom: 1em;
 }
@@ -100,7 +100,7 @@
   min-height: 2em;
   background: var(--bg-tertiary);
   border: 1px dashed var(--border);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   padding: 4px 8px;
   font-size: 0.85em;
   color: var(--text-secondary);
@@ -174,7 +174,7 @@
    styles — renders the card identically to the on-screen Viewer. */
 .viewer-content .frontmatter-card {
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg-tertiary);
   padding: 16px 24px;
   margin-bottom: 24px;
@@ -189,7 +189,7 @@
   color: var(--bg-primary);
   background: var(--accent);
   padding: 2px 8px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   margin-bottom: 8px;
 }
 

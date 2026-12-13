@@ -1,27 +1,80 @@
 :root {
-  /* Light theme (default). Dark theme overrides via [data-theme="dark"]. */
-  color-scheme: light;
+  /* App-chrome skin: DARK (applied while the selected viewer theme is a dark
+     theme — the theme's light/dark type sets data-theme on <html>). The light
+     skin overrides these values via [data-theme="light"] below. */
+  color-scheme: dark;
   --bg-primary: #1a1a2e;
   --bg-secondary: #16213e;
   --bg-tertiary: #0f3460;
-  --bg-hover: rgba(255, 255, 255, 0.05);
+  --bg-hover: rgba(255, 255, 255, 0.08);
   --text-primary: #eaeaea;
   --text-secondary: #8892b0;
-  --text-muted: #9ca3af;
+  --text-muted: #7d879c;
   --accent: #ff6b81;
   --accent-tint: rgba(255, 107, 129, 0.2);
   --accent-danger: #ff6b6b;
+  --accent-success: #4ade80;
+  --accent-warning: #f59e0b;
+  --accent-warning-tint: rgba(245, 158, 11, 0.15);
   --accent-snap: #4ade80;
   --border: #233554;
-  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.1);
+
+  /* Elevation scale. sm: tooltips/toasts' small companions, md: menus and
+     popovers, lg: modal dialogs and overlay cards, xl: command palette. */
+  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15);
   --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15);
-  --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.2);
+  --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3);
+  --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.3);
+
+  /* Radius scale. 2xs: marks/chips, xs: small controls, sm: buttons,
+     md: cards/menus, lg: dialogs, full: pills and circles. */
+  --radius-2xs: 2px;
+  --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 8px;
   --radius-lg: 12px;
+  --radius-full: 9999px;
+
+  /* Type scale and weights (13px is the de-facto UI label size). */
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-lg: 14px;
+  --text-xl: 16px;
+  --text-2xl: 20px;
+  --text-3xl: 22px;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --weight-bold: 700;
+
+  /* Spacing scale (4px grid). */
+  --space-0-5: 2px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Layering contract (low → high). An anchored popup (menu, popover,
+     select list) sits ABOVE modals because its trigger can live inside one.
+     z-index values inside a single component's own stacking context (e.g.
+     TabBar's 1/2) stay local and are not tokens. */
+  --z-findbar: 30;
+  --z-modal: 250;
+  --z-overlay: 260; /* export overlay above modals */
+  --z-toast: 300;
+  --z-dropdown: 400; /* anchored menus/popovers */
+  --z-palette: 900;
+  --z-tooltip: 1000;
+  --z-topmost: 9999; /* skip link */
+
   --font-sans:
     system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  --font-mono: monospace;
+  --font-mono:
+    ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas,
+    "Liberation Mono", monospace;
   --viewer-bg: var(--bg-primary);
   --toolbar-highlight: #b8860b;
 
@@ -51,10 +104,13 @@
   --bg-hover: rgba(0, 0, 0, 0.05);
   --text-primary: #2d2d2d;
   --text-secondary: #6b7280;
-  --text-muted: #6b7280;
+  --text-muted: #9ca3af;
   --accent: #e94560;
   --accent-tint: rgba(233, 69, 96, 0.2);
   --accent-danger: #dc2626;
+  --accent-success: #16a34a;
+  --accent-warning: #d97706;
+  --accent-warning-tint: rgba(217, 119, 6, 0.12);
   --accent-snap: #16a34a;
   --border: #e5e7eb;
   --toolbar-highlight: #fde68a;
@@ -101,7 +157,7 @@ mark.viewer-find-hit,
 mark.viewer-find-hit-active {
   background-color: var(--find-hit-bg);
   color: inherit;
-  border-radius: 2px;
+  border-radius: var(--radius-2xs);
 }
 
 mark.viewer-find-hit-active {
@@ -134,7 +190,7 @@ mark.viewer-find-hit-active {
 
 *::-webkit-scrollbar-thumb {
   background: var(--scrollbar-thumb);
-  border-radius: 4px;
+  border-radius: var(--radius-full);
 }
 
 *::-webkit-scrollbar-thumb:hover {

@@ -169,6 +169,7 @@ instead of fighting it:
 | `--font-sans`                        | The app's UI font — also the font Mermaid labels are measured with |
 | `--font-mono`                        | The app's monospace font (the default for `code`)              |
 | `--accent`, `--accent-tint`          | The chrome accent color and its tint                           |
+| `--accent-strong`, `--accent-strong-hover` | The filled accent surface (behind white text) and its hover — use it whenever text sits ON the accent |
 | `--text-primary`, `--text-secondary`, `--text-muted` | Chrome text colors                       |
 | `--bg-primary`, `--bg-secondary`, `--bg-tertiary`, `--bg-hover` | Chrome surfaces               |
 | `--border`                           | The default border color                                       |
@@ -178,7 +179,14 @@ instead of fighting it:
 
 These tokens follow the chrome's dark/light mode, which follows your theme's
 detected type — `var(--accent)` resolves to a different color in a light theme
-than in a dark one.
+than in a dark one. The `--accent-strong` pair is the exception: it is derived
+to keep white text above 4.5:1 contrast, which only depends on the fill, not
+the skin, so it has one value in both modes.
+
+Inside `#viewer-content` the app maps `--accent-strong` to `var(--accent)`, so
+a theme that overrides `--accent` also recolors the document's text-selection
+highlight. Want selection to differ from your accent? Set `--accent-strong`
+yourself on `#viewer-content`.
 
 Two variables are hooks rather than tokens:
 

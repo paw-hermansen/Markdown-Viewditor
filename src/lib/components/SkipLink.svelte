@@ -12,7 +12,7 @@
     left: 8px;
     z-index: var(--z-topmost);
     padding: 8px 16px;
-    background: var(--accent);
+    background: var(--accent-strong);
     color: white;
     font-size: 14px;
     font-weight: 600;

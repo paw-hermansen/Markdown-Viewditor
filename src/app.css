@@ -13,6 +13,19 @@
   --accent: #ff6b81;
   --accent-tint: rgba(255, 107, 129, 0.2);
   --accent-danger: #ff6b6b;
+
+  /* Filled accent surfaces: the color painted BEHIND WHITE TEXT (dialog
+     buttons, text selection). The accent itself is a text-and-line color
+     and too pale for white in the dark skin (2.7:1), so fills use these
+     instead. They are derived for >= 4.5:1 against #fff, which is
+     skin-independent — one value serves both skins. Hover shades darken in
+     both skins so the hovered state also clears 4.5:1. Inside
+     #viewer-content they map back to the (themeable) accent — see below. */
+  --accent-strong: #d1294c;
+  --accent-strong-hover: #b82342;
+  --accent-danger-strong: #dc2626;
+  --accent-danger-strong-hover: #b91c1c;
+
   --accent-success: #4ade80;
   --accent-warning: #f59e0b;
   --accent-warning-tint: rgba(245, 158, 11, 0.15);
@@ -210,10 +223,16 @@ mark.viewer-find-hit-active {
 #viewer-content {
   --scrollbar-thumb: var(--text-secondary);
   --scrollbar-thumb-hover: var(--text-primary);
+
+  /* Filled accents follow the themeable accent inside the document: a
+     viewer theme that overrides --accent also recolors the text-selection
+     highlight (::selection resolves custom properties on the element it
+     paints). A theme may set --accent-strong itself to decouple the two. */
+  --accent-strong: var(--accent);
 }
 
 ::selection {
-  background: var(--accent);
+  background: var(--accent-strong);
   color: white;
 }
 

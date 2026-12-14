@@ -55,6 +55,11 @@
     editorStub.calls.push({ name: "applyFindEdits", args: [edits] });
   }
 
+  export function toggleTaskAtLine(line: number): boolean {
+    editorStub.calls.push({ name: "toggleTaskAtLine", args: [line] });
+    return true;
+  }
+
   export function insertFormatting(): void {}
   export function formatDocument(): void {}
   export function formatParagraph(): void {}

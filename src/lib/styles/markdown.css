@@ -148,6 +148,12 @@
   margin-right: 0.5em;
 }
 
+/* The viewer enables the rendered checkboxes (see Viewer.svelte); exports
+   and print keep them disabled and default-looking. */
+.viewer-content .task-list-item input[type="checkbox"]:not(:disabled) {
+  cursor: pointer;
+}
+
 .viewer-content .footnotes-sep {
   border-top: 1px solid var(--border);
   margin-top: 2em;

@@ -15,6 +15,7 @@
     restoreViewerAnchor,
     type ViewportAnchor
   } from '$lib/utils/zoom-scroll-anchor';
+  import { parseTaskMarker } from '$lib/utils/task-toggle';
   import { openUrl, openPath } from '@tauri-apps/plugin-opener';
   import type { Frontmatter } from '$lib/types';
   import Spinner from '$lib/components/Spinner.svelte';
@@ -34,6 +35,12 @@
     onLocalMarkdownOpen?: (path: string) => void;
     /** Fired after each committed render (find marks repaint here). */
     onRendered?: () => void;
+    /**
+     * Toggle the task-list checkbox rendered for 1-based source line `line`
+     * (a checkbox click). Returns whether the source edit was applied; false
+     * snaps the checkbox back to what the source says.
+     */
+    onTaskToggle?: (line: number) => boolean;
   }
 
   let {
@@ -42,7 +49,8 @@
     hidden = false,
     onViewerReady,
     onLocalMarkdownOpen,
-    onRendered
+    onRendered,
+    onTaskToggle
   }: Props = $props();
 
   let html = $state('');
@@ -315,12 +323,80 @@
     });
   }
 
+  /**
+   * Make the rendered task-list checkboxes interactive: markdown-it-task-lists
+   * emits them `disabled`, which is what exports and print keep (the renderer
+   * is shared — see utils/markdown-it-setup.ts), so the viewer enables them on
+   * the DOM only. Each input also remembers the state it displays
+   * (`data-task-checked`) so the click handler can compare it against the
+   * source without depending on when the browser flips the native state.
+   */
+  function enableTaskCheckboxes(node: HTMLElement) {
+    const inputs = node.querySelectorAll<HTMLInputElement>(
+      'input.task-list-item-checkbox'
+    );
+    inputs.forEach((input) => {
+      input.disabled = false;
+      const label = (input.closest('li')?.textContent ?? '').trim();
+      input.setAttribute('aria-label', label || 'Toggle task');
+      input.dataset.taskChecked = input.checked ? '1' : '0';
+    });
+  }
+
+  /** Set a checkbox's native state and the `data-task-checked` mirror. */
+  function setCheckboxState(input: HTMLInputElement, checked: boolean) {
+    input.checked = checked;
+    input.dataset.taskChecked = checked ? '1' : '0';
+  }
+
+  /**
+   * A checkbox click: flip the task marker on its source line and let the
+   * regular render pipeline repaint. The rendered DOM can be staler than the
+   * source (150 ms render debounce, renders deferred while the pane is
+   * hidden), so the click only applies when the source line is still a task
+   * item showing the state the checkbox displayed; otherwise the checkbox is
+   * snapped to the source truth and nothing is edited.
+   */
+  function handleTaskToggleClick(e: MouseEvent): boolean {
+    const target = e.target as HTMLElement | null;
+    const input = target?.closest?.(
+      'input.task-list-item-checkbox'
+    ) as HTMLInputElement | null;
+    if (!input) return false;
+
+    const li = input.closest('li[data-line]');
+    const lineNo = li ? Number(li.getAttribute('data-line')) : NaN;
+    const sourceLine = Number.isInteger(lineNo)
+      ? (content.split('\n')[lineNo - 1] ?? '')
+      : '';
+    const marker = parseTaskMarker(sourceLine);
+    const displayed = input.dataset.taskChecked === '1';
+
+    if (!marker || marker.checked !== displayed) {
+      setCheckboxState(input, marker ? marker.checked : displayed);
+      return true;
+    }
+
+    setCheckboxState(input, onTaskToggle?.(lineNo) ? !displayed : displayed);
+    return true;
+  }
+
+  /** Viewer click delegation: task checkboxes first, then links. */
+  function handleClick(e: MouseEvent) {
+    if (handleTaskToggleClick(e)) return;
+    void handleLinkClick(e);
+  }
+
   $effect(() => {
     const el = viewerContentElement;
     void html; // Create dependency on html
+    void renderKey; // …and on {#key} DOM swaps (forceRender)
     if (!el) return;
     tick().then(() => {
-      if (viewerContentElement) ensureImageAlt(viewerContentElement);
+      if (viewerContentElement) {
+        ensureImageAlt(viewerContentElement);
+        enableTaskCheckboxes(viewerContentElement);
+      }
     });
   });
 
@@ -472,7 +548,7 @@
     role="group"
     aria-label="Markdown view"
     bind:this={viewerElement}
-    onclick={handleLinkClick}
+    onclick={handleClick}
     onkeydown={handleKeydown}
   >
     <div class="viewer-content" id="viewer-content" bind:this={viewerContentElement}>

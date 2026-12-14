@@ -52,6 +52,7 @@
     setFindHighlight as setHighlightEffect,
     type FindEdit
   } from '$lib/utils/editor-find';
+  import { toggleTaskMarker } from '$lib/utils/task-toggle';
   import type { FindMatch } from '$lib/utils/find-matches';
   import { getThemeExtension } from '$lib/utils/editor-theme';
   import { getTextMeasurer, getVisibleTextWidth } from '$lib/utils/text-measure';
@@ -578,6 +579,28 @@
   export function applyFindEdits(edits: readonly FindEdit[]) {
     if (!editorView) return;
     applyEditsToView(editorView, edits);
+  }
+
+  /**
+   * Toggle the task-list checkbox on 1-based source line `line` — the edit a
+   * click on a viewer checkbox stands for (Viewer's task toggle). One
+   * transaction, so one undo step, and the updateListener marks the document
+   * dirty exactly like a typed edit. Returns false when the line holds no
+   * task marker: the viewer already guards against stale renders (see
+   * task-toggle.ts), so that is the second tripwire — and the caller snaps
+   * the checkbox back.
+   */
+  export function toggleTaskAtLine(line: number): boolean {
+    if (!editorView) return false;
+    const doc = editorView.state.doc;
+    if (!Number.isInteger(line) || line < 1 || line > doc.lines) return false;
+    const docLine = doc.line(line);
+    const toggled = toggleTaskMarker(docLine.text);
+    if (toggled === null) return false;
+    editorView.dispatch({
+      changes: { from: docLine.from, to: docLine.to, insert: toggled }
+    });
+    return true;
   }
 
   export function getEditorView() {

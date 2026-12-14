@@ -268,6 +268,36 @@ describe("Editor", () => {
     expect(updateContent).toHaveBeenCalledWith("Hello");
   });
 
+  it("toggleTaskAtLine flips only the target line's checkbox marker", () => {
+    const content = ["- [ ] first", "* [X] second", "plain"].join("\n");
+    const { component } = render(Editor, { props: { content } });
+
+    expect(component.toggleTaskAtLine(1)).toBe(true);
+    expect(component.toggleTaskAtLine(2)).toBe(true);
+
+    const toggled = ["- [x] first", "* [ ] second", "plain"].join("\n");
+    expect(component.getEditorView()!.state.doc.toString()).toBe(toggled);
+    // The updateListener marks the document exactly like a typed edit.
+    expect(updateContent).toHaveBeenLastCalledWith(toggled);
+  });
+
+  it("toggleTaskAtLine is a no-op outside task-list items", () => {
+    const content = ["# heading", "plain", "- [ ] ok"].join("\n");
+    const { component } = render(Editor, { props: { content } });
+
+    expect(component.toggleTaskAtLine(1)).toBe(false);
+    expect(component.toggleTaskAtLine(2)).toBe(false);
+    expect(component.toggleTaskAtLine(99)).toBe(false);
+
+    expect(component.getEditorView()!.state.doc.toString()).toBe(content);
+    expect(updateContent).not.toHaveBeenCalled();
+    // The valid line still toggles after the rejected attempts.
+    expect(component.toggleTaskAtLine(3)).toBe(true);
+    expect(component.getEditorView()!.state.doc.toString()).toBe(
+      ["# heading", "plain", "- [x] ok"].join("\n"),
+    );
+  });
+
   it("mounts cleanly with the levelLinter extension attached", () => {
     render(Editor, { props: { content: "# Hello" } });
     // The lint gutter/panel is added lazily once diagnostics exist; here we

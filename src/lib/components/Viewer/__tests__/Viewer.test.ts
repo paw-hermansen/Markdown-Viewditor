@@ -729,4 +729,99 @@ describe("Viewer", () => {
       expect(mockOpenPath).not.toHaveBeenCalled();
     });
   });
+
+  describe("task checkboxes", () => {
+    const taskHtml =
+      '<ul class="contains-task-list">' +
+      '<li class="task-list-item" data-line="1">' +
+      '<input class="task-list-item-checkbox" disabled="" type="checkbox"> one</li>' +
+      '<li class="task-list-item" data-line="2">' +
+      '<input class="task-list-item-checkbox" checked="" disabled="" type="checkbox"> two</li>' +
+      "</ul>";
+
+    function firstCheckbox(): HTMLInputElement {
+      return document.querySelector<HTMLInputElement>(
+        "input.task-list-item-checkbox",
+      )!;
+    }
+
+    it("enables rendered checkboxes and toggles the source line on click", async () => {
+      mockRenderMarkdown.mockResolvedValue({
+        html: taskHtml,
+        frontmatter: null,
+      });
+      const onTaskToggle = vi.fn().mockReturnValue(true);
+      render(Viewer, {
+        props: { content: "- [ ] one\n- [x] two", onTaskToggle },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const input = firstCheckbox();
+      await waitFor(() => expect(input.disabled).toBe(false));
+      expect(input.getAttribute("aria-label")).toBe("one");
+
+      await fireEvent.click(input);
+      expect(onTaskToggle).toHaveBeenCalledWith(1);
+      expect(input.checked).toBe(true);
+    });
+
+    it("snaps the checkbox to the source truth when the render is stale", async () => {
+      // The rendered HTML predates the source: line 1 is checked in the
+      // source but the DOM still shows it unchecked. The click must not edit
+      // the source and must show what the source says.
+      mockRenderMarkdown.mockResolvedValue({
+        html: taskHtml,
+        frontmatter: null,
+      });
+      const onTaskToggle = vi.fn().mockReturnValue(true);
+      render(Viewer, {
+        props: { content: "- [x] one\n- [x] two", onTaskToggle },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const input = firstCheckbox();
+      await fireEvent.click(input);
+
+      expect(onTaskToggle).not.toHaveBeenCalled();
+      expect(input.checked).toBe(true);
+    });
+
+    it("snaps the checkbox back when the source edit is not applied", async () => {
+      mockRenderMarkdown.mockResolvedValue({
+        html: taskHtml,
+        frontmatter: null,
+      });
+      const onTaskToggle = vi.fn().mockReturnValue(false);
+      render(Viewer, {
+        props: { content: "- [ ] one\n- [x] two", onTaskToggle },
+      });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const input = firstCheckbox();
+      await fireEvent.click(input);
+
+      expect(onTaskToggle).toHaveBeenCalledWith(1);
+      expect(input.checked).toBe(false);
+    });
+
+    it("ignores clicks on checkboxes without a source line", async () => {
+      mockRenderMarkdown.mockResolvedValue({
+        html:
+          '<ul class="contains-task-list">' +
+          '<li class="task-list-item">' +
+          '<input class="task-list-item-checkbox" disabled="" type="checkbox"> one</li>' +
+          "</ul>",
+        frontmatter: null,
+      });
+      const onTaskToggle = vi.fn().mockReturnValue(true);
+      render(Viewer, { props: { content: "- [ ] one", onTaskToggle } });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const input = firstCheckbox();
+      await fireEvent.click(input);
+
+      expect(onTaskToggle).not.toHaveBeenCalled();
+      expect(input.checked).toBe(false);
+    });
+  });
 });

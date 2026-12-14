@@ -264,3 +264,33 @@ describe("drawing options", () => {
     expect(opts.theme).toBe("auto");
   });
 });
+
+describe("deterministic ids", () => {
+  it("renders byte-identical SVG for identical input (regression: random uid)", () => {
+    const a = renderSmilesSvg(ASPIRIN, defaults());
+    const b = renderSmilesSvg(ASPIRIN, defaults());
+    expect(a).toBe(b);
+  });
+
+  it("derives the id prefix from content, distinct per structure", () => {
+    const prefixOf = (svg: string) =>
+      svg.match(/id="(smiles-[a-z0-9]+)-(?:atom|bond|text-mask)/)?.[1] ?? "";
+    const aspirin = renderSmilesSvg(ASPIRIN, defaults());
+    const benzene = renderSmilesSvg("c1ccccc1", defaults());
+    expect(prefixOf(aspirin)).toMatch(/^smiles-[a-z0-9]+$/);
+    expect(prefixOf(aspirin)).toBe(
+      prefixOf(renderSmilesSvg(ASPIRIN, defaults())),
+    );
+    expect(prefixOf(aspirin)).not.toBe(prefixOf(benzene));
+  });
+
+  it("leaves no smiles-drawer random uid behind in ids or references", () => {
+    const svg = renderSmilesSvg(ASPIRIN, defaults());
+    const randomIds = svg.match(/id="(?!(?:smiles-|mmd-))[^"]*"/g) ?? [];
+    expect(randomIds).toEqual([]);
+    // Every url(#…) / mask reference must resolve to a stable id.
+    for (const [, ref] of svg.matchAll(/url\(#([^)]+)\)/g)) {
+      expect(svg).toContain(`id="${ref}"`);
+    }
+  });
+});

@@ -278,6 +278,52 @@ function bakeSvgFonts(svg: SVGSVGElement, opts: SmilesDrawerOpts): void {
  * Throws on unparseable SMILES (or when the chunk is not loaded yet) —
  * callers wanting a graceful HTML fallback use {@link renderSmilesFence}.
  */
+/**
+ * Rewrite smiles-drawer's random 5-char id prefix (`makeid(5)` in its
+ * SvgWrapper — gradients, text masks) to a content-derived stable one.
+ *
+ * Invisible in the viewer (the render cache keys on content) but it makes
+ * every re-render of identical input produce a different SVG — which
+ * rewrites checked-in files (docs/*.html) on every rebuild. Two different
+ * structures still get different prefixes, so id references (`url(#…)`,
+ * `mask`) never collide inside one document.
+ */
+function stabilizeSvgIds(svg: SVGSVGElement, smiles: string): void {
+  const uidRe = /^([A-Za-z0-9]{5})-(?:atom|bond|text-mask)/;
+  let uid: string | null = null;
+  for (const el of Array.from(svg.querySelectorAll("[id]"))) {
+    const m = (el.getAttribute("id") ?? "").match(uidRe);
+    if (m) {
+      uid = m[1];
+      break;
+    }
+  }
+  if (!uid) return;
+
+  let hash = 5381;
+  for (let i = 0; i < smiles.length; i++) {
+    hash = ((hash << 5) + hash + smiles.charCodeAt(i)) | 0;
+  }
+  const stable = `smiles-${(hash >>> 0).toString(36)}`;
+
+  for (const el of Array.from(svg.querySelectorAll("[id]"))) {
+    const id = el.getAttribute("id");
+    if (id && id.startsWith(`${uid}-`)) {
+      el.setAttribute("id", `${stable}-${id.slice(uid.length + 1)}`);
+    }
+  }
+  for (const el of Array.from(svg.querySelectorAll("*"))) {
+    for (const attr of Array.from(el.attributes)) {
+      if (attr.value.includes(`url(#${uid}-`)) {
+        el.setAttribute(
+          attr.name,
+          attr.value.split(`url(#${uid}-`).join(`url(#${stable}-`),
+        );
+      }
+    }
+  }
+}
+
 export function renderSmilesSvg(
   content: string,
   options: SmilesRenderOptions,
@@ -339,6 +385,8 @@ export function renderSmilesSvg(
   // the serializer re-adds exactly what the content needs.
   svg.removeAttribute("xmlns");
   svg.removeAttribute("xmlns:xlink");
+  // Deterministic ids last, once every post-processing step has settled.
+  stabilizeSvgIds(svg, smiles);
   return new XMLSerializer().serializeToString(svg);
 }
 

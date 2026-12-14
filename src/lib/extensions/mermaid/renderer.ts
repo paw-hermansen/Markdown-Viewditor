@@ -279,6 +279,16 @@ async function ensureInitialized(
     // html2canvas can capture) instead of bare MathML.
     ...({ forceLegacyMathML: true } as MermaidConfig),
     suppressErrorRendering: true,
+    // Deterministic output: node ids are date-based and the neo/hand-drawn
+    // shape paths run through roughjs with a random seed by default — both
+    // churn every re-render of identical content. That is invisible in the
+    // viewer (the render cache keys on content) but rewrites checked-in
+    // files (docs/*.html) on every rebuild. `handDrawnSeed: 0` means
+    // "random" upstream, so pin a real value; `deterministicIDSeed` bases
+    // ids on this string instead of the per-run number iterator.
+    deterministicIds: true,
+    deterministicIDSeed: "markdown-viewditor",
+    handDrawnSeed: 42,
     themeVariables: {
       fontSize: MERMAID_FONT_SIZE,
       ...(themeAware ? getViewerThemeOverrides(theme.type).themeVariables : {}),

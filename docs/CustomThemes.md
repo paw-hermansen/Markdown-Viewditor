@@ -8,10 +8,6 @@ A custom theme is a CSS file that styles the rendered markdown and the code
 highlighting in Markdown Viewditor. Themes can be a quiet palette swap or a
 fully designed page: color, type, texture, depth and motion.
 
-This guide leads with the creative side and keeps the code-token tables as
-reference at the end. The examples are live — where a snippet shows source and
-effect side by side, the right cell renders the CSS for real as you read.
-
 ## Installation
 
 Place `.css` files in the themes directory:
@@ -316,24 +312,11 @@ is a webview, so CSS animation is real animation. A few habits keep it classy:
 
 Small rules with a big payoff. Each one renders live in this document; the
 left cell is theme-ready CSS, the right cell is the effect — plain markdown.
-(The demo styles here are scoped under a `#demo-*` id on the grid, the `#id`
+
+The demo styles here are scoped under a `#demo-*` id on the grid, the `#id`
 layout syntax from [Layout Blocks](Layout.md), so they neither restyle this
 page nor lose to whatever theme you are reading with — your theme file uses
-plain `#viewer-content` selectors, as shown in the source cells.)
-
-A demo row is one layout block with such an id — see [Layout Blocks](Layout.md):
-
-````
-::: {cols=2 border #demo-grad}
-```css
-#viewer-content h1 {
-  color: #2b7fbf;
-}
-```
-|||
-## The effect, rendered live
-:::
-````
+plain `#viewer-content` selectors, as shown in the demo source cells.
 
 ### Gradient headings
 
@@ -354,7 +337,7 @@ color event — pick two or three of your palette's hues.
 
 ::: {cols=2 border #demo-grad}
 ```css
-#viewer-content h1 {
+#viewer-content h2 {
   background-image: linear-gradient(90deg, #f4712b, #ffb703, #2b9d8f);
   -webkit-background-clip: text;
   background-clip: text;
@@ -364,6 +347,9 @@ color event — pick two or three of your palette's hues.
 }
 ```
 |||
+```text
+## Sunset over the document
+```
 ## Sunset over the document
 :::
 
@@ -402,7 +388,10 @@ this one is even safe inside diagram labels.
 }
 ```
 |||
-[Hover me](#) and the underline grows in.
+```text
+[Hover me](#links-that-lean-in) and the underline grows in.
+```
+[Hover me](#links-that-lean-in) and the underline grows in.
 :::
 
 ### Emoji bullets
@@ -433,6 +422,10 @@ checkboxes, so give them their marker back.
 }
 ```
 |||
+```text
+- pick an emoji that fits the season
+- one marker for all lists, or one per level
+```
 - pick an emoji that fits the season
 - one marker for all lists, or one per level
 :::
@@ -575,7 +568,7 @@ The most editorial one-letter change there is — and the classic trap.
 
 <style>
 #demo-dropcap p:first-of-type::first-letter {
-  font-size: 2.8em;
+  font-size: 3.2em;
   float: left;
   line-height: 0.85;
   padding-right: 8px;
@@ -591,14 +584,16 @@ The most editorial one-letter change there is — and the classic trap.
    their text in a <p>, so a plain `p::first-letter` paints giant initials
    inside diagrams. Direct children of #viewer-content are never labels. */
 #viewer-content > p:first-of-type::first-letter {
-  font-size: 2.8em;
+  font-size: 3.2em;
   float: left;
   line-height: 0.85;
   padding-right: 8px;
 }
 ```
 |||
-It was the best of paragraphs, it was the worst of paragraphs — but the first letter, at least, had presence.
+It was the best of paragraphs, it was the worst of paragraphs, it was the age of
+information, it was the age of fake news — but the first letter, at least, was a 
+charismatic character.
 :::
 
 **Why the combinator?** `::first-letter` changes how text paints, and every
@@ -617,7 +612,7 @@ The most optimistic hover state in CSS: strikethrough that reverses itself.
   text-decoration: line-through;
   transition: color 0.15s ease;
 }
-#demo-undo del:hover {
+#demo-undo s:hover {
   text-decoration: none;
   color: #2e8f7c;
 }
@@ -625,7 +620,7 @@ The most optimistic hover state in CSS: strikethrough that reverses itself.
 
 ::: {cols=2 border #demo-undo}
 ```css
-#viewer-content del:hover {
+#viewer-content s:hover {
   text-decoration: none;
   color: #2e8f7c;
 }

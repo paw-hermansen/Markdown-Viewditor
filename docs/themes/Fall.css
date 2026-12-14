@@ -1,0 +1,389 @@
+/*!
+  Theme: Fall — Ember Harvest
+  Description: A cozy dark theme — espresso brown, parchment ink, ember amber
+  and brick, with drifting ember gradients and autumn leaf bullets. (dark)
+  Author: opencode
+
+  Signature tricks, documented in docs/CustomThemes.md:
+  - Drifting ember bar under h1 (animated background-position)
+  - Ember glow on blockquotes and code panes (warm translucent shadows)
+  - Falling-leaf list bullets (ul > li::before) and a paper-grain backdrop
+  Background-color stays solid: the app copies the computed background color
+  of #viewer-content into --viewer-bg for the editor pane.
+
+  Note: the theme-type detector (see docs/CustomThemes.md) scores keywords in
+  this whole file, so this comment repeats "dark theme" and stays away from
+  words and hexes that score pale.
+*/
+
+/* ===== Design tokens ===== */
+#viewer-content {
+  --ember-bg: #241a13;
+  --ember-panel: #2e2219;
+  --ember-code-bg: #2b2018;
+  --ember-ink: #eee0cd;
+  --ember-muted: #b39b80;
+  --ember-amber: #e0803c;
+  --ember-glow: #f2b263;
+  --ember-brick: #c25a3d;
+  --ember-olive: #a9b055;
+  --ember-border: #4c382a;
+}
+
+/* ===== Token colors (hljs) ===== */
+pre code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 1em;
+}
+code.hljs {
+  padding: 3px 5px;
+}
+.hljs {
+  color: var(--ember-ink);
+  background: var(--ember-code-bg);
+}
+.hljs-keyword,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_,
+.hljs-variable.language {
+  color: var(--ember-amber);
+  font-weight: bold;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.class_.inherited__,
+.hljs-title.function_,
+.hljs-function,
+.hljs-function_ {
+  color: var(--ember-glow);
+  font-style: italic;
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-variable,
+.hljs-variable.constant,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: #d9a05b;
+}
+.hljs-regexp,
+.hljs-string,
+.hljs-meta .hljs-string {
+  color: var(--ember-olive);
+}
+.hljs-built_in,
+.hljs-symbol {
+  color: #d98f52;
+}
+.hljs-comment,
+.hljs-code,
+.hljs-quote {
+  color: #8f7862;
+  font-style: italic;
+}
+.hljs-name,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+  color: var(--ember-brick);
+}
+.hljs-subst {
+  color: var(--ember-muted);
+}
+.hljs-section {
+  color: var(--ember-amber);
+  font-weight: bold;
+  font-style: italic;
+}
+.hljs-bullet {
+  color: var(--ember-olive);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: bold;
+}
+.hljs-link,
+.hljs-params,
+.hljs-property,
+.hljs-punctuation,
+.hljs-tag {
+  color: var(--ember-muted);
+}
+
+/* ===== Viewer elements ===== */
+/* Solid dark background-color (the app reads it for the editor pane) with a
+   faint paper grain painted over it. */
+#viewer-content {
+  background: var(--ember-bg);
+  background-image:
+    repeating-linear-gradient(
+      0deg,
+      rgba(255, 255, 255, 0.015) 0 1px,
+      transparent 1px 3px
+    ),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.012) 0 1px,
+      transparent 1px 3px
+    );
+  color: var(--ember-ink);
+}
+
+/* Serif italics on elements Mermaid labels never use, so diagram labels
+   keep the metrics they were measured with. */
+#viewer-content h1,
+#viewer-content h2,
+#viewer-content h3,
+#viewer-content h4,
+#viewer-content h5,
+#viewer-content h6 {
+  font-family: Georgia, "Times New Roman", serif;
+  font-style: italic;
+  color: var(--ember-glow);
+}
+#viewer-content h1 {
+  border-bottom: none;
+  padding-bottom: 0.45em;
+  background-image: linear-gradient(
+    90deg,
+    var(--ember-brick),
+    var(--ember-amber),
+    var(--ember-glow),
+    var(--ember-amber),
+    var(--ember-brick)
+  );
+  background-size: 250% 3px;
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  animation: ember-drift 8s ease-in-out infinite alternate;
+}
+@keyframes ember-drift {
+  from {
+    background-position: 0% 100%;
+  }
+  to {
+    background-position: 100% 100%;
+  }
+}
+#viewer-content h2 {
+  border-bottom: 1px solid var(--ember-border);
+  color: var(--ember-amber);
+}
+#viewer-content h3,
+#viewer-content h4 {
+  color: var(--ember-brick);
+}
+#viewer-content p {
+  color: var(--ember-ink);
+}
+#viewer-content a {
+  color: var(--ember-amber);
+  text-decoration-color: rgba(224, 128, 60, 0.45);
+}
+#viewer-content a:hover {
+  color: var(--ember-glow);
+  text-shadow: 0 0 10px rgba(224, 128, 60, 0.5);
+}
+#viewer-content strong {
+  color: var(--ember-amber);
+}
+#viewer-content em {
+  color: var(--ember-muted);
+}
+
+/* Inline code: colors only on the bare element; padding scoped to
+   containers diagram labels never contain. */
+#viewer-content code {
+  color: var(--ember-olive);
+  background: var(--ember-panel);
+}
+#viewer-content li code,
+#viewer-content td code,
+#viewer-content th code,
+#viewer-content blockquote code,
+#viewer-content summary code {
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--ember-border);
+}
+
+/* Code panes glow from within, like coals. */
+#viewer-content pre {
+  background: var(--ember-code-bg);
+  border: 1px solid var(--ember-border);
+  border-radius: 10px;
+  box-shadow:
+    inset 0 0 28px rgba(224, 128, 60, 0.12),
+    0 4px 14px rgba(0, 0, 0, 0.35);
+}
+#viewer-content pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+/* Ember glow around quotations. */
+#viewer-content blockquote {
+  border-left: 4px solid var(--ember-amber);
+  background: rgba(224, 128, 60, 0.08);
+  border-radius: 0 10px 10px 0;
+  padding: 12px 18px;
+  color: var(--ember-muted);
+  box-shadow: 0 0 18px rgba(224, 128, 60, 0.15);
+}
+
+/* Falling-leaf bullets (task lists keep their checkboxes). */
+#viewer-content ul {
+  list-style: none;
+  padding-left: 1.6em;
+}
+#viewer-content ul > li::before {
+  content: "🍂 ";
+}
+#viewer-content ul > li.task-list-item::before {
+  content: none;
+}
+#viewer-content ol li::marker {
+  color: var(--ember-amber);
+}
+#viewer-content li {
+  margin-bottom: 0.45em;
+}
+
+#viewer-content table {
+  border-collapse: collapse;
+}
+#viewer-content th {
+  background: var(--ember-panel);
+  color: var(--ember-glow);
+}
+#viewer-content th,
+#viewer-content td {
+  border: 1px solid var(--ember-border);
+}
+#viewer-content tr:nth-child(even) td {
+  background: rgba(224, 128, 60, 0.05);
+}
+
+#viewer-content hr {
+  border: none;
+  height: 3px;
+  background-image: linear-gradient(
+    90deg,
+    transparent,
+    var(--ember-brick),
+    var(--ember-amber),
+    var(--ember-brick),
+    transparent
+  );
+  background-size: 250% 3px;
+  animation: ember-drift 10s ease-in-out infinite alternate;
+}
+
+#viewer-content img {
+  border-radius: 10px;
+  /* A ring shadow instead of a border: borders change image metrics, which
+     Mermaid labels would notice. */
+  box-shadow:
+    0 6px 18px rgba(0, 0, 0, 0.45),
+    0 0 0 1px var(--ember-border);
+}
+
+#viewer-content .frontmatter-card {
+  background: var(--ember-panel);
+  border: 1px solid var(--ember-border);
+  border-radius: 10px;
+}
+#viewer-content .skill-badge {
+  background: var(--ember-amber);
+  color: var(--ember-bg);
+}
+#viewer-content .skill-name {
+  color: var(--ember-glow);
+}
+#viewer-content .skill-description {
+  color: var(--ember-muted);
+}
+#viewer-content .skill-meta dt {
+  color: var(--ember-amber);
+}
+#viewer-content .skill-meta dd {
+  color: var(--ember-ink);
+}
+
+#viewer-content .task-list-item input[type="checkbox"] {
+  accent-color: var(--ember-amber);
+}
+
+#viewer-content .footnotes-sep {
+  border-top: 1px solid var(--ember-border);
+}
+#viewer-content .footnotes {
+  color: var(--ember-muted);
+}
+#viewer-content .footnote-backref {
+  color: var(--ember-amber);
+}
+
+#viewer-content del {
+  color: var(--ember-muted);
+}
+#viewer-content ins {
+  color: var(--ember-olive);
+}
+#viewer-content mark {
+  background: rgba(224, 128, 60, 0.4);
+  color: var(--ember-ink);
+}
+#viewer-content sub,
+#viewer-content sup {
+  color: var(--ember-brick);
+}
+#viewer-content kbd {
+  background: var(--ember-panel);
+  color: var(--ember-glow);
+  border: 1px solid var(--ember-border);
+  border-bottom-width: 2px;
+  border-radius: 6px;
+  padding: 2px 7px;
+}
+#viewer-content summary {
+  color: var(--ember-amber);
+  font-weight: 700;
+}
+#viewer-content details {
+  border: 1px solid var(--ember-border);
+  border-radius: 10px;
+  background: var(--ember-panel);
+  padding: 12px;
+}
+
+/* ===== Mermaid safety net =====
+   Diagram labels are measured with the app's default font and line-height
+   before any theme style applies — reset text metrics inside diagrams so
+   the baked label boxes still fit. See docs/CustomThemes.md. */
+#viewer-content .mermaid-block {
+  font-family: var(--font-sans);
+}
+#viewer-content .mermaid-block p {
+  line-height: 1.5;
+}
+
+/* ===== Motion ===== */
+@media (prefers-reduced-motion: reduce) {
+  #viewer-content h1,
+  #viewer-content hr {
+    animation: none;
+    background-position: 0 100%;
+  }
+}

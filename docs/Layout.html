@@ -62,6 +62,7 @@ button:active:not(:disabled) { translate: 0px 1px; }
 .viewer-content em { font-style: italic; }
 .viewer-content .task-list-item { list-style: none; margin-left: -1.5em; }
 .viewer-content .task-list-item input[type="checkbox"] { margin-right: 0.5em; }
+.viewer-content .task-list-item input[type="checkbox"]:not(:disabled) { cursor: pointer; }
 .viewer-content .footnotes-sep { border-top: 1px solid var(--border); margin-top: 2em; }
 .viewer-content .footnotes { font-size: 0.85em; color: var(--text-secondary); }
 .viewer-content .footnotes ol { padding-left: 1.5em; }
@@ -791,10 +792,16 @@ leading <code>||| {...}</code> line right after the container opener.</p>
 <td>—</td>
 <td>Per-column settings (below)</td>
 </tr>
+<tr>
+<td><code>#id</code></td>
+<td>e.g. <code>#demo-grid</code></td>
+<td>—</td>
+<td>HTML id for the grid’s top-level div (see Grid ids below)</td>
+</tr>
 </tbody>
 </table>
-<h3 id="column-options-coln" data-line="331">Column options (<code>colN=&quot;...&quot;</code>)</h3>
-<table data-line="333">
+<h3 id="column-options-coln" data-line="332">Column options (<code>colN=&quot;...&quot;</code>)</h3>
+<table data-line="334">
 <thead>
 <tr>
 <th>Option</th>
@@ -842,8 +849,8 @@ leading <code>||| {...}</code> line right after the container opener.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="cell-options" data-line="342">Cell options (<code>||| {...}</code>)</h3>
-<table data-line="344">
+<h3 id="cell-options" data-line="343">Cell options (<code>||| {...}</code>)</h3>
+<table data-line="345">
 <thead>
 <tr>
 <th>Option</th>
@@ -891,26 +898,47 @@ leading <code>||| {...}</code> line right after the container opener.</p>
 </tr>
 </tbody>
 </table>
-<p data-line="353">Every setting inherits from the container through the column to the cell; the
+<p data-line="354">Every setting inherits from the container through the column to the cell; the
 closest value wins.</p>
-<h3 id="document-wide-defaults" data-line="356">Document-wide defaults</h3>
-<p data-line="358">HTML comment directives set the same options for every layout block that
-follows, so a document does not repeat them:</p>
-<pre data-line="361"><code class="hljs"><span class="hljs-comment">&lt;!-- layout: cols=2 gap=20 --&gt;</span>
+<h3 id="grid-ids-id" data-line="357">Grid ids (<code>#id</code>)</h3>
+<p data-line="359">A <code>#name</code> token in the container’s braces gives the grid an HTML <code>id</code> — the
+same id syntax as <code>{#custom-id}</code> on a heading. The id lands on the top-level
+<code>div</code> of the layout block, which makes that grid styleable from a <code>&lt;style&gt;</code>
+block or a custom theme. This is how the live demos in
+<a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> keep their CSS out of the rest of the page:</p>
+<pre data-line="365"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border #demo-bullets}
+<span class="hljs-bullet">- </span>a markdown list
+<span class="hljs-bullet">- </span>styled only inside this grid
+|||
+<span class="hljs-code">```css
+#demo-bullets ul &gt; li::before {
+  content: &quot;🌸 &quot;;
+}
+``</span>`
+<span class="hljs-meta">:::</span>
 </code></pre>
-<p data-line="365">An option on the container still overrides the directive. <code>!</code> resets one:
+<p data-line="378">Ids are identity, not settings: they never inherit. <code>#id</code> on a
+<code>&lt;!-- layout: ... --&gt;</code> directive or a <code>||| {...}</code> cell is ignored (an
+inherited id would duplicate across grids), and <code>!id</code> is accepted as a
+no-op. Ids must be unique in a document, exactly like heading ids.</p>
+<h3 id="document-wide-defaults" data-line="383">Document-wide defaults</h3>
+<p data-line="385">HTML comment directives set the same options for every layout block that
+follows, so a document does not repeat them:</p>
+<pre data-line="388"><code class="hljs"><span class="hljs-comment">&lt;!-- layout: cols=2 gap=20 --&gt;</span>
+</code></pre>
+<p data-line="392">An option on the container still overrides the directive. <code>!</code> resets one:
 <code>::: {!gap}</code> returns the gap to its default, and <code>&lt;!-- layout: !cols --&gt;</code>
 clears the directive’s value.</p>
-<h2 id="export-behavior" data-line="369">Export Behavior</h2>
-<p data-line="371">Layouts export everywhere with the same grid geometry as the screen:</p>
-<ul data-line="373">
-<li data-line="373"><strong>HTML</strong> (single file and bundle) renders exactly like the screen, styles
+<h2 id="export-behavior" data-line="396">Export Behavior</h2>
+<p data-line="398">Layouts export everywhere with the same grid geometry as the screen:</p>
+<ul data-line="400">
+<li data-line="400"><strong>HTML</strong> (single file and bundle) renders exactly like the screen, styles
 included.</li>
-<li data-line="375"><strong>PDF, ODT, and DOCX</strong> render the grid as a table with the same column
+<li data-line="402"><strong>PDF, ODT, and DOCX</strong> render the grid as a table with the same column
 widths. Borders draw as single lines between cells; content-sized columns
 (<code>width=auto</code>) measure their content; text and diagrams in a scaled cell
 come out scaled (ODT and DOCX round text sizes to half-points).</li>
-<li data-line="379">Diagrams and math clamp to their cell’s width in every export, so a
+<li data-line="406">Diagrams and math clamp to their cell’s width in every export, so a
 structure in a 40% column stays inside that column on the page.</li>
 </ul>
 

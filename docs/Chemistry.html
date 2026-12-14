@@ -363,6 +363,9 @@ code.hljs { padding: 3px 5px; }
 .katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
 .katex .vlist-s { font-size: 2px !important; }
 html, body { height: auto; background: rgb(250, 250, 250); }
+body { padding: 32px 16px; }
+/* Printing from a browser adds its own page margins — don't stack ours. */
+@media print { body { padding: 0; } }
 </style>
 </head>
 <body>

@@ -378,6 +378,9 @@ code.hljs { padding: 3px 5px; }
 .vega-lite-block { flex-wrap: wrap; }
 .vega-lite-warn-msg { flex-basis: 100%; color: rgb(180, 83, 9); font-size: 0.85em; margin: 0.25em 0px 0px; }
 html, body { height: auto; background: rgb(250, 250, 250); }
+body { padding: 32px 16px; }
+/* Printing from a browser adds its own page margins — don't stack ours. */
+@media print { body { padding: 0; } }
 </style>
 </head>
 <body>

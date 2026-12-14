@@ -138,6 +138,14 @@ describe("buildStandaloneHtml", () => {
     expect(html).toContain('id="viewer-content"');
   });
 
+  it("pads the page and resets the padding for browser printing", async () => {
+    const { html } = await buildStandaloneHtml("<p>hi</p>", null, "d", {
+      cssText: "",
+    });
+    expect(html).toContain("body { padding: 32px 16px; }");
+    expect(html).toContain("@media print { body { padding: 0; } }");
+  });
+
   it("emits data-theme='light' when themeType is 'light'", async () => {
     const { html } = await buildStandaloneHtml("<p>x</p>", null, "d", {
       cssText: "",

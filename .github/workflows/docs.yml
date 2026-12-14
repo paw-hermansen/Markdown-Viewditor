@@ -1,0 +1,78 @@
+name: Docs HTML
+
+# Keeps docs/*.html (the GitHub Pages source) in sync with the markdown
+# sources: on every PR into main the app's own export pipeline
+# (scripts/build-docs.mjs) rebuilds the HTML and, when it drifted, commits
+# the refreshed files straight into the PR branch — so every merge into
+# main carries up-to-date HTML and no post-merge cleanup is needed.
+#
+# Fork PRs cannot be pushed to, so there the job verifies only and fails
+# with instructions when the HTML is stale. To make stale HTML
+# unmergeable, add this job's name ("Refresh docs HTML") to the required
+# status checks of the main branch rule. Because a required check must
+# run on every PR, this workflow has no paths filter.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: docs-html-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  refresh-docs:
+    name: Refresh docs HTML
+    runs-on: ubuntu-latest
+    steps:
+      # Same-repo PRs: check out the head branch so we can push to it.
+      # Fork PRs: fall back to the default merge ref (verify only).
+      - uses: actions/checkout@v7
+        with:
+          ref: >-
+            ${{
+              github.event.pull_request.head.repo.full_name == github.repository
+              && github.event.pull_request.head.ref
+              || ''
+            }}
+          token: ${{ secrets.DOCS_PAT || github.token }}
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v7
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Build docs HTML
+        run: npm run docs:build
+
+      - name: Commit refreshed HTML into the PR
+        run: |
+          if git diff --quiet -- docs; then
+            echo "Docs HTML is up to date."
+            exit 0
+          fi
+          if [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+            echo "::error::Docs HTML is stale. Run 'npm run docs:build' and commit the result."
+            exit 1
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git commit -m "chore(docs): regenerate HTML exports"
+          git push origin "HEAD:${{ github.event.pull_request.head.ref }}"

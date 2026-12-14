@@ -288,7 +288,7 @@ screen.
 
 ### Custom Themes
 
-See [Custom Themes documentation](docs/CustomThemes.md) for full reference, and example themes in [testing/custom_themes/](./testing/custom_themes/).
+See [Custom Themes documentation](docs/CustomThemes.md) for full reference, and example themes in [docs/themes/](./docs/themes/).
 To make a new custom theme available in the app, copy a custom theme `.css` file to the themes directory:
 
 | Platform | Path                                                                               |
@@ -299,7 +299,7 @@ To make a new custom theme available in the app, copy a custom theme `.css` file
 
 Theme type (dark/light) is auto-detected from the CSS content.
 
-The example custom theme [Custom Theme Bubblegum](testing/custom_themes/theme-bubblegum.css):
+The example custom theme [Custom Theme Bubblegum](docs/themes/theme-bubblegum.css):
 
 ![Custom Theme Bubblegum](screendumps/ThemeCustomBubblegum196.png)
 

@@ -145,6 +145,23 @@ the identical selector forms; a mismatch there is how small Mermaid label
 text ended up in Linux PDFs even after the renderer fix. The second pass
 died with the clone — see the history note in export-print.md.)
 
+## Deterministic Output (checked-in artifacts)
+
+`ensureInitialized()` pins three config keys upstream leaves random:
+`deterministicIds: true`, `deterministicIDSeed: "markdown-viewditor"` and
+`handDrawnSeed: 42`. Node ids are date-based and the neo/hand-drawn shape
+paths run through roughjs with a random seed by default (`handDrawnSeed: 0`
+means "random"), so identical content produced different SVG bytes on every
+re-render — invisible in the viewer (the render cache keys on content), but
+it rewrites checked-in files (`docs/*.html`, rebuilt by
+`scripts/build-docs.mjs`) on every rebuild. If a Mermaid upgrade renames or
+drops these keys the docs-rebuild diffs churn — re-verify before touching.
+
+The SMILES extension fixes the same class of bug the same way: smiles-drawer's
+random 5-char `uid` prefix is rewritten to a content-derived stable id in
+`stabilizeSvgIds()` (`src/lib/extensions/smiles/renderer.ts`, pinned by
+"deterministic ids" tests in its `__tests__`).
+
 ## Mermaid Label Font Size (16px contract)
 
 Mermaid bakes each HTML label's `<foreignObject>` clip box from a

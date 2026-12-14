@@ -141,7 +141,7 @@ persist.*
 | 5.4 | In split view put a line mid-screen; zoom up to 300% step by step, then back.                                                                   | Visible content stays anchored; no jumping between steps.                                                                               |
 | 5.5 | **macOS 12 (Monterey) / after engine upgrades:** restart the app at 150% zoom and open the math/mermaid doc.                                    | Diagrams identical to a 100%-start render: labels centered, boxes sized to their text.                                                  |
 | 5.6 | Open the theme dropdown; cycle all 9 built-in themes and Printer Friendly.                                                                      | Each applies to viewer, editor syntax, toolbar and status bar; active theme marked; mermaid follows dark/light.                         |
-| 5.7 | Copy `testing/custom_themes/*.css` into the themes folder (paths in `testing/README.md`), restart, select one.                                  | The themes appear in the dropdown and apply.                                                                                            |
+| 5.7 | Copy `docs/themes/*.css` into the themes folder (paths in `testing/README.md`), restart, select one.                                  | The themes appear in the dropdown and apply.                                                                                            |
 
 ## S6 — Compatibility levels
 

@@ -9,8 +9,129 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Runs first: rebuilds docs/*.html (the GitHub Pages source) with the
+  # app's own export pipeline (scripts/build-docs.mjs) and, when the output
+  # drifted from the sources, commits the refreshed files straight into the
+  # PR branch - so every merge into main carries up-to-date HTML. The two
+  # check jobs then run exactly once, on the final head commit: they are
+  # skipped when this job pushed (the follow-up run that the push triggers
+  # validates the refreshed HTML and reports the checks on the bot commit).
+  #
+  # Fork PRs cannot be pushed to, so there the job fails with instructions
+  # when the HTML is stale. To make stale HTML unmergeable, add this job's
+  # name ("Refresh docs HTML") to the required status checks of the main
+  # branch rule. Because a required check must run on every PR, this job
+  # has no paths filter - instead a cheap changed-files gate skips the
+  # build when only files that cannot affect the docs HTML changed.
+  refresh-docs:
+    name: Refresh docs HTML
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      changed: ${{ steps.commit.outputs.changed || 'false' }}
+    steps:
+      # Same-repo PRs: check out the head branch so we can push to it.
+      # Fork PRs: fall back to the default merge ref (verify only).
+      - uses: actions/checkout@v7
+        with:
+          ref: >-
+            ${{
+              github.event.pull_request.head.repo.full_name == github.repository
+              && github.event.pull_request.head.ref
+              || ''
+            }}
+          fetch-depth: 0
+          token: ${{ secrets.DOCS_PAT || github.token }}
+
+      # Cheap gate: skip the build when the PR only touched files that
+      # cannot affect the generated HTML. Fail-open - any unrecognized
+      # path runs the build.
+      - name: Check whether the docs HTML can be affected
+        id: gate
+        run: |
+          CHANGED=$(git diff --name-only "${{ github.event.pull_request.base.sha }}...HEAD")
+          if [ -z "$(echo "$CHANGED" | grep -Ev '^(src-tauri/|testing/|\.github/|README\.md$|CHANGELOG\.md$|docs/\.nojekyll$)')" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "No file that can affect the docs HTML changed - skipping the build."
+          else
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - uses: actions/setup-node@v7
+        if: steps.gate.outputs.skip != 'true'
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install frontend dependencies
+        if: steps.gate.outputs.skip != 'true'
+        run: npm ci
+
+      - name: Cache Playwright browsers
+        if: steps.gate.outputs.skip != 'true'
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Install Playwright chromium
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          # --with-deps installs system libraries through apt, and one
+          # broken third-party apt source fails the whole update (runner
+          # images have shipped a Microsoft repo returning 403 on Ubuntu
+          # 26.04). The GitHub runners already carry the browser shared
+          # libraries, so fall back to a plain browser install.
+          npx playwright install --with-deps chromium \
+            || npx playwright install chromium
+
+      - name: Build docs HTML
+        if: steps.gate.outputs.skip != 'true'
+        run: npm run docs:build
+
+      - name: Commit changes if needed
+        id: commit
+        if: steps.gate.outputs.skip != 'true'
+        run: |
+          if git diff --quiet -- docs; then
+            echo "Docs HTML is up to date."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+            echo "::error::Docs HTML is stale. Run 'npm run docs:build' and commit the result."
+            exit 1
+          fi
+          # Checks are skipped in this run: the follow-up run triggered by
+          # the push validates the refreshed HTML and reports them.
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs
+          git commit -m "chore(docs): regenerate HTML exports"
+          BRANCH="${{ github.event.pull_request.head.ref }}"
+          if ! git push origin "HEAD:$BRANCH"; then
+            # Rejected when the branch moved while we were building - the
+            # newer run regenerates from the newer state.
+            git fetch origin "$BRANCH"
+            if [ "$(git rev-parse HEAD)" != "$(git rev-parse "origin/$BRANCH")" ]; then
+              echo "::warning::Branch moved while building; the newer run regenerates the HTML."
+              exit 0
+            fi
+            echo "::error::Push failed and the branch has not moved."
+            exit 1
+          fi
+
+      - name: Follow-up run will validate
+        if: steps.commit.outputs.changed == 'true'
+        run: |
+          echo "HTML refreshed and pushed. A new workflow run validates it."
+
   check-frontend:
     name: Checks & Tests (Frontend)
+    needs: refresh-docs
+    if: needs.refresh-docs.outputs.changed != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -30,13 +151,18 @@ jobs:
 
   check-backend:
     name: Lint & Tests (Backend)
+    needs: refresh-docs
+    if: needs.refresh-docs.outputs.changed != 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
       - name: Install Tauri system dependencies
         run: |
-          sudo apt-get update
+          # Tolerate a broken third-party apt source on the runner image
+          # (the Microsoft repo has 403'd on Ubuntu 26.04); the install
+          # then proceeds from the image's cached package lists.
+          sudo apt-get update || echo "::warning::apt update failed; continuing with cached package lists"
           sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf fonts-noto-core
 
       - uses: dtolnay/rust-toolchain@stable

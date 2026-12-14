@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Markdown Viewditor docs-export harness</title>
+  </head>
+  <body>
+    <!-- Probe element: the render pipeline reads theme tokens and the
+         viewer background from #viewer-content, exactly like the live
+         viewer. The exported document is built from the returned string,
+         not from this DOM. -->
+    <div class="viewer-content" id="viewer-content"></div>
+    <script type="module" src="/main.ts"></script>
+  </body>
+</html>

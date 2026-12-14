@@ -2,7 +2,7 @@
 
 Used with [Test Plan](TEST-PLAN.md) or just to see some examples 
 of the supported markdown and extensions. For some tests the 
-custom theme [theme-kaleidoscope.css](custom_themes/theme-kaleidoscope.css) is helpful.
+custom theme [theme-kaleidoscope.css](../docs/themes/theme-kaleidoscope.css) is helpful.
 Git seems not to be able to save file properties so for the tests
 with a read-only markdown file you will have to make one yourself.
 
@@ -10,8 +10,8 @@ For end-user documentation and guides, see the [docs](../docs/) folder.
 
 ## Custom Themes
 
-1. Copy the example custom theme files `custom_themes/theme-bubblegum.css`
-   and `custom_themes/theme-kaleidoscope.css` to the themes folder if
+1. Copy the example custom theme files `../docs/themes/theme-bubblegum.css`
+   and `../docs/themes/theme-kaleidoscope.css` to the themes folder if
    you want them included in Markdown Viewditor:
 
 | Platform | Path                                                                               |

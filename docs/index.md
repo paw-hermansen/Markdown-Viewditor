@@ -13,7 +13,6 @@
 | [Molecular Structures](Smiles.html)  | SMILES input, display options and export behavior    |
 | [Vega-Lite Charts](VegaLite.html)    | Charts from raw Vega-Lite JSON: layers, labels, themes |
 
-
 ## Examples
 
 | Guide                                                 | Description                                          |

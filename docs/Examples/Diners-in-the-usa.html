@@ -396,6 +396,9 @@ code.hljs { padding: 3px 5px; }
 #viewer-content .mermaid-block { font-family: var(--font-sans); }
 #viewer-content .mermaid-block p { line-height: 1.5; }
 html, body { height: auto; background: rgb(255, 245, 247); }
+body { padding: 32px 16px; }
+/* Printing from a browser adds its own page margins — don't stack ours. */
+@media print { body { padding: 0; } }
 </style>
 </head>
 <body>

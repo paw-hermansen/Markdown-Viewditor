@@ -31,6 +31,7 @@ import { base64ToBytes } from "$lib/utils/base64";
 import { addImageTitles } from "../image-title";
 import { extractLocalImgPath, mimeFromHref } from "../image-src";
 import { generateFrontmatterCardHtml, deriveTitle } from "../frontmatter-card";
+import { exportPageChromeCss, resolveViewerBackground } from "../page-chrome";
 import { HTML_BUNDLE_OPTION_ID as OPTION_ID } from "../option-ids";
 
 /* ─────────────────────── option ids / helpers ─────────────────────────── */
@@ -84,31 +85,6 @@ function collectStylesheets(cssTextFallback: string): string {
     }
   }
   return out.length > 0 ? out.join("\n") : cssTextFallback;
-}
-
-function isTransparent(color: string): boolean {
-  return (
-    !color ||
-    color === "transparent" ||
-    color === "rgba(0, 0, 0, 0)" ||
-    color === "rgba(0,0,0,0)"
-  );
-}
-
-/**
- * Resolve the viewer-content background so the exported HTML can apply it
- * to <body>, making the content background bleed edge-to-edge. Falls back
- * to the body background, then white.
- */
-function resolveViewerBackground(): string {
-  if (typeof document === "undefined") return "";
-  const viewerEl = document.getElementById("viewer-content");
-  if (viewerEl) {
-    const cs = getComputedStyle(viewerEl);
-    if (!isTransparent(cs.backgroundColor)) return cs.backgroundColor;
-  }
-  const bodyColor = getComputedStyle(document.body).backgroundColor;
-  return isTransparent(bodyColor) ? "#ffffff" : bodyColor;
 }
 
 /* ─────────────────────── asset helpers (from assets.ts) ───────────────── */
@@ -345,11 +321,9 @@ export async function buildBundleHtml(
   //    tooltip (the app's tooltip is custom JS, which isn't exported).
   const titledHtml = addImageTitles(imgResult.html);
 
-  // 5. Resolve viewer-content background.
-  const viewerBg = resolveViewerBackground();
-  const bodyBgCss = viewerBg
-    ? `\nhtml, body { height: auto; background: ${viewerBg}; }`
-    : "";
+  // 5. Resolve viewer-content background for edge-to-edge bleed and build
+  //    the page chrome (body padding + print reset).
+  const pageChromeCss = exportPageChromeCss(resolveViewerBackground());
 
   const title = deriveTitle(frontmatter, fileName);
   const cardHtml = options.frontmatterCardHtml ?? "";
@@ -362,7 +336,7 @@ export async function buildBundleHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
 <style>
-${fontResult.css}${bodyBgCss}
+${fontResult.css}${pageChromeCss}
 </style>
 </head>
 <body>

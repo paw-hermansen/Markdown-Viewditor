@@ -1891,6 +1891,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
       onViewerReady={handleViewerReady}
       onLocalMarkdownOpen={openFile}
       onRendered={repaintViewerFind}
+      onTaskToggle={(line) => editorComponent?.toggleTaskAtLine(line) ?? false}
     />
   </div>
 </AppLayout>

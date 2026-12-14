@@ -408,6 +408,9 @@ code.hljs { padding: 3px 5px; }
 .viewer-content .md-layout[data-border="true"] > .md-layout-cell { padding: calc(var(--layout-gap, 16px) / 2); margin: 0px -1px -1px 0px; border-radius: 0px; }
 .viewer-content .md-layout-cell[data-border="true"] { border: 1px solid var(--border); }
 html, body { height: auto; background: rgb(250, 250, 250); }
+body { padding: 32px 16px; }
+/* Printing from a browser adds its own page margins — don't stack ours. */
+@media print { body { padding: 0; } }
 </style>
 </head>
 <body>

@@ -374,6 +374,9 @@ code.hljs { padding: 3px 5px; }
 .smiles-error { color: rgb(204, 0, 0); font-size: 0.9em; white-space: pre-wrap; padding: 0.5em; border: 1px solid rgb(204, 0, 0); border-radius: 4px; background: rgba(204, 0, 0, 0.05); }
 .smiles-error-msg { color: rgb(204, 0, 0); font-size: 0.85em; margin-top: 0.25em; }
 html, body { height: auto; background: rgb(250, 250, 250); }
+body { padding: 32px 16px; }
+/* Printing from a browser adds its own page margins — don't stack ours. */
+@media print { body { padding: 0; } }
 </style>
 </head>
 <body>

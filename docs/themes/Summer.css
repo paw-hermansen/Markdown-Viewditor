@@ -1,0 +1,369 @@
+/*!
+  Theme: Summer — Solstice
+  Description: A loud, sunny light theme — sand, sunset gradients and ocean
+  teal, glowing links and glossy keycaps. (light theme)
+  Author: opencode
+
+  Signature tricks, documented in docs/CustomThemes.md:
+  - Sunset-gradient display headings (background-clip: text)
+  - Glowing links on hover (text-shadow — safe everywhere, even diagrams)
+  - Glossy sun-yellow keycaps for <kbd> (gradient + 3D edge + hover tilt)
+  Background-color stays solid: the app copies the computed background color
+  of #viewer-content into --viewer-bg for the editor pane.
+*/
+
+/* ===== Design tokens ===== */
+#viewer-content {
+  --sun-bg: #fff7e8;
+  --sun-panel: #ffefd3;
+  --sun-code-bg: #fff1d9;
+  --sun-ink: #234c5a;
+  --sun-muted: #5f7d86;
+  --sun-orange: #f4712b;
+  --sun-teal: #0e9aa7;
+  --sun-yellow: #ffb703;
+  --sun-border: #f2ddb8;
+}
+
+/* ===== Code highlighting ===== */
+pre code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 1em;
+}
+code.hljs {
+  padding: 3px 5px;
+}
+.hljs {
+  color: var(--sun-ink);
+  background: var(--sun-code-bg);
+}
+.hljs-keyword,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_,
+.hljs-variable.language {
+  color: #e4572e;
+  font-weight: bold;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.class_.inherited__,
+.hljs-title.function_,
+.hljs-function,
+.hljs-function_ {
+  color: #0e7490;
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-variable,
+.hljs-variable.constant,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: #a16207;
+}
+.hljs-regexp,
+.hljs-string,
+.hljs-meta .hljs-string {
+  color: #1a9e6f;
+}
+.hljs-built_in,
+.hljs-symbol {
+  color: #b45309;
+}
+.hljs-comment,
+.hljs-code,
+.hljs-quote {
+  color: var(--sun-muted);
+  font-style: italic;
+}
+.hljs-name,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+  color: #c2410c;
+}
+.hljs-subst {
+  color: #8a5a2b;
+}
+.hljs-section {
+  color: #e4572e;
+  font-weight: bold;
+}
+.hljs-bullet {
+  color: #1a9e6f;
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: bold;
+}
+.hljs-link,
+.hljs-params,
+.hljs-property,
+.hljs-punctuation,
+.hljs-tag {
+  color: var(--sun-muted);
+}
+
+/* ===== Viewer elements ===== */
+#viewer-content {
+  background: var(--sun-bg);
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 183, 3, 0.16),
+    transparent 260px
+  );
+  color: var(--sun-ink);
+}
+
+/* Big, warm display type on elements Mermaid labels never use. */
+#viewer-content h1,
+#viewer-content h2,
+#viewer-content h3,
+#viewer-content h4,
+#viewer-content h5,
+#viewer-content h6 {
+  font-family: Georgia, "Times New Roman", serif;
+  color: var(--sun-ink);
+}
+#viewer-content h1 {
+  font-size: 2.4em;
+  letter-spacing: 0.02em;
+  border-bottom: none;
+}
+/* Sunset painted through the glyphs; fit-content maps the gradient to the
+   text width so the whole sunset shows. */
+#viewer-content h1,
+#viewer-content h2 {
+  background-image: linear-gradient(
+    90deg,
+    #ff6b35,
+    var(--sun-orange),
+    var(--sun-yellow),
+    var(--sun-orange)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  width: fit-content;
+  max-width: 100%;
+}
+#viewer-content h3,
+#viewer-content h4 {
+  color: var(--sun-teal);
+}
+
+/* Links glow like late-afternoon sun: text-shadow never changes text
+   metrics, so this is safe even inside diagram labels. */
+#viewer-content a {
+  color: var(--sun-orange);
+  text-decoration-color: rgba(244, 113, 43, 0.4);
+}
+#viewer-content a:hover {
+  color: #d95d0f;
+  text-shadow: 0 0 12px rgba(255, 183, 3, 0.65);
+}
+#viewer-content strong {
+  color: #d95d0f;
+}
+#viewer-content em {
+  color: var(--sun-muted);
+}
+
+/* Inline code colors on the bare element; padding scoped to containers
+   diagram labels never contain. */
+#viewer-content code {
+  color: #b45309;
+  background: var(--sun-panel);
+}
+#viewer-content li code,
+#viewer-content td code,
+#viewer-content th code,
+#viewer-content blockquote code,
+#viewer-content summary code {
+  padding: 2px 6px;
+  border-radius: 6px;
+}
+
+#viewer-content pre {
+  background: var(--sun-code-bg);
+  border: 1px solid var(--sun-border);
+  border-radius: 12px;
+  box-shadow: 0 6px 18px rgba(244, 113, 43, 0.14);
+}
+#viewer-content pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+#viewer-content blockquote {
+  border-left: 4px solid var(--sun-yellow);
+  background: var(--sun-panel);
+  border-radius: 0 12px 12px 0;
+  padding: 12px 18px;
+  color: var(--sun-muted);
+}
+
+/* Sun bullets (task lists keep their checkboxes). */
+#viewer-content ul {
+  list-style: none;
+  padding-left: 1.6em;
+}
+#viewer-content ul > li::before {
+  content: "☀️ ";
+}
+#viewer-content ul > li.task-list-item::before {
+  content: none;
+}
+#viewer-content ol li::marker {
+  color: var(--sun-orange);
+}
+#viewer-content li {
+  margin-bottom: 0.45em;
+}
+
+#viewer-content th {
+  background: var(--sun-orange);
+  color: var(--sun-bg);
+}
+#viewer-content th,
+#viewer-content td {
+  border: 1px solid var(--sun-border);
+}
+#viewer-content tr:nth-child(even) td {
+  background: rgba(255, 183, 3, 0.08);
+}
+
+/* A sunset bar between sections. */
+#viewer-content hr {
+  border: none;
+  height: 4px;
+  background-image: linear-gradient(
+    90deg,
+    #ff6b35,
+    var(--sun-orange),
+    var(--sun-yellow),
+    var(--sun-teal)
+  );
+  border-radius: 2px;
+}
+
+#viewer-content img {
+  border-radius: 12px;
+  /* A ring shadow instead of a border: borders change image metrics, which
+     Mermaid labels would notice. */
+  box-shadow:
+    0 8px 22px rgba(244, 113, 43, 0.28),
+    0 0 0 3px var(--sun-bg);
+}
+
+#viewer-content .frontmatter-card {
+  background: var(--sun-panel);
+  border: 1px solid var(--sun-border);
+  border-radius: 14px;
+}
+#viewer-content .skill-badge {
+  background: var(--sun-orange);
+  color: var(--sun-bg);
+}
+#viewer-content .skill-name {
+  color: var(--sun-teal);
+}
+#viewer-content .skill-description {
+  color: var(--sun-muted);
+}
+#viewer-content .skill-meta dt {
+  color: var(--sun-orange);
+}
+#viewer-content .skill-meta dd {
+  color: var(--sun-ink);
+}
+
+#viewer-content .task-list-item input[type="checkbox"] {
+  accent-color: var(--sun-orange);
+}
+
+#viewer-content .footnotes-sep {
+  border-top: 1px solid var(--sun-border);
+}
+#viewer-content .footnotes {
+  color: var(--sun-muted);
+}
+#viewer-content .footnote-backref {
+  color: var(--sun-orange);
+}
+
+#viewer-content del {
+  color: var(--sun-muted);
+}
+#viewer-content ins {
+  color: #1a9e6f;
+}
+#viewer-content mark {
+  background: rgba(255, 183, 3, 0.55);
+  color: var(--sun-ink);
+}
+#viewer-content sub,
+#viewer-content sup {
+  color: var(--sun-teal);
+}
+
+/* Glossy keycaps: a lit top face, a 3D edge, and a lazy hover tilt. */
+#viewer-content kbd {
+  display: inline-block;
+  background: linear-gradient(180deg, #ffd166, var(--sun-yellow));
+  color: #6b3f0a;
+  border: 1px solid #e09a1f;
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  padding: 2px 9px;
+  font-family: var(--font-mono);
+  box-shadow: 0 2px 6px rgba(255, 183, 3, 0.4);
+  transition:
+    transform 0.12s ease,
+    box-shadow 0.12s ease;
+}
+#viewer-content kbd:hover {
+  transform: translateY(-1px) rotate(-1.5deg);
+  box-shadow: 0 5px 12px rgba(255, 183, 3, 0.55);
+}
+#viewer-content summary {
+  color: var(--sun-teal);
+  font-weight: 700;
+}
+#viewer-content details {
+  border: 1px solid var(--sun-border);
+  border-radius: 12px;
+  background: var(--sun-panel);
+  padding: 12px;
+}
+
+/* ===== Mermaid safety net =====
+   Diagram labels are measured with the app's default font and line-height
+   before any theme style applies — reset text metrics inside diagrams so
+   the baked label boxes still fit. See docs/CustomThemes.md. */
+#viewer-content .mermaid-block {
+  font-family: var(--font-sans);
+}
+#viewer-content .mermaid-block p {
+  line-height: 1.5;
+}
+
+/* ===== Motion ===== */
+@media (prefers-reduced-motion: reduce) {
+  #viewer-content kbd {
+    transition: none;
+  }
+  #viewer-content kbd:hover {
+    transform: none;
+  }
+}

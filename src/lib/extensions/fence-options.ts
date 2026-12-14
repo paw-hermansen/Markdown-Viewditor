@@ -7,9 +7,9 @@ import type { FenceOptionSchema } from "./types";
 export const RESET: unique symbol = Symbol("RESET");
 
 // Attribute string patterns.
-// Matches: !word, word=value (quoted or unquoted), or bare word
+// Matches: !word, word=value (quoted or unquoted), #id, or bare word
 const TOKEN_RE =
-  /(?:!([^\s=!]+))|(?:(\w[\w-]*)=(?:"([^"]*)"|'([^']*)'|([^\s}]+)))|(\b[\w][\w-]*)/g;
+  /(?:!([^\s=!]+))|(?:(\w[\w-]*)=(?:"([^"]*)"|'([^']*)'|([^\s}]+)))|(?:#([\w-]+))|(\b[\w][\w-]*)/g;
 const NUM_RE = /^-?\d+(\.\d+)?$/;
 
 /**
@@ -19,6 +19,7 @@ const NUM_RE = /^-?\d+(\.\d+)?$/;
  *   key=value   → { key: value } (string or number)
  *   key         → { key: true }
  *   !key        → { key: false }
+ *   #id         → { id: "id" } (same id charset as heading `{#custom-id}`)
  *
  * Numeric values matching `/^-?\d+(\.\d+)?$/` are coerced to number.
  * Values may be quoted with single or double quotes (quotes stripped).
@@ -44,8 +45,11 @@ export function parseAttrString(
         result[key] = value;
       }
     } else if (match[6]) {
+      // #id → id (last occurrence wins, like any other key)
+      result.id = match[6];
+    } else if (match[7]) {
       // bare key → true
-      result[match[6]] = true;
+      result[match[7]] = true;
     }
   }
 

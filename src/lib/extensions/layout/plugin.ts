@@ -275,6 +275,7 @@ function applyContainerAttrs(token: Token, grid: ResolvedLayoutGrid): void {
     "class",
     isGrid ? "md-layout md-layout-grid" : "md-layout md-layout-auto",
   );
+  if (grid.id) token.attrSet("id", grid.id);
   token.attrSet("data-cols", isGrid ? String(grid.colCount) : "auto");
   token.attrSet("data-valign", grid.valign);
   token.attrSet("data-align", grid.align);

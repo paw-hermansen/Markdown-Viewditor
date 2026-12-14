@@ -215,6 +215,44 @@ describe("resolveLayoutGrid — widths sugar", () => {
   });
 });
 
+describe("resolveLayoutGrid — container id", () => {
+  it("captures the #id sugar onto the grid", () => {
+    const grid = resolveLayoutGrid({}, "cols=2 #demo-bullets", bareCells(2));
+    expect(grid.id).toBe("demo-bullets");
+  });
+
+  it("accepts the id=name longhand and lets the last id win", () => {
+    const grid = resolveLayoutGrid({}, "#first id=second", bareCells(1));
+    expect(grid.id).toBe("second");
+  });
+
+  it("stringifies a numeric id", () => {
+    const grid = resolveLayoutGrid({}, "id=123", bareCells(1));
+    expect(grid.id).toBe("123");
+  });
+
+  it("ignores ids from the directive and cell tiers", () => {
+    const grid = resolveLayoutGrid({ id: "from-directive" }, null, [
+      "{#from-cell}",
+    ]);
+    expect(grid.id).toBe("");
+    expect(grid.warnings).toEqual([]);
+  });
+
+  it("warns and drops an invalid id", () => {
+    const grid = resolveLayoutGrid({}, 'id="my id!"', bareCells(1));
+    expect(grid.id).toBe("");
+    expect(grid.warnings).toHaveLength(1);
+    expect(grid.warnings[0]).toContain("invalid id");
+  });
+
+  it("treats !id as a no-op reset", () => {
+    const grid = resolveLayoutGrid({}, "!id", bareCells(1));
+    expect(grid.id).toBe("");
+    expect(grid.warnings).toEqual([]);
+  });
+});
+
 describe("resolveLayoutGrid — 3-tier inheritance & resets", () => {
   it("merges directive state under container attrs", () => {
     const grid = resolveLayoutGrid({ align: "center", gap: 20 }, "gap=30", [

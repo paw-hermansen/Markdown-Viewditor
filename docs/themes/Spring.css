@@ -1,0 +1,361 @@
+/*!
+  Theme: Spring — Blossom
+  Description: A soft light theme — blush cream, blossom pink and leaf green,
+  pastel gradient headings and bouncy, growing link underlines. (light theme)
+  Author: opencode
+
+  Signature tricks, documented in docs/CustomThemes.md:
+  - Pastel gradient display headings (background-clip: text)
+  - Link underlines that grow on hover (animated background-size)
+  - Blossom list bullets (ul > li::before) and pop-scale checkboxes
+  Background-color stays solid: the app copies the computed background color
+  of #viewer-content into --viewer-bg for the editor pane.
+*/
+
+/* ===== Design tokens ===== */
+#viewer-content {
+  --blossom-bg: #fdf7f3;
+  --blossom-panel: #f7eae6;
+  --blossom-code-bg: #f8ede9;
+  --blossom-ink: #4c3a42;
+  --blossom-muted: #8a7280;
+  --blossom-pink: #d9698a;
+  --blossom-leaf: #5f9e6e;
+  --blossom-honey: #c98a2d;
+  --blossom-border: #eedbd7;
+}
+
+/* ===== Code highlighting ===== */
+pre code.hljs {
+  display: block;
+  overflow-x: auto;
+  padding: 1em;
+}
+code.hljs {
+  padding: 3px 5px;
+}
+.hljs {
+  color: var(--blossom-ink);
+  background: var(--blossom-code-bg);
+}
+.hljs-keyword,
+.hljs-doctag,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-type,
+.hljs-variable.language_,
+.hljs-variable.language {
+  color: #c2527a;
+  font-weight: bold;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-title.class_.inherited__,
+.hljs-title.function_,
+.hljs-function,
+.hljs-function_ {
+  color: #7b5ea7;
+}
+.hljs-attr,
+.hljs-attribute,
+.hljs-literal,
+.hljs-meta,
+.hljs-number,
+.hljs-operator,
+.hljs-variable,
+.hljs-variable.constant,
+.hljs-selector-attr,
+.hljs-selector-class,
+.hljs-selector-id {
+  color: var(--blossom-honey);
+}
+.hljs-regexp,
+.hljs-string,
+.hljs-meta .hljs-string {
+  color: var(--blossom-leaf);
+}
+.hljs-built_in,
+.hljs-symbol {
+  color: #2f8b8b;
+}
+.hljs-comment,
+.hljs-code,
+.hljs-quote {
+  color: var(--blossom-muted);
+  font-style: italic;
+}
+.hljs-name,
+.hljs-selector-tag,
+.hljs-selector-pseudo {
+  color: #b04a62;
+}
+.hljs-subst {
+  color: #a0653f;
+}
+.hljs-section {
+  color: #c2527a;
+  font-weight: bold;
+}
+.hljs-bullet {
+  color: var(--blossom-leaf);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: bold;
+}
+.hljs-link,
+.hljs-params,
+.hljs-property,
+.hljs-punctuation,
+.hljs-tag {
+  color: var(--blossom-muted);
+}
+
+/* ===== Viewer elements ===== */
+#viewer-content {
+  background: var(--blossom-bg);
+  background-image: radial-gradient(
+    900px 260px at 85% -60px,
+    rgba(217, 105, 138, 0.12),
+    transparent
+  );
+  color: var(--blossom-ink);
+}
+
+/* Type lives on elements Mermaid labels never use, so diagram labels keep
+   the metrics they were measured with. */
+#viewer-content h1,
+#viewer-content h2,
+#viewer-content h3,
+#viewer-content h4,
+#viewer-content h5,
+#viewer-content h6 {
+  font-family: Georgia, "Times New Roman", serif;
+  color: var(--blossom-ink);
+}
+
+/* Pastel gradient headings: paint the background through the glyphs.
+   fit-content maps the gradient to the text width so all hues show. */
+#viewer-content h1,
+#viewer-content h2 {
+  background-image: linear-gradient(
+    120deg,
+    var(--blossom-pink),
+    var(--blossom-honey),
+    var(--blossom-leaf)
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  border-bottom: none;
+  width: fit-content;
+  max-width: 100%;
+}
+#viewer-content h3,
+#viewer-content h4 {
+  color: var(--blossom-pink);
+}
+#viewer-content h5,
+#viewer-content h6 {
+  color: var(--blossom-leaf);
+}
+
+#viewer-content a {
+  color: var(--blossom-pink);
+  text-decoration: none;
+  background-image: linear-gradient(var(--blossom-pink), var(--blossom-pink));
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0 2px;
+  transition: background-size 0.25s ease;
+}
+#viewer-content a:hover {
+  background-size: 100% 2px;
+}
+#viewer-content strong {
+  color: #c2527a;
+}
+#viewer-content em {
+  color: var(--blossom-muted);
+}
+
+/* Inline code colors are metrics-safe; padding is scoped to containers
+   diagram labels never contain. */
+#viewer-content code {
+  color: #a34470;
+  background: var(--blossom-panel);
+}
+#viewer-content li code,
+#viewer-content td code,
+#viewer-content th code,
+#viewer-content blockquote code,
+#viewer-content summary code {
+  padding: 2px 6px;
+  border-radius: 8px;
+}
+
+#viewer-content pre {
+  background: var(--blossom-code-bg);
+  border: 1px solid var(--blossom-border);
+  border-radius: 16px;
+  box-shadow:
+    0 2px 8px rgba(217, 105, 138, 0.1),
+    0 8px 24px rgba(217, 105, 138, 0.07);
+}
+#viewer-content pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+#viewer-content blockquote {
+  border-left: 4px solid var(--blossom-pink);
+  background: var(--blossom-panel);
+  border-radius: 0 16px 16px 0;
+  padding: 12px 18px;
+  color: var(--blossom-muted);
+}
+
+/* Blossom bullets (task lists keep their checkboxes). */
+#viewer-content ul {
+  list-style: none;
+  padding-left: 1.6em;
+}
+#viewer-content ul > li::before {
+  content: "🌸 ";
+}
+#viewer-content ul > li.task-list-item::before {
+  content: none;
+}
+#viewer-content ol li::marker {
+  color: var(--blossom-pink);
+}
+#viewer-content li {
+  margin-bottom: 0.45em;
+}
+
+#viewer-content th {
+  background: var(--blossom-panel);
+  color: var(--blossom-pink);
+}
+#viewer-content th,
+#viewer-content td {
+  border: 1px solid var(--blossom-border);
+}
+#viewer-content tr:nth-child(even) td {
+  background: rgba(217, 105, 138, 0.05);
+}
+
+#viewer-content hr {
+  border: none;
+  height: 3px;
+  background-image: linear-gradient(
+    90deg,
+    var(--blossom-pink),
+    var(--blossom-honey),
+    var(--blossom-leaf)
+  );
+  border-radius: 2px;
+}
+
+#viewer-content img {
+  border-radius: 18px;
+  box-shadow: 0 8px 24px rgba(217, 105, 138, 0.22);
+}
+
+#viewer-content .frontmatter-card {
+  background: var(--blossom-panel);
+  border: 1px solid var(--blossom-border);
+  border-radius: 16px;
+}
+#viewer-content .skill-badge {
+  background: var(--blossom-pink);
+  color: var(--blossom-bg);
+}
+#viewer-content .skill-name {
+  color: #7b5ea7;
+}
+#viewer-content .skill-description {
+  color: var(--blossom-muted);
+}
+#viewer-content .skill-meta dt {
+  color: var(--blossom-pink);
+}
+#viewer-content .skill-meta dd {
+  color: var(--blossom-ink);
+}
+
+/* Pop-scale checkboxes. */
+#viewer-content .task-list-item input[type="checkbox"] {
+  accent-color: var(--blossom-pink);
+  transition: transform 0.15s ease;
+}
+#viewer-content .task-list-item input[type="checkbox"]:hover {
+  transform: scale(1.2);
+}
+
+#viewer-content .footnotes-sep {
+  border-top: 1px solid var(--blossom-border);
+}
+#viewer-content .footnotes {
+  color: var(--blossom-muted);
+}
+#viewer-content .footnote-backref {
+  color: var(--blossom-pink);
+}
+
+#viewer-content del {
+  color: var(--blossom-muted);
+}
+#viewer-content ins {
+  color: var(--blossom-leaf);
+}
+#viewer-content mark {
+  background: rgba(217, 105, 138, 0.3);
+  color: var(--blossom-ink);
+}
+#viewer-content sub,
+#viewer-content sup {
+  color: var(--blossom-pink);
+}
+#viewer-content kbd {
+  background: var(--blossom-bg);
+  color: var(--blossom-pink);
+  border: 1px solid var(--blossom-border);
+  border-bottom-width: 2px;
+  border-radius: 8px;
+  padding: 2px 8px;
+}
+#viewer-content summary {
+  color: var(--blossom-leaf);
+  font-weight: 700;
+}
+#viewer-content details {
+  border: 1px solid var(--blossom-border);
+  border-radius: 16px;
+  background: var(--blossom-panel);
+  padding: 12px;
+}
+
+/* ===== Mermaid safety net =====
+   Diagram labels are measured with the app's default font and line-height
+   before any theme style applies — reset text metrics inside diagrams so
+   the baked label boxes still fit. See docs/CustomThemes.md. */
+#viewer-content .mermaid-block {
+  font-family: var(--font-sans);
+}
+#viewer-content .mermaid-block p {
+  line-height: 1.5;
+}
+
+/* ===== Motion ===== */
+@media (prefers-reduced-motion: reduce) {
+  #viewer-content a {
+    transition: none;
+  }
+  #viewer-content .task-list-item input[type="checkbox"] {
+    transition: none;
+  }
+}

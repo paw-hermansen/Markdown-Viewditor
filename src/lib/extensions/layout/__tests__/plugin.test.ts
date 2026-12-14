@@ -226,6 +226,29 @@ describe("layoutPlugin — resolve pass", () => {
   });
 });
 
+describe("layoutPlugin — container id", () => {
+  it("writes the #id sugar onto the grid div", () => {
+    const html = render(
+      lines("::: {cols=2 #demo-bullets}", "a", "|||", "b", ":::"),
+    );
+    expect(html).toContain('id="demo-bullets"');
+    expect(count(html, 'id="demo-bullets"')).toBe(1);
+  });
+
+  it("omits the id attribute when the container has none", () => {
+    const html = render(lines("::: {cols=2}", "a", "|||", "b", ":::"));
+    expect(html).not.toContain('id="');
+  });
+
+  it("keeps ids off cell divs", () => {
+    const html = render(
+      lines("::: {cols=2}", "a", "||| {#cell-id}", "b", ":::"),
+    );
+    expect(html).not.toContain('id="cell-id"');
+    expect(html).not.toContain('id="');
+  });
+});
+
 describe("layoutPlugin — fence cell fallbacks (§6.3/§6.4)", () => {
   it("multiplies fence scale by the cell scale", () => {
     const calls = registerDiagExtension();

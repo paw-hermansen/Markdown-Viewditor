@@ -1,6 +1,12 @@
+**Note**: The rendered look of this file might not be correct if you view it in
+any other Markdown viewer than `Markdown Viewditor` because it uses extensions to
+Markdown that not all Markdown viewers can render correct and beautiful.
+
 # Custom Themes
 
-A custom theme is a CSS file that styles code highlighting and rendered markdown in Markdown Viewditor.
+A custom theme is a CSS file that styles the rendered markdown and the code
+highlighting in Markdown Viewditor. Themes can be a quiet palette swap or a
+fully designed page: color, type, texture, depth and motion.
 
 ## Installation
 
@@ -10,45 +16,703 @@ Place `.css` files in the themes directory:
 | -------- | ---------------------------------------------------------------------------------- |
 | Linux    | `~/.local/share/io.github.paw-hermansen.markdown-viewditor/themes/`                |
 | macOS    | `~/Library/Application Support/io.github.paw-hermansen.markdown-viewditor/themes/` |
-| Windows  | `%APPDATA%\io.github.paw-hermansen.markdown-viewditor\themes\`                     |
+| Windows  | `%APPDATA%\io.github.paw-hermansen.markdown-viewditor\themes`                     |
 
 Theme files are detected on startup and appear in the theme drop-down. A restart is required after adding or removing files.
 
 The theme type (dark or light) is auto-detected from the CSS content and also controls the app chrome (toolbar, editor background, etc.).
 
+### How the theme type is detected
+
+Detection is a keyword scan over the whole file — comments included. Each
+keyword counts once:
+
+| Type  | Keywords                                                     |
+| ----- | ------------------------------------------------------------ |
+| light | `light`, `white`, `#fff`, `#fafafa`, `#f5f5f5`               |
+| dark  | `dark`, `#1e1e2e`, `#282c34`, `#272822`, `#0d1117`           |
+
+A tie resolves to dark. The scan is a plain substring test, so words like
+`highlighting` or `white-space` score as pale, and `#ffffff` scores as `#fff`.
+The reliable fix is to say it outright in your header comment — `A dark theme…`
+or `…a light theme…` — and to name your base color if it is one of the dark
+keywords. (Compare the header comments of [Fall.css](themes/Fall.css) and
+[Winter.css](themes/Winter.css).)
+
+### Authoring workflow
+
+Theme files are read at startup, so editing a theme file means a restart to see
+the change. For fast iteration, test rules in any open document with a raw
+`<style>` block above the content you want to restyle — the effect updates as
+you type — and move the finished rules into the theme file. Keep a scratch
+document with one of everything (headings, a table, code, a quote, a task list)
+to check your theme against.
+
 ## Example Themes
 
-Two example themes are included in the repository:
+Six example themes live in [`docs/themes/`](themes/). Copy one into the themes
+directory to install it.
 
-- [theme-bubblegum.css](themes/theme-bubblegum.css) — a light theme with pink accents
-- [theme-kaleidoscope.css](themes/theme-kaleidoscope.css) — a dark theme exercising all token classes
+| Theme                                                 | Type  | Shows off                                                               |
+| ----------------------------------------------------- | ----- | ----------------------------------------------------------------------- |
+| [Winter.css](themes/Winter.css)                       | light | Frost-gradient shimmer, frosted-glass surfaces, snowflake bullets       |
+| [Spring.css](themes/Spring.css)                       | light | Gradient headings, growing link underlines, blossom bullets, soft cards |
+| [Summer.css](themes/Summer.css)                       | light | Sunset gradient headings, glowing links, glossy keycaps                 |
+| [Fall.css](themes/Fall.css)                           | dark  | Drifting ember bars, warm glow, falling-leaf bullets, paper grain      |
+| [theme-bubblegum.css](themes/theme-bubblegum.css)     | light | A full palette-only theme: pink pastels, no effects                    |
+| [theme-kaleidoscope.css](themes/theme-kaleidoscope.css) | dark | Every token class in its own color — a completeness check              |
 
-## What Can Be Customized
+## Anatomy of a Theme
 
-Both code highlighting and viewer elements are rendered inside `#viewer-content`. Prefix your selectors with `#viewer-content` so they override the app's default styles:
-
-- **Code highlighting** — `.hljs` classes on token spans (see reference below).
-- **Viewer elements** — headings, paragraphs, links, tables, blockquotes, etc. (e.g. `#viewer-content h1`, `#viewer-content a`, `#viewer-content blockquote`).
-
-For code blocks, set the background on `#viewer-content pre` and clear it on `#viewer-content pre code` so the background covers the whole block, not each line.
-
-### Rounded Image Corners
-
-Images are rendered with square corners by default. To round them, set `border-radius` on `img` in your theme:
+You do not have to style everything: anything you leave out keeps the app's
+default look. A complete minimal theme is about twenty lines.
 
 ```css
-#viewer-content img {
-  border-radius: 8px;
+/* A palette: one background, one ink, one accent. */
+#viewer-content {
+  background: #10221c;
+  color: #cfe8dd;
+}
+#viewer-content h1,
+#viewer-content h2 {
+  color: #7fd4a8;
+}
+#viewer-content a {
+  color: #7fd4a8;
+}
+
+/* Code blocks: set the background on `pre`, clear it on `pre code`, so the
+   background covers the whole block instead of every line. */
+#viewer-content pre {
+  background: #0b1a15;
+}
+#viewer-content pre code {
+  background: transparent;
+}
+
+/* A touch of color for code tokens. */
+.hljs-keyword,
+.hljs-title {
+  color: #7fd4a8;
+}
+.hljs-string {
+  color: #d4c37f;
+}
+.hljs-comment {
+  color: #5c7a6d;
+  font-style: italic;
 }
 ```
 
-Use `border-radius: 50%` for circular avatars. This also applies to HTML/PDF exports, which share the viewer styles.
+Three conventions do most of the work:
+
+- **Viewer elements get `#viewer-content` selectors** so they override the app's
+  default styles. The theme stylesheet is injected globally, so the prefix also
+  keeps your rules away from the app chrome (toolbar, tabs, menus).
+- **Code tokens get the bare `.hljs-*` classes** — they only exist inside code
+  blocks. Set block-wide colors on `.hljs` itself.
+- **Set a real background color.** The app copies the computed background
+  *color* of `#viewer-content` into `--viewer-bg`, the pane color painted behind
+  your document in the editor — that is what makes the page feel seamless. A
+  gradient alone leaves it transparent, so layer decorative gradients in
+  `background-image` on top of a solid `background`.
+
+## Color, Type & Space
+
+### A palette in one page
+
+Most memorable themes are three colors and one wildcard: a background, an ink,
+an accent, and one color reserved for effects. Let the accent carry links,
+heading details, list markers and table headers, and derive soft tints by
+transparency rather than new hues:
+
+```css
+#viewer-content {
+  --my-ink: #27485f;
+  --my-accent: #2b7fbf;
+}
+#viewer-content mark {
+  background: rgba(43, 127, 191, 0.25); /* the accent at 25% */
+  color: var(--my-ink);
+}
+```
+
+Keep body text comfortably above 4.5:1 contrast against the background; effect
+colors (glows, gradients, bars) can be as loud as you like because no one reads
+them.
+
+### CSS Variables
+
+Themes are ordinary CSS, so custom properties work as usual, in two directions.
+
+**Your own variables.** Define them on `#viewer-content` and they cascade into
+every element you style. The season themes keep their whole palettes in one
+token block this way:
+
+```css
+#viewer-content {
+  --frost-bg: #f2f8fb;
+  --frost-ink: #27485f;
+  --frost-accent: #2b7fbf;
+}
+#viewer-content a {
+  color: var(--frost-accent);
+}
+```
+
+**The app's variables.** The app defines design tokens your theme can read with
+`var(...)`. Handy when your theme should sit comfortably next to the app chrome
+instead of fighting it:
+
+| Variable                             | What it is                                                     |
+| ------------------------------------ | -------------------------------------------------------------- |
+| `--font-sans`                        | The app's UI font — also the font Mermaid labels are measured with |
+| `--font-mono`                        | The app's monospace font (the default for `code`)              |
+| `--accent`, `--accent-tint`          | The chrome accent color and its tint                           |
+| `--text-primary`, `--text-secondary`, `--text-muted` | Chrome text colors                       |
+| `--bg-primary`, `--bg-secondary`, `--bg-tertiary`, `--bg-hover` | Chrome surfaces               |
+| `--border`                           | The default border color                                       |
+| `--radius-2xs` … `--radius-full`     | Corner-radius scale                                            |
+| `--space-1` … `--space-6`            | Spacing scale                                                  |
+| `--shadow-sm` … `--shadow-xl`        | Shadow scale                                                   |
+
+These tokens follow the chrome's dark/light mode, which follows your theme's
+detected type — `var(--accent)` resolves to a different color in a light theme
+than in a dark one.
+
+Two variables are hooks rather than tokens:
+
+| Variable                  | What it is                                                                                                             |
+| ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `--viewer-bg`             | The pane color behind the document. Derived automatically from the `#viewer-content` background — set the background, not this variable. |
+| `--mermaid-main-bkg`      | Mermaid node fill color (light themes only). See [Mermaid Diagrams](#mermaid-diagrams-cut-off-text).                    |
+
+### Fonts
+
+The webview's security policy blocks remote fonts and `@import`, so themes use
+local fonts only: system stacks (`Georgia`, `Segoe UI`, `Menlo`, …) or a font
+embedded as a base64 `data:` URI (allowed, but it weighs down your CSS).
+
+Font *family* changes how text measures, which Mermaid diagrams care about (see
+[Mermaid Diagrams](#mermaid-diagrams-cut-off-text)). The safe route is to set
+type on elements diagram labels never contain — `h1`–`h6`, `li`, `blockquote`,
+`td`, `th`, `dt`, `dd`, `summary`:
+
+```css
+#viewer-content h1,
+#viewer-content li,
+#viewer-content blockquote,
+#viewer-content td {
+  font-family: Georgia, "Times New Roman", serif;
+}
+```
+
+…or set the font document-wide and reset the metrics inside diagrams:
+
+```css
+#viewer-content {
+  font-family: Georgia, "Times New Roman", serif;
+}
+#viewer-content .mermaid-block {
+  font-family: var(--font-sans);
+}
+#viewer-content .mermaid-block p {
+  line-height: 1.5;
+}
+```
+
+### Size & rhythm
+
+The document column is `max-width: 800px` — `#viewer-content { max-width: 65ch }`
+gives a narrower measure. Beyond that, rhythm is mostly line-height, heading
+sizes and the space around block elements:
+
+```css
+#viewer-content h1 {
+  font-size: 2.4em;
+}
+#viewer-content li,
+#viewer-content blockquote,
+#viewer-content td {
+  line-height: 1.8;
+}
+#viewer-content pre {
+  margin: 1.5em 0;
+}
+```
+
+`font-size`, `line-height` and `letter-spacing` on `p`, `strong`, `em`, `code`,
+`a` and `span` change text metrics — diagrams notice. Scope them to the safe
+elements above and life stays easy.
+
+### Surfaces
+
+Corners, edges and depth do more for a theme's mood than any hue:
+
+```css
+#viewer-content pre,
+#viewer-content blockquote,
+#viewer-content img {
+  border-radius: 12px;
+}
+#viewer-content img {
+  box-shadow: 0 8px 24px rgba(43, 127, 191, 0.25);
+}
+#viewer-content blockquote {
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+```
+
+Images render with square corners by default — `border-radius` on `img` rounds
+them (`border-radius: 50%` for circular avatars). This applies to HTML and PDF
+exports too, which share the viewer styles.
+
+Textures come from layered gradients — a paper grain is two repeating lines:
+
+```css
+#viewer-content {
+  background: #241a13;
+  background-image:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.015) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.012) 0 1px, transparent 1px 3px);
+}
+```
+
+## Effects & Motion
+
+Transitions, hover states, keyframes and pseudo-elements all work — the viewer
+is a webview, so CSS animation is real animation. A few habits keep it classy:
+
+- **Animate slowly, and mostly on hover.** Ambient loops in the 5–10 second
+  range read as atmosphere; anything faster reads as a slot machine.
+- **Respect reduced motion.** Wrap animations so they stop when the reader
+  asks:
+
+  ```css
+  @media (prefers-reduced-motion: reduce) {
+    #viewer-content h1,
+    #viewer-content hr {
+      animation: none;
+    }
+  }
+  ```
+
+- **Exports capture states, not shows.** Exported HTML keeps your effects, but
+  PDF and print capture a single frame — design the un-animated state to be the
+  final state, or freeze effects under `@media print`.
+- **Colors are safe with Mermaid; text metrics are not.** Glows
+  (`text-shadow`), gradients, shadows, borders and `transform` never clip
+  diagram labels. Font, size, spacing and padding changes on `p`, `strong`,
+  `em`, `code`, `a`, `span` do — the drop cap in the cookbook below is the
+  classic trap, annotated in place.
+
+## Snippet Cookbook
+
+Small rules with a big payoff. Each one renders live in this document; the
+left cell is theme-ready CSS, the right cell is the effect — plain markdown.
+
+The demo styles here are scoped under a `#demo-*` id on the grid, the `#id`
+layout syntax from [Layout Blocks](Layout.md), so they neither restyle this
+page nor lose to whatever theme you are reading with — your theme file uses
+plain `#viewer-content` selectors, as shown in the demo source cells.
+
+### Gradient headings
+
+Paint the background through the glyphs. One rule turns any heading into a
+color event — pick two or three of your palette's hues.
+
+<style>
+#demo-grad h2 {
+  background-image: linear-gradient(90deg, #f4712b, #ffb703, #2b9d8f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  border-bottom: none;
+  width: fit-content;
+  max-width: 100%;
+}
+</style>
+
+::: {cols=2 border #demo-grad}
+```css
+#viewer-content h2 {
+  background-image: linear-gradient(90deg, #f4712b, #ffb703, #2b9d8f);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  border-bottom: none;
+  width: fit-content; /* map the gradient to the text, not the full width */
+}
+```
+|||
+```text
+## Sunset over the document
+```
+## Sunset over the document
+:::
+
+### Links that lean in
+
+An underline that grows on hover. Backgrounds never change text metrics, so
+this one is even safe inside diagram labels.
+
+<style>
+#demo-grow a {
+  color: #c2527a;
+  text-decoration: none;
+  background-image: linear-gradient(#c2527a, #c2527a);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0 2px;
+  transition: background-size 0.25s ease;
+}
+#demo-grow a:hover {
+  background-size: 100% 2px;
+}
+</style>
+
+::: {cols=2 border #demo-grow}
+```css
+#viewer-content a {
+  text-decoration: none;
+  background-image: linear-gradient(#c2527a, #c2527a);
+  background-repeat: no-repeat;
+  background-position: 0 100%;
+  background-size: 0 2px;
+  transition: background-size 0.25s ease;
+}
+#viewer-content a:hover {
+  background-size: 100% 2px;
+}
+```
+|||
+```text
+[Hover me](#links-that-lean-in) and the underline grows in.
+```
+[Hover me](#links-that-lean-in) and the underline grows in.
+:::
+
+### Emoji bullets
+
+`li::before` turns every list marker into decoration. Task lists carry
+checkboxes, so give them their marker back.
+
+<style>
+#demo-bullets ul {
+  list-style: none;
+  padding-left: 1.4em;
+}
+#demo-bullets ul > li::before {
+  content: "🌸 ";
+}
+</style>
+
+::: {cols=2 border #demo-bullets}
+```css
+#viewer-content ul {
+  list-style: none;
+}
+#viewer-content ul > li::before {
+  content: "🌸 ";
+}
+#viewer-content ul > li.task-list-item::before {
+  content: none;
+}
+```
+|||
+```text
+- pick an emoji that fits the season
+- one marker for all lists, or one per level
+```
+- pick an emoji that fits the season
+- one marker for all lists, or one per level
+:::
+
+### Glossy keycaps
+
+`<kbd>` is the funniest element in the document — dress it like a real key:
+gradient top face, thick bottom edge, lazy hover tilt.
+
+<style>
+#demo-kbd kbd {
+  display: inline-block;
+  background: linear-gradient(180deg, #ffd166, #ffb703);
+  color: #6b3f0a;
+  border: 1px solid #e09a1f;
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  padding: 2px 9px;
+  box-shadow: 0 2px 6px rgba(255, 183, 3, 0.4);
+  transition: transform 0.12s ease;
+}
+#demo-kbd kbd:hover {
+  transform: translateY(-1px) rotate(-1.5deg);
+}
+</style>
+
+::: {cols=2 border #demo-kbd}
+```css
+#viewer-content kbd {
+  display: inline-block;
+  background: linear-gradient(180deg, #ffd166, #ffb703);
+  color: #6b3f0a;
+  border: 1px solid #e09a1f;
+  border-bottom-width: 3px;
+  border-radius: 8px;
+  padding: 2px 9px;
+  transition: transform 0.12s ease;
+}
+#viewer-content kbd:hover {
+  transform: translateY(-1px) rotate(-1.5deg);
+}
+```
+|||
+Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.
+:::
+
+### A shimmering rule
+
+`hr` is the laziest element to animate: a gradient wider than the line, drifting
+through `background-position`.
+
+<style>
+@keyframes demo-shimmer {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+#demo-shimmer hr {
+  border: none;
+  height: 3px;
+  background-image: linear-gradient(90deg, #8fd3e8, #2b7fbf, #b7c4ef, #2b7fbf, #8fd3e8);
+  background-size: 200% 3px;
+  animation: demo-shimmer 7s ease-in-out infinite alternate;
+}
+@media (prefers-reduced-motion: reduce) {
+  #demo-shimmer hr {
+    animation: none;
+    background-position: 0 0;
+  }
+}
+</style>
+
+::: {cols=2 border #demo-shimmer}
+```css
+@keyframes shimmer {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 100% 0;
+  }
+}
+#viewer-content hr {
+  border: none;
+  height: 3px;
+  /* 2x the line width, so 0% ↔ 100% keeps it covered while colors drift */
+  background-image: linear-gradient(
+    90deg, #8fd3e8, #2b7fbf, #b7c4ef, #2b7fbf, #8fd3e8
+  );
+  background-size: 200% 3px;
+  animation: shimmer 7s ease-in-out infinite alternate;
+}
+```
+|||
+---
+:::
+
+### Frosted glass
+
+Translucency plus `backdrop-filter` frosts whatever sits behind the block — over
+a flat page it is subtle; over a gradient or an image it is a real material.
+(This demo paints its gradient backdrop on the effect cell itself: a layout
+cell is addressable as `#demo-frost .md-layout-cell[data-col="2"]`.)
+
+<style>
+#demo-frost .md-layout-cell[data-col="2"] {
+  background-image: linear-gradient(120deg, #f9c5d1, #c2e9fb);
+  border-radius: 12px;
+  padding: 12px;
+}
+#demo-frost blockquote {
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-left: 4px solid #ffffff;
+  border-radius: 10px;
+  margin: 0;
+}
+</style>
+
+::: {cols=2 #demo-frost}
+```css
+#viewer-content blockquote {
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-radius: 10px;
+}
+```
+|||
+> The blur samples the gradient behind this quote.
+:::
+
+### Drop caps
+
+The most editorial one-letter change there is — and the classic trap.
+
+<style>
+#demo-dropcap p:first-of-type::first-letter {
+  font-size: 3.2em;
+  float: left;
+  line-height: 0.85;
+  padding-right: 8px;
+  padding-top: 4px;
+  color: #2b7fbf;
+  font-family: Georgia, "Times New Roman", serif;
+}
+</style>
+
+::: {cols=2 border #demo-dropcap}
+```css
+/* The child combinator is load-bearing: labels in Mermaid diagrams wrap
+   their text in a <p>, so a plain `p::first-letter` paints giant initials
+   inside diagrams. Direct children of #viewer-content are never labels. */
+#viewer-content > p:first-of-type::first-letter {
+  font-size: 3.2em;
+  float: left;
+  line-height: 0.85;
+  padding-right: 8px;
+}
+```
+|||
+It was the best of paragraphs, it was the worst of paragraphs, it was the age of
+information, it was the age of fake news — but the first letter, at least, was a 
+charismatic character.
+:::
+
+**Why the combinator?** `::first-letter` changes how text paints, and every
+Mermaid label wraps its text in a `p`. A bare `#viewer-content p::first-letter`
+plants drop caps inside your diagrams; `#viewer-content > p:first-of-type`
+matches only top-level paragraphs. This is the "text metrics" hazard from
+[Mermaid Diagrams](#mermaid-diagrams-cut-off-text) wearing a fancy hat.
+
+### The undo button
+
+The most optimistic hover state in CSS: strikethrough that reverses itself.
+
+<style>
+#demo-undo del {
+  color: #8a7280;
+  text-decoration: line-through;
+  transition: color 0.15s ease;
+}
+#demo-undo s:hover {
+  text-decoration: none;
+  color: #2e8f7c;
+}
+</style>
+
+::: {cols=2 border #demo-undo}
+```css
+#viewer-content s:hover {
+  text-decoration: none;
+  color: #2e8f7c;
+}
+```
+|||
+We never make ~~mistakes~~ typos here. *(hover the strikethrough)*
+:::
+
+### Pop-scale checkboxes
+
+Checkboxes are the only interactive thing in a rendered document — give them a
+pulse.
+
+<style>
+#demo-task input[type="checkbox"] {
+  accent-color: #d9698a;
+  transition: transform 0.15s ease;
+}
+#demo-task input[type="checkbox"]:hover {
+  transform: scale(1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  #demo-task input[type="checkbox"] {
+    transition: none;
+  }
+}
+</style>
+
+::: {cols=2 border #demo-task}
+```css
+#viewer-content .task-list-item input[type="checkbox"] {
+  accent-color: #d9698a;
+  transition: transform 0.15s ease;
+}
+#viewer-content .task-list-item input[type="checkbox"]:hover {
+  transform: scale(1.2);
+}
+```
+|||
+- [x] shipped
+- [ ] still growing
+:::
+
+## Code Highlighting
+
+Code blocks render as `<pre><code class="hljs">` and every token span carries a
+`.hljs-*` class (see the [token reference](#highlightjs-token-reference) for the
+full list). Set the block background on `pre` and clear it on `pre code` so the
+background covers the whole block instead of every line, then give the handful
+of token families their colors — ten lines cover most of the look:
+
+```css
+#viewer-content pre {
+  background: #0b1a15;
+}
+#viewer-content pre code {
+  background: transparent;
+}
+#viewer-content .hljs {
+  color: #cfe8dd;
+}
+.hljs-keyword,
+.hljs-title {
+  color: #7fd4a8;
+}
+.hljs-string {
+  color: #d4c37f;
+}
+.hljs-number {
+  color: #e0a458;
+}
+.hljs-comment {
+  color: #5c7a6d;
+  font-style: italic;
+}
+```
+
+The season themes carry complete token palettes if you want a starting point,
+and [theme-kaleidoscope.css](themes/theme-kaleidoscope.css) shows every class in
+its own color.
 
 ## Mermaid Diagrams: Cut-Off Text
 
-Mermaid diagrams render their labels as HTML and **measure each label once** to draw the box around it — in a temporary container outside `#viewer-content`, where your theme does **not** apply. The finished diagram is displayed inside `#viewer-content`, where your theme **does** apply. The app pins the label font size across both steps, but it cannot pin your font family or line height.
+Mermaid diagrams render their labels as HTML and **measure each label once** to
+draw the box around it — in a temporary container outside `#viewer-content`,
+where your theme does **not** apply. The finished diagram is displayed inside
+`#viewer-content`, where your theme **does** apply. The app pins the label font
+size across both steps, but it cannot pin your font family or line height.
 
-If a rule changes how text measures, the painted label is bigger than the reserved box and characters get cut off (typically the right edge of flowchart node labels). **Colors are safe; text metrics are not.**
+If a rule changes how text measures, the painted label is bigger than the
+reserved box and characters get cut off (typically the right edge of flowchart
+node labels). **Colors are safe; text metrics are not.**
 
 | Rule                                                                                                                                 | Why it clips labels                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -57,11 +721,18 @@ If a rule changes how text measures, the painted label is bigger than the reserv
 | `font-size`, `font-weight`, `font-style`, `letter-spacing`, `word-spacing` on `p`, `strong`, `em`, `code`, `a`, `span`, `sub`, `sup` | Labels may contain these elements (bold, italics, links in label text).                                                        |
 | `padding`, `border` on inline elements (`code`, `img`, …)                                                                            | Adds size the measurement did not see.                                                                                         |
 
-Affected diagram types are those with HTML labels: flowchart, class, state, sequence, journey, mindmap and block. HTML and PDF exports reuse the viewer styles, so the same rules carry over. Mermaid's node fill color can be customized safely with `--mermaid-main-bkg` on `#viewer-content` (light themes only).
+Affected diagram types are those with HTML labels: flowchart, class, state,
+sequence, journey, mindmap and block. HTML and PDF exports reuse the viewer
+styles, so the same rules carry over. Mermaid's node fill color can be
+customized safely with `--mermaid-main-bkg` on `#viewer-content` (light themes
+only).
 
 ### Keeping Text Metrics Out of Diagrams
 
-Either scope text-metric properties to elements that never appear in diagram labels — `h1`–`h6`, `li`, `blockquote`, `td`, `th`, `dt`, `dd`, `summary` — instead of `#viewer-content` itself or `p` / `strong` / `em` / `code` / `a` / inline elements:
+Either scope text-metric properties to elements that never appear in diagram
+labels — `h1`–`h6`, `li`, `blockquote`, `td`, `th`, `dt`, `dd`, `summary` —
+instead of `#viewer-content` itself or `p` / `strong` / `em` / `code` / `a` /
+inline elements:
 
 ```css
 #viewer-content h1,
@@ -71,7 +742,9 @@ Either scope text-metric properties to elements that never appear in diagram lab
 }
 ```
 
-…or, if your design needs a document-wide font, reset the metrics inside diagrams so labels still measure like the app default (`var(--font-sans)`, the font the app measures with):
+…or, if your design needs a document-wide font, reset the metrics inside
+diagrams so labels still measure like the app default (`var(--font-sans)`, the
+font the app measures with):
 
 ```css
 #viewer-content .mermaid-block {
@@ -82,11 +755,18 @@ Either scope text-metric properties to elements that never appear in diagram lab
 }
 ```
 
-Apply the same reset to any other text-metric rule your theme sets on label elements. This keeps ordinary font and line-height theming safe; rules that deliberately target diagram internals (e.g. `#viewer-content svg text`, `.mermaid-block svg foreignObject > div`) can still break diagram layout — there is no way to fully prevent that.
+Apply the same reset to any other text-metric rule your theme sets on label
+elements. This keeps ordinary font and line-height theming safe; rules that
+deliberately target diagram internals (e.g. `#viewer-content svg text`,
+`.mermaid-block svg foreignObject > div`) can still break diagram layout —
+there is no way to fully prevent that.
 
-## Highlight.js Token Reference
+## Reference
 
-The following `.hljs-*` classes are emitted by the app's registered languages (JavaScript, TypeScript, Python, CSS, XML, HTML, JSON, Bash, Markdown, SQL):
+### Highlight.js Token Reference
+
+The following `.hljs-*` classes are emitted by the app's registered languages
+(JavaScript, TypeScript, Python, CSS, XML, HTML, JSON, Bash, Markdown, SQL):
 
 | Class                            | Produced by                                           |
 | -------------------------------- | ----------------------------------------------------- |
@@ -132,9 +812,10 @@ The following `.hljs-*` classes are emitted by the app's registered languages (J
 | `.hljs-emphasis`                 | Markdown                                              |
 | `.hljs-code`                     | Markdown                                              |
 
-Tiered scopes like `title.class` become `.hljs-title.class_` (first part gets `hljs-` prefix, subsequent parts get trailing underscores).
+Tiered scopes like `title.class` become `.hljs-title.class_` (first part gets
+`hljs-` prefix, subsequent parts get trailing underscores).
 
-## Markdown Element Reference
+### Markdown Element Reference
 
 Markdown syntax is converted to HTML elements inside the viewer:
 
@@ -157,9 +838,10 @@ Markdown syntax is converted to HTML elements inside the viewer:
 | `---`          | `hr`                                    |
 | `[^1]`         | `sup.footnote-ref`, `section.footnotes` |
 
-## Raw HTML Elements
+### Raw HTML Elements
 
-The following HTML elements can be used directly in markdown (with raw HTML enabled) and styled with custom themes:
+The following HTML elements can be used directly in markdown (with raw HTML
+enabled) and styled with custom themes:
 
 | HTML                                                | Element              |
 | --------------------------------------------------- | -------------------- |
@@ -170,9 +852,10 @@ The following HTML elements can be used directly in markdown (with raw HTML enab
 | `<ins>text</ins>`                                   | `ins`                |
 | `<mark>text</mark>`                                 | `mark`               |
 
-## YAML Frontmatter Styling
+### YAML Frontmatter Styling
 
-When a markdown file has YAML frontmatter, it is rendered as a card above the content. Skill files (with `name` and `description`) get special treatment:
+When a markdown file has YAML frontmatter, it is rendered as a card above the
+content. Skill files (with `name` and `description`) get special treatment:
 
 | Class                | Description                          |
 | -------------------- | ------------------------------------ |
@@ -183,7 +866,7 @@ When a markdown file has YAML frontmatter, it is rendered as a card above the co
 | `.skill-meta dt`     | Metadata key labels                  |
 | `.skill-meta dd`     | Metadata values                      |
 
-## Additional Styling Selectors
+### Additional Styling Selectors
 
 These CSS selectors can be used for more granular control over viewer elements:
 
@@ -196,126 +879,3 @@ These CSS selectors can be used for more granular control over viewer elements:
 | `.footnotes ol`                          | Footnote list                        |
 | `.footnote-backref`                      | Footnote back reference link         |
 | `.task-list-item input[type="checkbox"]` | Task list checkbox styling           |
-
-## Example: Custom Dark Theme
-
-Create `my-theme.css` in the themes directory:
-
-```css
-/* Code highlighting — prefix selectors with #viewer-content. */
-#viewer-content .hljs {
-  color: #abb2bf;
-}
-#viewer-content .hljs-keyword,
-#viewer-content .hljs-doctag {
-  color: #c678dd;
-}
-#viewer-content .hljs-string,
-#viewer-content .hljs-regexp {
-  color: #98c379;
-}
-#viewer-content .hljs-comment {
-  color: #5c6370;
-  font-style: italic;
-}
-#viewer-content .hljs-number,
-#viewer-content .hljs-literal {
-  color: #d19a66;
-}
-#viewer-content .hljs-title,
-#viewer-content .hljs-title.function_ {
-  color: #61afef;
-}
-#viewer-content .hljs-built_in,
-#viewer-content .hljs-type {
-  color: #e5c07b;
-}
-#viewer-content .hljs-attr,
-#viewer-content .hljs-attribute {
-  color: #d19a66;
-}
-#viewer-content .hljs-meta {
-  color: #56b6c2;
-}
-#viewer-content .hljs-variable,
-#viewer-content .hljs-params {
-  color: #e06c75;
-}
-#viewer-content .hljs-tag,
-#viewer-content .hljs-name {
-  color: #e06c75;
-}
-#viewer-content .hljs-selector-tag,
-#viewer-content .hljs-selector-class {
-  color: #e06c75;
-}
-#viewer-content .hljs-section {
-  color: #e06c75;
-  font-weight: bold;
-}
-#viewer-content .hljs-bullet {
-  color: #98c379;
-}
-#viewer-content .hljs-link {
-  color: #61afef;
-  text-decoration: underline;
-}
-#viewer-content .hljs-strong {
-  font-weight: bold;
-}
-
-/* Viewer elements — prefix selectors with #viewer-content. */
-#viewer-content {
-  background: #282c34;
-  color: #abb2bf;
-}
-#viewer-content h1 {
-  color: #e5c07b;
-  border-bottom-color: #3e4451;
-}
-#viewer-content h2,
-#viewer-content h3 {
-  color: #e5c07b;
-}
-#viewer-content a {
-  color: #61afef;
-}
-#viewer-content a:hover {
-  color: #98c379;
-}
-#viewer-content blockquote {
-  border-left-color: #c678dd;
-  color: #5c6370;
-}
-#viewer-content code {
-  background: #2c313a;
-}
-#viewer-content pre {
-  background: #282c34;
-}
-#viewer-content pre code {
-  background: transparent;
-}
-#viewer-content th {
-  background: #2c313a;
-  color: #5c6370;
-}
-#viewer-content th,
-#viewer-content td {
-  border-color: #3e4451;
-}
-#viewer-content hr {
-  border-top-color: #3e4451;
-}
-#viewer-content .frontmatter-card {
-  background: #2c313a;
-  border-color: #3e4451;
-}
-#viewer-content .footnotes {
-  color: #5c6370;
-  font-size: 0.85em;
-}
-#viewer-content .footnote-backref {
-  color: #61afef;
-}
-```

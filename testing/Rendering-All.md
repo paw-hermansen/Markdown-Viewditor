@@ -67,7 +67,7 @@ Footnotes appear at the bottom of the document.
        1. Level 4a
           - Level 5a
             - [ ] Level 6a
-            - [X] Level 6b
+            - [x] Level 6b
           - Level 5b
        2. Level 4b
      - Level 3b

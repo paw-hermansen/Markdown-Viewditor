@@ -42,6 +42,13 @@ export interface LayoutContainerOptions {
   scale: number;
   /** Raw `widths="60,40"` sugar string (expanded by the resolver). */
   widths: string;
+  /**
+   * HTML `id` for the grid's top-level div (`::: {… #my-id}`). Identity, not
+   * style: deliberately outside the 3-tier inheritance chain — an inherited
+   * id would duplicate across grids — and not declared in
+   * `LAYOUT_CONTAINER_SCHEMA`. `""` when the container carries no id.
+   */
+  id: string;
 }
 
 /** Tier 2 — per-column options (`colN="..."`); absent key = inherit. */
@@ -120,6 +127,11 @@ export interface ResolvedLayoutGrid {
   hasBorders: boolean;
   /** Container-level default scale (cells resolve their own). */
   scale: number;
+  /**
+   * HTML `id` for the grid's top-level div (`::: {… #my-id}`), `""` when
+   * none. Container tier only — see `LayoutContainerOptions.id`.
+   */
+  id: string;
   /** Non-fatal problems (ignored columns, invalid widths, …). */
   warnings: string[];
 }

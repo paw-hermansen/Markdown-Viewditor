@@ -327,6 +327,7 @@ leading `||| {...}` line right after the container opener.
 | `border`  | `true`, `false`                     | `false` | The array/table grid around all cells                  |
 | `scale`   | `0.25`..`4`                         | `1`     | Content scale for all cells                            |
 | `col1`..`col12` | column option string, e.g. `"width=30 align=right"` | — | Per-column settings (below)                |
+| `#id`     | e.g. `#demo-grid`                       | —       | HTML id for the grid's top-level div (see Grid ids below)              |
 
 ### Column options (`colN="..."`)
 
@@ -352,6 +353,32 @@ leading `||| {...}` line right after the container opener.
 
 Every setting inherits from the container through the column to the cell; the
 closest value wins.
+
+### Grid ids (`#id`)
+
+A `#name` token in the container's braces gives the grid an HTML `id` — the
+same id syntax as `{#custom-id}` on a heading. The id lands on the top-level
+`div` of the layout block, which makes that grid styleable from a `<style>`
+block or a custom theme. This is how the live demos in
+[Custom Themes](CustomThemes.md) keep their CSS out of the rest of the page:
+
+````
+::: {cols=2 border #demo-bullets}
+- a markdown list
+- styled only inside this grid
+|||
+```css
+#demo-bullets ul > li::before {
+  content: "🌸 ";
+}
+```
+:::
+````
+
+Ids are identity, not settings: they never inherit. `#id` on a
+`<!-- layout: ... -->` directive or a `||| {...}` cell is ignored (an
+inherited id would duplicate across grids), and `!id` is accepted as a
+no-op. Ids must be unique in a document, exactly like heading ids.
 
 ### Document-wide defaults
 

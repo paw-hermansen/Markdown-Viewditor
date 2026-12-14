@@ -315,22 +315,23 @@ is a webview, so CSS animation is real animation. A few habits keep it classy:
 ## Snippet Cookbook
 
 Small rules with a big payoff. Each one renders live in this document; the
-left cell is theme-ready CSS, the right cell is the effect. (The demo styles
-here are scoped under a `demo-*` class so they neither restyle this page nor
-lose to whatever theme you are reading with — your theme file uses plain
-`#viewer-content` selectors, as shown in the source cells.)
+left cell is theme-ready CSS, the right cell is the effect — plain markdown.
+(The demo styles here are scoped under a `#demo-*` id on the grid, the `#id`
+layout syntax from [Layout Blocks](Layout.md), so they neither restyle this
+page nor lose to whatever theme you are reading with — your theme file uses
+plain `#viewer-content` selectors, as shown in the source cells.)
 
-A demo row is one layout block — see [Layout Blocks](Layout.md):
+A demo row is one layout block with such an id — see [Layout Blocks](Layout.md):
 
 ````
-::: {cols=2 border}
+::: {cols=2 border #demo-grad}
 ```css
 #viewer-content h1 {
   color: #2b7fbf;
 }
 ```
 |||
-<h2 class="demo-grad">The effect, rendered live</h2>
+## The effect, rendered live
 :::
 ````
 
@@ -340,7 +341,7 @@ Paint the background through the glyphs. One rule turns any heading into a
 color event — pick two or three of your palette's hues.
 
 <style>
-#viewer-content .demo-grad {
+#demo-grad h2 {
   background-image: linear-gradient(90deg, #f4712b, #ffb703, #2b9d8f);
   -webkit-background-clip: text;
   background-clip: text;
@@ -351,7 +352,7 @@ color event — pick two or three of your palette's hues.
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 border #demo-grad}
 ```css
 #viewer-content h1 {
   background-image: linear-gradient(90deg, #f4712b, #ffb703, #2b9d8f);
@@ -363,7 +364,7 @@ color event — pick two or three of your palette's hues.
 }
 ```
 |||
-<h2 class="demo-grad">Sunset over the document</h2>
+## Sunset over the document
 :::
 
 ### Links that lean in
@@ -372,7 +373,7 @@ An underline that grows on hover. Backgrounds never change text metrics, so
 this one is even safe inside diagram labels.
 
 <style>
-#viewer-content .demo-grow a {
+#demo-grow a {
   color: #c2527a;
   text-decoration: none;
   background-image: linear-gradient(#c2527a, #c2527a);
@@ -381,12 +382,12 @@ this one is even safe inside diagram labels.
   background-size: 0 2px;
   transition: background-size 0.25s ease;
 }
-#viewer-content .demo-grow a:hover {
+#demo-grow a:hover {
   background-size: 100% 2px;
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 border #demo-grow}
 ```css
 #viewer-content a {
   text-decoration: none;
@@ -401,7 +402,7 @@ this one is even safe inside diagram labels.
 }
 ```
 |||
-<p class="demo-grow"><a href="#">Hover me</a> and the underline grows in.</p>
+[Hover me](#) and the underline grows in.
 :::
 
 ### Emoji bullets
@@ -410,16 +411,16 @@ this one is even safe inside diagram labels.
 checkboxes, so give them their marker back.
 
 <style>
-#viewer-content .demo-bullets {
+#demo-bullets ul {
   list-style: none;
   padding-left: 1.4em;
 }
-#viewer-content .demo-bullets li::before {
+#demo-bullets ul > li::before {
   content: "🌸 ";
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 border #demo-bullets}
 ```css
 #viewer-content ul {
   list-style: none;
@@ -432,10 +433,8 @@ checkboxes, so give them their marker back.
 }
 ```
 |||
-<ul class="demo-bullets">
-<li>pick an emoji that fits the season</li>
-<li>one marker for all lists, or one per level</li>
-</ul>
+- pick an emoji that fits the season
+- one marker for all lists, or one per level
 :::
 
 ### Glossy keycaps
@@ -444,7 +443,7 @@ checkboxes, so give them their marker back.
 gradient top face, thick bottom edge, lazy hover tilt.
 
 <style>
-#viewer-content .demo-kbd kbd {
+#demo-kbd kbd {
   display: inline-block;
   background: linear-gradient(180deg, #ffd166, #ffb703);
   color: #6b3f0a;
@@ -455,12 +454,12 @@ gradient top face, thick bottom edge, lazy hover tilt.
   box-shadow: 0 2px 6px rgba(255, 183, 3, 0.4);
   transition: transform 0.12s ease;
 }
-#viewer-content .demo-kbd kbd:hover {
+#demo-kbd kbd:hover {
   transform: translateY(-1px) rotate(-1.5deg);
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 border #demo-kbd}
 ```css
 #viewer-content kbd {
   display: inline-block;
@@ -477,7 +476,7 @@ gradient top face, thick bottom edge, lazy hover tilt.
 }
 ```
 |||
-<p class="demo-kbd">Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.</p>
+Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.
 :::
 
 ### A shimmering rule
@@ -494,7 +493,7 @@ through `background-position`.
     background-position: 100% 0;
   }
 }
-#viewer-content hr.demo-shimmer {
+#demo-shimmer hr {
   border: none;
   height: 3px;
   background-image: linear-gradient(90deg, #8fd3e8, #2b7fbf, #b7c4ef, #2b7fbf, #8fd3e8);
@@ -502,14 +501,14 @@ through `background-position`.
   animation: demo-shimmer 7s ease-in-out infinite alternate;
 }
 @media (prefers-reduced-motion: reduce) {
-  #viewer-content hr.demo-shimmer {
+  #demo-shimmer hr {
     animation: none;
     background-position: 0 0;
   }
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 border #demo-shimmer}
 ```css
 @keyframes shimmer {
   from {
@@ -531,21 +530,23 @@ through `background-position`.
 }
 ```
 |||
-<hr class="demo-shimmer">
+---
 :::
 
 ### Frosted glass
 
 Translucency plus `backdrop-filter` frosts whatever sits behind the block — over
 a flat page it is subtle; over a gradient or an image it is a real material.
+(This demo paints its gradient backdrop on the effect cell itself: a layout
+cell is addressable as `#demo-frost .md-layout-cell[data-col="2"]`.)
 
 <style>
-#viewer-content .demo-frost {
+#demo-frost .md-layout-cell[data-col="2"] {
   background-image: linear-gradient(120deg, #f9c5d1, #c2e9fb);
   border-radius: 12px;
   padding: 12px;
 }
-#viewer-content .demo-frost blockquote {
+#demo-frost blockquote {
   background: rgba(255, 255, 255, 0.55);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -555,7 +556,7 @@ a flat page it is subtle; over a gradient or an image it is a real material.
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 #demo-frost}
 ```css
 #viewer-content blockquote {
   background: rgba(255, 255, 255, 0.55);
@@ -565,7 +566,7 @@ a flat page it is subtle; over a gradient or an image it is a real material.
 }
 ```
 |||
-<div class="demo-frost"><blockquote><p>The blur samples the gradient behind this quote.</p></blockquote></div>
+> The blur samples the gradient behind this quote.
 :::
 
 ### Drop caps
@@ -573,7 +574,7 @@ a flat page it is subtle; over a gradient or an image it is a real material.
 The most editorial one-letter change there is — and the classic trap.
 
 <style>
-#viewer-content p.demo-dropcap::first-letter {
+#demo-dropcap p:first-of-type::first-letter {
   font-size: 2.8em;
   float: left;
   line-height: 0.85;
@@ -584,7 +585,7 @@ The most editorial one-letter change there is — and the classic trap.
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 border #demo-dropcap}
 ```css
 /* The child combinator is load-bearing: labels in Mermaid diagrams wrap
    their text in a <p>, so a plain `p::first-letter` paints giant initials
@@ -597,7 +598,7 @@ The most editorial one-letter change there is — and the classic trap.
 }
 ```
 |||
-<p class="demo-dropcap">It was the best of paragraphs, it was the worst of paragraphs — but the first letter, at least, had presence.</p>
+It was the best of paragraphs, it was the worst of paragraphs — but the first letter, at least, had presence.
 :::
 
 **Why the combinator?** `::first-letter` changes how text paints, and every
@@ -611,18 +612,18 @@ matches only top-level paragraphs. This is the "text metrics" hazard from
 The most optimistic hover state in CSS: strikethrough that reverses itself.
 
 <style>
-#viewer-content .demo-undo del {
+#demo-undo del {
   color: #8a7280;
   text-decoration: line-through;
   transition: color 0.15s ease;
 }
-#viewer-content .demo-undo del:hover {
+#demo-undo del:hover {
   text-decoration: none;
   color: #2e8f7c;
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 border #demo-undo}
 ```css
 #viewer-content del:hover {
   text-decoration: none;
@@ -630,7 +631,7 @@ The most optimistic hover state in CSS: strikethrough that reverses itself.
 }
 ```
 |||
-<p class="demo-undo">We never make <del>mistakes</del> typos here. <em>(hover the strikethrough)</em></p>
+We never make ~~mistakes~~ typos here. *(hover the strikethrough)*
 :::
 
 ### Pop-scale checkboxes
@@ -639,21 +640,21 @@ Checkboxes are the only interactive thing in a rendered document — give them a
 pulse.
 
 <style>
-#viewer-content .demo-task input[type="checkbox"] {
+#demo-task input[type="checkbox"] {
   accent-color: #d9698a;
   transition: transform 0.15s ease;
 }
-#viewer-content .demo-task input[type="checkbox"]:hover {
+#demo-task input[type="checkbox"]:hover {
   transform: scale(1.2);
 }
 @media (prefers-reduced-motion: reduce) {
-  #viewer-content .demo-task input[type="checkbox"] {
+  #demo-task input[type="checkbox"] {
     transition: none;
   }
 }
 </style>
 
-::: {cols=2 border}
+::: {cols=2 border #demo-task}
 ```css
 #viewer-content .task-list-item input[type="checkbox"] {
   accent-color: #d9698a;
@@ -664,7 +665,8 @@ pulse.
 }
 ```
 |||
-<p class="demo-task"><input type="checkbox" checked> shipped<br><input type="checkbox"> still growing</p>
+- [x] shipped
+- [ ] still growing
 :::
 
 ## Code Highlighting

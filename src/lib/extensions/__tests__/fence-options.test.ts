@@ -43,6 +43,19 @@ describe("parseAttrString", () => {
     const r = parseAttrString("leqno fontsize=1.5 !fleqn");
     expect(r).toEqual({ leqno: true, fontsize: 1.5, fleqn: false });
   });
+
+  it("parses #id into the id key", () => {
+    expect(parseAttrString("#demo-bullets")).toEqual({ id: "demo-bullets" });
+  });
+
+  it("keeps # inside key=value values", () => {
+    expect(parseAttrString("color=#fff")).toEqual({ color: "#fff" });
+  });
+
+  it("lets the last id occurrence win", () => {
+    const r = parseAttrString("cols=2 #first id=second #third");
+    expect(r).toEqual({ cols: 2, id: "third" });
+  });
 });
 
 describe("validateFenceOptions", () => {

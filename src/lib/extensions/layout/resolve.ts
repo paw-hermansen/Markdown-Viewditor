@@ -86,6 +86,7 @@ function isPresent(value: unknown): boolean {
 
 function toContainerOptions(
   merged: Record<string, unknown>,
+  id: string,
 ): LayoutContainerOptions {
   return {
     cols: String(merged.cols),
@@ -96,7 +97,33 @@ function toContainerOptions(
     border: Boolean(merged.border),
     scale: Number(merged.scale),
     widths: String(merged.widths ?? ""),
+    id,
   };
+}
+
+/**
+ * Extract the container's HTML `id` from its raw `{...}` payload: the
+ * `#name` sugar (same id charset as heading `{#custom-id}`) or `id=name`.
+ * Container tier only — `#id` on the `<!-- layout: ... -->` directive or a
+ * `||| {...}` cell is ignored, because an inherited id would duplicate
+ * across grids. Invalid ids warn and drop; `!id` is a no-op.
+ */
+function extractContainerId(
+  raw: string | null | undefined,
+  warnings: string[],
+): string {
+  const value = parseAttrString(normalizeRawAttrs(raw)).id;
+  if (value === undefined || value === false) return "";
+  if (typeof value === "boolean") {
+    warnings.push('invalid id (use "#my-id" or "id=my-id")');
+    return "";
+  }
+  const id = String(value);
+  if (!/^[\w-]+$/.test(id)) {
+    warnings.push(`invalid id "${id}" (use letters, digits, "_" and "-")`);
+    return "";
+  }
+  return id;
 }
 
 /**
@@ -253,6 +280,7 @@ export function resolveLayoutGrid(
   const containerLayer = parseLayer(containerRawAttrs, LAYOUT_CONTAINER_SCHEMA);
   const container = toContainerOptions(
     mergeOptions(LAYOUT_CONTAINER_SCHEMA, directiveOpts, containerLayer),
+    extractContainerId(containerRawAttrs, warnings),
   );
 
   // A `cols` value that survived RESET handling counts as explicit; the
@@ -440,6 +468,7 @@ export function resolveLayoutGrid(
     border: container.border,
     hasBorders: rows.some((row) => row.some((cell) => cell.border)),
     scale: container.scale,
+    id: container.id,
     warnings,
   };
 }

@@ -20,8 +20,8 @@ The theme type (dark or light) is auto-detected from the CSS content and also co
 
 Two example themes are included in the repository:
 
-- [theme-bubblegum.css](https://github.com/paw-hermansen/Markdown-Viewditor/blob/main/testing/custom_themes/theme-bubblegum.css) — a light theme with pink accents
-- [theme-kaleidoscope.css](https://github.com/paw-hermansen/Markdown-Viewditor/blob/main/testing/custom_themes/theme-kaleidoscope.css) — a dark theme exercising all token classes
+- [theme-bubblegum.css](themes/theme-bubblegum.css) — a light theme with pink accents
+- [theme-kaleidoscope.css](themes/theme-kaleidoscope.css) — a dark theme exercising all token classes
 
 ## What Can Be Customized
 

@@ -37,6 +37,27 @@ const THEME_OVERRIDES = {
     type: "light",
     cssFile: "docs/themes/theme-bubblegum.css",
   },
+  // The seasonal essays each render with its matching example theme.
+  "docs/Examples/Winter-Essay.md": {
+    id: "winter",
+    type: "light",
+    cssFile: "docs/themes/Winter.css",
+  },
+  "docs/Examples/Spring-Essay.md": {
+    id: "spring",
+    type: "light",
+    cssFile: "docs/themes/Spring.css",
+  },
+  "docs/Examples/Summer-Essay.md": {
+    id: "summer",
+    type: "light",
+    cssFile: "docs/themes/Summer.css",
+  },
+  "docs/Examples/Fall-Essay.md": {
+    id: "fall",
+    type: "dark",
+    cssFile: "docs/themes/Fall.css",
+  },
 };
 
 /** All docs markdown files, recursively, excluding *.md.bak. */

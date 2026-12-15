@@ -22,3 +22,7 @@
 | [Diners-in-the-usa](Examples/Diners-in-the-usa.html)  | A small essay about Diners, use a custom theme       |
 | [Examples](Examples/Examples.html)                    | Syntax reference for all supported markdown features |
 | [Aspirin-Lab-Report](Examples/Aspirin-Lab-Report.html) | A school lab report with SMILES, \ce, math and charts |
+| [Winter-Essay](Examples/Winter-Essay.html)            | A winter essay rendered with the Winter theme        |
+| [Spring-Essay](Examples/Spring-Essay.html)            | A spring essay rendered with the Spring theme        |
+| [Summer-Essay](Examples/Summer-Essay.html)            | A summer essay rendered with the Summer theme        |
+| [Fall-Essay](Examples/Fall-Essay.html)                | A fall essay rendered with the Fall theme            |

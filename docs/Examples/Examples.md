@@ -1,6 +1,9 @@
-**Note**: The rendered look of this file might not be correct if you view it in
-any other Markdown viewer than `Markdown Viewditor` because it uses extensions to
-Markdown that not all Markdown viewers can render correct and beautiful.
+<!-- export: skip -->
+> **Note** — this documentation uses Markdown extensions (math, chemistry,
+> diagrams, layouts) that not every Markdown viewer renders correctly. Read
+> this page rendered in your browser: [Markdown Examples](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Examples.html)
+> — or open `Examples.md` in Markdown Viewditor.
+<!-- export: !skip -->
 
 # Markdown Examples
 
@@ -163,17 +166,42 @@ Inline HTML with styling: `<span style="color: red">red text</span>`
 
 Inline SVG is supported — both simple shapes and animated elements.
 
+## Document Directives
+
+Document directives are HTML comments that set options for the rest of the
+document — or until another directive changes them. The `export` namespace
+controls what leaves the document as output (HTML, PDF/print, ODT, DOCX);
+rendering is never affected:
+
+```
+<!-- export: skip -->
+
+This note is for readers of the source file only — it never reaches
+exported output.
+
+<!-- export: !skip -->
+```
+
+Everything from `<!-- export: skip -->` until `<!-- export: !skip -->` is
+left out of exports and print. Skipped blocks still show in the preview. A
+`skip` that is never re-enabled keeps the rest of the document out of
+exports.
+
+Other namespaces set rendering options for their feature — see
+[Math.md](../Math.md) (`<!-- math: fontsize=1.5 -->`), [Mermaid.md](../Mermaid.md),
+[Smiles.md](../Smiles.md) and [VegaLite.md](../VegaLite.md).
+
 ## Math and Chemistry
 
-See [Math.md](Math.md) and [Chemistry.md](Chemistry.md) for formula syntax.
+See [Math.md](../Math.md) and [Chemistry.md](../Chemistry.md) for formula syntax.
 
 ## Mermaid Diagrams
 
-See [Mermaid.md](Mermaid.md) for examples and syntax.
+See [Mermaid.md](../Mermaid.md) for examples and syntax.
 
 ## Layout Blocks
 
-See [Layout.md](Layout.md) for side-by-side cells, column widths, borders and
+See [Layout.md](../Layout.md) for side-by-side cells, column widths, borders and
 export behavior.
 
 ## Compatibility Levels

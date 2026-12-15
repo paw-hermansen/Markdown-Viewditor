@@ -1,3 +1,10 @@
+<!-- export: skip -->
+> **Note** — this documentation uses Markdown extensions (math, chemistry,
+> diagrams, layouts) that not every Markdown viewer renders correctly. Read
+> this page rendered in your browser: [Find and Replace](https://paw-hermansen.github.io/Markdown-Viewditor/FindAndReplace.html)
+> — or open `FindAndReplace.md` in Markdown Viewditor.
+<!-- export: !skip -->
+
 # Find and Replace
 
 Find and replace searches the active document from a small dialog that

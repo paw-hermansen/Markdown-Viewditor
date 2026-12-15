@@ -373,99 +373,96 @@ body { padding: 32px 16px; }
 </head>
 <body>
 <div class="viewer-content" id="viewer-content">
-<p data-line="1"><strong>Note</strong>: The rendered look of this file might not be correct if you view it in
-any other Markdown viewer than <code>Markdown Viewditor</code> because it uses extensions to
-Markdown that not all Markdown viewers can render correct and beautiful.</p>
-<h1 id="markdown-examples" data-line="5">Markdown Examples</h1>
-<p data-line="7">A quick-reference for every markdown feature supported by Markdown Viewditor.</p>
-<h2 id="text-formatting" data-line="9">Text Formatting</h2>
-<p data-line="11"><strong>Bold text</strong> with <code>**text**</code> or <code>__text__</code>.
+<div data-line="6"></div><h1 id="markdown-examples" data-line="8">Markdown Examples</h1>
+<p data-line="10">A quick-reference for every markdown feature supported by Markdown Viewditor.</p>
+<h2 id="text-formatting" data-line="12">Text Formatting</h2>
+<p data-line="14"><strong>Bold text</strong> with <code>**text**</code> or <code>__text__</code>.
 <em>Italic text</em> with <code>_text_</code> or <code>*text*</code>.
 <strong><em>Bold italic</em></strong> with <code>_**text**_</code>.
 <s>Strikethrough</s> with <code>~~text~~</code>.
 <mark>Highlighted text</mark> with <code>==text==</code>.
 <code>Inline code</code> with backticks.</p>
-<h2 id="headings" data-line="18">Headings</h2>
-<pre data-line="20"><code class="hljs"># Heading <span class="hljs-number">1</span>
+<h2 id="headings" data-line="21">Headings</h2>
+<pre data-line="23"><code class="hljs"># Heading <span class="hljs-number">1</span>
 ## Heading <span class="hljs-number">2</span>
 ### Heading <span class="hljs-number">3</span>
 #### Heading <span class="hljs-number">4</span>
 ##### Heading <span class="hljs-number">5</span>
 ###### Heading <span class="hljs-number">6</span>
 </code></pre>
-<h2 id="paragraphs-and-line-breaks" data-line="29">Paragraphs and Line Breaks</h2>
-<p data-line="31">Separate paragraphs with a blank line. Use two trailing spaces or <code>&lt;br/&gt;</code> for a line break within a paragraph.</p>
-<h2 id="lists" data-line="33">Lists</h2>
-<h3 id="unordered" data-line="35">Unordered</h3>
-<pre data-line="37"><code class="hljs"><span class="hljs-bullet">-</span> Item one
+<h2 id="paragraphs-and-line-breaks" data-line="32">Paragraphs and Line Breaks</h2>
+<p data-line="34">Separate paragraphs with a blank line. Use two trailing spaces or <code>&lt;br/&gt;</code> for a line break within a paragraph.</p>
+<h2 id="lists" data-line="36">Lists</h2>
+<h3 id="unordered" data-line="38">Unordered</h3>
+<pre data-line="40"><code class="hljs"><span class="hljs-bullet">-</span> Item one
 <span class="hljs-bullet">-</span> Item two
 <span class="hljs-bullet">  -</span> Nested item
 </code></pre>
-<h3 id="ordered" data-line="43">Ordered</h3>
-<pre data-line="45"><code class="hljs"><span class="hljs-bullet">1.</span> First
+<h3 id="ordered" data-line="46">Ordered</h3>
+<pre data-line="48"><code class="hljs"><span class="hljs-bullet">1.</span> First
 <span class="hljs-bullet">2.</span> Second
 <span class="hljs-bullet">3.</span> Third
 </code></pre>
-<h3 id="task-lists" data-line="51">Task Lists</h3>
-<pre data-line="53"><code class="hljs"><span class="hljs-bullet">- </span>[x] Done
+<h3 id="task-lists" data-line="54">Task Lists</h3>
+<pre data-line="56"><code class="hljs"><span class="hljs-bullet">- </span>[x] Done
 <span class="hljs-bullet">- </span>[ ] Not done
 </code></pre>
-<h3 id="nesting" data-line="58">Nesting</h3>
-<p data-line="60">Lists can be nested to arbitrary depth — mix ordered, unordered, and task lists:</p>
-<pre data-line="62"><code class="hljs"><span class="hljs-bullet">-</span> Level 1
+<h3 id="nesting" data-line="61">Nesting</h3>
+<p data-line="63">Lists can be nested to arbitrary depth — mix ordered, unordered, and task lists:</p>
+<pre data-line="65"><code class="hljs"><span class="hljs-bullet">-</span> Level 1
 <span class="hljs-bullet">  1.</span> Level 2
 <span class="hljs-bullet">     -</span> Level 3
 <span class="hljs-bullet">       -</span> [ ] Task item
 </code></pre>
-<h2 id="links-and-images" data-line="69">Links and Images</h2>
-<pre data-line="71"><code class="hljs">[Link text]<span class="hljs-punctuation">(</span>https://example.com<span class="hljs-punctuation">)</span>
+<h2 id="links-and-images" data-line="72">Links and Images</h2>
+<pre data-line="74"><code class="hljs">[Link text]<span class="hljs-punctuation">(</span>https://example.com<span class="hljs-punctuation">)</span>
 [Internal anchor]<span class="hljs-punctuation">(</span>#heading-text<span class="hljs-punctuation">)</span>
 ![Alt text]<span class="hljs-punctuation">(</span>image.png<span class="hljs-punctuation">)</span>
 </code></pre>
-<p data-line="77">Bare URLs are auto-linked: <code>https://example.com</code></p>
-<p data-line="79">Local file links open in the default app. Internal anchor links (e.g. <code>[see above](#lists)</code>) scroll to the heading.</p>
-<h2 id="blockquotes" data-line="81">Blockquotes</h2>
-<pre data-line="83"><code class="hljs"><span class="hljs-meta prompt_">&gt;</span> <span class="language-javascript"><span class="hljs-title class_">Quoted</span> text.</span>
+<p data-line="80">Bare URLs are auto-linked: <code>https://example.com</code></p>
+<p data-line="82">Local file links open in the default app. Internal anchor links (e.g. <code>[see above](#lists)</code>) scroll to the heading.</p>
+<h2 id="blockquotes" data-line="84">Blockquotes</h2>
+<pre data-line="86"><code class="hljs"><span class="hljs-meta prompt_">&gt;</span> <span class="language-javascript"><span class="hljs-title class_">Quoted</span> text.</span>
 <span class="hljs-meta prompt_">&gt;</span>
 <span class="hljs-meta prompt_">&gt;</span> <span class="language-javascript">&gt; <span class="hljs-title class_">Nested</span> quote.</span>
 </code></pre>
-<h2 id="tables" data-line="89">Tables</h2>
-<p data-line="91">Column alignment with <code>:---</code> (left), <code>:---:</code> (center), <code>---:</code> (right):</p>
-<pre data-line="93"><code class="hljs">|<span class="hljs-string"> Left </span>|<span class="hljs-string"> Center </span>|<span class="hljs-string"> Right </span>|
+<h2 id="tables" data-line="92">Tables</h2>
+<p data-line="94">Column alignment with <code>:---</code> (left), <code>:---:</code> (center), <code>---:</code> (right):</p>
+<pre data-line="96"><code class="hljs">|<span class="hljs-string"> Left </span>|<span class="hljs-string"> Center </span>|<span class="hljs-string"> Right </span>|
 |<span class="hljs-string"> :--- </span>|<span class="hljs-string"> :---: </span>|<span class="hljs-string"> ---: </span>|
 |<span class="hljs-string"> a </span>|<span class="hljs-string"> b </span>|<span class="hljs-string"> c </span>|
 </code></pre>
-<h2 id="code-blocks" data-line="99">Code Blocks</h2>
-<p data-line="101">Fenced code blocks with language identifier for syntax highlighting:</p>
-<pre data-line="103"><code class="hljs">```javascript
+<h2 id="code-blocks" data-line="102">Code Blocks</h2>
+<p data-line="104">Fenced code blocks with language identifier for syntax highlighting:</p>
+<pre data-line="106"><code class="hljs">```javascript
 const x = <span class="hljs-number">42</span><span class="hljs-comment">;</span>
 ```
 </code></pre>
-<p data-line="109">Supported languages: JavaScript, TypeScript, Python, CSS, XML/HTML, JSON, Bash, Markdown, SQL.</p>
-<h2 id="horizontal-rules" data-line="111">Horizontal Rules</h2>
-<p data-line="113">Three or more dashes, asterisks, or underscores on a line by themselves:</p>
-<pre data-line="115"><code class="hljs"><span class="hljs-meta">---
+<p data-line="112">Supported languages: JavaScript, TypeScript, Python, CSS, XML/HTML, JSON, Bash, Markdown, SQL.</p>
+<h2 id="horizontal-rules" data-line="114">Horizontal Rules</h2>
+<p data-line="116">Three or more dashes, asterisks, or underscores on a line by themselves:</p>
+<pre data-line="118"><code class="hljs"><span class="hljs-meta">---
 </span></code></pre>
-<h2 id="footnotes" data-line="119">Footnotes</h2>
-<pre data-line="121"><code class="hljs"><span class="hljs-selector-tag">Text</span> with <span class="hljs-selector-tag">a</span> footnote<span class="hljs-selector-attr">[^1]</span>.
+<h2 id="footnotes" data-line="122">Footnotes</h2>
+<pre data-line="124"><code class="hljs"><span class="hljs-selector-tag">Text</span> with <span class="hljs-selector-tag">a</span> footnote<span class="hljs-selector-attr">[^1]</span>.
 
 <span class="hljs-selector-attr">[^1]</span>: Footnote content here.
 </code></pre>
-<h2 id="yaml-frontmatter" data-line="127">YAML Frontmatter</h2>
-<p data-line="129">Content between <code>---</code> delimiters at the top of a file is parsed as YAML frontmatter and rendered as a styled card:</p>
-<pre data-line="131"><code class="hljs language-yaml"><span class="hljs-meta">---</span>
+<h2 id="yaml-frontmatter" data-line="130">YAML Frontmatter</h2>
+<p data-line="132">Content between <code>---</code> delimiters at the top of a file is parsed as YAML frontmatter and rendered as a styled card:</p>
+<pre data-line="134"><code class="hljs language-yaml"><span class="hljs-meta">---</span>
 <span class="hljs-attr">title:</span> <span class="hljs-string">My</span> <span class="hljs-string">Document</span>
 <span class="hljs-attr">author:</span> <span class="hljs-string">Jane</span> <span class="hljs-string">Doe</span>
 <span class="hljs-meta">---
 </span></code></pre>
-<p data-line="138">Skill files with <code>name</code> and <code>description</code> fields get special badge styling.</p>
-<h2 id="custom-heading-ids" data-line="140">Custom Heading IDs</h2>
-<pre data-line="142"><code class="hljs">## My Heading {#custom-id}
+<p data-line="141">Skill files with <code>name</code> and <code>description</code> fields get special badge styling.</p>
+<h2 id="custom-heading-ids" data-line="143">Custom Heading IDs</h2>
+<pre data-line="145"><code class="hljs">## My Heading {#custom-id}
 </code></pre>
-<p data-line="146">Link to it with <code>[click here](#custom-id)</code>.</p>
-<h2 id="raw-html" data-line="148">Raw HTML</h2>
-<p data-line="150">The following HTML elements work inline when raw HTML is enabled (default at GitHub compatibility level and above):</p>
-<table data-line="152">
+<p data-line="149">Link to it with <code>[click here](#custom-id)</code>.</p>
+<h2 id="raw-html" data-line="151">Raw HTML</h2>
+<p data-line="153">The following HTML elements work inline when raw HTML is enabled (default at GitHub compatibility level and above):</p>
+<table data-line="155">
 <thead>
 <tr>
 <th>HTML</th>
@@ -503,18 +500,37 @@ const x = <span class="hljs-number">42</span><span class="hljs-comment">;</span>
 </tr>
 </tbody>
 </table>
-<p data-line="162">Inline HTML with styling: <code>&lt;span style=&quot;color: red&quot;&gt;red text&lt;/span&gt;</code></p>
-<p data-line="164">Inline SVG is supported — both simple shapes and animated elements.</p>
-<h2 id="math-and-chemistry" data-line="166">Math and Chemistry</h2>
-<p data-line="168">See <a href="Math.md" data-href="Math.md">Math.md</a> and <a href="Chemistry.md" data-href="Chemistry.md">Chemistry.md</a> for formula syntax.</p>
-<h2 id="mermaid-diagrams" data-line="170">Mermaid Diagrams</h2>
-<p data-line="172">See <a href="Mermaid.md" data-href="Mermaid.md">Mermaid.md</a> for examples and syntax.</p>
-<h2 id="layout-blocks" data-line="174">Layout Blocks</h2>
-<p data-line="176">See <a href="Layout.md" data-href="Layout.md">Layout.md</a> for side-by-side cells, column widths, borders and
+<p data-line="165">Inline HTML with styling: <code>&lt;span style=&quot;color: red&quot;&gt;red text&lt;/span&gt;</code></p>
+<p data-line="167">Inline SVG is supported — both simple shapes and animated elements.</p>
+<h2 id="document-directives" data-line="169">Document Directives</h2>
+<p data-line="171">Document directives are HTML comments that set options for the rest of the
+document — or until another directive changes them. The <code>export</code> namespace
+controls what leaves the document as output (HTML, PDF/print, ODT, DOCX);
+rendering is never affected:</p>
+<pre data-line="176"><code class="hljs"><span class="hljs-comment">&lt;!-- export: skip --&gt;</span>
+
+This note is for readers of the source file only — it never reaches
+exported output.
+
+<span class="hljs-comment">&lt;!-- export: !skip --&gt;</span>
+</code></pre>
+<p data-line="185">Everything from <code>&lt;!-- export: skip --&gt;</code> until <code>&lt;!-- export: !skip --&gt;</code> is
+left out of exports and print. Skipped blocks still show in the preview. A
+<code>skip</code> that is never re-enabled keeps the rest of the document out of
+exports.</p>
+<p data-line="190">Other namespaces set rendering options for their feature — see
+<a href="../Math.md" data-href="../Math.md">Math.md</a> (<code>&lt;!-- math: fontsize=1.5 --&gt;</code>), <a href="../Mermaid.md" data-href="../Mermaid.md">Mermaid.md</a>,
+<a href="../Smiles.md" data-href="../Smiles.md">Smiles.md</a> and <a href="../VegaLite.md" data-href="../VegaLite.md">VegaLite.md</a>.</p>
+<h2 id="math-and-chemistry" data-line="194">Math and Chemistry</h2>
+<p data-line="196">See <a href="../Math.md" data-href="../Math.md">Math.md</a> and <a href="../Chemistry.md" data-href="../Chemistry.md">Chemistry.md</a> for formula syntax.</p>
+<h2 id="mermaid-diagrams" data-line="198">Mermaid Diagrams</h2>
+<p data-line="200">See <a href="../Mermaid.md" data-href="../Mermaid.md">Mermaid.md</a> for examples and syntax.</p>
+<h2 id="layout-blocks" data-line="202">Layout Blocks</h2>
+<p data-line="204">See <a href="../Layout.md" data-href="../Layout.md">Layout.md</a> for side-by-side cells, column widths, borders and
 export behavior.</p>
-<h2 id="compatibility-levels" data-line="179">Compatibility Levels</h2>
-<p data-line="181">Not all features work everywhere. The status bar lets you pick a compatibility level — the editor warns about features that exceed it:</p>
-<table data-line="183">
+<h2 id="compatibility-levels" data-line="207">Compatibility Levels</h2>
+<p data-line="209">Not all features work everywhere. The status bar lets you pick a compatibility level — the editor warns about features that exceed it:</p>
+<table data-line="211">
 <thead>
 <tr>
 <th>Level</th>
@@ -540,7 +556,7 @@ export behavior.</p>
 </tr>
 </tbody>
 </table>
-<p data-line="190">Rendering is never restricted — this is a portability indicator, not a hard limit.</p>
+<p data-line="218">Rendering is never restricted — this is a portability indicator, not a hard limit.</p>
 
 </div>
 </body>

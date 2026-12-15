@@ -4,6 +4,13 @@ author: "Organic Chemistry Lab"
 date: 2026-08-28
 ---
 
+<!-- export: skip -->
+> **Note** — this documentation uses Markdown extensions (math, chemistry,
+> diagrams, layouts) that not every Markdown viewer renders correctly. Read
+> this page rendered in your browser: [Aspirin Summary](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/demo-screendump.html)
+> — or open `demo-screendump.md` in Markdown Viewditor.
+<!-- export: !skip -->
+
 # Aspirin: Synthesis & Kinetics {#aspirin}
 
 **Acetylsalicylic acid** ($\ce{C9H8O4}$, $M = \pu{180.16 g/mol}$) is made by _acid-catalyzed esterification_, replacing ~~crude willow-bark extracts~~ with a ==pure crystalline analgesic==.[^1]

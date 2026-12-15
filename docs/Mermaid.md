@@ -1,6 +1,9 @@
-**Note**: The rendered look of this file might not be correct if you view it in
-any other Markdown viewer than `Markdown Viewditor` because it uses extensions to
-Markdown that not all Markdown viewers can render correct and beautiful.
+<!-- export: skip -->
+> **Note** — this documentation uses Markdown extensions (math, chemistry,
+> diagrams, layouts) that not every Markdown viewer renders correctly. Read
+> this page rendered in your browser: [Mermaid Diagrams](https://paw-hermansen.github.io/Markdown-Viewditor/Mermaid.html)
+> — or open `Mermaid.md` in Markdown Viewditor.
+<!-- export: !skip -->
 
 # Mermaid Diagrams
 

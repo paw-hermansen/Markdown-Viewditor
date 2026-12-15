@@ -420,11 +420,8 @@ body { padding: 32px 16px; }
 </head>
 <body>
 <div class="viewer-content" id="viewer-content">
-<p data-line="1"><strong>Note</strong>: The rendered look of this file might not be correct if you view it in
-any other Markdown viewer than <code>Markdown Viewditor</code> because it uses extensions to
-Markdown that not all Markdown viewers can render correct and beautiful.</p>
-<h1 id="layout-blocks" data-line="5">Layout Blocks</h1>
-<p data-line="7">Markdown Viewditor arranges content side by side with layout blocks. A layout
+<div data-line="6"></div><h1 id="layout-blocks" data-line="8">Layout Blocks</h1>
+<p data-line="10">Markdown Viewditor arranges content side by side with layout blocks. A layout
 container opens and closes with a line of <code>:::</code>, and <code>|||</code> lines divide it into
 cells. A cell holds anything a document can hold — paragraphs, lists, tables,
 code, math, SMILES structures, Mermaid diagrams, Vega-Lite charts — and every
@@ -432,34 +429,34 @@ cell can carry its own settings. Layouts work in all view modes and export to
 HTML, PDF, ODT, and DOCX with the same geometry as the screen. Layout
 rendering is loaded lazily — it only activates when your document contains a
 <code>:::</code> block.</p>
-<p data-line="16">Layout blocks are an Advanced-level feature; the status bar warns about them
+<p data-line="19">Layout blocks are an Advanced-level feature; the status bar warns about them
 when you target the Basic or GitHub compatibility level.</p>
-<h2 id="quick-start" data-line="19">Quick Start</h2>
-<p data-line="21">A container with one <code>|||</code> divider is a two-column row. The <code>border</code> option
+<h2 id="quick-start" data-line="22">Quick Start</h2>
+<p data-line="24">A container with one <code>|||</code> divider is a two-column row. The <code>border</code> option
 draws the grid, so the cells show:</p>
-<pre data-line="24"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
+<pre data-line="27"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
 Left column
 |||
 Right column
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="32">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="33">
-<p data-line="33">Left column</p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="35">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="36">
+<p data-line="36">Left column</p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="35">
-<p data-line="35">Right column</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="38">
+<p data-line="38">Right column</p>
 </div>
 </div>
-<p data-line="38">Everything between two dividers is one cell. With no <code>cols</code> option the cells
+<p data-line="41">Everything between two dividers is one cell. With no <code>cols</code> option the cells
 share the row in equal columns; <code>border</code> here only draws the grid around them
 (see Borders below).</p>
-<h2 id="rows-and-grids" data-line="42">Rows and Grids</h2>
-<h3 id="content-sized-rows-colsauto" data-line="44">Content-Sized Rows (<code>cols=auto</code>)</h3>
-<p data-line="46"><code>cols=auto</code> sizes each cell to its content instead of stretching columns to
+<h2 id="rows-and-grids" data-line="45">Rows and Grids</h2>
+<h3 id="content-sized-rows-colsauto" data-line="47">Content-Sized Rows (<code>cols=auto</code>)</h3>
+<p data-line="49"><code>cols=auto</code> sizes each cell to its content instead of stretching columns to
 equal widths — what a chemical equation wants. Combine it with <code>valign</code> and
 <code>align</code> to center the row:</p>
-<pre data-line="50"><code class="hljs"><span class="hljs-meta">:::</span> {cols=auto valign=center align=center gap=12}
+<pre data-line="53"><code class="hljs"><span class="hljs-meta">:::</span> {cols=auto valign=center align=center gap=12}
 <span class="hljs-code">```smiles
 CC(=O)O
 ``</span>`
@@ -477,9 +474,9 @@ CC(=O)OCC
 ``</span>`
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-auto" data-cols="auto" data-valign="center" data-align="center" data-overflow="fit" data-border="false" style="--layout-gap: 12px" data-line="70">
-<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="71">
-<div data-line="71" class="smiles-block" data-align="center"><svg xmlns="http://www.w3.org/2000/svg" width="80" height="25" viewBox="47.99999999991005 -12.312573464102062 80 24.625"><style>
+<div class="md-layout md-layout-auto" data-cols="auto" data-valign="center" data-align="center" data-overflow="fit" data-border="false" style="--layout-gap: 12px" data-line="73">
+<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="74">
+<div data-line="74" class="smiles-block" data-align="center"><svg xmlns="http://www.w3.org/2000/svg" width="80" height="25" viewBox="47.99999999991005 -12.312573464102062 80 24.625"><style>
                 .element {
                     font: 11pt Arial, Helvetica, sans-serif;
                 }
@@ -487,12 +484,12 @@ CC(=O)OCC
                     font: 3pt Arial, Helvetica, sans-serif;
                 }
             </style><defs/><mask id="smiles-1jmng1j-text-mask" maskUnits="userSpaceOnUse" x="49.99999999991005" y="-10.312573464102062" width="76" height="20.625"><rect x="49.99999999991005" y="-10.312573464102062" width="76" height="20.625" fill="white"/><circle cx="59.99999999991005" cy="-0.00007346410206158656" r="8.25" fill="black"/></mask><g/><g/><g mask="url(#smiles-1jmng1j-text-mask)"/><g><g><text class="element" fill="#ffffff" data-direction="right" dominant-baseline="alphabetic" y="5.280" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="54.500"><tspan fill="#222222">C</tspan><tspan fill="#e74c3c">O</tspan><tspan fill="#e74c3c">O</tspan><tspan fill="#666666">H</tspan><tspan fill="#222222">C</tspan><tspan fill="#666666">H₃</tspan></text></g></g></svg></div></div>
-<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="75">
-<p data-line="75" class="katex-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>+</mo></mrow><annotation encoding="application/x-tex">+
+<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="78">
+<p data-line="78" class="katex-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>+</mo></mrow><annotation encoding="application/x-tex">+
 </annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord">+</span></span></span></span></span></p>
 </div>
-<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="77">
-<div data-line="77" class="smiles-block" data-align="center"><svg xmlns="http://www.w3.org/2000/svg" width="89" height="39" viewBox="62.999999999910045 13.668183328928361 89.33648749497607 39.31253447112937"><style>
+<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="80">
+<div data-line="80" class="smiles-block" data-align="center"><svg xmlns="http://www.w3.org/2000/svg" width="89" height="39" viewBox="62.999999999910045 13.668183328928361 89.33648749497607 39.31253447112937"><style>
                 .element {
                     font: 11pt Arial, Helvetica, sans-serif;
                 }
@@ -500,12 +497,12 @@ CC(=O)OCC
                     font: 3pt Arial, Helvetica, sans-serif;
                 }
             </style><defs><radialGradient id="smiles-376msa-atom-0" gradientUnits="userSpaceOnUse" cx="126.96148749488611" cy="25.98068332892836" r="30"><stop offset="20%" stop-color="#e74c3c"/><stop offset="80%" stop-color="#222222"/></radialGradient></defs><mask id="smiles-376msa-text-mask" maskUnits="userSpaceOnUse" x="64.99999999991005" y="15.668183328928361" width="85.33648749497607" height="35.31253447112937"><rect x="64.99999999991005" y="15.668183328928361" width="85.33648749497607" height="35.31253447112937" fill="white"/><circle cx="126.96148749488611" cy="25.98068332892836" r="8.25" fill="black"/></mask><g/><g/><g mask="url(#smiles-376msa-text-mask)"><line x1="100.98074528329926" y1="40.98071780005773" x2="126.96148749488611" y2="25.98068332892836" stroke="url(#smiles-376msa-atom-0)" stroke-width="1" stroke-linecap="round"/><line x1="74.99999999991005" y1="25.980688649431098" x2="100.98074528329926" y2="40.98071780005773" stroke="#222222" stroke-width="1" stroke-linecap="round"/></g><g><g><text class="element" fill="#ffffff" data-direction="right" dominant-baseline="alphabetic" y="31.261" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="121.118"><tspan fill="#e74c3c">O</tspan><tspan fill="#666666">H</tspan></text></g></g></svg></div></div>
-<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="81">
-<p data-line="81" class="katex-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>⇌</mo></mrow><annotation encoding="application/x-tex">\rightleftharpoons
+<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="84">
+<p data-line="84" class="katex-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>⇌</mo></mrow><annotation encoding="application/x-tex">\rightleftharpoons
 </annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.682em;vertical-align:-0.011em;"></span><span class="mrel">⇌</span></span></span></span></span></p>
 </div>
-<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="83">
-<div data-line="83" class="smiles-block" data-align="center"><svg xmlns="http://www.w3.org/2000/svg" width="128" height="70" viewBox="107.99999999982009 39.64887197835946 127.92297498995214 69.62502915041281"><style>
+<div class="md-layout-cell" data-align="center" data-valign="center" data-overflow="fit" data-border="false" data-line="86">
+<div data-line="86" class="smiles-block" data-align="center"><svg xmlns="http://www.w3.org/2000/svg" width="128" height="70" viewBox="107.99999999982009 39.64887197835946 127.92297498995214 69.62502915041281"><style>
                 .element {
                     font: 11pt Arial, Helvetica, sans-serif;
                 }
@@ -514,10 +511,10 @@ CC(=O)OCC
                 }
             </style><defs><radialGradient id="smiles-1pv9l0d-atom-0" gradientUnits="userSpaceOnUse" cx="197.94234604613433" cy="96.96140112877228" r="30"><stop offset="20%" stop-color="#e74c3c"/><stop offset="80%" stop-color="#222222"/></radialGradient><radialGradient id="smiles-1pv9l0d-atom-1" gradientUnits="userSpaceOnUse" cx="171.96148749479616" cy="51.96137197835946" r="30"><stop offset="20%" stop-color="#e74c3c"/><stop offset="80%" stop-color="#222222"/></radialGradient></defs><mask id="smiles-1pv9l0d-text-mask" maskUnits="userSpaceOnUse" x="109.99999999982009" y="41.64887197835946" width="123.92297498995214" height="65.62502915041281"><rect x="109.99999999982009" y="41.64887197835946" width="123.92297498995214" height="65.62502915041281" fill="white"/><circle cx="197.94234604613433" cy="96.96140112877228" r="8.25" fill="black"/><circle cx="171.96148749479616" cy="51.96137197835946" r="8.25" fill="black"/></mask><g/><g/><g mask="url(#smiles-1pv9l0d-text-mask)"><line x1="197.94223277818537" y1="66.9614011289861" x2="223.92297498977223" y2="51.96136665785672" stroke="#222222" stroke-width="1" stroke-linecap="round"/><line x1="195.39223277820355" y1="66.96141075676177" x2="195.3923460461525" y2="96.96141075654795" stroke="url(#smiles-1pv9l0d-atom-0)" stroke-width="1" stroke-linecap="round"/><line x1="200.4922327781672" y1="66.96139150121043" x2="200.49234604611615" y2="96.96139150099661" stroke="url(#smiles-1pv9l0d-atom-0)" stroke-width="1" stroke-linecap="round"/><line x1="171.96148749479616" y1="51.96137197835946" x2="197.94223277818537" y2="66.9614011289861" stroke="url(#smiles-1pv9l0d-atom-1)" stroke-width="1" stroke-linecap="round"/><line x1="145.9807452832093" y1="66.96140644948883" x2="171.96148749479616" y2="51.96137197835946" stroke="url(#smiles-1pv9l0d-atom-1)" stroke-width="1" stroke-linecap="round"/><line x1="119.99999999982009" y1="51.961377298862196" x2="145.9807452832093" y2="66.96140644948883" stroke="#222222" stroke-width="1" stroke-linecap="round"/></g><g><g><text class="element" fill="#ffffff" data-direction="right" dominant-baseline="alphabetic" y="102.241" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="192.099"><tspan fill="#e74c3c">O</tspan></text></g><g><text class="element" fill="#ffffff" data-direction="up" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="166.118" y="51.961"><tspan fill="#e74c3c" x="166.118" y="51.961">O</tspan></text></g></g></svg></div></div>
 </div>
-<h3 id="multi-row-grids-cols2-cols3" data-line="88">Multi-Row Grids (<code>cols=2</code>, <code>cols=3</code>)</h3>
-<p data-line="90">With <code>cols=N</code> the cells fill a grid of <code>N</code> columns and wrap into as many rows
+<h3 id="multi-row-grids-cols2-cols3" data-line="91">Multi-Row Grids (<code>cols=2</code>, <code>cols=3</code>)</h3>
+<p data-line="93">With <code>cols=N</code> the cells fill a grid of <code>N</code> columns and wrap into as many rows
 as needed. This grid of five cells becomes three rows:</p>
-<pre data-line="93"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
+<pre data-line="96"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
 First cell
 |||
 Second cell
@@ -529,27 +526,27 @@ Fourth cell
 Fifth cell
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="107">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="108">
-<p data-line="108">First cell</p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="110">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="111">
+<p data-line="111">First cell</p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="110">
-<p data-line="110">Second cell</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="113">
+<p data-line="113">Second cell</p>
 </div>
-<div class="md-layout-cell" data-col="1" data-row="2" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="112">
-<p data-line="112">Third cell</p>
+<div class="md-layout-cell" data-col="1" data-row="2" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="115">
+<p data-line="115">Third cell</p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="2" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="114">
-<p data-line="114">Fourth cell</p>
+<div class="md-layout-cell" data-col="2" data-row="2" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="117">
+<p data-line="117">Fourth cell</p>
 </div>
-<div class="md-layout-cell" data-col="1" data-row="3" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="116">
-<p data-line="116">Fifth cell</p>
+<div class="md-layout-cell" data-col="1" data-row="3" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="119">
+<p data-line="119">Fifth cell</p>
 </div>
 </div>
-<h3 id="spanning-columns-span" data-line="119">Spanning Columns (<code>span</code>)</h3>
-<p data-line="121"><code>span</code> merges cells across columns. A <code>span=2</code> cell in a two-column grid takes
+<h3 id="spanning-columns-span" data-line="122">Spanning Columns (<code>span</code>)</h3>
+<p data-line="124"><code>span</code> merges cells across columns. A <code>span=2</code> cell in a two-column grid takes
 the whole row:</p>
-<pre data-line="124"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
+<pre data-line="127"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
 ||| {span=2}
 A header row spanning both columns
 |||
@@ -558,53 +555,53 @@ Left
 Right
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="135">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="2" data-align="left" data-valign="top" data-overflow="fit" data-border="true" style="grid-column: span 2" data-line="137">
-<p data-line="137">A header row spanning both columns</p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="138">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="2" data-align="left" data-valign="top" data-overflow="fit" data-border="true" style="grid-column: span 2" data-line="140">
+<p data-line="140">A header row spanning both columns</p>
 </div>
-<div class="md-layout-cell" data-col="1" data-row="2" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="139">
-<p data-line="139">Left</p>
+<div class="md-layout-cell" data-col="1" data-row="2" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="142">
+<p data-line="142">Left</p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="2" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="141">
-<p data-line="141">Right</p>
+<div class="md-layout-cell" data-col="2" data-row="2" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="144">
+<p data-line="144">Right</p>
 </div>
 </div>
-<p data-line="144">A cell that does not fit in the remaining columns wraps to the next row.</p>
-<h2 id="column-widths" data-line="146">Column Widths</h2>
-<p data-line="148">Columns share the row equally by default. Three ways to change that:</p>
-<p data-line="150"><strong><code>widths</code> sets them left to right</strong> — weights that split the whole row:</p>
-<pre data-line="152"><code class="hljs"><span class="hljs-meta">:::</span> {widths=&quot;60,40&quot; border}
+<p data-line="147">A cell that does not fit in the remaining columns wraps to the next row.</p>
+<h2 id="column-widths" data-line="149">Column Widths</h2>
+<p data-line="151">Columns share the row equally by default. Three ways to change that:</p>
+<p data-line="153"><strong><code>widths</code> sets them left to right</strong> — weights that split the whole row:</p>
+<pre data-line="155"><code class="hljs"><span class="hljs-meta">:::</span> {widths=&quot;60,40&quot; border}
 Wider left column
 |||
 Narrower right column
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: minmax(0, 60fr) minmax(0, 40fr); --layout-gap: 16px" data-line="160">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="161">
-<p data-line="161">Wider left column</p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: minmax(0, 60fr) minmax(0, 40fr); --layout-gap: 16px" data-line="163">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="164">
+<p data-line="164">Wider left column</p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="163">
-<p data-line="163">Narrower right column</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="166">
+<p data-line="166">Narrower right column</p>
 </div>
 </div>
-<p data-line="166"><strong><code>colN</code> sets one column</strong>, with any other column setting (here <code>align</code>):</p>
-<pre data-line="168"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border col2=&quot;width=30 align=right&quot;}
+<p data-line="169"><strong><code>colN</code> sets one column</strong>, with any other column setting (here <code>align</code>):</p>
+<pre data-line="171"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border col2=&quot;width=30 align=right&quot;}
 Left column takes the remaining width
 |||
 Right column, 30% wide
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: minmax(0, 70fr) minmax(0, 30fr); --layout-gap: 16px" data-line="176">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="177">
-<p data-line="177">Left column takes the remaining width</p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: minmax(0, 70fr) minmax(0, 30fr); --layout-gap: 16px" data-line="179">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="180">
+<p data-line="180">Left column takes the remaining width</p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="right" data-valign="top" data-overflow="fit" data-border="true" data-line="179">
-<p data-line="179">Right column, 30% wide</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="right" data-valign="top" data-overflow="fit" data-border="true" data-line="182">
+<p data-line="182">Right column, 30% wide</p>
 </div>
 </div>
-<p data-line="182"><strong><code>width=auto</code> shrinks one column to its content</strong> — useful for a narrow
+<p data-line="185"><strong><code>width=auto</code> shrinks one column to its content</strong> — useful for a narrow
 operator between two structures:</p>
-<pre data-line="185"><code class="hljs"><span class="hljs-meta">:::</span> {cols=3 border col2=&quot;width=auto&quot; valign=center}
+<pre data-line="188"><code class="hljs"><span class="hljs-meta">:::</span> {cols=3 border col2=&quot;width=auto&quot; valign=center}
 <span class="hljs-code">```smiles
 CC(=O)O
 ``</span>`
@@ -616,9 +613,9 @@ OCC
 ``</span>`
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="3" data-valign="center" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: minmax(0, 1fr) auto minmax(0, 1fr); --layout-gap: 16px" data-line="199">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="center" data-overflow="fit" data-border="true" data-line="200">
-<div data-line="200" class="smiles-block" data-align="left"><svg xmlns="http://www.w3.org/2000/svg" width="80" height="25" viewBox="47.99999999991005 -12.312573464102062 80 24.625"><style>
+<div class="md-layout md-layout-grid" data-cols="3" data-valign="center" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: minmax(0, 1fr) auto minmax(0, 1fr); --layout-gap: 16px" data-line="202">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="center" data-overflow="fit" data-border="true" data-line="203">
+<div data-line="203" class="smiles-block" data-align="left"><svg xmlns="http://www.w3.org/2000/svg" width="80" height="25" viewBox="47.99999999991005 -12.312573464102062 80 24.625"><style>
                 .element {
                     font: 11pt Arial, Helvetica, sans-serif;
                 }
@@ -626,12 +623,12 @@ OCC
                     font: 3pt Arial, Helvetica, sans-serif;
                 }
             </style><defs/><mask id="smiles-1jmng1j-text-mask" maskUnits="userSpaceOnUse" x="49.99999999991005" y="-10.312573464102062" width="76" height="20.625"><rect x="49.99999999991005" y="-10.312573464102062" width="76" height="20.625" fill="white"/><circle cx="59.99999999991005" cy="-0.00007346410206158656" r="8.25" fill="black"/></mask><g/><g/><g mask="url(#smiles-1jmng1j-text-mask)"/><g><g><text class="element" fill="#ffffff" data-direction="right" dominant-baseline="alphabetic" y="5.280" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="54.500"><tspan fill="#222222">C</tspan><tspan fill="#e74c3c">O</tspan><tspan fill="#e74c3c">O</tspan><tspan fill="#666666">H</tspan><tspan fill="#222222">C</tspan><tspan fill="#666666">H₃</tspan></text></g></g></svg></div></div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="center" data-overflow="fit" data-border="true" data-col-width="auto" data-line="204">
-<p data-line="204" class="katex-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>+</mo></mrow><annotation encoding="application/x-tex">+
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="center" data-overflow="fit" data-border="true" data-col-width="auto" data-line="207">
+<p data-line="207" class="katex-block"><span class="katex-display"><span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><semantics><mrow><mo>+</mo></mrow><annotation encoding="application/x-tex">+
 </annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6667em;vertical-align:-0.0833em;"></span><span class="mord">+</span></span></span></span></span></p>
 </div>
-<div class="md-layout-cell" data-col="3" data-row="1" data-span="1" data-align="left" data-valign="center" data-overflow="fit" data-border="true" data-line="206">
-<div data-line="206" class="smiles-block" data-align="left"><svg xmlns="http://www.w3.org/2000/svg" width="89" height="39" viewBox="62.999999999910045 13.668183328928361 89.33648749497607 39.31253447112937"><style>
+<div class="md-layout-cell" data-col="3" data-row="1" data-span="1" data-align="left" data-valign="center" data-overflow="fit" data-border="true" data-line="209">
+<div data-line="209" class="smiles-block" data-align="left"><svg xmlns="http://www.w3.org/2000/svg" width="89" height="39" viewBox="62.999999999910045 13.668183328928361 89.33648749497607 39.31253447112937"><style>
                 .element {
                     font: 11pt Arial, Helvetica, sans-serif;
                 }
@@ -640,70 +637,70 @@ OCC
                 }
             </style><defs><radialGradient id="smiles-376msa-atom-0" gradientUnits="userSpaceOnUse" cx="126.96148749488611" cy="25.98068332892836" r="30"><stop offset="20%" stop-color="#e74c3c"/><stop offset="80%" stop-color="#222222"/></radialGradient></defs><mask id="smiles-376msa-text-mask" maskUnits="userSpaceOnUse" x="64.99999999991005" y="15.668183328928361" width="85.33648749497607" height="35.31253447112937"><rect x="64.99999999991005" y="15.668183328928361" width="85.33648749497607" height="35.31253447112937" fill="white"/><circle cx="126.96148749488611" cy="25.98068332892836" r="8.25" fill="black"/></mask><g/><g/><g mask="url(#smiles-376msa-text-mask)"><line x1="100.98074528329926" y1="40.98071780005773" x2="126.96148749488611" y2="25.98068332892836" stroke="url(#smiles-376msa-atom-0)" stroke-width="1" stroke-linecap="round"/><line x1="74.99999999991005" y1="25.980688649431098" x2="100.98074528329926" y2="40.98071780005773" stroke="#222222" stroke-width="1" stroke-linecap="round"/></g><g><g><text class="element" fill="#ffffff" data-direction="right" dominant-baseline="alphabetic" y="31.261" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="121.118"><tspan fill="#e74c3c">O</tspan><tspan fill="#666666">H</tspan></text></g></g></svg></div></div>
 </div>
-<p data-line="211">Weights may be any numbers — <code>widths=&quot;3,2&quot;</code> splits the row in the same ratio as
+<p data-line="214">Weights may be any numbers — <code>widths=&quot;3,2&quot;</code> splits the row in the same ratio as
 <code>widths=&quot;60,40&quot;</code>. An unspecified column takes the width the others leave.</p>
-<h2 id="borders" data-line="214">Borders</h2>
-<p data-line="216"><code>border</code> is a setting at all three levels. On the container it draws the whole
+<h2 id="borders" data-line="217">Borders</h2>
+<p data-line="219"><code>border</code> is a setting at all three levels. On the container it draws the whole
 grid — the look of a table or a math array, with single lines between cells:</p>
-<pre data-line="219"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
+<pre data-line="222"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
 Grid cell
 ||| {border=false}
 A hole in the grid
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="227">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="228">
-<p data-line="228">Grid cell</p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="230">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="231">
+<p data-line="231">Grid cell</p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="false" data-line="230">
-<p data-line="230">A hole in the grid</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="false" data-line="233">
+<p data-line="233">A hole in the grid</p>
 </div>
 </div>
-<p data-line="233">On one cell it draws an emphasis box; on a column it boxes the whole column:</p>
-<pre data-line="235"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2}
+<p data-line="236">On one cell it draws an emphasis box; on a column it boxes the whole column:</p>
+<pre data-line="238"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2}
 ||| {border align=center}
 Boxed result
 |||
 Plain cell
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="244">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="center" data-valign="top" data-overflow="fit" data-border="true" data-line="246">
-<p data-line="246">Boxed result</p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="247">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="center" data-valign="top" data-overflow="fit" data-border="true" data-line="249">
+<p data-line="249">Boxed result</p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="false" data-line="248">
-<p data-line="248">Plain cell</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="false" data-line="251">
+<p data-line="251">Plain cell</p>
 </div>
 </div>
-<p data-line="251">Settings inherit — container to column to cell — so <code>border=false</code> on a cell
+<p data-line="254">Settings inherit — container to column to cell — so <code>border=false</code> on a cell
 punches a hole in a container grid, as in the first example.</p>
-<h2 id="content-scale-scale" data-line="254">Content Scale (<code>scale</code>)</h2>
-<p data-line="256"><code>scale</code> multiplies everything in a cell — text, math, and diagrams — from
+<h2 id="content-scale-scale" data-line="257">Content Scale (<code>scale</code>)</h2>
+<p data-line="259"><code>scale</code> multiplies everything in a cell — text, math, and diagrams — from
 <code>0.25</code> to <code>4</code>. It inherits like every other setting, so a container can scale
 the whole layout while individual cells go their own way:</p>
-<pre data-line="260"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border scale=0.75}
+<pre data-line="263"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border scale=0.75}
 ||| {scale=1.5}
 This cell renders at 150%: $E = mc^2$
 |||
 This cell renders at 75%: $E = mc^2$
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="269">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" style="--cell-scale: 1.5" data-line="271">
-<p data-line="271">This cell renders at 150%: <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord mathnormal">m</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="272">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" style="--cell-scale: 1.5" data-line="274">
+<p data-line="274">This cell renders at 150%: <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord mathnormal">m</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></p>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" style="--cell-scale: 0.75" data-line="273">
-<p data-line="273">This cell renders at 75%: <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord mathnormal">m</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" style="--cell-scale: 0.75" data-line="276">
+<p data-line="276">This cell renders at 75%: <span class="katex"><span class="katex-mathml"><math xmlns="http://www.w3.org/1998/Math/MathML"><semantics><mrow><mi>E</mi><mo>=</mo><mi>m</mi><msup><mi>c</mi><mn>2</mn></msup></mrow><annotation encoding="application/x-tex">E = mc^2</annotation></semantics></math></span><span class="katex-html" aria-hidden="true"><span class="base"><span class="strut" style="height:0.6833em;"></span><span class="mord mathnormal" style="margin-right:0.0576em;">E</span><span class="mspace" style="margin-right:0.2778em;"></span><span class="mrel">=</span><span class="mspace" style="margin-right:0.2778em;"></span></span><span class="base"><span class="strut" style="height:0.8141em;"></span><span class="mord mathnormal">m</span><span class="mord"><span class="mord mathnormal">c</span><span class="msupsub"><span class="vlist-t"><span class="vlist-r"><span class="vlist" style="height:0.8141em;"><span style="top:-3.063em;margin-right:0.05em;"><span class="pstrut" style="height:2.7em;"></span><span class="sizing reset-size6 size3 mtight"><span class="mord mtight">2</span></span></span></span></span></span></span></span></span></span></span></p>
 </div>
 </div>
-<p data-line="276">A diagram fence has its own <code>scale</code> (see <a href="Smiles.md" data-href="Smiles.md">Molecular Structures</a>);
+<p data-line="279">A diagram fence has its own <code>scale</code> (see <a href="Smiles.md" data-href="Smiles.md">Molecular Structures</a>);
 the two multiply. Scale the cell instead of the fence to enlarge a structure,
 its labels, and its neighboring text together.</p>
-<h2 id="wide-content-overflow" data-line="280">Wide Content (<code>overflow</code>)</h2>
-<p data-line="282">By default wide content shrinks to fit its cell (<code>overflow=fit</code>). With
+<h2 id="wide-content-overflow" data-line="283">Wide Content (<code>overflow</code>)</h2>
+<p data-line="285">By default wide content shrinks to fit its cell (<code>overflow=fit</code>). With
 <code>overflow=scroll</code> a diagram keeps its size and the cell scrolls — a large
 structure in a narrow column stays readable instead of shrinking:</p>
-<pre data-line="286"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
+<pre data-line="289"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border}
 ||| {overflow=scroll}
 <span class="hljs-code">```smiles {scale=2}
 CC(=O)Oc1ccccc1C(=O)O
@@ -712,9 +709,9 @@ CC(=O)Oc1ccccc1C(=O)O
 The structure to the left keeps its size and scrolls horizontally.
 <span class="hljs-meta">:::</span>
 </code></pre>
-<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="297">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="scroll" data-border="true" data-line="299">
-<div data-line="299" class="smiles-block" data-align="left" data-fit-to-width="false"><div class="smiles-scroll-content"><svg xmlns="http://www.w3.org/2000/svg" width="311" height="229" viewBox="63 -1.0192670370934707 155.5913610579668 114.31249999994336"><style>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="300">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="scroll" data-border="true" data-line="302">
+<div data-line="302" class="smiles-block" data-align="left" data-fit-to-width="false"><div class="smiles-scroll-content"><svg xmlns="http://www.w3.org/2000/svg" width="311" height="229" viewBox="63 -1.0192670370934707 155.5913610579668 114.31249999994336"><style>
                 .element {
                     font: 11pt Arial, Helvetica, sans-serif;
                 }
@@ -722,20 +719,20 @@ The structure to the left keeps its size and scrolls horizontally.
                     font: 3pt Arial, Helvetica, sans-serif;
                 }
             </style><defs><radialGradient id="smiles-1xojxmi-atom-0" gradientUnits="userSpaceOnUse" cx="204.9038610579668" cy="70.98061636032442" r="30"><stop offset="20%" stop-color="#e74c3c"/><stop offset="80%" stop-color="#222222"/></radialGradient><radialGradient id="smiles-1xojxmi-atom-1" gradientUnits="userSpaceOnUse" cx="152.9423368309332" cy="70.98067466159661" r="30"><stop offset="20%" stop-color="#e74c3c"/><stop offset="80%" stop-color="#222222"/></radialGradient></defs><mask id="smiles-1xojxmi-text-mask" maskUnits="userSpaceOnUse" x="65" y="0.9807329629065293" width="151.5913610579668" height="110.31249999994336"><rect x="65" y="0.9807329629065293" width="151.5913610579668" height="110.31249999994336" fill="white"/><circle cx="204.9038610579668" cy="70.98061636032442" r="8.25" fill="black"/><circle cx="152.9423368309332" cy="70.98067466159661" r="8.25" fill="black"/><circle cx="100.98084626415474" cy="100.98073296284988" r="8.25" fill="black"/></mask><g/><g/><g mask="url(#smiles-1xojxmi-text-mask)"><line x1="178.9230484540672" y1="25.98064551098886" x2="178.9230821143224" y2="55.980645510969964" stroke="#222222" stroke-width="1" stroke-linecap="round"/><line x1="177.64808459212728" y1="58.18901172117974" x2="203.62886353577167" y2="73.1889825705342" stroke="url(#smiles-1xojxmi-atom-0)" stroke-width="1" stroke-linecap="round"/><line x1="180.19807963651752" y1="53.77227930076019" x2="206.17885858016191" y2="68.77225015011464" stroke="url(#smiles-1xojxmi-atom-0)" stroke-width="1" stroke-linecap="round"/><line x1="152.9423368309332" y1="70.98067466159661" x2="178.9230821143224" y2="55.980645510969964" stroke="url(#smiles-1xojxmi-atom-1)" stroke-width="1" stroke-linecap="round"/><line x1="126.96155788728879" y1="55.980703812242126" x2="152.9423368309332" y2="70.98067466159661" stroke="url(#smiles-1xojxmi-atom-1)" stroke-width="1" stroke-linecap="round"/><line x1="126.9615242270336" y1="25.980703812261005" x2="126.96155788728879" y2="55.980703812242126" stroke="#222222" stroke-width="1" stroke-linecap="round"/><line x1="100.98081260389955" y1="70.98073296286877" x2="126.96155788728879" y2="55.980703812242126" stroke="#222222" stroke-width="1" stroke-linecap="round"/><line x1="100.98074528338921" y1="10.98073296290653" x2="126.9615242270336" y2="25.980703812261005" stroke="#222222" stroke-width="1" stroke-linecap="round"/><line x1="75.00003366025517" y1="55.980762113514274" x2="100.98081260389955" y2="70.98073296286877" stroke="#222222" stroke-width="1" stroke-linecap="round"/><line x1="100.98081260389955" y1="70.98073296286877" x2="100.98084626415474" y2="100.98073296284988" stroke="#222222" stroke-width="1" stroke-linecap="round"/><line x1="75" y1="25.980762113533164" x2="100.98074528338921" y2="10.98073296290653" stroke="#222222" stroke-width="1" stroke-linecap="round"/><line x1="75" y1="25.980762113533164" x2="75.00003366025517" y2="55.980762113514274" stroke="#222222" stroke-width="1" stroke-linecap="round"/><circle cx="100.9807789436444" cy="40.98073296288764" r="20.880762113533162" stroke="#222222" stroke-width="1" fill="none"/></g><g><g><text class="element" fill="#ffffff" data-direction="right" dominant-baseline="alphabetic" y="76.261" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="199.060"><tspan fill="#e74c3c">O</tspan></text></g><g><text class="element" fill="#ffffff" data-direction="down" dominant-baseline="central" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="147.099" y="70.981"><tspan fill="#e74c3c" x="147.099" y="70.981">O</tspan></text></g><g><text class="element" fill="#ffffff" data-direction="right" dominant-baseline="alphabetic" y="106.261" font-family="Arial, Helvetica, sans-serif" font-size="11pt" x="95.481"><tspan fill="#222222">C</tspan><tspan fill="#e74c3c">O</tspan><tspan fill="#e74c3c">O</tspan><tspan fill="#666666">H</tspan></text></g></g></svg></div></div></div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="303">
-<p data-line="303">The structure to the left keeps its size and scrolls horizontally.</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="306">
+<p data-line="306">The structure to the left keeps its size and scrolls horizontally.</p>
 </div>
 </div>
-<p data-line="306">The fence’s own <code>fitToWidth</code> option wins when set; <code>overflow</code> is the default
+<p data-line="309">The fence’s own <code>fitToWidth</code> option wins when set; <code>overflow</code> is the default
 for the fences in the cell. <code>overflow=wrap</code> on a <code>cols=auto</code> container lets
 rows of cells wrap to the next line instead of scrolling.</p>
-<h2 id="options" data-line="310">Options</h2>
-<p data-line="312">Options are written in braces: <code>::: {cols=2 gap=20}</code> opens a container,
+<h2 id="options" data-line="313">Options</h2>
+<p data-line="315">Options are written in braces: <code>::: {cols=2 gap=20}</code> opens a container,
 <code>col2=&quot;width=30 align=right&quot;</code> configures the second column, and
 <code>||| {span=2}</code> configures one cell. The first cell takes its settings from a
 leading <code>||| {...}</code> line right after the container opener.</p>
-<h3 id="container-options" data-line="317">Container options</h3>
-<table data-line="319">
+<h3 id="container-options" data-line="320">Container options</h3>
+<table data-line="322">
 <thead>
 <tr>
 <th>Option</th>
@@ -807,8 +804,8 @@ leading <code>||| {...}</code> line right after the container opener.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="column-options-coln" data-line="332">Column options (<code>colN=&quot;...&quot;</code>)</h3>
-<table data-line="334">
+<h3 id="column-options-coln" data-line="335">Column options (<code>colN=&quot;...&quot;</code>)</h3>
+<table data-line="337">
 <thead>
 <tr>
 <th>Option</th>
@@ -856,8 +853,8 @@ leading <code>||| {...}</code> line right after the container opener.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="cell-options" data-line="343">Cell options (<code>||| {...}</code>)</h3>
-<table data-line="345">
+<h3 id="cell-options" data-line="346">Cell options (<code>||| {...}</code>)</h3>
+<table data-line="348">
 <thead>
 <tr>
 <th>Option</th>
@@ -905,15 +902,15 @@ leading <code>||| {...}</code> line right after the container opener.</p>
 </tr>
 </tbody>
 </table>
-<p data-line="354">Every setting inherits from the container through the column to the cell; the
+<p data-line="357">Every setting inherits from the container through the column to the cell; the
 closest value wins.</p>
-<h3 id="grid-ids-id" data-line="357">Grid ids (<code>#id</code>)</h3>
-<p data-line="359">A <code>#name</code> token in the container’s braces gives the grid an HTML <code>id</code> — the
+<h3 id="grid-ids-id" data-line="360">Grid ids (<code>#id</code>)</h3>
+<p data-line="362">A <code>#name</code> token in the container’s braces gives the grid an HTML <code>id</code> — the
 same id syntax as <code>{#custom-id}</code> on a heading. The id lands on the top-level
 <code>div</code> of the layout block, which makes that grid styleable from a <code>&lt;style&gt;</code>
 block or a custom theme. This is how the live demos in
 <a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> keep their CSS out of the rest of the page:</p>
-<pre data-line="365"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border #demo-bullets}
+<pre data-line="368"><code class="hljs"><span class="hljs-meta">:::</span> {cols=2 border #demo-bullets}
 <span class="hljs-bullet">- </span>a markdown list
 <span class="hljs-bullet">- </span>styled only inside this grid
 |||
@@ -924,28 +921,28 @@ block or a custom theme. This is how the live demos in
 ``</span>`
 <span class="hljs-meta">:::</span>
 </code></pre>
-<p data-line="378">Ids are identity, not settings: they never inherit. <code>#id</code> on a
+<p data-line="381">Ids are identity, not settings: they never inherit. <code>#id</code> on a
 <code>&lt;!-- layout: ... --&gt;</code> directive or a <code>||| {...}</code> cell is ignored (an
 inherited id would duplicate across grids), and <code>!id</code> is accepted as a
 no-op. Ids must be unique in a document, exactly like heading ids.</p>
-<h3 id="document-wide-defaults" data-line="383">Document-wide defaults</h3>
-<p data-line="385">HTML comment directives set the same options for every layout block that
+<h3 id="document-wide-defaults" data-line="386">Document-wide defaults</h3>
+<p data-line="388">HTML comment directives set the same options for every layout block that
 follows, so a document does not repeat them:</p>
-<pre data-line="388"><code class="hljs"><span class="hljs-comment">&lt;!-- layout: cols=2 gap=20 --&gt;</span>
+<pre data-line="391"><code class="hljs"><span class="hljs-comment">&lt;!-- layout: cols=2 gap=20 --&gt;</span>
 </code></pre>
-<p data-line="392">An option on the container still overrides the directive. <code>!</code> resets one:
+<p data-line="395">An option on the container still overrides the directive. <code>!</code> resets one:
 <code>::: {!gap}</code> returns the gap to its default, and <code>&lt;!-- layout: !cols --&gt;</code>
 clears the directive’s value.</p>
-<h2 id="export-behavior" data-line="396">Export Behavior</h2>
-<p data-line="398">Layouts export everywhere with the same grid geometry as the screen:</p>
-<ul data-line="400">
-<li data-line="400"><strong>HTML</strong> (single file and bundle) renders exactly like the screen, styles
+<h2 id="export-behavior" data-line="399">Export Behavior</h2>
+<p data-line="401">Layouts export everywhere with the same grid geometry as the screen:</p>
+<ul data-line="403">
+<li data-line="403"><strong>HTML</strong> (single file and bundle) renders exactly like the screen, styles
 included.</li>
-<li data-line="402"><strong>PDF, ODT, and DOCX</strong> render the grid as a table with the same column
+<li data-line="405"><strong>PDF, ODT, and DOCX</strong> render the grid as a table with the same column
 widths. Borders draw as single lines between cells; content-sized columns
 (<code>width=auto</code>) measure their content; text and diagrams in a scaled cell
 come out scaled (ODT and DOCX round text sizes to half-points).</li>
-<li data-line="406">Diagrams and math clamp to their cell’s width in every export, so a
+<li data-line="409">Diagrams and math clamp to their cell’s width in every export, so a
 structure in a 40% column stays inside that column on the page.</li>
 </ul>
 

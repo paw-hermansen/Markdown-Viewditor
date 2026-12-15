@@ -3,9 +3,12 @@ title: "The Long Light"
 date: 2026-06-21
 ---
 
-**Note**: The rendered look of this file might not be correct if you view it in
-any other Markdown viewer than `Markdown Viewditor` because it uses extensions to
-Markdown that not all Markdown viewers can render correct and beautiful.
+<!-- export: skip -->
+> **Note** — this documentation uses Markdown extensions (math, chemistry,
+> diagrams, layouts) that not every Markdown viewer renders correctly. Read
+> this page rendered in your browser: [Summer Essay](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Summer-Essay.html)
+> — or open `Summer-Essay.md` in Markdown Viewditor.
+<!-- export: !skip -->
 
 # The Long Light
 

@@ -62,8 +62,7 @@ directory to install it.
 | [theme-bubblegum.css](themes/theme-bubblegum.css)     | light | A full palette-only theme: pink pastels, no effects                    |
 | [theme-kaleidoscope.css](themes/theme-kaleidoscope.css) | dark | Every token class in its own color — a completeness check              |
 
-Each seasonal theme has a sample essay rendered with it in
-[`docs/Examples/`](Examples/): [Winter](Examples/Winter-Essay.html),
+Each seasonal theme has a sample essay rendered with it: [Winter](Examples/Winter-Essay.html),
 [Spring](Examples/Spring-Essay.html), [Summer](Examples/Summer-Essay.html) and
 [Fall](Examples/Fall-Essay.html).
 

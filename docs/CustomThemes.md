@@ -438,16 +438,24 @@ this one is even safe inside diagram labels.
 
 ### Emoji bullets
 
-`li::before` turns every list marker into decoration. Task lists carry
-checkboxes, so give them their marker back.
+`li::before` turns every list marker into decoration. Hang the icon in the
+marker area like an `ol` number — `display: inline-block` with an equal
+negative `margin-left` — so item text lines up with ordered and task rows at
+every nesting level. Task lists carry checkboxes, so give them their marker
+back.
 
 <style>
 #demo-bullets ul {
   list-style: none;
-  padding-left: 1.4em;
 }
 #demo-bullets ul > li::before {
-  content: "🌸 ";
+  content: "🌸";
+  display: inline-block;
+  width: 1.5em;
+  margin-left: -1.5em;
+}
+#demo-bullets ul > li.task-list-item::before {
+  content: none;
 }
 </style>
 
@@ -457,7 +465,10 @@ checkboxes, so give them their marker back.
   list-style: none;
 }
 #viewer-content ul > li::before {
-  content: "🌸 ";
+  content: "🌸";
+  display: inline-block;
+  width: 1.5em;
+  margin-left: -1.5em;
 }
 #viewer-content ul > li.task-list-item::before {
   content: none;

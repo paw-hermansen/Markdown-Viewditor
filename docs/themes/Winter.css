@@ -245,13 +245,17 @@ code.hljs {
   box-shadow: 0 4px 16px rgba(43, 127, 191, 0.12);
 }
 
-/* Snowflake bullets (skip task lists — they carry checkboxes). */
+/* Snowflake bullets (skip task lists — they carry checkboxes). The icon
+   hangs in the marker area like an ol number, so item text lines up with
+   ordered and task items at every nesting level. */
 #viewer-content ul {
   list-style: none;
-  padding-left: 1.6em;
 }
 #viewer-content ul > li::before {
-  content: "❄ ";
+  content: "❄";
+  display: inline-block;
+  width: 1.5em;
+  margin-left: -1.5em;
   color: var(--frost-accent);
 }
 #viewer-content ul > li.task-list-item::before {

@@ -5,7 +5,7 @@
 > — or open `index.md` in Markdown Viewditor.
 <!-- export: !skip -->
 
-# Markdown Viewditor — Docs and Examples
+# [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor) — Docs and Examples
 
 ![Markdown Viewditor](../screendumps/Screendump.png)
 

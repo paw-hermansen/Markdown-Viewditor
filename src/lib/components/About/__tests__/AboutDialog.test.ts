@@ -288,7 +288,7 @@ describe("AboutDialog", () => {
     render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
     await fireEvent.click(screen.getByRole("tab", { name: "Dependencies" }));
     expect(screen.getByText("Tauri v2")).toBeInTheDocument();
-    expect(screen.getByText("Svelte 5")).toBeInTheDocument();
+    expect(screen.getByText("Svelte")).toBeInTheDocument();
   });
 
   it("switches to License tab on click", async () => {

@@ -100,46 +100,9 @@
     if (open) tick().then(focusActiveTab);
   });
 
-  // The Documentation list is a resource index, not a bullet list: one
-  // link row per guide, with a single URL feeding both the tooltip and
-  // the click handler.
-  const docs = [
-    {
-      title: 'Markdown Examples',
-      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Examples/Examples.md',
-      desc: 'syntax reference for all supported markdown features',
-    },
-    {
-      title: 'Custom Themes',
-      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/CustomThemes.md',
-      desc: 'creating and installing custom CSS themes',
-    },
-    {
-      title: 'Math Formulas',
-      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Math.md',
-      desc: 'KaTeX math rendering and delimiter syntax',
-    },
-    {
-      title: 'Chemical Formulas',
-      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Chemistry.md',
-      desc: 'mhchem equations and physical units',
-    },
-    {
-      title: 'Mermaid Diagrams',
-      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Mermaid.md',
-      desc: 'flowcharts, sequence diagrams, and more',
-    },
-    {
-      title: 'Molecular Structures',
-      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Smiles.md',
-      desc: 'SMILES input, display options and export behavior',
-    },
-    {
-      title: 'Layout Blocks',
-      url: 'https://github.com/paw-hermansen/Markdown-Viewditor/tree/main/docs/Layout.md',
-      desc: 'side-by-side cells in rows and grids',
-    },
-  ];
+  // The Documentation section is one link to the rendered docs on GitHub
+  // Pages (the landing page indexes every guide and example).
+  const docsUrl = 'https://paw-hermansen.github.io/Markdown-Viewditor/index.html';
 
   $effect(() => {
     if (open) {
@@ -323,15 +286,11 @@
 
           <section>
             <h2>Documentation</h2>
-            <p>Detailed guides and references are available on GitHub:</p>
-            <div class="doc-rows">
-              {#each docs as doc}
-                <div class="doc-row">
-                  <button class="link" use:tooltip={linkTip(doc.url)} onclick={() => handleLink(doc.url)}>{doc.title}</button>
-                  <span class="doc-desc">{doc.desc}</span>
-                </div>
-              {/each}
-            </div>
+            <p>
+              Guides, examples and syntax references are available in the
+              <button class="link" use:tooltip={linkTip(docsUrl)} onclick={() => handleLink(docsUrl)}>Docs and Examples</button>
+              pages, rendered in your browser.
+            </p>
           </section>
           </div>
         {/if}
@@ -627,29 +586,6 @@
 
   .link:hover {
     text-decoration: underline;
-  }
-
-  /* Documentation rows: a resource index — link title with its
-     description beneath, separated by hairlines. */
-  .doc-rows {
-    margin-top: 4px;
-  }
-
-  .doc-row {
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 9px 0;
-  }
-
-  .doc-row + .doc-row {
-    border-top: 1px solid var(--border);
-  }
-
-  .doc-desc {
-    font-size: 13px;
-    color: var(--text-muted);
-    line-height: 1.5;
   }
 
   .shortcut-key {

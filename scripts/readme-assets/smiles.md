@@ -1,0 +1,3 @@
+```smiles
+CC(=O)Oc1ccccc1C(=O)O
+```

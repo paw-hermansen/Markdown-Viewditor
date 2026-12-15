@@ -107,6 +107,9 @@ export async function renderDoc(
   const { html, frontmatter } = await renderMarkdown(
     payload.markdown,
     payload.filePath,
+    // Export rendering: honor <!-- export: skip --> regions exactly like the
+    // app's Export as HTML (handleExport passes the same flag).
+    { forExport: true },
   );
 
   // Same shape as exporters/html.ts: frontmatter card when there is

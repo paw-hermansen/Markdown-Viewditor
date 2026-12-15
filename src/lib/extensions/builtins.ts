@@ -1,4 +1,5 @@
 import { registerExtension, registerExtensionSchema } from "./registry";
+import { registerExportDirectiveSchema } from "./export-directive";
 import { katexExtension } from "./katex/index";
 import { layoutExtension } from "./layout/index";
 import { mermaidExtension } from "./mermaid/index";
@@ -44,4 +45,9 @@ export async function registerBuiltinExtensions(): Promise<void> {
   if (layoutExtension.fenceOptionsSchema) {
     registerExtensionSchema("layout", layoutExtension.fenceOptionsSchema);
   }
+
+  // Register the "export" namespace so that <!-- export: key=val --> document
+  // directives (e.g. <!-- export: skip -->) are validated. Consumed by the
+  // export pipeline's skip filter (src/lib/export/skip.ts).
+  registerExportDirectiveSchema();
 }

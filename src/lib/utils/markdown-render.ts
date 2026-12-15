@@ -6,8 +6,20 @@ import {
   loadExtensionsForContent,
   preRenderExtensionsForContent,
 } from "$lib/extensions/registry";
+import { filterExportSkipped } from "$lib/export/skip";
 import { initMarkdownIt } from "./markdown-it-setup";
 import { normalizeFootnoteLineMaps } from "./markdown-it-setup";
+
+export interface RenderOptions {
+  /**
+   * Export/print rendering: drops `<!-- export: skip -->` regions from the
+   * token stream (and therefore from the rendered HTML) — see
+   * `src/lib/export/skip.ts`. The viewer always renders with
+   * `forExport: false`: skip controls what leaves the document as output,
+   * never what is on screen.
+   */
+  forExport?: boolean;
+}
 
 export function extractFrontmatter(
   raw: string | undefined,
@@ -31,6 +43,7 @@ export function extractFrontmatter(
 export async function renderMarkdown(
   content: string,
   filePath?: string | null,
+  options: RenderOptions = {},
 ): Promise<RenderResult> {
   if (content === null || content === undefined) {
     return {
@@ -53,7 +66,10 @@ export async function renderMarkdown(
     if (filePath) {
       env.filePath = filePath;
     }
-    const tokens = parser.parse(content, env);
+    let tokens = parser.parse(content, env);
+    if (options.forExport) {
+      tokens = filterExportSkipped(tokens, env);
+    }
     normalizeFootnoteLineMaps(tokens, content);
     await preRenderExtensionsForContent(content, { tokens, env });
     const html = parser.renderer.render(tokens, parser.options, env);

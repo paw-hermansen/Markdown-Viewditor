@@ -135,6 +135,46 @@ this guide used to document retired in Phase 2 of that migration.
     exact-match gate. Regression: `__tests__/math-render.test.ts`
     ("stabilizeSvgForRaster"), TEST-PLAN S7.5.
 
+## Export-Only Document Directives (`export: skip`)
+
+The `export` document-directive namespace controls what leaves the document
+as output (HTML, PDF/print, ODT, DOCX) — never what is on screen:
+
+```
+<!-- export: skip -->
+…blocks omitted from exports and print…
+<!-- export: !skip -->
+```
+
+- **Syntax and semantics** match the extension directives (`<!-- math:
+fontsize=1.5 -->`): the same `namespace: attrs` grammar, the same
+  "rest of the document or until another directive changes it" scoping.
+  The namespace is catch-all on purpose — `skip` has no per-format meaning,
+  and future per-export settings join the schema in
+  `src/lib/extensions/export-directive.ts` as new keys (e.g. `pdf.pagebreak`)
+  without breaking `export: skip`.
+- **Filter** — `src/lib/export/skip.ts` `filterExportSkipped(tokens, env)`
+  drops skipped blocks from a parsed stream, keeping paired tokens balanced
+  (a directive inside e.g. a blockquote never leaves a dangling open; a
+  close survives iff its open did).
+- **Remap contract** — directive state (`env.directives`) and the math
+  renderers' `meta._parentStreamIndex` annotations are keyed on stream
+  positions, and filtering shifts them. `filterExportSkipped` re-anchors
+  both onto the filtered stream (snapshots on dropped tokens move forward
+  to the next kept token) so every kept block sees the same directive state
+  as in the unfiltered stream. Never filter a stream without it.
+- **Hook** — `renderMarkdown(content, filePath, { forExport: true })`
+  filters tokens before pre-render and renders the HTML from the filtered
+  stream. The export and print entry points in `src/routes/+page.svelte`
+  (`handleExport`, `handlePrintBody`) pass the flag; the Viewer never does —
+  skipped blocks stay visible in the app. The test harnesses
+  (`__tests__/odt-harness.ts`, `__tests__/docx-harness.ts`) build their
+  export context through the same filter, so exporter tests exercise the
+  production path.
+- **Tests** — `__tests__/export-skip.test.ts` covers the filter's stream
+  surgery, the `forExport` render contract, and one regression per exporter
+  family (HTML, ODT, DOCX, Typst/PDF).
+
 ## Warnings & the latest-warnings log
 
 Non-fatal export/print warnings and failed operations (print/export

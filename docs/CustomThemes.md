@@ -274,8 +274,10 @@ Corners, edges and depth do more for a theme's mood than any hue:
 ```
 
 Images render with square corners by default — `border-radius` on `img` rounds
-them (`border-radius: 50%` for circular avatars). This applies to HTML and PDF
-exports too, which share the viewer styles.
+them (`border-radius: 50%` for circular avatars). HTML exports share the
+viewer's styles exactly; the typeset PDF samples the radius too (rounded
+corners survive into PDF — shadows do not, see
+[Theme fidelity in exports](#theme-fidelity-in-exports)).
 
 Textures come from layered gradients — a paper grain is two repeating lines:
 
@@ -308,13 +310,45 @@ is a webview, so CSS animation is real animation. A few habits keep it classy:
   ```
 
 - **Exports capture states, not shows.** Exported HTML keeps your effects, but
-  PDF and print capture a single frame — design the un-animated state to be the
-  final state, or freeze effects under `@media print`.
+  the PDF is a static re-typeset: animated gradients render as their first
+  frame and keyframe motion does not render at all — design the un-animated
+  state to be the final state.
 - **Colors are safe with Mermaid; text metrics are not.** Glows
   (`text-shadow`), gradients, shadows, borders and `transform` never clip
   diagram labels. Font, size, spacing and padding changes on `p`, `strong`,
   `em`, `code`, `a`, `span` do — the drop cap in the cookbook below is the
   classic trap, annotated in place.
+
+## Theme fidelity in exports
+
+Exports do not all render CSS. HTML and the HTML Bundle embed your theme
+stylesheet, so they reproduce the app exactly. ODT and DOCX always use the
+neutral printer-friendly look regardless of the selected theme. The PDF is
+a **re-typeset through Typst** (a typesetting engine, not a browser): the
+exporter samples a fixed vocabulary of computed styles from the viewer and
+translates those into typesetting rules — everything outside the vocabulary
+is dropped.
+
+| Theme styling                                            | HTML / Bundle | PDF (typeset)                      |
+| -------------------------------------------------------- | ------------- | ---------------------------------- |
+| Page/text/link/heading colors, heading sizes              | exact         | ✓                                  |
+| Fonts (body, code, headings) and heading letter-spacing   | exact         | ✓                                  |
+| Heading underlines (border rules, gradient bars)          | exact         | ✓ (gradients as their first frame) |
+| Quote cards: fill, border, left rule, radius, padding     | exact         | ✓                                  |
+| Code panes: fill, border, radius, padding                 | exact         | ✓                                  |
+| hljs token colors, `<mark>` colors, table rules           | exact         | ✓                                  |
+| Custom bullets (`::before` content)                       | exact         | ✓                                  |
+| `strong`/`em` accent inks, `li` item spacing              | exact         | ✓                                  |
+| `img` border-radius                                      | exact         | ✓ (clipped corners)                |
+| `hr` gradient dividers                                    | exact         | ✓ (first frame)                    |
+| `backdrop-filter`, `box-shadow`, `text-shadow`            | exact         | ✗                                  |
+| Transitions, `:hover`, keyframes, page textures/gradients | exact         | ✗ (static page, solid fill)        |
+
+Translucent fills survive (a `rgba(255, 255, 255, 0.55)` card really is
+half-translucent over the page fill). Task lists keep their `☐`/`☑` glyphs
+in the PDF; a list that is all tasks shows no bullet at all (like the app),
+while a list mixing task and plain items keeps its bullets on every row.
+For pixel-exact theme output, export HTML and print from a browser.
 
 ## Snippet Cookbook
 

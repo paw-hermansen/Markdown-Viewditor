@@ -114,6 +114,15 @@ describe("exportTypstPdf", () => {
     }
   });
 
+  it("strips the file extension from the document title fallback", async () => {
+    await exportTypstPdf(
+      ctxFor("body", { frontmatter: null, fileName: "Rendering-All.md" }),
+    );
+    const main = invokeArgs(0).main;
+    expect(main).toContain('#set document(title: "Rendering-All")');
+    expect(main).not.toContain("Rendering-All.md");
+  });
+
   it("does not compile when the save dialog is cancelled", async () => {
     mocks.save.mockResolvedValue(null);
     const result = await exportTypstPdf(ctxFor("Hello"));

@@ -199,13 +199,25 @@ function directoryOf(path: string): string {
   return lastSep >= 0 ? path.slice(0, lastSep + 1) : "";
 }
 
-/** Base name of a path with any extension stripped; `null` when empty. */
-function fileStem(path: string | null | undefined): string | null {
+/**
+ * Strip a single trailing extension from a name: `notes.v2.md` → `notes.v2`,
+ * `README` unchanged. Shared by `fileStem` (save-name suggestions) and the
+ * export document-title fallback (`deriveTitle` in `frontmatter-card.ts`).
+ */
+export function stripExtension(name: string): string {
+  return name.replace(/\.[^.]*$/, "");
+}
+
+/**
+ * Base name of a path with any extension stripped; `null` when empty. Used
+ * for save-dialog name suggestions.
+ */
+export function fileStem(path: string | null | undefined): string | null {
   if (!path) return null;
   const base = path.slice(
     Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1,
   );
-  const stem = base.replace(/\.[^.]*$/, "");
+  const stem = stripExtension(base);
   return stem.length > 0 ? stem : base;
 }
 

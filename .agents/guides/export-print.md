@@ -67,6 +67,10 @@ this guide used to document retired in Phase 2 of that migration.
   is how the PDF dialog ended up suggesting `docsmy notes.pdf` (its
   `defaultDir` regex dropped the trailing separator) while the others
   were fine.
+- Document title — one rule for every format's metadata (HTML `<title>`,
+  DOCX/ODT `dc:title`, PDF title): `deriveTitle()` in `frontmatter-card.ts`
+  prefers frontmatter `name`, then `title`, then the file name with the
+  extension stripped (`Rendering-All.md` → `Rendering-All`).
 - `exporters/typst-pdf.ts` (the PDF exporter) and `export/print-preview.ts`
   (the Print button) share one compile core — see
   [Typst Export](typst-export.md) for the engine contract. ~~The old

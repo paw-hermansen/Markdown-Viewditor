@@ -436,6 +436,21 @@ describe("odtExporter", () => {
     expect(await zip.file("meta.xml")!.async("text")).toContain("my-doc");
   });
 
+  it("meta.xml dc:title strips the file extension from the fallback", async () => {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(save).mockResolvedValue("/tmp/test.odt");
+    vi.mocked(invoke).mockResolvedValue(undefined);
+    await runOdtExport("# Hello", { fileName: "Rendering-All.md" });
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
+    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const meta = await zip.file("meta.xml")!.async("text");
+    expect(meta).toContain(
+      '<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">Rendering-All</dc:title>',
+    );
+    expect(meta).not.toContain("Rendering-All.md");
+  });
+
   it("meta.xml dc:title uses frontmatter title when no name", async () => {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const { invoke } = await import("@tauri-apps/api/core");

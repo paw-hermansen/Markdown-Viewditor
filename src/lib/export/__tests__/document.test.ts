@@ -53,6 +53,19 @@ describe("buildStandaloneHtml", () => {
     expect(html).toContain("<title>Doc Title</title>");
   });
 
+  it("strips the extension from the file-name <title> fallback", async () => {
+    const { html } = await buildStandaloneHtml(
+      "<p>x</p>",
+      null,
+      "Rendering-All.md",
+      {
+        cssText: "",
+      },
+    );
+    expect(html).toContain("<title>Rendering-All</title>");
+    expect(html).not.toContain("<title>Rendering-All.md");
+  });
+
   it("escapes the title", async () => {
     const { html } = await buildStandaloneHtml(
       "<p>x</p>",

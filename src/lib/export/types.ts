@@ -5,10 +5,12 @@ import type Token from "markdown-it/lib/token.mjs";
  * Input handed to an exporter. `markdown` is the raw source; `html` is the
  * already-rendered viewer HTML (the export pipeline reuses the Viewer's
  * rendered output so what you see is what you get); `frontmatter` is the
- * parsed frontmatter (for `<title>`); `fileName` is the current file's name
- * without extension (used to default the save name); `options` carries the
- * per-export options the user picked in the confirmation dialog (or the
- * persisted defaults if the dialog was dismissed).
+ * parsed frontmatter (for `<title>`); `fileName` is the current file's base
+ * name *with* extension (`Rendering-All.md`) — save-name suggestions and the
+ * document-title fallback both strip the extension (`defaultSavePath` and
+ * `deriveTitle`); `options` carries the per-export options the user picked in
+ * the confirmation dialog (or the persisted defaults if the dialog was
+ * dismissed).
  */
 export interface ExportContext {
   markdown: string;

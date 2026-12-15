@@ -242,6 +242,14 @@ describe("buildBundleHtml", () => {
     expect(result.html).toContain("<title>Doc Title</title>");
   });
 
+  it("strips the extension from the file-name <title> fallback", async () => {
+    const result = await buildBundleHtml("<p>x</p>", null, "Rendering-All.md", {
+      cssText: "",
+    });
+    expect(result.html).toContain("<title>Rendering-All</title>");
+    expect(result.html).not.toContain("<title>Rendering-All.md");
+  });
+
   it("escapes the title", async () => {
     const result = await buildBundleHtml(
       "<p>x</p>",

@@ -5,6 +5,7 @@ import {
   samePath,
   defaultSavePath,
   pathExtension,
+  stripExtension,
 } from "../path";
 
 describe("resolveLink", () => {
@@ -569,5 +570,17 @@ describe("pathExtension", () => {
     expect(pathExtension("notes")).toBeNull();
     expect(pathExtension(null)).toBeNull();
     expect(pathExtension(undefined)).toBeNull();
+  });
+});
+
+describe("stripExtension", () => {
+  it("strips a single trailing extension", () => {
+    expect(stripExtension("Rendering-All.md")).toBe("Rendering-All");
+    expect(stripExtension("notes.v2.md")).toBe("notes.v2");
+    expect(stripExtension("report.pdf.md")).toBe("report.pdf");
+  });
+
+  it("leaves names without an extension unchanged", () => {
+    expect(stripExtension("README")).toBe("README");
   });
 });

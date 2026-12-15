@@ -9,6 +9,7 @@ vi.mock("@tauri-apps/api/core", async () => {
 import { invoke } from "@tauri-apps/api/core";
 import {
   clearVegaLiteCache,
+  isCompletableJsonPrefix,
   parseVegaLiteSpec,
   preRenderVegaLiteBlocks,
   renderVegaLiteFence,
@@ -51,7 +52,85 @@ describe("parseVegaLiteSpec", () => {
     } catch (err) {
       const message = (err as Error).message;
       expect(message).toContain("Invalid JSON");
-      expect(message).toMatch(/\(line \d+, column \d+\)/);
+      expect(message).toMatch(/\(line 3, column 8\)/);
+    }
+  });
+
+  // JavaScriptCore (the Tauri webview engine on macOS/Linux) prefixes its
+  // messages with "JSON Parse error: " and carries no position at all — the
+  // line/column must be recovered structurally, not from error wording
+  // (WebKit calls a truncated `{` "Expected '}'" too).
+  const WEBKIT_BAD =
+    '{\n  "data": { "values": [{"x": 1, "y": 2}] },\n  "mark": "line"\n  "encoding": { ... }\n}';
+
+  function stubWebKitParse(bad: string, webkitMessage: string): void {
+    const realParse = JSON.parse;
+    vi.spyOn(JSON, "parse").mockImplementation((text, reviver) => {
+      if (text === bad) throw new SyntaxError(webkitMessage);
+      return realParse.call(JSON, text, reviver);
+    });
+  }
+
+  it("recovers coordinates from WebKit-style messages (no offset)", () => {
+    stubWebKitParse(WEBKIT_BAD, "JSON Parse error: Expected '}'");
+    try {
+      try {
+        parseVegaLiteSpec(WEBKIT_BAD);
+        expect.unreachable("should have thrown");
+      } catch (err) {
+        // WebKit's "JSON Parse error: " prefix is stripped (the label already
+        // says Invalid JSON); its wording is otherwise kept as-is.
+        expect((err as Error).message).toBe(
+          "Invalid JSON: Expected '}' (line 4, column 3)",
+        );
+      }
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+
+  it("omits coordinates when the error cannot be located", () => {
+    const truncated = '{"a": 1';
+    stubWebKitParse(truncated, "JSON Parse error: Expected '}'");
+    try {
+      try {
+        parseVegaLiteSpec(truncated);
+        expect.unreachable("should have thrown");
+      } catch (err) {
+        // Content that is only ever incomplete has no error offset.
+        expect((err as Error).message).toBe("Invalid JSON: Expected '}'");
+      }
+    } finally {
+      vi.restoreAllMocks();
+    }
+  });
+});
+
+describe("isCompletableJsonPrefix", () => {
+  it("treats truncated prefixes as still growable", () => {
+    for (const prefix of [
+      "{",
+      '{"a":',
+      '{"a": 1',
+      '{"a": nul',
+      '{"a": "xy',
+      '{"a": "\\u12',
+      '{"a": 1.',
+      "[1,",
+    ]) {
+      expect(isCompletableJsonPrefix(prefix), prefix).toBe(true);
+    }
+  });
+
+  it("rejects prefixes that are syntactically wrong", () => {
+    for (const prefix of [
+      "x",
+      "{...}",
+      '{"a": 1 "b": 2}',
+      '{"a": }',
+      '{"a": 01',
+    ]) {
+      expect(isCompletableJsonPrefix(prefix), prefix).toBe(false);
     }
   });
 });

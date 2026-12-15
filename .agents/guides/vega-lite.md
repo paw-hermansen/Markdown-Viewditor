@@ -94,15 +94,31 @@ dimensions, no `<foreignObject>`, concrete export font. Frames use
 `computeVegaLiteFrameDims` (the mermaid model minus `maxWidth`).
 `theme=auto` → light in neutral documents; explicit pins honored.
 
+## JSON error mapping (the WebKit line-1/column-1 bug)
+
+`parseVegaLiteSpec` maps `JSON.parse` failures to fence line/column. The
+error offset comes from the message when the engine supplies one (V8: "at
+position N"); otherwise it is recovered by scanning content prefixes
+(`findJsonErrorOffset`). "Merely truncated" is decided **structurally**
+(`isCompletableJsonPrefix`: could any completion make the prefix parse?),
+never from error wording — WebKit/JSC reports a truncated `{` as
+"Expected '}'", identical to its missing-comma message, so any wording
+match abandons the scan at offset 0 and every error lands on line 1,
+column 1. WebKit's "JSON Parse error: " prefix is stripped from the reason
+(the label already says Invalid JSON); the engine's own wording is
+otherwise kept as-is. Pinned by the WebKit-shape tests in
+`__tests__/renderer.test.ts` (stubbed JSC messages — the vitest runner is
+V8 and cannot produce them natively).
+
 ## File map
 
-| File              | Role                                                                     |
-| ----------------- | ------------------------------------------------------------------------ |
-| `schema.ts`       | host options (`align`, `fitToWidth`, `theme`), standalone for exporters  |
-| `render-core.ts`  | spec → SVG seam: interpreter render, theme split, post-process chain     |
-| `renderer.ts`     | pre-render cache, JSON error mapping (prefix-scan positions), fence HTML |
-| `loader.ts`       | inline-only data backstop + image resolve/inline in `sanitize`           |
-| `theme-config.ts` | DOM tokens vs `FIXED_TOKENS`, `--vega-category-*` hook                   |
-| `image-hrefs.ts`  | local-path → `localimg://` resolution                                    |
-| `math-labels.ts`  | KaTeX label rasterization                                                |
-| `styles.ts`       | two-mode width CSS (the SMILES scroll conventions)                       |
+| File              | Role                                                                      |
+| ----------------- | ------------------------------------------------------------------------- |
+| `schema.ts`       | host options (`align`, `fitToWidth`, `theme`), standalone for exporters   |
+| `render-core.ts`  | spec → SVG seam: interpreter render, theme split, post-process chain      |
+| `renderer.ts`     | pre-render cache, JSON error mapping (structural prefix-scan), fence HTML |
+| `loader.ts`       | inline-only data backstop + image resolve/inline in `sanitize`            |
+| `theme-config.ts` | DOM tokens vs `FIXED_TOKENS`, `--vega-category-*` hook                    |
+| `image-hrefs.ts`  | local-path → `localimg://` resolution                                     |
+| `math-labels.ts`  | KaTeX label rasterization                                                 |
+| `styles.ts`       | two-mode width CSS (the SMILES scroll conventions)                        |

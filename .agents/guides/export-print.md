@@ -57,6 +57,16 @@ this guide used to document retired in Phase 2 of that migration.
 - `document.ts` — `buildStandaloneHtml()` collects same-origin stylesheets,
   inlines `url()` fonts and `localimg://` images to data URIs (via
   `assets.ts`), and wraps the body in `.viewer-content`.
+- Suggested save names — every save dialog (each export format and Save
+  As) builds its `defaultPath` with `defaultSavePath()` in
+  `src/lib/utils/path.ts`: the suggested _file name_ is the document name
+  with the extension swapped (`my notes.md` → `my notes.pdf`,
+  `Untitled.<ext>` when unsaved) and the dialog opens in the document's
+  folder. The folder is where the dialog opens — never part of the file
+  name. Don't hand-roll this per exporter again: copy-pasted naming code
+  is how the PDF dialog ended up suggesting `docsmy notes.pdf` (its
+  `defaultDir` regex dropped the trailing separator) while the others
+  were fine.
 - `exporters/typst-pdf.ts` (the PDF exporter) and `export/print-preview.ts`
   (the Print button) share one compile core — see
   [Typst Export](typst-export.md) for the engine contract. ~~The old

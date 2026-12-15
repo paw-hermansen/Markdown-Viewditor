@@ -8,6 +8,7 @@ import type {
 } from "../types";
 import { buildStandaloneHtml } from "../document";
 import { fileState, getFileName } from "$lib/stores/file.svelte";
+import { defaultSavePath } from "$lib/utils/path";
 import { getThemeType } from "$lib/stores/viewer.svelte";
 import { generateFrontmatterCardHtml } from "../frontmatter-card";
 import { HTML_OPTION_ID as OPTION_ID } from "../option-ids";
@@ -57,16 +58,13 @@ export async function exportHtml(
 ): Promise<ExportResult> {
   const warnings: string[] = [];
 
-  // Default save name: current file name with .html, or "Untitled.html".
-  const defaultName = fileName
-    ? fileName.replace(/\.[^.]+$/, "") + ".html"
-    : "Untitled.html";
-  const defaultDir = fileState.currentFile
-    ? fileState.currentFile.replace(/[^/\\]+$/, "")
-    : undefined;
-
+  // Suggested name: the document name with .html, saved next to the source.
   const savePath = await save({
-    defaultPath: defaultDir ? defaultDir + defaultName : defaultName,
+    defaultPath: defaultSavePath({
+      dirSource: fileState.currentFile,
+      nameSource: fileName,
+      extension: "html",
+    }),
     filters: [{ name: "HTML", extensions: ["html", "htm"] }],
   });
   if (!savePath) {

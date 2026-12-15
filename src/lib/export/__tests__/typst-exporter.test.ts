@@ -34,6 +34,7 @@ vi.mock("$lib/styles/highlight/printer-friendly.css?raw", () => ({
 }));
 
 import { exportTypstPdf, typstPdfExporter } from "../exporters/typst-pdf";
+import { fileState } from "$lib/stores/file.svelte";
 import { OPTION_SETTING } from "../option-settings";
 import {
   TYPST_PDF_OPTION_ID,
@@ -95,6 +96,22 @@ describe("exportTypstPdf", () => {
     expect(args.main).toContain("footer: context align(center");
     expect(args.main).toContain('= #"T" <t>');
     expect(args.main).toContain('#"Hello"');
+  });
+
+  it("suggests the document name in the document's folder", async () => {
+    // Regression: the suggested name must be `my notes.pdf` in
+    // `/home/u/docs/` — not the folder name glued onto the file name.
+    fileState.currentFile = "/home/u/docs/my notes.md";
+    try {
+      await exportTypstPdf(ctxFor("# T", { fileName: "my notes.md" }));
+      expect(mocks.save).toHaveBeenCalledWith(
+        expect.objectContaining({
+          defaultPath: "/home/u/docs/my notes.pdf",
+        }),
+      );
+    } finally {
+      fileState.currentFile = null;
+    }
   });
 
   it("does not compile when the save dialog is cancelled", async () => {

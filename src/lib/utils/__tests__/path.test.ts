@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { resolveLink, simplifyLocalPath, samePath } from "../path";
+import {
+  resolveLink,
+  simplifyLocalPath,
+  samePath,
+  defaultSavePath,
+  pathExtension,
+} from "../path";
 
 describe("resolveLink", () => {
   describe("anchors", () => {
@@ -422,5 +428,146 @@ describe("samePath", () => {
   it("returns false for different files", () => {
     expect(samePath("/home/a.md", "/home/b.md")).toBe(false);
     expect(samePath("C:/a.md", "C:/b.md")).toBe(false);
+  });
+});
+
+describe("defaultSavePath", () => {
+  it("suggests the document name in the document's folder", () => {
+    expect(
+      defaultSavePath({
+        dirSource: "/home/u/docs/my notes.md",
+        nameSource: "my notes.md",
+        extension: "pdf",
+      }),
+    ).toBe("/home/u/docs/my notes.pdf");
+  });
+
+  it("never folds the folder name into the file name", () => {
+    const path = defaultSavePath({
+      dirSource: "/home/u/docs/notes.md",
+      nameSource: "notes.md",
+      extension: "pdf",
+    });
+    expect(path).toBe("/home/u/docs/notes.pdf");
+    expect(path.endsWith("docsnotes.pdf")).toBe(false);
+  });
+
+  it("swaps the extension and keeps inner dots", () => {
+    expect(
+      defaultSavePath({
+        nameSource: "my.notes.md",
+        extension: "odt",
+      }),
+    ).toBe("my.notes.odt");
+  });
+
+  it("takes the name unchanged when it has no extension", () => {
+    expect(
+      defaultSavePath({
+        dirSource: "/tmp/docs/notes.md",
+        nameSource: "test",
+        extension: "pdf",
+      }),
+    ).toBe("/tmp/docs/test.pdf");
+  });
+
+  it("falls back to the stem when there is no document name", () => {
+    expect(defaultSavePath({ extension: "html" })).toBe("Untitled.html");
+    expect(defaultSavePath({ nameSource: "", extension: "html" })).toBe(
+      "Untitled.html",
+    );
+    expect(
+      defaultSavePath({
+        nameSource: "",
+        extension: "html",
+        fallbackStem: "Draft",
+      }),
+    ).toBe("Draft.html");
+  });
+
+  it("uses the folder of an unsaved document's fallback path source", () => {
+    expect(
+      defaultSavePath({
+        dirSource: "/home/u/docs/old.md",
+        nameSource: null,
+        extension: "md",
+      }),
+    ).toBe("/home/u/docs/Untitled.md");
+  });
+
+  it("keeps a root-level file at the root", () => {
+    expect(
+      defaultSavePath({
+        dirSource: "/notes.md",
+        nameSource: "notes.md",
+        extension: "html",
+      }),
+    ).toBe("/notes.html");
+  });
+
+  it("handles Windows drive and backslash paths", () => {
+    expect(
+      defaultSavePath({
+        dirSource: "C:\\Users\\u\\docs\\notes.md",
+        nameSource: "notes.md",
+        extension: "pdf",
+      }),
+    ).toBe("C:\\Users\\u\\docs\\notes.pdf");
+    expect(
+      defaultSavePath({
+        dirSource: "C:\\notes.md",
+        nameSource: "notes.md",
+        extension: "pdf",
+      }),
+    ).toBe("C:\\notes.pdf");
+  });
+
+  it("handles UNC paths", () => {
+    expect(
+      defaultSavePath({
+        dirSource: "\\\\server\\share\\notes.md",
+        nameSource: "notes.md",
+        extension: "pdf",
+      }),
+    ).toBe("\\\\server\\share\\notes.pdf");
+  });
+
+  it("keeps relative folders and bare names", () => {
+    expect(
+      defaultSavePath({
+        dirSource: "docs/notes.md",
+        nameSource: "notes.md",
+        extension: "docx",
+      }),
+    ).toBe("docs/notes.docx");
+    expect(defaultSavePath({ nameSource: "notes.md", extension: "docx" })).toBe(
+      "notes.docx",
+    );
+  });
+
+  it("derives the name from a full path name source", () => {
+    expect(
+      defaultSavePath({ nameSource: "/tmp/x/notes.md", extension: "zip" }),
+    ).toBe("notes.zip");
+  });
+
+  it("accepts an extension written with or without the dot", () => {
+    expect(defaultSavePath({ nameSource: "notes.md", extension: ".pdf" })).toBe(
+      "notes.pdf",
+    );
+  });
+});
+
+describe("pathExtension", () => {
+  it("returns the extension without the dot", () => {
+    expect(pathExtension("notes.md")).toBe("md");
+    expect(pathExtension("/home/u/docs/notes.tar.gz")).toBe("gz");
+    expect(pathExtension("C:\\docs\\my.notes.md")).toBe("md");
+  });
+
+  it("returns null when there is no extension or no path", () => {
+    expect(pathExtension("notes")).toBeNull();
+    expect(pathExtension(null)).toBeNull();
+    expect(pathExtension(undefined)).toBeNull();
   });
 });

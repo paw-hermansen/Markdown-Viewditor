@@ -187,6 +187,22 @@ describe("odtExporter", () => {
     expect(result.savedPath).toBeUndefined();
   });
 
+  it("suggests the document name in the document's folder", async () => {
+    // Same naming principle as every other export format (and the PDF one in
+    // particular): the folder is where the dialog opens, never part of the
+    // suggested file name.
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    fileState.currentFile = "/home/u/docs/my notes.md";
+    try {
+      await runOdtExport("# Hello", { fileName: "my notes.md" });
+      expect(vi.mocked(save).mock.calls.at(-1)?.[0]).toMatchObject({
+        defaultPath: "/home/u/docs/my notes.odt",
+      });
+    } finally {
+      fileState.currentFile = null;
+    }
+  });
+
   it("produces a valid ZIP with correct structure", async () => {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const { invoke } = await import("@tauri-apps/api/core");

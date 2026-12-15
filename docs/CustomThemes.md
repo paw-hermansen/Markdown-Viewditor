@@ -477,6 +477,9 @@ gradient top face, thick bottom edge, lazy hover tilt.
 }
 ```
 |||
+```text
+Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.
+```
 Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.
 :::
 
@@ -531,6 +534,9 @@ through `background-position`.
 }
 ```
 |||
+```text
+---
+```
 ---
 :::
 
@@ -567,6 +573,9 @@ cell is addressable as `#demo-frost .md-layout-cell[data-col="2"]`.)
 }
 ```
 |||
+```text
+> The blur samples the gradient behind this quote.
+```
 > The blur samples the gradient behind this quote.
 :::
 
@@ -599,8 +608,12 @@ The most editorial one-letter change there is — and the classic trap.
 }
 ```
 |||
+```text
+It was the best of paragraphs, it was the worst of paragraphs, it was the age of information, 
+it was the age of fake news — but the first letter here, at least, was a charismatic character.
+```
 It was the best of paragraphs, it was the worst of paragraphs, it was the age of
-information, it was the age of fake news — but the first letter, at least, was a 
+information, it was the age of fake news — but the first letter here, at least, was a 
 charismatic character.
 :::
 
@@ -634,6 +647,9 @@ The most optimistic hover state in CSS: strikethrough that reverses itself.
 }
 ```
 |||
+```text
+We never make ~~mistakes~~ typos here. *(hover the strikethrough)*
+```
 We never make ~~mistakes~~ typos here. *(hover the strikethrough)*
 :::
 
@@ -668,6 +684,10 @@ pulse.
 }
 ```
 |||
+```text
+- [x] shipped
+- [ ] still growing
+```
 - [x] shipped
 - [ ] still growing
 :::

@@ -656,7 +656,12 @@ We never make ~~mistakes~~ typos here. *(hover the strikethrough)*
 ### Pop-scale checkboxes
 
 Checkboxes are the only interactive thing in a rendered document — give them a
-pulse.
+pulse. **This one ships with the app** (in `markdown.css`): checkboxes pick up
+the theme's accent and pop on hover or keyboard focus. The pop is scoped to
+enabled checkboxes, so exports and print — where checkboxes stay disabled —
+never carry a dead hover. The demo below shows the raw technique, handy for
+tuning the treatment in your theme (a different accent, a bigger scale) or
+switching it off.
 
 <style>
 #demo-task input[type="checkbox"] {
@@ -691,6 +696,21 @@ pulse.
 - [x] shipped
 - [ ] still growing
 :::
+
+Prefer plain boxes? A theme rule with `#viewer-content` selectors overrides the
+default (the id beats the default's class rules) — this is exactly how the
+built-in Printer Friendly / Neutral theme stays plain:
+
+```css
+#viewer-content .task-list-item input[type="checkbox"] {
+  accent-color: auto;
+  transition: none;
+}
+#viewer-content .task-list-item input[type="checkbox"]:not(:disabled):hover,
+#viewer-content .task-list-item input[type="checkbox"]:not(:disabled):focus-visible {
+  transform: none;
+}
+```
 
 ## Code Highlighting
 

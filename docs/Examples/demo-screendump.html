@@ -61,8 +61,12 @@ button:active:not(:disabled) { translate: 0px 1px; }
 .viewer-content strong { font-weight: 600; }
 .viewer-content em { font-style: italic; }
 .viewer-content .task-list-item { list-style: none; margin-left: -1.5em; }
-.viewer-content .task-list-item input[type="checkbox"] { margin-right: 0.5em; }
+.viewer-content .task-list-item input[type="checkbox"] { margin-right: 0.5em; accent-color: var(--accent); transition: transform 0.15s; }
 .viewer-content .task-list-item input[type="checkbox"]:not(:disabled) { cursor: pointer; }
+.viewer-content .task-list-item input[type="checkbox"]:not(:disabled):hover, .viewer-content .task-list-item input[type="checkbox"]:not(:disabled):focus-visible { transform: scale(1.2); }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-content .task-list-item input[type="checkbox"] { transition: none; }
+}
 .viewer-content .footnotes-sep { border-top: 1px solid var(--border); margin-top: 2em; }
 .viewer-content .footnotes { font-size: 0.85em; color: var(--text-secondary); }
 .viewer-content .footnotes ol { padding-left: 1.5em; }

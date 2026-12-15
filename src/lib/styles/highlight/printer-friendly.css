@@ -157,3 +157,13 @@ code.hljs {
 #viewer-content img {
   border-color: #d1d9e0;
 }
+/* "Neutral" stays neutral: undo the default pop-scale checkbox treatment
+   (markdown.css) so checkboxes keep their plain, print-like look. */
+#viewer-content .task-list-item input[type="checkbox"] {
+  accent-color: auto;
+  transition: none;
+}
+#viewer-content .task-list-item input[type="checkbox"]:not(:disabled):hover,
+#viewer-content .task-list-item input[type="checkbox"]:not(:disabled):focus-visible {
+  transform: none;
+}

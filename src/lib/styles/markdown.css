@@ -146,12 +146,28 @@
 
 .viewer-content .task-list-item input[type="checkbox"] {
   margin-right: 0.5em;
+  /* Pop-scale checkboxes (see docs/CustomThemes.md): the box follows the
+     theme accent and gives a small pop on hover/focus. */
+  accent-color: var(--accent);
+  transition: transform 0.15s ease;
 }
 
 /* The viewer enables the rendered checkboxes (see Viewer.svelte); exports
-   and print keep them disabled and default-looking. */
+   and print keep them disabled and default-looking — no hover pop there. */
 .viewer-content .task-list-item input[type="checkbox"]:not(:disabled) {
   cursor: pointer;
+}
+.viewer-content .task-list-item input[type="checkbox"]:not(:disabled):hover,
+.viewer-content
+  .task-list-item
+  input[type="checkbox"]:not(:disabled):focus-visible {
+  transform: scale(1.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer-content .task-list-item input[type="checkbox"] {
+    transition: none;
+  }
 }
 
 .viewer-content .footnotes-sep {

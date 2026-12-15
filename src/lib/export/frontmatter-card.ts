@@ -9,6 +9,7 @@
 
 import type { Frontmatter } from "$lib/types";
 import { escapeHtml } from "$lib/utils/escape";
+import { stripExtension } from "$lib/utils/path";
 
 /** Shared option ID — each exporter prefixes with its own id. */
 export const OPTION_INCLUDE_FRONTMATTER = "includeFrontmatter";
@@ -22,7 +23,15 @@ export function isSkill(fm: Frontmatter): boolean {
   return Boolean(fm.name) && Boolean(fm.description);
 }
 
-/** Derive a sensible document title from frontmatter or the file name. */
+/**
+ * Derive a sensible document title from frontmatter or the file name.
+ *
+ * The file-name fallback is the name with its extension stripped
+ * (`Rendering-All.md` → `Rendering-All`) — a file name's extension is not part
+ * of the document title, be it the browser tab of an exported HTML file or the
+ * `dc:title` of a DOCX/ODT. Only the extension goes: the input is a base name,
+ * not a path. Frontmatter values are used verbatim.
+ */
 export function deriveTitle(
   frontmatter: Frontmatter | null,
   fileName: string,
@@ -33,7 +42,8 @@ export function deriveTitle(
   if (frontmatter?.title && typeof frontmatter.title === "string") {
     return frontmatter.title;
   }
-  return fileName || "Untitled";
+  const stem = fileName ? stripExtension(fileName) : "";
+  return stem || fileName || "Untitled";
 }
 
 /** Convert any frontmatter value to a displayable string. */

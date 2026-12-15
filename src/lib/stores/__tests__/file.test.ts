@@ -25,11 +25,13 @@ vi.mock("$lib/stores/toast.svelte", () => ({
 
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
+import { settingsState } from "$lib/stores/settings.svelte";
 import {
   fileState,
   openFile,
   saveFile,
   saveFileAs,
+  showSaveDialog,
   readFile,
   closeFile,
   clearError,
@@ -197,6 +199,45 @@ describe("file store", () => {
       const result = await saveFileAs("# Content");
       expect(result).toBeNull();
       expect(fileState.error).toBe("save failed");
+    });
+  });
+
+  describe("showSaveDialog", () => {
+    it("suggests the document name with its extension, in its folder", async () => {
+      fileState.currentFile = "/home/u/docs/my notes.md";
+      mockSave.mockResolvedValue("/home/u/docs/my notes.md");
+      await showSaveDialog();
+      expect(mockSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          defaultPath: "/home/u/docs/my notes.md",
+        }),
+      );
+    });
+
+    it("keeps the extension of a non-markdown document", async () => {
+      fileState.currentFile = "/home/u/docs/notes.txt";
+      mockSave.mockResolvedValue("/home/u/docs/notes.txt");
+      await showSaveDialog();
+      expect(mockSave).toHaveBeenCalledWith(
+        expect.objectContaining({
+          defaultPath: "/home/u/docs/notes.txt",
+        }),
+      );
+    });
+
+    it("suggests Untitled.md in the last opened folder when unsaved", async () => {
+      settingsState.lastOpenedFile = "/home/u/docs/old.md";
+      try {
+        mockSave.mockResolvedValue(null);
+        await showSaveDialog();
+        expect(mockSave).toHaveBeenCalledWith(
+          expect.objectContaining({
+            defaultPath: "/home/u/docs/Untitled.md",
+          }),
+        );
+      } finally {
+        settingsState.lastOpenedFile = null;
+      }
     });
   });
 

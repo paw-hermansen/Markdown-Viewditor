@@ -17,6 +17,7 @@ import type {
   OptionGroup,
 } from "../types";
 import { fileState } from "$lib/stores/file.svelte";
+import { defaultSavePath } from "$lib/utils/path";
 import { isSkill, formatValue, deriveTitle } from "../frontmatter-card";
 import type { Frontmatter } from "$lib/types";
 import type { InvokeImpl } from "../assets";
@@ -261,15 +262,13 @@ async function exportDocx(ctx: ExportContext): Promise<ExportResult> {
   const buffer = await zip.generateAsync({ type: "arraybuffer" });
   const uint8 = new Uint8Array(buffer);
 
-  const defaultName = ctx.fileName
-    ? ctx.fileName.replace(/\.[^.]+$/, "") + ".docx"
-    : "Untitled.docx";
-  const defaultDir = fileState.currentFile
-    ? fileState.currentFile.replace(/[^/\\]+$/, "")
-    : undefined;
-
+  // Suggested name: the document name with .docx, saved next to the source.
   const savePath = await save({
-    defaultPath: defaultDir ? defaultDir + defaultName : defaultName,
+    defaultPath: defaultSavePath({
+      dirSource: fileState.currentFile,
+      nameSource: ctx.fileName,
+      extension: "docx",
+    }),
     filters: [{ name: "DOCX", extensions: ["docx"] }],
   });
   if (!savePath) {

@@ -13,6 +13,7 @@
     "format": "prettier --write .",
     "clean:webview-cache": "node scripts/clean-webview-cache.mjs",
     "docs:build": "node scripts/build-docs.mjs",
+    "docs:assets": "node scripts/build-readme-assets.mjs",
     "tauri": "tauri",
     "tauri:windows:build": "tauri-windows-bundle build --runner npm",
     "test": "vitest run",

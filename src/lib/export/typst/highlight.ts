@@ -22,6 +22,7 @@ import { HLJS_COLORS, hljsToSpans } from "../highlight";
 import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import { cssColorToTypst, isTransparent } from "./inline";
+import { chromeArgs } from "./theme";
 
 /**
  * Fallback code stack — DejaVu Sans Mono where the machine has it; the
@@ -70,8 +71,15 @@ export function renderCodeBlock(
   const ink = isTransparent(ctx.codeBlockColor)
     ? null
     : cssColorToTypst(ctx.codeBlockColor);
+  // The pane chrome is the theme's `pre` (fill above; border, radius and
+  // padding here — `theme.ts#chromeArgs` keeps the established pane look
+  // when the theme samples nothing).
+  const chrome = chromeArgs(ctx.codeChrome, { inset: "8pt", radius: "4pt" });
+  const args = [fill ? `fill: ${fill}` : "", ...chrome, "width: 100%"]
+    .filter(Boolean)
+    .join(", ");
   return (
-    `#block(${fill ? `fill: ${fill}, ` : ""}inset: 8pt, radius: 4pt, width: 100%)[\n` +
+    `#block(${args})[\n` +
     `  #text(font: ${fontList(ctx.codeFont)}, size: 0.9em${ink ? `, fill: ${ink}` : ""})[\n` +
     `    ${body}\n` +
     `  ]\n` +

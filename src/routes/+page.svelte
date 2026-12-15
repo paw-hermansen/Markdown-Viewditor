@@ -1023,6 +1023,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     const { html, frontmatter, tokens } = await renderMarkdown(
       editorState.content,
       fileState.currentFile,
+      { forExport: true },
     );
 
     const hasFrontmatter = frontmatter !== null;
@@ -1235,6 +1236,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
     const { html, frontmatter, tokens } = await renderMarkdown(
       editorState.content,
       fileState.currentFile,
+      { forExport: true },
     );
 
     // Respect the user's "don't show again" preference for all exporters,

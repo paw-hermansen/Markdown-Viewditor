@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CustomThemes.md</title>
+<title>CustomThemes</title>
 <style>
-:root { color-scheme: dark; --bg-primary: #15171c; --bg-secondary: #1c1f26; --bg-tertiary: #262a33; --bg-hover: rgba(255, 255, 255, 0.08); --text-primary: #eaeaea; --text-secondary: #9aa4b2; --text-muted: #7c8592; --accent: #ff6b81; --accent-tint: rgba(255, 107, 129, 0.2); --accent-danger: #ff6b6b; --accent-success: #4ade80; --accent-warning: #f59e0b; --accent-warning-tint: rgba(245, 158, 11, 0.15); --accent-snap: #4ade80; --border: #2f343e; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6); --radius-2xs: 2px; --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 9999px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-md: 13px; --text-lg: 14px; --text-xl: 16px; --text-2xl: 20px; --text-3xl: 22px; --weight-medium: 500; --weight-semibold: 600; --weight-bold: 700; --space-0-5: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --z-findbar: 30; --z-modal: 250; --z-overlay: 260; --z-toast: 300; --z-dropdown: 400; --z-palette: 900; --z-tooltip: 1000; --z-topmost: 9999; --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas,
+:root { color-scheme: dark; --bg-primary: #15171c; --bg-secondary: #1c1f26; --bg-tertiary: #262a33; --bg-hover: rgba(255, 255, 255, 0.08); --text-primary: #eaeaea; --text-secondary: #9aa4b2; --text-muted: #7c8592; --accent: #ff6b81; --accent-tint: rgba(255, 107, 129, 0.2); --accent-danger: #ff6b6b; --accent-strong: #d1294c; --accent-strong-hover: #b82342; --accent-danger-strong: #dc2626; --accent-danger-strong-hover: #b91c1c; --accent-success: #4ade80; --accent-warning: #f59e0b; --accent-warning-tint: rgba(245, 158, 11, 0.15); --accent-snap: #4ade80; --border: #2f343e; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6); --radius-2xs: 2px; --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 9999px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-md: 13px; --text-lg: 14px; --text-xl: 16px; --text-2xl: 20px; --text-3xl: 22px; --weight-medium: 500; --weight-semibold: 600; --weight-bold: 700; --space-0-5: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --z-findbar: 30; --z-modal: 250; --z-overlay: 260; --z-toast: 300; --z-dropdown: 400; --z-palette: 900; --z-tooltip: 1000; --z-topmost: 9999; --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas,
     "Liberation Mono", monospace; --viewer-bg: var(--bg-primary); --toolbar-highlight: #d4a72c; --find-hit-bg: rgb(98, 81, 36); --find-hit-active-bg: rgb(168, 102, 71); --scrollbar-thumb: var(--text-secondary); --scrollbar-thumb-hover: var(--text-primary); }
 [data-theme="light"] { color-scheme: light; --bg-primary: #fafafa; --bg-secondary: #ffffff; --bg-tertiary: #f5f5f5; --bg-hover: rgba(0, 0, 0, 0.05); --text-primary: #2d2d2d; --text-secondary: #6b7280; --text-muted: #9ca3af; --accent: #e94560; --accent-tint: rgba(233, 69, 96, 0.2); --accent-danger: #dc2626; --accent-success: #16a34a; --accent-warning: #d97706; --accent-warning-tint: rgba(217, 119, 6, 0.12); --accent-snap: #16a34a; --border: #e5e7eb; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.3); --toolbar-highlight: #fde68a; --find-hit-bg: rgb(250, 223, 186); --find-hit-active-bg: rgb(246, 164, 112); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px; }
@@ -20,8 +20,8 @@ mark.viewer-find-hit-active { background-color: var(--find-hit-active-bg); }
 ::-webkit-scrollbar-track { background: none; }
 ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: var(--radius-full); }
 ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
-#viewer-content { --scrollbar-thumb: var(--text-secondary); --scrollbar-thumb-hover: var(--text-primary); }
-::selection { background: var(--accent); color: white; }
+#viewer-content { --scrollbar-thumb: var(--text-secondary); --scrollbar-thumb-hover: var(--text-primary); --accent-strong: var(--accent); }
+::selection { background: var(--accent-strong); color: white; }
 button:active:not(:disabled) { translate: 0px 1px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -61,8 +61,12 @@ button:active:not(:disabled) { translate: 0px 1px; }
 .viewer-content strong { font-weight: 600; }
 .viewer-content em { font-style: italic; }
 .viewer-content .task-list-item { list-style: none; margin-left: -1.5em; }
-.viewer-content .task-list-item input[type="checkbox"] { margin-right: 0.5em; }
+.viewer-content .task-list-item input[type="checkbox"] { margin-right: 0.5em; accent-color: var(--accent); transition: transform 0.15s; }
 .viewer-content .task-list-item input[type="checkbox"]:not(:disabled) { cursor: pointer; }
+.viewer-content .task-list-item input[type="checkbox"]:not(:disabled):hover, .viewer-content .task-list-item input[type="checkbox"]:not(:disabled):focus-visible { transform: scale(1.2); }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-content .task-list-item input[type="checkbox"] { transition: none; }
+}
 .viewer-content .footnotes-sep { border-top: 1px solid var(--border); margin-top: 2em; }
 .viewer-content .footnotes { font-size: 0.85em; color: var(--text-secondary); }
 .viewer-content .footnotes ol { padding-left: 1.5em; }
@@ -401,16 +405,13 @@ body { padding: 32px 16px; }
 </head>
 <body>
 <div class="viewer-content" id="viewer-content">
-<p data-line="1"><strong>Note</strong>: The rendered look of this file might not be correct if you view it in
-any other Markdown viewer than <code>Markdown Viewditor</code> because it uses extensions to
-Markdown that not all Markdown viewers can render correct and beautiful.</p>
-<h1 id="custom-themes" data-line="5">Custom Themes</h1>
-<p data-line="7">A custom theme is a CSS file that styles the rendered markdown and the code
+<div data-line="6"></div><h1 id="custom-themes" data-line="8">Custom Themes</h1>
+<p data-line="10">A custom theme is a CSS file that styles the rendered markdown and the code
 highlighting in Markdown Viewditor. Themes can be a quiet palette swap or a
 fully designed page: color, type, texture, depth and motion.</p>
-<h2 id="installation" data-line="11">Installation</h2>
-<p data-line="13">Place <code>.css</code> files in the themes directory:</p>
-<table data-line="15">
+<h2 id="installation" data-line="14">Installation</h2>
+<p data-line="16">Place <code>.css</code> files in the themes directory:</p>
+<table data-line="18">
 <thead>
 <tr>
 <th>Platform</th>
@@ -432,12 +433,12 @@ fully designed page: color, type, texture, depth and motion.</p>
 </tr>
 </tbody>
 </table>
-<p data-line="21">Theme files are detected on startup and appear in the theme drop-down. A restart is required after adding or removing files.</p>
-<p data-line="23">The theme type (dark or light) is auto-detected from the CSS content and also controls the app chrome (toolbar, editor background, etc.).</p>
-<h3 id="how-the-theme-type-is-detected" data-line="25">How the theme type is detected</h3>
-<p data-line="27">Detection is a keyword scan over the whole file — comments included. Each
+<p data-line="24">Theme files are detected on startup and appear in the theme drop-down. A restart is required after adding or removing files.</p>
+<p data-line="26">The theme type (dark or light) is auto-detected from the CSS content and also controls the app chrome (toolbar, editor background, etc.).</p>
+<h3 id="how-the-theme-type-is-detected" data-line="28">How the theme type is detected</h3>
+<p data-line="30">Detection is a keyword scan over the whole file — comments included. Each
 keyword counts once:</p>
-<table data-line="30">
+<table data-line="33">
 <thead>
 <tr>
 <th>Type</th>
@@ -455,23 +456,23 @@ keyword counts once:</p>
 </tr>
 </tbody>
 </table>
-<p data-line="35">A tie resolves to dark. The scan is a plain substring test, so words like
+<p data-line="38">A tie resolves to dark. The scan is a plain substring test, so words like
 <code>highlighting</code> or <code>white-space</code> score as pale, and <code>#ffffff</code> scores as <code>#fff</code>.
 The reliable fix is to say it outright in your header comment — <code>A dark theme…</code>
 or <code>…a light theme…</code> — and to name your base color if it is one of the dark
 keywords. (Compare the header comments of <a href="themes/Fall.css" data-href="themes/Fall.css">Fall.css</a> and
 <a href="themes/Winter.css" data-href="themes/Winter.css">Winter.css</a>.)</p>
-<h3 id="authoring-workflow" data-line="42">Authoring workflow</h3>
-<p data-line="44">Theme files are read at startup, so editing a theme file means a restart to see
+<h3 id="authoring-workflow" data-line="45">Authoring workflow</h3>
+<p data-line="47">Theme files are read at startup, so editing a theme file means a restart to see
 the change. For fast iteration, test rules in any open document with a raw
 <code>&lt;style&gt;</code> block above the content you want to restyle — the effect updates as
 you type — and move the finished rules into the theme file. Keep a scratch
 document with one of everything (headings, a table, code, a quote, a task list)
 to check your theme against.</p>
-<h2 id="example-themes" data-line="51">Example Themes</h2>
-<p data-line="53">Six example themes live in <a href="themes/" data-href="themes/"><code>docs/themes/</code></a>. Copy one into the themes
+<h2 id="example-themes" data-line="54">Example Themes</h2>
+<p data-line="56">Six example themes live in <a href="themes/" data-href="themes/"><code>docs/themes/</code></a>. Copy one into the themes
 directory to install it.</p>
-<table data-line="56">
+<table data-line="59">
 <thead>
 <tr>
 <th>Theme</th>
@@ -512,10 +513,13 @@ directory to install it.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="anatomy-of-a-theme" data-line="65">Anatomy of a Theme</h2>
-<p data-line="67">You do not have to style everything: anything you leave out keeps the app’s
+<p data-line="68">Each seasonal theme has a sample essay rendered with it: <a href="Examples/Winter-Essay.html" data-href="Examples/Winter-Essay.html">Winter</a>,
+<a href="Examples/Spring-Essay.html" data-href="Examples/Spring-Essay.html">Spring</a>, <a href="Examples/Summer-Essay.html" data-href="Examples/Summer-Essay.html">Summer</a> and
+<a href="Examples/Fall-Essay.html" data-href="Examples/Fall-Essay.html">Fall</a>.</p>
+<h2 id="anatomy-of-a-theme" data-line="72">Anatomy of a Theme</h2>
+<p data-line="74">You do not have to style everything: anything you leave out keeps the app’s
 default look. A complete minimal theme is about twenty lines.</p>
-<pre data-line="70"><code class="hljs language-css"><span class="hljs-comment">/* A palette: one background, one ink, one accent. */</span>
+<pre data-line="77"><code class="hljs language-css"><span class="hljs-comment">/* A palette: one background, one ink, one accent. */</span>
 <span class="hljs-selector-id">#viewer-content</span> {
   <span class="hljs-attribute">background</span>: <span class="hljs-number">#10221c</span>;
   <span class="hljs-attribute">color</span>: <span class="hljs-number">#cfe8dd</span>;
@@ -550,26 +554,26 @@ default look. A complete minimal theme is about twenty lines.</p>
   <span class="hljs-attribute">font-style</span>: italic;
 }
 </code></pre>
-<p data-line="107">Three conventions do most of the work:</p>
-<ul data-line="109">
-<li data-line="109"><strong>Viewer elements get <code>#viewer-content</code> selectors</strong> so they override the app’s
+<p data-line="114">Three conventions do most of the work:</p>
+<ul data-line="116">
+<li data-line="116"><strong>Viewer elements get <code>#viewer-content</code> selectors</strong> so they override the app’s
 default styles. The theme stylesheet is injected globally, so the prefix also
 keeps your rules away from the app chrome (toolbar, tabs, menus).</li>
-<li data-line="112"><strong>Code tokens get the bare <code>.hljs-*</code> classes</strong> — they only exist inside code
+<li data-line="119"><strong>Code tokens get the bare <code>.hljs-*</code> classes</strong> — they only exist inside code
 blocks. Set block-wide colors on <code>.hljs</code> itself.</li>
-<li data-line="114"><strong>Set a real background color.</strong> The app copies the computed background
+<li data-line="121"><strong>Set a real background color.</strong> The app copies the computed background
 <em>color</em> of <code>#viewer-content</code> into <code>--viewer-bg</code>, the pane color painted behind
 your document in the editor — that is what makes the page feel seamless. A
 gradient alone leaves it transparent, so layer decorative gradients in
 <code>background-image</code> on top of a solid <code>background</code>.</li>
 </ul>
-<h2 id="color-type-space" data-line="120">Color, Type &amp; Space</h2>
-<h3 id="a-palette-in-one-page" data-line="122">A palette in one page</h3>
-<p data-line="124">Most memorable themes are three colors and one wildcard: a background, an ink,
+<h2 id="color-type-space" data-line="127">Color, Type &amp; Space</h2>
+<h3 id="a-palette-in-one-page" data-line="129">A palette in one page</h3>
+<p data-line="131">Most memorable themes are three colors and one wildcard: a background, an ink,
 an accent, and one color reserved for effects. Let the accent carry links,
 heading details, list markers and table headers, and derive soft tints by
 transparency rather than new hues:</p>
-<pre data-line="129"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> {
+<pre data-line="136"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> {
   <span class="hljs-attr">--my-ink</span>: <span class="hljs-number">#27485f</span>;
   <span class="hljs-attr">--my-accent</span>: <span class="hljs-number">#2b7fbf</span>;
 }
@@ -578,15 +582,15 @@ transparency rather than new hues:</p>
   <span class="hljs-attribute">color</span>: <span class="hljs-built_in">var</span>(--my-ink);
 }
 </code></pre>
-<p data-line="140">Keep body text comfortably above 4.5:1 contrast against the background; effect
+<p data-line="147">Keep body text comfortably above 4.5:1 contrast against the background; effect
 colors (glows, gradients, bars) can be as loud as you like because no one reads
 them.</p>
-<h3 id="css-variables" data-line="144">CSS Variables</h3>
-<p data-line="146">Themes are ordinary CSS, so custom properties work as usual, in two directions.</p>
-<p data-line="148"><strong>Your own variables.</strong> Define them on <code>#viewer-content</code> and they cascade into
+<h3 id="css-variables" data-line="151">CSS Variables</h3>
+<p data-line="153">Themes are ordinary CSS, so custom properties work as usual, in two directions.</p>
+<p data-line="155"><strong>Your own variables.</strong> Define them on <code>#viewer-content</code> and they cascade into
 every element you style. The season themes keep their whole palettes in one
 token block this way:</p>
-<pre data-line="152"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> {
+<pre data-line="159"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> {
   <span class="hljs-attr">--frost-bg</span>: <span class="hljs-number">#f2f8fb</span>;
   <span class="hljs-attr">--frost-ink</span>: <span class="hljs-number">#27485f</span>;
   <span class="hljs-attr">--frost-accent</span>: <span class="hljs-number">#2b7fbf</span>;
@@ -595,10 +599,10 @@ token block this way:</p>
   <span class="hljs-attribute">color</span>: <span class="hljs-built_in">var</span>(--frost-accent);
 }
 </code></pre>
-<p data-line="163"><strong>The app’s variables.</strong> The app defines design tokens your theme can read with
+<p data-line="170"><strong>The app’s variables.</strong> The app defines design tokens your theme can read with
 <code>var(...)</code>. Handy when your theme should sit comfortably next to the app chrome
 instead of fighting it:</p>
-<table data-line="167">
+<table data-line="174">
 <thead>
 <tr>
 <th>Variable</th>
@@ -617,6 +621,10 @@ instead of fighting it:</p>
 <tr>
 <td><code>--accent</code>, <code>--accent-tint</code></td>
 <td>The chrome accent color and its tint</td>
+</tr>
+<tr>
+<td><code>--accent-strong</code>, <code>--accent-strong-hover</code></td>
+<td>The filled accent surface (behind white text) and its hover — use it whenever text sits ON the accent</td>
 </tr>
 <tr>
 <td><code>--text-primary</code>, <code>--text-secondary</code>, <code>--text-muted</code></td>
@@ -644,11 +652,17 @@ instead of fighting it:</p>
 </tr>
 </tbody>
 </table>
-<p data-line="179">These tokens follow the chrome’s dark/light mode, which follows your theme’s
+<p data-line="187">These tokens follow the chrome’s dark/light mode, which follows your theme’s
 detected type — <code>var(--accent)</code> resolves to a different color in a light theme
-than in a dark one.</p>
-<p data-line="183">Two variables are hooks rather than tokens:</p>
-<table data-line="185">
+than in a dark one. The <code>--accent-strong</code> pair is the exception: it is derived
+to keep white text above 4.5:1 contrast, which only depends on the fill, not
+the skin, so it has one value in both modes.</p>
+<p data-line="193">Inside <code>#viewer-content</code> the app maps <code>--accent-strong</code> to <code>var(--accent)</code>, so
+a theme that overrides <code>--accent</code> also recolors the document’s text-selection
+highlight. Want selection to differ from your accent? Set <code>--accent-strong</code>
+yourself on <code>#viewer-content</code>.</p>
+<p data-line="198">Two variables are hooks rather than tokens:</p>
+<table data-line="200">
 <thead>
 <tr>
 <th>Variable</th>
@@ -666,23 +680,23 @@ than in a dark one.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="fonts" data-line="190">Fonts</h3>
-<p data-line="192">The webview’s security policy blocks remote fonts and <code>@import</code>, so themes use
+<h3 id="fonts" data-line="205">Fonts</h3>
+<p data-line="207">The webview’s security policy blocks remote fonts and <code>@import</code>, so themes use
 local fonts only: system stacks (<code>Georgia</code>, <code>Segoe UI</code>, <code>Menlo</code>, …) or a font
 embedded as a base64 <code>data:</code> URI (allowed, but it weighs down your CSS).</p>
-<p data-line="196">Font <em>family</em> changes how text measures, which Mermaid diagrams care about (see
+<p data-line="211">Font <em>family</em> changes how text measures, which Mermaid diagrams care about (see
 <a href="#mermaid-diagrams-cut-off-text" data-href="#mermaid-diagrams-cut-off-text">Mermaid Diagrams</a>). The safe route is to set
 type on elements diagram labels never contain — <code>h1</code>–<code>h6</code>, <code>li</code>, <code>blockquote</code>,
 <code>td</code>, <code>th</code>, <code>dt</code>, <code>dd</code>, <code>summary</code>:</p>
-<pre data-line="201"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
+<pre data-line="216"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">li</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">blockquote</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">td</span> {
   <span class="hljs-attribute">font-family</span>: Georgia, <span class="hljs-string">&quot;Times New Roman&quot;</span>, serif;
 }
 </code></pre>
-<p data-line="210">…or set the font document-wide and reset the metrics inside diagrams:</p>
-<pre data-line="212"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> {
+<p data-line="225">…or set the font document-wide and reset the metrics inside diagrams:</p>
+<pre data-line="227"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> {
   <span class="hljs-attribute">font-family</span>: Georgia, <span class="hljs-string">&quot;Times New Roman&quot;</span>, serif;
 }
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> {
@@ -692,11 +706,11 @@ type on elements diagram labels never contain — <code>h1</code>–<code>h6</co
   <span class="hljs-attribute">line-height</span>: <span class="hljs-number">1.5</span>;
 }
 </code></pre>
-<h3 id="size-rhythm" data-line="224">Size &amp; rhythm</h3>
-<p data-line="226">The document column is <code>max-width: 800px</code> — <code>#viewer-content { max-width: 65ch }</code>
+<h3 id="size-rhythm" data-line="239">Size &amp; rhythm</h3>
+<p data-line="241">The document column is <code>max-width: 800px</code> — <code>#viewer-content { max-width: 65ch }</code>
 gives a narrower measure. Beyond that, rhythm is mostly line-height, heading
 sizes and the space around block elements:</p>
-<pre data-line="230"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span> {
+<pre data-line="245"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span> {
   <span class="hljs-attribute">font-size</span>: <span class="hljs-number">2.4em</span>;
 }
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">li</span>,
@@ -708,12 +722,12 @@ sizes and the space around block elements:</p>
   <span class="hljs-attribute">margin</span>: <span class="hljs-number">1.5em</span> <span class="hljs-number">0</span>;
 }
 </code></pre>
-<p data-line="244"><code>font-size</code>, <code>line-height</code> and <code>letter-spacing</code> on <code>p</code>, <code>strong</code>, <code>em</code>, <code>code</code>,
+<p data-line="259"><code>font-size</code>, <code>line-height</code> and <code>letter-spacing</code> on <code>p</code>, <code>strong</code>, <code>em</code>, <code>code</code>,
 <code>a</code> and <code>span</code> change text metrics — diagrams notice. Scope them to the safe
 elements above and life stays easy.</p>
-<h3 id="surfaces" data-line="248">Surfaces</h3>
-<p data-line="250">Corners, edges and depth do more for a theme’s mood than any hue:</p>
-<pre data-line="252"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> pre,
+<h3 id="surfaces" data-line="263">Surfaces</h3>
+<p data-line="265">Corners, edges and depth do more for a theme’s mood than any hue:</p>
+<pre data-line="267"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> pre,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">blockquote</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">img</span> {
   <span class="hljs-attribute">border-radius</span>: <span class="hljs-number">12px</span>;
@@ -727,29 +741,31 @@ elements above and life stays easy.</p>
   -webkit-<span class="hljs-attribute">backdrop-filter</span>: <span class="hljs-built_in">blur</span>(<span class="hljs-number">8px</span>);
 }
 </code></pre>
-<p data-line="268">Images render with square corners by default — <code>border-radius</code> on <code>img</code> rounds
-them (<code>border-radius: 50%</code> for circular avatars). This applies to HTML and PDF
-exports too, which share the viewer styles.</p>
-<p data-line="272">Textures come from layered gradients — a paper grain is two repeating lines:</p>
-<pre data-line="274"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> {
+<p data-line="283">Images render with square corners by default — <code>border-radius</code> on <code>img</code> rounds
+them (<code>border-radius: 50%</code> for circular avatars). HTML exports share the
+viewer’s styles exactly; the typeset PDF samples the radius too (rounded
+corners survive into PDF — shadows do not, see
+<a href="#theme-fidelity-in-exports" data-href="#theme-fidelity-in-exports">Theme fidelity in exports</a>).</p>
+<p data-line="289">Textures come from layered gradients — a paper grain is two repeating lines:</p>
+<pre data-line="291"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> {
   <span class="hljs-attribute">background</span>: <span class="hljs-number">#241a13</span>;
   <span class="hljs-attribute">background-image</span>:
     <span class="hljs-built_in">repeating-linear-gradient</span>(<span class="hljs-number">0deg</span>, <span class="hljs-built_in">rgba</span>(<span class="hljs-number">255</span>, <span class="hljs-number">255</span>, <span class="hljs-number">255</span>, <span class="hljs-number">0.015</span>) <span class="hljs-number">0</span> <span class="hljs-number">1px</span>, transparent <span class="hljs-number">1px</span> <span class="hljs-number">3px</span>),
     <span class="hljs-built_in">repeating-linear-gradient</span>(<span class="hljs-number">90deg</span>, <span class="hljs-built_in">rgba</span>(<span class="hljs-number">255</span>, <span class="hljs-number">255</span>, <span class="hljs-number">255</span>, <span class="hljs-number">0.012</span>) <span class="hljs-number">0</span> <span class="hljs-number">1px</span>, transparent <span class="hljs-number">1px</span> <span class="hljs-number">3px</span>);
 }
 </code></pre>
-<h2 id="effects-motion" data-line="283">Effects &amp; Motion</h2>
-<p data-line="285">Transitions, hover states, keyframes and pseudo-elements all work — the viewer
+<h2 id="effects-motion" data-line="300">Effects &amp; Motion</h2>
+<p data-line="302">Transitions, hover states, keyframes and pseudo-elements all work — the viewer
 is a webview, so CSS animation is real animation. A few habits keep it classy:</p>
-<ul data-line="288">
-<li data-line="288">
-<p data-line="288"><strong>Animate slowly, and mostly on hover.</strong> Ambient loops in the 5–10 second
+<ul data-line="305">
+<li data-line="305">
+<p data-line="305"><strong>Animate slowly, and mostly on hover.</strong> Ambient loops in the 5–10 second
 range read as atmosphere; anything faster reads as a slot machine.</p>
 </li>
-<li data-line="290">
-<p data-line="290"><strong>Respect reduced motion.</strong> Wrap animations so they stop when the reader
+<li data-line="307">
+<p data-line="307"><strong>Respect reduced motion.</strong> Wrap animations so they stop when the reader
 asks:</p>
-<pre data-line="293"><code class="hljs language-css"><span class="hljs-keyword">@media</span> (<span class="hljs-attribute">prefers-reduced-motion</span>: reduce) {
+<pre data-line="310"><code class="hljs language-css"><span class="hljs-keyword">@media</span> (<span class="hljs-attribute">prefers-reduced-motion</span>: reduce) {
   <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
   <span class="hljs-selector-id">#viewer-content</span> hr {
     <span class="hljs-attribute">animation</span>: none;
@@ -757,30 +773,115 @@ asks:</p>
 }
 </code></pre>
 </li>
-<li data-line="302">
-<p data-line="302"><strong>Exports capture states, not shows.</strong> Exported HTML keeps your effects, but
-PDF and print capture a single frame — design the un-animated state to be the
-final state, or freeze effects under <code>@media print</code>.</p>
+<li data-line="319">
+<p data-line="319"><strong>Exports capture states, not shows.</strong> Exported HTML keeps your effects, but
+the PDF is a static re-typeset: animated gradients render as their first
+frame and keyframe motion does not render at all — design the un-animated
+state to be the final state.</p>
 </li>
-<li data-line="305">
-<p data-line="305"><strong>Colors are safe with Mermaid; text metrics are not.</strong> Glows
+<li data-line="323">
+<p data-line="323"><strong>Colors are safe with Mermaid; text metrics are not.</strong> Glows
 (<code>text-shadow</code>), gradients, shadows, borders and <code>transform</code> never clip
 diagram labels. Font, size, spacing and padding changes on <code>p</code>, <code>strong</code>,
 <code>em</code>, <code>code</code>, <code>a</code>, <code>span</code> do — the drop cap in the cookbook below is the
 classic trap, annotated in place.</p>
 </li>
 </ul>
-<h2 id="snippet-cookbook" data-line="311">Snippet Cookbook</h2>
-<p data-line="313">Small rules with a big payoff. Each one renders live in this document; the
+<h2 id="theme-fidelity-in-exports" data-line="329">Theme fidelity in exports</h2>
+<p data-line="331">Exports do not all render CSS. HTML and the HTML Bundle embed your theme
+stylesheet, so they reproduce the app exactly. ODT and DOCX always use the
+neutral printer-friendly look regardless of the selected theme. The PDF is
+a <strong>re-typeset through Typst</strong> (a typesetting engine, not a browser): the
+exporter samples a fixed vocabulary of computed styles from the viewer and
+translates those into typesetting rules — everything outside the vocabulary
+is dropped.</p>
+<table data-line="339">
+<thead>
+<tr>
+<th>Theme styling</th>
+<th>HTML / Bundle</th>
+<th>PDF (typeset)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Page/text/link/heading colors, heading sizes</td>
+<td>exact</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Fonts (body, code, headings) and heading letter-spacing</td>
+<td>exact</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Heading underlines (border rules, gradient bars)</td>
+<td>exact</td>
+<td>✓ (gradients as their first frame)</td>
+</tr>
+<tr>
+<td>Quote cards: fill, border, left rule, radius, padding</td>
+<td>exact</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Code panes: fill, border, radius, padding</td>
+<td>exact</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>hljs token colors, <code>&lt;mark&gt;</code> colors, table rules</td>
+<td>exact</td>
+<td>✓</td>
+</tr>
+<tr>
+<td>Custom bullets (<code>::before</code> content)</td>
+<td>exact</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>strong</code>/<code>em</code> accent inks, <code>li</code> item spacing</td>
+<td>exact</td>
+<td>✓</td>
+</tr>
+<tr>
+<td><code>img</code> border-radius</td>
+<td>exact</td>
+<td>✓ (clipped corners)</td>
+</tr>
+<tr>
+<td><code>hr</code> gradient dividers</td>
+<td>exact</td>
+<td>✓ (first frame)</td>
+</tr>
+<tr>
+<td><code>backdrop-filter</code>, <code>box-shadow</code>, <code>text-shadow</code></td>
+<td>exact</td>
+<td>✗</td>
+</tr>
+<tr>
+<td>Transitions, <code>:hover</code>, keyframes, page textures/gradients</td>
+<td>exact</td>
+<td>✗ (static page, solid fill)</td>
+</tr>
+</tbody>
+</table>
+<p data-line="354">Translucent fills survive (a <code>rgba(255, 255, 255, 0.55)</code> card really is
+half-translucent over the page fill). Task lists keep their <code>☐</code>/<code>☑</code> glyphs
+in the PDF; a list that is all tasks shows no bullet at all (like the app),
+while a list mixing task and plain items keeps its bullets on every row.
+For pixel-exact theme output, export HTML and print from a browser.</p>
+<h2 id="snippet-cookbook" data-line="360">Snippet Cookbook</h2>
+<p data-line="362">Small rules with a big payoff. Each one renders live in this document; the
 left cell is theme-ready CSS, the right cell is the effect — plain markdown.</p>
-<p data-line="316">The demo styles here are scoped under a <code>#demo-*</code> id on the grid, the <code>#id</code>
+<p data-line="365">The demo styles here are scoped under a <code>#demo-*</code> id on the grid, the <code>#id</code>
 layout syntax from <a href="Layout.md" data-href="Layout.md">Layout Blocks</a>, so they neither restyle this
 page nor lose to whatever theme you are reading with — your theme file uses
 plain <code>#viewer-content</code> selectors, as shown in the demo source cells.</p>
-<h3 id="gradient-headings" data-line="321">Gradient headings</h3>
-<p data-line="323">Paint the background through the glyphs. One rule turns any heading into a
+<h3 id="gradient-headings" data-line="370">Gradient headings</h3>
+<p data-line="372">Paint the background through the glyphs. One rule turns any heading into a
 color event — pick two or three of your palette’s hues.</p>
-<div data-line="326"><style>
+<div data-line="375"><style>
 #demo-grad h2 {
   background-image: linear-gradient(90deg, #f4712b, #ffb703, #2b9d8f);
   -webkit-background-clip: text;
@@ -791,9 +892,9 @@ color event — pick two or three of your palette’s hues.</p>
   max-width: 100%;
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-grad" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="338">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="339">
-<pre data-line="339"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h2</span> {
+</div><div class="md-layout md-layout-grid" id="demo-grad" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="387">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="388">
+<pre data-line="388"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h2</span> {
   <span class="hljs-attribute">background-image</span>: <span class="hljs-built_in">linear-gradient</span>(<span class="hljs-number">90deg</span>, <span class="hljs-number">#f4712b</span>, <span class="hljs-number">#ffb703</span>, <span class="hljs-number">#2b9d8f</span>);
   -webkit-<span class="hljs-attribute">background-clip</span>: text;
   <span class="hljs-attribute">background-clip</span>: text;
@@ -803,16 +904,16 @@ color event — pick two or three of your palette’s hues.</p>
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="350">
-<pre data-line="350"><code class="hljs language-text">## Sunset over the document
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="399">
+<pre data-line="399"><code class="hljs language-text">## Sunset over the document
 </code></pre>
-<h2 id="sunset-over-the-document" data-line="353">Sunset over the document</h2>
+<h2 id="sunset-over-the-document" data-line="402">Sunset over the document</h2>
 </div>
 </div>
-<h3 id="links-that-lean-in" data-line="356">Links that lean in</h3>
-<p data-line="358">An underline that grows on hover. Backgrounds never change text metrics, so
+<h3 id="links-that-lean-in" data-line="405">Links that lean in</h3>
+<p data-line="407">An underline that grows on hover. Backgrounds never change text metrics, so
 this one is even safe inside diagram labels.</p>
-<div data-line="361"><style>
+<div data-line="410"><style>
 #demo-grow a {
   color: #c2527a;
   text-decoration: none;
@@ -826,9 +927,9 @@ this one is even safe inside diagram labels.</p>
   background-size: 100% 2px;
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-grow" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="376">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="377">
-<pre data-line="377"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">a</span> {
+</div><div class="md-layout md-layout-grid" id="demo-grow" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="425">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="426">
+<pre data-line="426"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">a</span> {
   <span class="hljs-attribute">text-decoration</span>: none;
   <span class="hljs-attribute">background-image</span>: <span class="hljs-built_in">linear-gradient</span>(<span class="hljs-number">#c2527a</span>, <span class="hljs-number">#c2527a</span>);
   <span class="hljs-attribute">background-repeat</span>: no-repeat;
@@ -841,51 +942,62 @@ this one is even safe inside diagram labels.</p>
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="391">
-<pre data-line="391"><code class="hljs language-text">[Hover me](#links-that-lean-in) and the underline grows in.
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="440">
+<pre data-line="440"><code class="hljs language-text">[Hover me](#links-that-lean-in) and the underline grows in.
 </code></pre>
-<p data-line="394"><a href="#links-that-lean-in" data-href="#links-that-lean-in">Hover me</a> and the underline grows in.</p>
+<p data-line="443"><a href="#links-that-lean-in" data-href="#links-that-lean-in">Hover me</a> and the underline grows in.</p>
 </div>
 </div>
-<h3 id="emoji-bullets" data-line="397">Emoji bullets</h3>
-<p data-line="399"><code>li::before</code> turns every list marker into decoration. Task lists carry
-checkboxes, so give them their marker back.</p>
-<div data-line="402"><style>
+<h3 id="emoji-bullets" data-line="446">Emoji bullets</h3>
+<p data-line="448"><code>li::before</code> turns every list marker into decoration. Hang the icon in the
+marker area like an <code>ol</code> number — <code>display: inline-block</code> with an equal
+negative <code>margin-left</code> — so item text lines up with ordered and task rows at
+every nesting level. Task lists carry checkboxes, so give them their marker
+back.</p>
+<div data-line="454"><style>
 #demo-bullets ul {
   list-style: none;
-  padding-left: 1.4em;
 }
 #demo-bullets ul > li::before {
-  content: "🌸 ";
+  content: "🌸";
+  display: inline-block;
+  width: 1.5em;
+  margin-left: -1.5em;
+}
+#demo-bullets ul > li.task-list-item::before {
+  content: none;
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-bullets" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="412">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="413">
-<pre data-line="413"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">ul</span> {
+</div><div class="md-layout md-layout-grid" id="demo-bullets" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="469">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="470">
+<pre data-line="470"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">ul</span> {
   <span class="hljs-attribute">list-style</span>: none;
 }
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">ul</span> &gt; <span class="hljs-selector-tag">li</span><span class="hljs-selector-pseudo">::before</span> {
-  <span class="hljs-attribute">content</span>: <span class="hljs-string">&quot;🌸 &quot;</span>;
+  <span class="hljs-attribute">content</span>: <span class="hljs-string">&quot;🌸&quot;</span>;
+  <span class="hljs-attribute">display</span>: inline-block;
+  <span class="hljs-attribute">width</span>: <span class="hljs-number">1.5em</span>;
+  <span class="hljs-attribute">margin-left</span>: -<span class="hljs-number">1.5em</span>;
 }
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">ul</span> &gt; <span class="hljs-selector-tag">li</span><span class="hljs-selector-class">.task-list-item</span><span class="hljs-selector-pseudo">::before</span> {
   <span class="hljs-attribute">content</span>: none;
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="425">
-<pre data-line="425"><code class="hljs language-text">- pick an emoji that fits the season
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="485">
+<pre data-line="485"><code class="hljs language-text">- pick an emoji that fits the season
 - one marker for all lists, or one per level
 </code></pre>
-<ul data-line="429">
-<li data-line="429">pick an emoji that fits the season</li>
-<li data-line="430">one marker for all lists, or one per level</li>
+<ul data-line="489">
+<li data-line="489">pick an emoji that fits the season</li>
+<li data-line="490">one marker for all lists, or one per level</li>
 </ul>
 </div>
 </div>
-<h3 id="glossy-keycaps" data-line="433">Glossy keycaps</h3>
-<p data-line="435"><code>&lt;kbd&gt;</code> is the funniest element in the document — dress it like a real key:
+<h3 id="glossy-keycaps" data-line="493">Glossy keycaps</h3>
+<p data-line="495"><code>&lt;kbd&gt;</code> is the funniest element in the document — dress it like a real key:
 gradient top face, thick bottom edge, lazy hover tilt.</p>
-<div data-line="438"><style>
+<div data-line="498"><style>
 #demo-kbd kbd {
   display: inline-block;
   background: linear-gradient(180deg, #ffd166, #ffb703);
@@ -901,9 +1013,9 @@ gradient top face, thick bottom edge, lazy hover tilt.</p>
   transform: translateY(-1px) rotate(-1.5deg);
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-kbd" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="455">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="456">
-<pre data-line="456"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">kbd</span> {
+</div><div class="md-layout md-layout-grid" id="demo-kbd" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="515">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="516">
+<pre data-line="516"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">kbd</span> {
   <span class="hljs-attribute">display</span>: inline-block;
   <span class="hljs-attribute">background</span>: <span class="hljs-built_in">linear-gradient</span>(<span class="hljs-number">180deg</span>, <span class="hljs-number">#ffd166</span>, <span class="hljs-number">#ffb703</span>);
   <span class="hljs-attribute">color</span>: <span class="hljs-number">#6b3f0a</span>;
@@ -918,14 +1030,16 @@ gradient top face, thick bottom edge, lazy hover tilt.</p>
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="472">
-<p data-line="472">Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="532">
+<pre data-line="532"><code class="hljs language-text">Press &lt;kbd&gt;Ctrl&lt;/kbd&gt; + &lt;kbd&gt;K&lt;/kbd&gt; — go on, hover the keys.
+</code></pre>
+<p data-line="535">Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.</p>
 </div>
 </div>
-<h3 id="a-shimmering-rule" data-line="475">A shimmering rule</h3>
-<p data-line="477"><code>hr</code> is the laziest element to animate: a gradient wider than the line, drifting
+<h3 id="a-shimmering-rule" data-line="538">A shimmering rule</h3>
+<p data-line="540"><code>hr</code> is the laziest element to animate: a gradient wider than the line, drifting
 through <code>background-position</code>.</p>
-<div data-line="480"><style>
+<div data-line="543"><style>
 @keyframes demo-shimmer {
   from {
     background-position: 0 0;
@@ -948,9 +1062,9 @@ through <code>background-position</code>.</p>
   }
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-shimmer" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="504">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="505">
-<pre data-line="505"><code class="hljs language-css"><span class="hljs-keyword">@keyframes</span> shimmer {
+</div><div class="md-layout md-layout-grid" id="demo-shimmer" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="567">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="568">
+<pre data-line="568"><code class="hljs language-css"><span class="hljs-keyword">@keyframes</span> shimmer {
   <span class="hljs-selector-tag">from</span> {
     <span class="hljs-attribute">background-position</span>: <span class="hljs-number">0</span> <span class="hljs-number">0</span>;
   }
@@ -970,16 +1084,18 @@ through <code>background-position</code>.</p>
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="526">
-<hr data-line="526">
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="589">
+<pre data-line="589"><code class="hljs language-text">---
+</code></pre>
+<hr data-line="592">
 </div>
 </div>
-<h3 id="frosted-glass" data-line="529">Frosted glass</h3>
-<p data-line="531">Translucency plus <code>backdrop-filter</code> frosts whatever sits behind the block — over
+<h3 id="frosted-glass" data-line="595">Frosted glass</h3>
+<p data-line="597">Translucency plus <code>backdrop-filter</code> frosts whatever sits behind the block — over
 a flat page it is subtle; over a gradient or an image it is a real material.
 (This demo paints its gradient backdrop on the effect cell itself: a layout
 cell is addressable as <code>#demo-frost .md-layout-cell[data-col=&quot;2&quot;]</code>.)</p>
-<div data-line="536"><style>
+<div data-line="602"><style>
 #demo-frost .md-layout-cell[data-col="2"] {
   background-image: linear-gradient(120deg, #f9c5d1, #c2e9fb);
   border-radius: 12px;
@@ -994,9 +1110,9 @@ cell is addressable as <code>#demo-frost .md-layout-cell[data-col=&quot;2&quot;]
   margin: 0;
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-frost" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="false" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="552">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="false" data-line="553">
-<pre data-line="553"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">blockquote</span> {
+</div><div class="md-layout md-layout-grid" id="demo-frost" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="false" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="618">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="false" data-line="619">
+<pre data-line="619"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">blockquote</span> {
   <span class="hljs-attribute">background</span>: <span class="hljs-built_in">rgba</span>(<span class="hljs-number">255</span>, <span class="hljs-number">255</span>, <span class="hljs-number">255</span>, <span class="hljs-number">0.55</span>);
   <span class="hljs-attribute">backdrop-filter</span>: <span class="hljs-built_in">blur</span>(<span class="hljs-number">8px</span>);
   -webkit-<span class="hljs-attribute">backdrop-filter</span>: <span class="hljs-built_in">blur</span>(<span class="hljs-number">8px</span>);
@@ -1004,15 +1120,17 @@ cell is addressable as <code>#demo-frost .md-layout-cell[data-col=&quot;2&quot;]
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="false" data-line="562">
-<blockquote data-line="562">
-<p data-line="562">The blur samples the gradient behind this quote.</p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="false" data-line="628">
+<pre data-line="628"><code class="hljs language-text">&gt; The blur samples the gradient behind this quote.
+</code></pre>
+<blockquote data-line="631">
+<p data-line="631">The blur samples the gradient behind this quote.</p>
 </blockquote>
 </div>
 </div>
-<h3 id="drop-caps" data-line="565">Drop caps</h3>
-<p data-line="567">The most editorial one-letter change there is — and the classic trap.</p>
-<div data-line="569"><style>
+<h3 id="drop-caps" data-line="634">Drop caps</h3>
+<p data-line="636">The most editorial one-letter change there is — and the classic trap.</p>
+<div data-line="638"><style>
 #demo-dropcap p:first-of-type::first-letter {
   font-size: 3.2em;
   float: left;
@@ -1023,9 +1141,9 @@ cell is addressable as <code>#demo-frost .md-layout-cell[data-col=&quot;2&quot;]
   font-family: Georgia, "Times New Roman", serif;
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-dropcap" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="581">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="582">
-<pre data-line="582"><code class="hljs language-css"><span class="hljs-comment">/* The child combinator is load-bearing: labels in Mermaid diagrams wrap
+</div><div class="md-layout md-layout-grid" id="demo-dropcap" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="650">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="651">
+<pre data-line="651"><code class="hljs language-css"><span class="hljs-comment">/* The child combinator is load-bearing: labels in Mermaid diagrams wrap
    their text in a &lt;p&gt;, so a plain `p::first-letter` paints giant initials
    inside diagrams. Direct children of #viewer-content are never labels. */</span>
 <span class="hljs-selector-id">#viewer-content</span> &gt; <span class="hljs-selector-tag">p</span><span class="hljs-selector-pseudo">:first-of-type</span><span class="hljs-selector-pseudo">::first-letter</span> {
@@ -1036,20 +1154,23 @@ cell is addressable as <code>#demo-frost .md-layout-cell[data-col=&quot;2&quot;]
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="594">
-<p data-line="594">It was the best of paragraphs, it was the worst of paragraphs, it was the age of
-information, it was the age of fake news — but the first letter, at least, was a
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="663">
+<pre data-line="663"><code class="hljs language-text">It was the best of paragraphs, it was the worst of paragraphs, it was the age of information, 
+it was the age of fake news — but the first letter here, at least, was a charismatic character.
+</code></pre>
+<p data-line="667">It was the best of paragraphs, it was the worst of paragraphs, it was the age of
+information, it was the age of fake news — but the first letter here, at least, was a
 charismatic character.</p>
 </div>
 </div>
-<p data-line="599"><strong>Why the combinator?</strong> <code>::first-letter</code> changes how text paints, and every
+<p data-line="672"><strong>Why the combinator?</strong> <code>::first-letter</code> changes how text paints, and every
 Mermaid label wraps its text in a <code>p</code>. A bare <code>#viewer-content p::first-letter</code>
 plants drop caps inside your diagrams; <code>#viewer-content &gt; p:first-of-type</code>
 matches only top-level paragraphs. This is the “text metrics” hazard from
 <a href="#mermaid-diagrams-cut-off-text" data-href="#mermaid-diagrams-cut-off-text">Mermaid Diagrams</a> wearing a fancy hat.</p>
-<h3 id="the-undo-button" data-line="605">The undo button</h3>
-<p data-line="607">The most optimistic hover state in CSS: strikethrough that reverses itself.</p>
-<div data-line="609"><style>
+<h3 id="the-undo-button" data-line="678">The undo button</h3>
+<p data-line="680">The most optimistic hover state in CSS: strikethrough that reverses itself.</p>
+<div data-line="682"><style>
 #demo-undo del {
   color: #8a7280;
   text-decoration: line-through;
@@ -1060,22 +1181,29 @@ matches only top-level paragraphs. This is the “text metrics” hazard from
   color: #2e8f7c;
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-undo" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="621">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="622">
-<pre data-line="622"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> s<span class="hljs-selector-pseudo">:hover</span> {
+</div><div class="md-layout md-layout-grid" id="demo-undo" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="694">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="695">
+<pre data-line="695"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> s<span class="hljs-selector-pseudo">:hover</span> {
   <span class="hljs-attribute">text-decoration</span>: none;
   <span class="hljs-attribute">color</span>: <span class="hljs-number">#2e8f7c</span>;
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="629">
-<p data-line="629">We never make <s>mistakes</s> typos here. <em>(hover the strikethrough)</em></p>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="702">
+<pre data-line="702"><code class="hljs language-text">We never make ~~mistakes~~ typos here. *(hover the strikethrough)*
+</code></pre>
+<p data-line="705">We never make <s>mistakes</s> typos here. <em>(hover the strikethrough)</em></p>
 </div>
 </div>
-<h3 id="pop-scale-checkboxes" data-line="632">Pop-scale checkboxes</h3>
-<p data-line="634">Checkboxes are the only interactive thing in a rendered document — give them a
-pulse.</p>
-<div data-line="637"><style>
+<h3 id="pop-scale-checkboxes" data-line="708">Pop-scale checkboxes</h3>
+<p data-line="710">Checkboxes are the only interactive thing in a rendered document — give them a
+pulse. <strong>This one ships with the app</strong> (in <code>markdown.css</code>): checkboxes pick up
+the theme’s accent and pop on hover or keyboard focus. The pop is scoped to
+enabled checkboxes, so exports and print — where checkboxes stay disabled —
+never carry a dead hover. The demo below shows the raw technique, handy for
+tuning the treatment in your theme (a different accent, a bigger scale) or
+switching it off.</p>
+<div data-line="718"><style>
 #demo-task input[type="checkbox"] {
   accent-color: #d9698a;
   transition: transform 0.15s ease;
@@ -1089,9 +1217,9 @@ pulse.</p>
   }
 }
 </style>
-</div><div class="md-layout md-layout-grid" id="demo-task" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="652">
-<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="653">
-<pre data-line="653"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.task-list-item</span> <span class="hljs-selector-tag">input</span><span class="hljs-selector-attr">[type=<span class="hljs-string">&quot;checkbox&quot;</span>]</span> {
+</div><div class="md-layout md-layout-grid" id="demo-task" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="733">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="734">
+<pre data-line="734"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.task-list-item</span> <span class="hljs-selector-tag">input</span><span class="hljs-selector-attr">[type=<span class="hljs-string">&quot;checkbox&quot;</span>]</span> {
   <span class="hljs-attribute">accent-color</span>: <span class="hljs-number">#d9698a</span>;
   <span class="hljs-attribute">transition</span>: transform <span class="hljs-number">0.15s</span> ease;
 }
@@ -1100,20 +1228,35 @@ pulse.</p>
 }
 </code></pre>
 </div>
-<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="663">
-<ul class="contains-task-list" data-line="663">
-<li class="task-list-item" data-line="663"><input class="task-list-item-checkbox" checked="" disabled="" type="checkbox"> shipped</li>
-<li class="task-list-item" data-line="664"><input class="task-list-item-checkbox" disabled="" type="checkbox"> still growing</li>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="744">
+<pre data-line="744"><code class="hljs language-text">- [x] shipped
+- [ ] still growing
+</code></pre>
+<ul class="contains-task-list" data-line="748">
+<li class="task-list-item" data-line="748"><input class="task-list-item-checkbox" checked="" disabled="" type="checkbox"> shipped</li>
+<li class="task-list-item" data-line="749"><input class="task-list-item-checkbox" disabled="" type="checkbox"> still growing</li>
 </ul>
 </div>
 </div>
-<h2 id="code-highlighting" data-line="667">Code Highlighting</h2>
-<p data-line="669">Code blocks render as <code>&lt;pre&gt;&lt;code class=&quot;hljs&quot;&gt;</code> and every token span carries a
+<p data-line="752">Prefer plain boxes? A theme rule with <code>#viewer-content</code> selectors overrides the
+default (the id beats the default’s class rules) — this is exactly how the
+built-in Printer Friendly / Neutral theme stays plain:</p>
+<pre data-line="756"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.task-list-item</span> <span class="hljs-selector-tag">input</span><span class="hljs-selector-attr">[type=<span class="hljs-string">&quot;checkbox&quot;</span>]</span> {
+  <span class="hljs-attribute">accent-color</span>: auto;
+  <span class="hljs-attribute">transition</span>: none;
+}
+<span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.task-list-item</span> <span class="hljs-selector-tag">input</span><span class="hljs-selector-attr">[type=<span class="hljs-string">&quot;checkbox&quot;</span>]</span><span class="hljs-selector-pseudo">:not</span>(<span class="hljs-selector-pseudo">:disabled</span>)<span class="hljs-selector-pseudo">:hover</span>,
+<span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.task-list-item</span> <span class="hljs-selector-tag">input</span><span class="hljs-selector-attr">[type=<span class="hljs-string">&quot;checkbox&quot;</span>]</span><span class="hljs-selector-pseudo">:not</span>(<span class="hljs-selector-pseudo">:disabled</span>)<span class="hljs-selector-pseudo">:focus-visible</span> {
+  <span class="hljs-attribute">transform</span>: none;
+}
+</code></pre>
+<h2 id="code-highlighting" data-line="767">Code Highlighting</h2>
+<p data-line="769">Code blocks render as <code>&lt;pre&gt;&lt;code class=&quot;hljs&quot;&gt;</code> and every token span carries a
 <code>.hljs-*</code> class (see the <a href="#highlightjs-token-reference" data-href="#highlightjs-token-reference">token reference</a> for the
 full list). Set the block background on <code>pre</code> and clear it on <code>pre code</code> so the
 background covers the whole block instead of every line, then give the handful
 of token families their colors — ten lines cover most of the look:</p>
-<pre data-line="675"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> pre {
+<pre data-line="775"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> pre {
   <span class="hljs-attribute">background</span>: <span class="hljs-number">#0b1a15</span>;
 }
 <span class="hljs-selector-id">#viewer-content</span> pre <span class="hljs-selector-tag">code</span> {
@@ -1137,19 +1280,19 @@ of token families their colors — ten lines cover most of the look:</p>
   <span class="hljs-attribute">font-style</span>: italic;
 }
 </code></pre>
-<p data-line="701">The season themes carry complete token palettes if you want a starting point,
+<p data-line="801">The season themes carry complete token palettes if you want a starting point,
 and <a href="themes/theme-kaleidoscope.css" data-href="themes/theme-kaleidoscope.css">theme-kaleidoscope.css</a> shows every class in
 its own color.</p>
-<h2 id="mermaid-diagrams-cut-off-text" data-line="705">Mermaid Diagrams: Cut-Off Text</h2>
-<p data-line="707">Mermaid diagrams render their labels as HTML and <strong>measure each label once</strong> to
+<h2 id="mermaid-diagrams-cut-off-text" data-line="805">Mermaid Diagrams: Cut-Off Text</h2>
+<p data-line="807">Mermaid diagrams render their labels as HTML and <strong>measure each label once</strong> to
 draw the box around it — in a temporary container outside <code>#viewer-content</code>,
 where your theme does <strong>not</strong> apply. The finished diagram is displayed inside
 <code>#viewer-content</code>, where your theme <strong>does</strong> apply. The app pins the label font
 size across both steps, but it cannot pin your font family or line height.</p>
-<p data-line="713">If a rule changes how text measures, the painted label is bigger than the
+<p data-line="813">If a rule changes how text measures, the painted label is bigger than the
 reserved box and characters get cut off (typically the right edge of flowchart
 node labels). <strong>Colors are safe; text metrics are not.</strong></p>
-<table data-line="717">
+<table data-line="817">
 <thead>
 <tr>
 <th>Rule</th>
@@ -1175,42 +1318,42 @@ node labels). <strong>Colors are safe; text metrics are not.</strong></p>
 </tr>
 </tbody>
 </table>
-<p data-line="724">Affected diagram types are those with HTML labels: flowchart, class, state,
+<p data-line="824">Affected diagram types are those with HTML labels: flowchart, class, state,
 sequence, journey, mindmap and block. HTML and PDF exports reuse the viewer
 styles, so the same rules carry over. Mermaid’s node fill color can be
 customized safely with <code>--mermaid-main-bkg</code> on <code>#viewer-content</code> (light themes
 only).</p>
-<h3 id="keeping-text-metrics-out-of-diagrams" data-line="730">Keeping Text Metrics Out of Diagrams</h3>
-<p data-line="732">Either scope text-metric properties to elements that never appear in diagram
+<h3 id="keeping-text-metrics-out-of-diagrams" data-line="830">Keeping Text Metrics Out of Diagrams</h3>
+<p data-line="832">Either scope text-metric properties to elements that never appear in diagram
 labels — <code>h1</code>–<code>h6</code>, <code>li</code>, <code>blockquote</code>, <code>td</code>, <code>th</code>, <code>dt</code>, <code>dd</code>, <code>summary</code> —
 instead of <code>#viewer-content</code> itself or <code>p</code> / <code>strong</code> / <code>em</code> / <code>code</code> / <code>a</code> /
 inline elements:</p>
-<pre data-line="737"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
+<pre data-line="837"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">li</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">blockquote</span> {
   <span class="hljs-attribute">font-family</span>: Georgia, serif;
 }
 </code></pre>
-<p data-line="745">…or, if your design needs a document-wide font, reset the metrics inside
+<p data-line="845">…or, if your design needs a document-wide font, reset the metrics inside
 diagrams so labels still measure like the app default (<code>var(--font-sans)</code>, the
 font the app measures with):</p>
-<pre data-line="749"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> {
+<pre data-line="849"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> {
   <span class="hljs-attribute">font-family</span>: <span class="hljs-built_in">var</span>(--font-sans);
 }
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> <span class="hljs-selector-tag">p</span> {
   <span class="hljs-attribute">line-height</span>: <span class="hljs-number">1.5</span>;
 }
 </code></pre>
-<p data-line="758">Apply the same reset to any other text-metric rule your theme sets on label
+<p data-line="858">Apply the same reset to any other text-metric rule your theme sets on label
 elements. This keeps ordinary font and line-height theming safe; rules that
 deliberately target diagram internals (e.g. <code>#viewer-content svg text</code>,
 <code>.mermaid-block svg foreignObject &gt; div</code>) can still break diagram layout —
 there is no way to fully prevent that.</p>
-<h2 id="reference" data-line="764">Reference</h2>
-<h3 id="highlightjs-token-reference" data-line="766">Highlight.js Token Reference</h3>
-<p data-line="768">The following <code>.hljs-*</code> classes are emitted by the app’s registered languages
+<h2 id="reference" data-line="864">Reference</h2>
+<h3 id="highlightjs-token-reference" data-line="866">Highlight.js Token Reference</h3>
+<p data-line="868">The following <code>.hljs-*</code> classes are emitted by the app’s registered languages
 (JavaScript, TypeScript, Python, CSS, XML, HTML, JSON, Bash, Markdown, SQL):</p>
-<table data-line="771">
+<table data-line="871">
 <thead>
 <tr>
 <th>Class</th>
@@ -1384,11 +1527,11 @@ there is no way to fully prevent that.</p>
 </tr>
 </tbody>
 </table>
-<p data-line="815">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
+<p data-line="915">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
 <code>hljs-</code> prefix, subsequent parts get trailing underscores).</p>
-<h3 id="markdown-element-reference" data-line="818">Markdown Element Reference</h3>
-<p data-line="820">Markdown syntax is converted to HTML elements inside the viewer:</p>
-<table data-line="822">
+<h3 id="markdown-element-reference" data-line="918">Markdown Element Reference</h3>
+<p data-line="920">Markdown syntax is converted to HTML elements inside the viewer:</p>
+<table data-line="922">
 <thead>
 <tr>
 <th>Markdown</th>
@@ -1462,10 +1605,10 @@ there is no way to fully prevent that.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="raw-html-elements" data-line="841">Raw HTML Elements</h3>
-<p data-line="843">The following HTML elements can be used directly in markdown (with raw HTML
+<h3 id="raw-html-elements" data-line="941">Raw HTML Elements</h3>
+<p data-line="943">The following HTML elements can be used directly in markdown (with raw HTML
 enabled) and styled with custom themes:</p>
-<table data-line="846">
+<table data-line="946">
 <thead>
 <tr>
 <th>HTML</th>
@@ -1499,10 +1642,10 @@ enabled) and styled with custom themes:</p>
 </tr>
 </tbody>
 </table>
-<h3 id="yaml-frontmatter-styling" data-line="855">YAML Frontmatter Styling</h3>
-<p data-line="857">When a markdown file has YAML frontmatter, it is rendered as a card above the
+<h3 id="yaml-frontmatter-styling" data-line="955">YAML Frontmatter Styling</h3>
+<p data-line="957">When a markdown file has YAML frontmatter, it is rendered as a card above the
 content. Skill files (with <code>name</code> and <code>description</code>) get special treatment:</p>
-<table data-line="860">
+<table data-line="960">
 <thead>
 <tr>
 <th>Class</th>
@@ -1536,9 +1679,9 @@ content. Skill files (with <code>name</code> and <code>description</code>) get s
 </tr>
 </tbody>
 </table>
-<h3 id="additional-styling-selectors" data-line="869">Additional Styling Selectors</h3>
-<p data-line="871">These CSS selectors can be used for more granular control over viewer elements:</p>
-<table data-line="873">
+<h3 id="additional-styling-selectors" data-line="969">Additional Styling Selectors</h3>
+<p data-line="971">These CSS selectors can be used for more granular control over viewer elements:</p>
+<table data-line="973">
 <thead>
 <tr>
 <th>Selector</th>

@@ -11,6 +11,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 import { fileState } from "$lib/stores/file.svelte";
+import { defaultSavePath } from "$lib/utils/path";
 import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
 import type { InvokeImpl } from "../assets";
 import { deriveTitle, formatValue } from "../frontmatter-card";
@@ -101,6 +102,7 @@ export async function compileTypstPdfToPath(
       fill: sample.codeBlockFill,
       hljsColors: sample.hljsColors,
       font: fontNames(sample.codeFont),
+      chrome: sample.codeChrome,
     },
     table: {
       stroke: sample.tableStroke,
@@ -112,6 +114,11 @@ export async function compileTypstPdfToPath(
       fill: sample.quoteBarFill,
       widthPx: sample.quoteBarWidthPx,
     },
+    quoteCard: { fill: sample.quoteCardFill },
+    quoteChrome: sample.quoteChrome,
+    hrBar: sample.hrBar,
+    listSpacingPx: sample.listSpacingPx,
+    imgRadiusPx: sample.imgRadiusPx,
     neutralStyle: neutral,
     parseBlocks: (source) => parser.parse(source, {}),
     markdown: ctx.markdown,
@@ -143,13 +150,13 @@ export async function compileTypstPdfToPath(
 export async function exportTypstPdf(
   ctx: ExportContext,
 ): Promise<ExportResult> {
-  const defaultName =
-    (ctx.fileName ? ctx.fileName.replace(/\.[^.]+$/, "") : "Untitled") + ".pdf";
-  const defaultDir = fileState.currentFile
-    ? fileState.currentFile.replace(/[/\\][^/\\]+$/, "")
-    : undefined;
+  // Suggested name: the document name with .pdf, saved next to the source.
   const savePath = await save({
-    defaultPath: defaultDir ? defaultDir + defaultName : defaultName,
+    defaultPath: defaultSavePath({
+      dirSource: fileState.currentFile,
+      nameSource: ctx.fileName,
+      extension: "pdf",
+    }),
     filters: [{ name: "PDF", extensions: ["pdf"] }],
   });
   if (!savePath) return { warnings: [] };

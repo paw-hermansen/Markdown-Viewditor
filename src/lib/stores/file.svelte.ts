@@ -7,6 +7,7 @@ import {
 } from "$lib/stores/settings.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { MSG } from "$lib/constants/messages";
+import { defaultSavePath, pathExtension } from "$lib/utils/path";
 
 export type ChangeStatus = "unchanged" | "modified" | "deleted";
 
@@ -134,7 +135,18 @@ const SAVE_FILTERS = [
 
 export async function showSaveDialog(): Promise<string | null> {
   if (fileState.isLoading) return null;
-  return await save({ defaultPath: getDefaultDir(), filters: SAVE_FILTERS });
+  const current = fileState.currentFile;
+  // Suggested name: the document name (extension kept), saved next to the
+  // source — "Untitled.md" for an unsaved document. Same principle as the
+  // export dialogs (see `defaultSavePath`).
+  return await save({
+    defaultPath: defaultSavePath({
+      dirSource: current ?? settingsState.lastOpenedFile,
+      nameSource: current,
+      extension: pathExtension(current) ?? "md",
+    }),
+    filters: SAVE_FILTERS,
+  });
 }
 
 export async function openFile(): Promise<string | null> {

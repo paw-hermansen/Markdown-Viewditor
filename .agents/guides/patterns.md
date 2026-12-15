@@ -211,6 +211,20 @@ words` matches `**some** ~~words~~`), a literal source pass (finds syntax
   valid. They are safe because exports and print render from markdown
   tokens, never from the live viewer DOM.
 
+## Build Warnings
+
+`vite.config.ts` filters Rollup's `UNUSED_EXTERNAL_IMPORT` out of the build output
+(`ignoreUnusedExternalImports()`). This is deliberate — do not remove it as dead
+config. Svelte 5's server output omits `$effect` bodies, so an npm import used
+only inside `$effect` looks unused in the SSR/prerender chunk, and SvelteKit
+externalizes `node_modules` there so Rollup complains. The client bundle uses
+those imports fine. `npm run lint` still catches genuinely unused imports.
+
+The filter lives in a plugin `config` hook rather than `build.rollupOptions.onwarn`
+because SvelteKit's own `config` hook installs an `onwarn` and Vite's config merge
+lets a plugin-supplied function replace a config-supplied one. See the comment
+above `ignoreUnusedExternalImports()` for the full reasoning.
+
 ## Common Mistakes to Avoid
 
 | Mistake                                                               | Solution                                                                                                                                                                                                          |

@@ -13,6 +13,7 @@ import type { InvokeImpl } from "../assets";
 import type { ResolvedImage } from "../images";
 import { HLJS_COLORS } from "../highlight";
 import { DEFAULT_CARD_STYLE, type CardStyle } from "./card";
+import type { BarPaint, BoxChrome } from "./theme";
 import { mathTargetFontSizePx } from "./math";
 
 export interface TypstBuildContext {
@@ -55,16 +56,26 @@ export interface TypstBuildContext {
   tableHeaderFill: string;
   /** Card chrome — frontmatter card AND details cards (theme). */
   cardStyle: CardStyle;
-  /** `<mark>` ink/fill and the blockquote left rule (theme). */
+  /** `<mark>` ink/fill, the blockquote card and its left rule (theme). */
   markFill: string;
   markInk: string;
   quoteBarFill: string;
   quoteBarWidthPx: number;
+  quoteCardFill: string;
+  quoteChrome: BoxChrome;
+  /** `hr` gradient divider bar (theme); null = plain rule. */
+  hrBar: BarPaint | null;
+  /** `li` margin-bottom → list item spacing (px; 0 = default). */
+  listSpacingPx: number;
+  /** `img` border-radius (px; 0 = square corners). */
+  imgRadiusPx: number;
   /** Code block ink/fill (theme), per-token `.hljs-*` colors, and font. */
   codeFont: string[];
   codeBlockColor: string;
   codeBlockFill: string;
   hljsColors: Record<string, string>;
+  /** Fenced-code pane chrome (theme `pre` border/radius/padding). */
+  codeChrome: BoxChrome;
   /**
    * Neutral printer-friendly output (PDF output-style policy): diagrams
    * pin `theme=auto` → light — the ODT/DOCX neutral contract — instead
@@ -118,9 +129,27 @@ export function createBuildContext(
     markInk: "#000000",
     quoteBarFill: "#808080",
     quoteBarWidthPx: 4,
+    quoteCardFill: "rgba(0, 0, 0, 0)",
+    quoteChrome: {
+      stroke: "rgba(0, 0, 0, 0)",
+      strokeWidthPx: 0,
+      radiusPx: 0,
+      insetXPx: 0,
+      insetYPx: 0,
+    },
+    hrBar: null,
+    listSpacingPx: 0,
+    imgRadiusPx: 0,
     codeFont: ["DejaVu Sans Mono"],
     codeBlockColor: "#000000",
     codeBlockFill: "rgba(0, 0, 0, 0)",
+    codeChrome: {
+      stroke: "rgba(0, 0, 0, 0)",
+      strokeWidthPx: 0,
+      radiusPx: 0,
+      insetXPx: 0,
+      insetYPx: 0,
+    },
     hljsColors: { ...HLJS_COLORS },
     neutralStyle: false,
     mathDirectiveStateMap: [],

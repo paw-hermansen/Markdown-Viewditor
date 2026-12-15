@@ -1,6 +1,9 @@
-**Note**: The rendered look of this file might not be correct if you view it in
-any other Markdown viewer than `Markdown Viewditor` because it uses extensions to
-Markdown that not all Markdown viewers can render correct and beautiful.
+<!-- export: skip -->
+> **Note** — this documentation uses Markdown extensions (math, chemistry,
+> diagrams, layouts) that not every Markdown viewer renders correctly. Read
+> this page rendered in your browser: [Custom Themes](https://paw-hermansen.github.io/Markdown-Viewditor/CustomThemes.html)
+> — or open `CustomThemes.md` in Markdown Viewditor.
+<!-- export: !skip -->
 
 # Custom Themes
 
@@ -61,6 +64,10 @@ directory to install it.
 | [Fall.css](themes/Fall.css)                           | dark  | Drifting ember bars, warm glow, falling-leaf bullets, paper grain      |
 | [theme-bubblegum.css](themes/theme-bubblegum.css)     | light | A full palette-only theme: pink pastels, no effects                    |
 | [theme-kaleidoscope.css](themes/theme-kaleidoscope.css) | dark | Every token class in its own color — a completeness check              |
+
+Each seasonal theme has a sample essay rendered with it: [Winter](Examples/Winter-Essay.html),
+[Spring](Examples/Spring-Essay.html), [Summer](Examples/Summer-Essay.html) and
+[Fall](Examples/Fall-Essay.html).
 
 ## Anatomy of a Theme
 
@@ -169,6 +176,7 @@ instead of fighting it:
 | `--font-sans`                        | The app's UI font — also the font Mermaid labels are measured with |
 | `--font-mono`                        | The app's monospace font (the default for `code`)              |
 | `--accent`, `--accent-tint`          | The chrome accent color and its tint                           |
+| `--accent-strong`, `--accent-strong-hover` | The filled accent surface (behind white text) and its hover — use it whenever text sits ON the accent |
 | `--text-primary`, `--text-secondary`, `--text-muted` | Chrome text colors                       |
 | `--bg-primary`, `--bg-secondary`, `--bg-tertiary`, `--bg-hover` | Chrome surfaces               |
 | `--border`                           | The default border color                                       |
@@ -178,7 +186,14 @@ instead of fighting it:
 
 These tokens follow the chrome's dark/light mode, which follows your theme's
 detected type — `var(--accent)` resolves to a different color in a light theme
-than in a dark one.
+than in a dark one. The `--accent-strong` pair is the exception: it is derived
+to keep white text above 4.5:1 contrast, which only depends on the fill, not
+the skin, so it has one value in both modes.
+
+Inside `#viewer-content` the app maps `--accent-strong` to `var(--accent)`, so
+a theme that overrides `--accent` also recolors the document's text-selection
+highlight. Want selection to differ from your accent? Set `--accent-strong`
+yourself on `#viewer-content`.
 
 Two variables are hooks rather than tokens:
 
@@ -266,8 +281,10 @@ Corners, edges and depth do more for a theme's mood than any hue:
 ```
 
 Images render with square corners by default — `border-radius` on `img` rounds
-them (`border-radius: 50%` for circular avatars). This applies to HTML and PDF
-exports too, which share the viewer styles.
+them (`border-radius: 50%` for circular avatars). HTML exports share the
+viewer's styles exactly; the typeset PDF samples the radius too (rounded
+corners survive into PDF — shadows do not, see
+[Theme fidelity in exports](#theme-fidelity-in-exports)).
 
 Textures come from layered gradients — a paper grain is two repeating lines:
 
@@ -300,13 +317,45 @@ is a webview, so CSS animation is real animation. A few habits keep it classy:
   ```
 
 - **Exports capture states, not shows.** Exported HTML keeps your effects, but
-  PDF and print capture a single frame — design the un-animated state to be the
-  final state, or freeze effects under `@media print`.
+  the PDF is a static re-typeset: animated gradients render as their first
+  frame and keyframe motion does not render at all — design the un-animated
+  state to be the final state.
 - **Colors are safe with Mermaid; text metrics are not.** Glows
   (`text-shadow`), gradients, shadows, borders and `transform` never clip
   diagram labels. Font, size, spacing and padding changes on `p`, `strong`,
   `em`, `code`, `a`, `span` do — the drop cap in the cookbook below is the
   classic trap, annotated in place.
+
+## Theme fidelity in exports
+
+Exports do not all render CSS. HTML and the HTML Bundle embed your theme
+stylesheet, so they reproduce the app exactly. ODT and DOCX always use the
+neutral printer-friendly look regardless of the selected theme. The PDF is
+a **re-typeset through Typst** (a typesetting engine, not a browser): the
+exporter samples a fixed vocabulary of computed styles from the viewer and
+translates those into typesetting rules — everything outside the vocabulary
+is dropped.
+
+| Theme styling                                            | HTML / Bundle | PDF (typeset)                      |
+| -------------------------------------------------------- | ------------- | ---------------------------------- |
+| Page/text/link/heading colors, heading sizes              | exact         | ✓                                  |
+| Fonts (body, code, headings) and heading letter-spacing   | exact         | ✓                                  |
+| Heading underlines (border rules, gradient bars)          | exact         | ✓ (gradients as their first frame) |
+| Quote cards: fill, border, left rule, radius, padding     | exact         | ✓                                  |
+| Code panes: fill, border, radius, padding                 | exact         | ✓                                  |
+| hljs token colors, `<mark>` colors, table rules           | exact         | ✓                                  |
+| Custom bullets (`::before` content)                       | exact         | ✓                                  |
+| `strong`/`em` accent inks, `li` item spacing              | exact         | ✓                                  |
+| `img` border-radius                                      | exact         | ✓ (clipped corners)                |
+| `hr` gradient dividers                                    | exact         | ✓ (first frame)                    |
+| `backdrop-filter`, `box-shadow`, `text-shadow`            | exact         | ✗                                  |
+| Transitions, `:hover`, keyframes, page textures/gradients | exact         | ✗ (static page, solid fill)        |
+
+Translucent fills survive (a `rgba(255, 255, 255, 0.55)` card really is
+half-translucent over the page fill). Task lists keep their `☐`/`☑` glyphs
+in the PDF; a list that is all tasks shows no bullet at all (like the app),
+while a list mixing task and plain items keeps its bullets on every row.
+For pixel-exact theme output, export HTML and print from a browser.
 
 ## Snippet Cookbook
 
@@ -396,16 +445,24 @@ this one is even safe inside diagram labels.
 
 ### Emoji bullets
 
-`li::before` turns every list marker into decoration. Task lists carry
-checkboxes, so give them their marker back.
+`li::before` turns every list marker into decoration. Hang the icon in the
+marker area like an `ol` number — `display: inline-block` with an equal
+negative `margin-left` — so item text lines up with ordered and task rows at
+every nesting level. Task lists carry checkboxes, so give them their marker
+back.
 
 <style>
 #demo-bullets ul {
   list-style: none;
-  padding-left: 1.4em;
 }
 #demo-bullets ul > li::before {
-  content: "🌸 ";
+  content: "🌸";
+  display: inline-block;
+  width: 1.5em;
+  margin-left: -1.5em;
+}
+#demo-bullets ul > li.task-list-item::before {
+  content: none;
 }
 </style>
 
@@ -415,7 +472,10 @@ checkboxes, so give them their marker back.
   list-style: none;
 }
 #viewer-content ul > li::before {
-  content: "🌸 ";
+  content: "🌸";
+  display: inline-block;
+  width: 1.5em;
+  margin-left: -1.5em;
 }
 #viewer-content ul > li.task-list-item::before {
   content: none;
@@ -469,6 +529,9 @@ gradient top face, thick bottom edge, lazy hover tilt.
 }
 ```
 |||
+```text
+Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.
+```
 Press <kbd>Ctrl</kbd> + <kbd>K</kbd> — go on, hover the keys.
 :::
 
@@ -523,6 +586,9 @@ through `background-position`.
 }
 ```
 |||
+```text
+---
+```
 ---
 :::
 
@@ -559,6 +625,9 @@ cell is addressable as `#demo-frost .md-layout-cell[data-col="2"]`.)
 }
 ```
 |||
+```text
+> The blur samples the gradient behind this quote.
+```
 > The blur samples the gradient behind this quote.
 :::
 
@@ -591,8 +660,12 @@ The most editorial one-letter change there is — and the classic trap.
 }
 ```
 |||
+```text
+It was the best of paragraphs, it was the worst of paragraphs, it was the age of information, 
+it was the age of fake news — but the first letter here, at least, was a charismatic character.
+```
 It was the best of paragraphs, it was the worst of paragraphs, it was the age of
-information, it was the age of fake news — but the first letter, at least, was a 
+information, it was the age of fake news — but the first letter here, at least, was a 
 charismatic character.
 :::
 
@@ -626,13 +699,21 @@ The most optimistic hover state in CSS: strikethrough that reverses itself.
 }
 ```
 |||
+```text
+We never make ~~mistakes~~ typos here. *(hover the strikethrough)*
+```
 We never make ~~mistakes~~ typos here. *(hover the strikethrough)*
 :::
 
 ### Pop-scale checkboxes
 
 Checkboxes are the only interactive thing in a rendered document — give them a
-pulse.
+pulse. **This one ships with the app** (in `markdown.css`): checkboxes pick up
+the theme's accent and pop on hover or keyboard focus. The pop is scoped to
+enabled checkboxes, so exports and print — where checkboxes stay disabled —
+never carry a dead hover. The demo below shows the raw technique, handy for
+tuning the treatment in your theme (a different accent, a bigger scale) or
+switching it off.
 
 <style>
 #demo-task input[type="checkbox"] {
@@ -660,9 +741,28 @@ pulse.
 }
 ```
 |||
+```text
+- [x] shipped
+- [ ] still growing
+```
 - [x] shipped
 - [ ] still growing
 :::
+
+Prefer plain boxes? A theme rule with `#viewer-content` selectors overrides the
+default (the id beats the default's class rules) — this is exactly how the
+built-in Printer Friendly / Neutral theme stays plain:
+
+```css
+#viewer-content .task-list-item input[type="checkbox"] {
+  accent-color: auto;
+  transition: none;
+}
+#viewer-content .task-list-item input[type="checkbox"]:not(:disabled):hover,
+#viewer-content .task-list-item input[type="checkbox"]:not(:disabled):focus-visible {
+  transform: none;
+}
+```
 
 ## Code Highlighting
 

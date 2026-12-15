@@ -30,6 +30,7 @@ import {
 } from "./card";
 import { createBuildContext, type TypstBuildContext } from "./context";
 import { plainText } from "./inline";
+import type { BarPaint, BoxChrome } from "./theme";
 import { HLJS_COLORS } from "../highlight";
 import { stringLiteral } from "./esc";
 import { warmMathRasterCache } from "../math-render";
@@ -64,20 +65,29 @@ export interface GenerateOptions {
     strokeWidthPx?: number;
     headerFill?: string;
   };
-  /** `<mark>` ink/fill and the blockquote left rule (theme sample). */
+  /** `<mark>` ink/fill and the blockquote card + left rule (theme sample). */
   mark?: { fill?: string; ink?: string };
   quoteBar?: { fill?: string; widthPx?: number };
+  quoteCard?: { fill?: string };
+  quoteChrome?: BoxChrome;
+  /** `hr` gradient divider bar (theme sample); null = plain rule. */
+  hrBar?: BarPaint | null;
+  /** `li` margin-bottom → list item spacing (theme sample; px). */
+  listSpacingPx?: number;
+  /** `img` border-radius (theme sample; px; 0 = square corners). */
+  imgRadiusPx?: number;
   /**
    * Neutral printer-friendly output (PDF output-style policy): diagrams
    * pin `theme=auto` → light instead of following the viewer theme.
    */
   neutralStyle?: boolean;
-  /** Code block ink/fill, per-token colors, and font stack (theme sample). */
+  /** Code block ink/fill, per-token colors, font stack and pane chrome. */
   code?: {
     color?: string;
     fill?: string;
     hljsColors?: Record<string, string>;
     font?: string[];
+    chrome?: BoxChrome;
   };
   /** Markdown source — scanned for HTML-comment directive state maps. */
   markdown?: string;
@@ -206,11 +216,29 @@ export async function generateTypst(
     markInk: opts.mark?.ink ?? "#000000",
     quoteBarFill: opts.quoteBar?.fill ?? "#808080",
     quoteBarWidthPx: opts.quoteBar?.widthPx ?? 4,
+    quoteCardFill: opts.quoteCard?.fill ?? "rgba(0, 0, 0, 0)",
+    quoteChrome: opts.quoteChrome ?? {
+      stroke: "rgba(0, 0, 0, 0)",
+      strokeWidthPx: 0,
+      radiusPx: 0,
+      insetXPx: 0,
+      insetYPx: 0,
+    },
+    hrBar: opts.hrBar ?? null,
+    listSpacingPx: opts.listSpacingPx ?? 0,
+    imgRadiusPx: opts.imgRadiusPx ?? 0,
     neutralStyle: opts.neutralStyle ?? false,
     cardStyle: opts.card ?? DEFAULT_CARD_STYLE,
     codeFont: opts.code?.font ?? ["DejaVu Sans Mono"],
     codeBlockColor: opts.code?.color ?? "#000000",
     codeBlockFill: opts.code?.fill ?? "rgba(0, 0, 0, 0)",
+    codeChrome: opts.code?.chrome ?? {
+      stroke: "rgba(0, 0, 0, 0)",
+      strokeWidthPx: 0,
+      radiusPx: 0,
+      insetXPx: 0,
+      insetYPx: 0,
+    },
     hljsColors: opts.code?.hljsColors ?? { ...HLJS_COLORS },
     parseBlocks: opts.parseBlocks ?? null,
     filePath: opts.baseFile ?? null,

@@ -72,11 +72,11 @@ describe("renderTokens — blocks", () => {
   it("maps blockquotes, indenting inner blocks", async () => {
     // (A blank line without `>` ends the quote — `>` keeps it one quote.)
     expect(await render("> one\n>\n> two")).toBe(
-      '#block(stroke: (left: 3.00pt + rgb("#808080")), )[\n  #quote(block: true)[\n    #"one"\n\n    #"two"\n  ]\n]',
+      '#block(stroke: (left: 3.00pt + rgb("#808080")))[\n  #quote(block: true)[\n    #"one"\n\n    #"two"\n  ]\n]',
     );
     // Two separate quotes stay separate blocks.
     expect(await render("> one\n\n> two")).toBe(
-      '#block(stroke: (left: 3.00pt + rgb("#808080")), )[\n  #quote(block: true)[\n    #"one"\n  ]\n]\n\n#block(stroke: (left: 3.00pt + rgb("#808080")), )[\n  #quote(block: true)[\n    #"two"\n  ]\n]',
+      '#block(stroke: (left: 3.00pt + rgb("#808080")))[\n  #quote(block: true)[\n    #"one"\n  ]\n]\n\n#block(stroke: (left: 3.00pt + rgb("#808080")))[\n  #quote(block: true)[\n    #"two"\n  ]\n]',
     );
   });
 
@@ -85,6 +85,61 @@ describe("renderTokens — blocks", () => {
       quoteBar: { fill: "#123456", widthPx: 8 },
     });
     expect(out.main).toContain('stroke: (left: 6.00pt + rgb("#123456"))');
+  });
+
+  it("renders the quote as a themed card (fill, radius, padding)", async () => {
+    // Winter.css: frosted-glass card with a thicker ice bar.
+    const out = await generateTypst(md.parse("> one", {}), {
+      quoteCard: { fill: "rgba(255, 255, 255, 0.55)" },
+      quoteBar: { fill: "#e8f2fa", widthPx: 4 },
+      quoteChrome: {
+        stroke: "rgba(0, 0, 0, 0)",
+        strokeWidthPx: 0,
+        radiusPx: 12,
+        insetXPx: 18,
+        insetYPx: 12,
+      },
+    });
+    expect(out.main).toContain(
+      '#block(fill: rgb(255, 255, 255, 55%), stroke: (left: 3.00pt + rgb("#e8f2fa")), radius: 9.00pt, inset: (x: 13.50pt, y: 9.00pt))[',
+    );
+  });
+
+  it("borders every quote side when the theme does", async () => {
+    // No left bar (border-left is the box border here): all four sides
+    // take the box stroke.
+    const out = await generateTypst(md.parse("> one", {}), {
+      quoteBar: { fill: "rgba(0, 0, 0, 0)", widthPx: 0 },
+      quoteChrome: {
+        stroke: "#d0d7de",
+        strokeWidthPx: 1,
+        radiusPx: 0,
+        insetXPx: 0,
+        insetYPx: 0,
+      },
+    });
+    expect(out.main).toContain(
+      'stroke: (left: 0.75pt + rgb("#d0d7de"), top: 0.75pt + rgb("#d0d7de"), right: 0.75pt + rgb("#d0d7de"), bottom: 0.75pt + rgb("#d0d7de"))',
+    );
+  });
+
+  it("draws gradient hr bars as their static first frame", async () => {
+    const out = await generateTypst(md.parse("---", {}), {
+      hrBar: {
+        stops: [
+          { color: "rgb(242, 248, 251)", pos: 0 },
+          { color: "rgb(43, 127, 191)", pos: 25 },
+          { color: "rgb(242, 248, 251)", pos: 100 },
+        ],
+        angleDeg: 0,
+        heightPx: 3,
+      },
+    });
+    expect(out.main).toContain(
+      "#line(length: 100%, stroke: 2.25pt + gradient.linear(" +
+        "(rgb(242, 248, 251), 0.00%), (rgb(43, 127, 191), 25.00%), " +
+        "(rgb(242, 248, 251), 100.00%), angle: 0.00deg))",
+    );
   });
 });
 
@@ -137,8 +192,10 @@ describe("renderTokens — lists", () => {
   });
 
   it("maps task lists to checkbox glyphs", async () => {
+    // All-task lists carry no marker at all (the app: `list-style: none`
+    // on task items) — `marker: []` is Typst's "no glyph".
     expect(await render("- [ ] todo\n- [x] done")).toBe(
-      '#list(\n  tight: true,\n  [#text(font: ("__checkmarks__"))[#"☐ "]#"todo"],\n  [#text(font: ("__checkmarks__"))[#"☑ "]#"done"],\n)',
+      '#list(\n  tight: true,\n  marker: [],\n  [#text(font: ("__checkmarks__"))[#"☐ "]#"todo"],\n  [#text(font: ("__checkmarks__"))[#"☑ "]#"done"],\n)',
     );
   });
 
@@ -146,8 +203,23 @@ describe("renderTokens — lists", () => {
     // Parents must not steal nested checkboxes (the Deeply Nested List
     // regression: rows 1-2 showed boxes, the real task rows lost theirs).
     expect(await render("- Level 1\n  - [ ] Level 2\n- [x] Level 3")).toBe(
-      '#list(\n  tight: true,\n  [\n    #"Level 1"\n    #list(\n      tight: true,\n      [#text(font: ("__checkmarks__"))[#"☐ "]#"Level 2"],\n    )\n  ],\n  [#text(font: ("__checkmarks__"))[#"☑ "]#"Level 3"],\n)',
+      '#list(\n  tight: true,\n  [\n    #"Level 1"\n    #list(\n      tight: true,\n      marker: [],\n      [#text(font: ("__checkmarks__"))[#"☐ "]#"Level 2"],\n    )\n  ],\n  [#text(font: ("__checkmarks__"))[#"☑ "]#"Level 3"],\n)',
     );
+  });
+
+  it("emits the theme's item spacing on lists", async () => {
+    // `li { margin-bottom }` (Winter: 0.4em) → list spacing.
+    const out = await generateTypst(md.parse("- a", {}), {
+      listSpacingPx: 6.4,
+    });
+    expect(out.main).toContain("spacing: 4.80pt");
+  });
+
+  it("blanks numbers on all-task ordered lists", async () => {
+    // `enum` has no marker — a numbering function returning empty
+    // content is the "no number" equivalent of `marker: []`.
+    const out = await generateTypst(md.parse("1. [ ] one\n2. [x] two", {}), {});
+    expect(out.main).toContain("numbering: n => []");
   });
 });
 
@@ -166,6 +238,24 @@ describe("renderTokens — code", () => {
     // (The outer 4-space indent is markdown syntax and stripped by the
     // parser — *inner* indentation is what string literals must preserve.)
     expect(await render("```py\nif x:\n    y\n```")).toContain('#"    y"');
+  });
+
+  it("styles the code pane from the theme's pre chrome", async () => {
+    // Winter.css: frosted pane — border, 12px radius, 16px padding.
+    const doc = await generateTypst(md.parse("```\nx\n```", {}), {
+      code: {
+        chrome: {
+          stroke: "#d3e3ee",
+          strokeWidthPx: 1,
+          radiusPx: 12,
+          insetXPx: 16,
+          insetYPx: 16,
+        },
+      },
+    });
+    expect(doc.main).toContain(
+      '#block(stroke: 0.75pt + rgb("#d3e3ee"), inset: 12.00pt, radius: 9.00pt, width: 100%)[',
+    );
   });
 });
 
@@ -265,6 +355,16 @@ describe("renderInline — images", () => {
     expect(doc.assets).toHaveLength(1);
     expect(doc.assets[0].name).toBe("image0.png");
     expect(doc.assets[0].bytes.length).toBe(69);
+  });
+
+  it("rounds images to the theme's img radius", async () => {
+    // Winter.css: `img { border-radius: 12px }` → a clipping box.
+    const doc = await generateTypst(md.parse(`![alt](${PNG_DATA_URI})`, {}), {
+      imgRadiusPx: 12,
+    });
+    expect(doc.main).toBe(
+      '#box(radius: 9.00pt, clip: true, image("image0.png", width: 0.75pt, alt: "alt"))',
+    );
   });
 
   it("frames unresolvable images in the red error box", async () => {

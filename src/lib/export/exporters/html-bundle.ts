@@ -25,6 +25,7 @@ import type {
 } from "../types";
 import type { Frontmatter } from "$lib/types";
 import { fileState } from "$lib/stores/file.svelte";
+import { defaultSavePath } from "$lib/utils/path";
 import { getThemeType } from "$lib/stores/viewer.svelte";
 import { escapeHtml } from "$lib/utils/escape";
 import { base64ToBytes } from "$lib/utils/base64";
@@ -367,15 +368,13 @@ export async function exportHtmlBundle(
   void markdown;
   const warnings: string[] = [];
 
-  const defaultName = fileName
-    ? fileName.replace(/\.[^.]+$/, "") + ".zip"
-    : "Untitled.zip";
-  const defaultDir = fileState.currentFile
-    ? fileState.currentFile.replace(/[^/\\]+$/, "")
-    : undefined;
-
+  // Suggested name: the document name with .zip, saved next to the source.
   const savePath = await save({
-    defaultPath: defaultDir ? defaultDir + defaultName : defaultName,
+    defaultPath: defaultSavePath({
+      dirSource: fileState.currentFile,
+      nameSource: fileName,
+      extension: "zip",
+    }),
     filters: [{ name: "ZIP Archive", extensions: ["zip"] }],
   });
   if (!savePath) {

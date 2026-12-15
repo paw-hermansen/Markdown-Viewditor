@@ -37,6 +37,7 @@ import {
 } from "../table-widths";
 import { renderDiagramFence } from "./diagrams";
 import { renderCodeBlock } from "./highlight";
+import { barStrokeTypst } from "./theme";
 import {
   renderMathBlock,
   resolveTokenMathOptions,
@@ -155,15 +156,18 @@ function stripOwnCheckbox(token: Token): string {
 async function renderListItemContent(
   tokens: Token[],
   ctx: TypstBuildContext,
-): Promise<string> {
+): Promise<{ text: string; task: boolean }> {
   const { prefix, tokens: inner } = stripTaskCheckbox(tokens);
   const content = await renderTokens(inner, ctx);
   // The ballot-box glyphs must come from ONE family: font fallback picks
   // per glyph, and ☑ arrived from a much larger font than ☐. The Rust
   // book pass expands `__checkmarks__` to a family covering both.
-  return prefix
-    ? `#text(font: ("__checkmarks__"))[${textLiteral(prefix)}]${content}`
-    : content;
+  return {
+    text: prefix
+      ? `#text(font: ("__checkmarks__"))[${textLiteral(prefix)}]${content}`
+      : content,
+    task: prefix !== "",
+  };
 }
 
 /** Render one `#list(...)`/`#enum(...)` call from a list body. */
@@ -174,14 +178,14 @@ async function renderList(
   ctx: TypstBuildContext,
 ): Promise<string> {
   const tight = !body.some((t) => t.type === "paragraph_open" && !t.hidden);
-  const items: string[] = [];
+  const items: Array<{ text: string; task: boolean }> = [];
   let i = 0;
   while (i < body.length) {
     const token = body[i];
     if (token.type === "list_item_open") {
       const closeIdx = findClosing(body, i, "list_item_close");
       const inner = body.slice(i + 1, closeIdx >= 0 ? closeIdx : body.length);
-      items.push((await renderListItemContent(inner, ctx)) || "");
+      items.push(await renderListItemContent(inner, ctx));
       i = closeIdx >= 0 ? closeIdx + 1 : i + 1;
     } else {
       i++;
@@ -191,9 +195,22 @@ async function renderList(
   const args: string[] = [];
   if (ordered && start !== 1) args.push(`start: ${start}`);
   args.push(`tight: ${tight}`);
+  // Item spacing from the theme's `li` margin-bottom (0 = Typst default).
+  if (ctx.listSpacingPx > 0) {
+    args.push(`spacing: ${pxToPt(ctx.listSpacingPx).toFixed(2)}pt`);
+  }
+  // The app drops the marker on task items (`list-style: none`): a list
+  // that is all tasks shows none at all. Mixed lists keep theirs —
+  // Typst markers are per list, not per item. `enum` has no marker
+  // parameter; a numbering function returning empty content blanks the
+  // numbers the same way.
+  const allTask = items.length > 0 && items.every((item) => item.task);
+  if (allTask) args.push(ordered ? "numbering: n => []" : "marker: []");
   for (const item of items) {
     args.push(
-      item.includes("\n") ? `[\n${indent(item, "    ")}\n  ]` : `[${item}]`,
+      item.text.includes("\n")
+        ? `[\n${indent(item.text, "    ")}\n  ]`
+        : `[${item.text}]`,
     );
   }
   return `${ordered ? "#enum" : "#list"}(\n  ${args.join(",\n  ")},\n)`;
@@ -618,7 +635,15 @@ export async function renderTokens(
 
       // ── Horizontal rule ──
       case "hr":
-        blocks.push({ text: "#line(length: 100%)", flow: false });
+        // A sampled gradient divider (Winter's shimmer bar) carries its
+        // own stroke — the static first frame of the animation. Plain
+        // rules take the theme color from `#set line` (buildPreamble).
+        blocks.push({
+          text: ctx.hrBar
+            ? `#line(length: 100%, stroke: ${barStrokeTypst(ctx.hrBar)})`
+            : "#line(length: 100%)",
+          flow: false,
+        });
         i++;
         break;
 
@@ -627,18 +652,50 @@ export async function renderTokens(
         const closeIdx = findClosing(tokens, i, "blockquote_close");
         if (closeIdx >= 0) {
           const inner = await renderTokens(tokens.slice(i + 1, closeIdx), ctx);
-          // The app draws a thick left rule (border-left); Typst's `#quote`
-          // only pads. The rule rides on a wrapping block; the quote's own
-          // 1em padding separates the text from it. Text ink follows the
-          // theme's `#show quote` rule (buildPreamble).
+          // The app styles blockquotes as cards (fill, radius, padding —
+          // Winter's frosted glass), draws a thick left rule
+          // (border-left), or both. Typst's `#quote` only pads. The card
+          // chrome and the rule ride on a wrapping block; when the card
+          // carries the theme's padding the preamble zeroes the quote's
+          // built-in 1em (buildPreamble). Text ink follows the theme's
+          // `#show quote` rule.
+          const args: string[] = [];
+          const cardFill = isTransparent(ctx.quoteCardFill)
+            ? null
+            : cssColorToTypst(ctx.quoteCardFill);
+          if (cardFill) args.push(`fill: ${cardFill}`);
+          const sides: string[] = [];
           const bar = isTransparent(ctx.quoteBarFill)
             ? null
             : cssColorToTypst(ctx.quoteBarFill);
-          const stroke = bar
-            ? `stroke: (left: ${pxToPt(ctx.quoteBarWidthPx).toFixed(2)}pt + ${bar}), `
-            : "";
+          if (bar && ctx.quoteBarWidthPx > 0) {
+            sides.push(
+              `left: ${pxToPt(ctx.quoteBarWidthPx).toFixed(2)}pt + ${bar}`,
+            );
+          }
+          const chromeStroke =
+            ctx.quoteChrome.strokeWidthPx > 0 &&
+            !isTransparent(ctx.quoteChrome.stroke)
+              ? cssColorToTypst(ctx.quoteChrome.stroke)
+              : null;
+          if (chromeStroke) {
+            const edge = `${pxToPt(ctx.quoteChrome.strokeWidthPx).toFixed(2)}pt + ${chromeStroke}`;
+            if (!bar) sides.push(`left: ${edge}`);
+            sides.push(`top: ${edge}`, `right: ${edge}`, `bottom: ${edge}`);
+          }
+          if (sides.length > 0) args.push(`stroke: (${sides.join(", ")})`);
+          if (ctx.quoteChrome.radiusPx > 0) {
+            args.push(
+              `radius: ${pxToPt(ctx.quoteChrome.radiusPx).toFixed(2)}pt`,
+            );
+          }
+          if (ctx.quoteChrome.insetXPx > 0 || ctx.quoteChrome.insetYPx > 0) {
+            args.push(
+              `inset: (x: ${pxToPt(ctx.quoteChrome.insetXPx).toFixed(2)}pt, y: ${pxToPt(ctx.quoteChrome.insetYPx).toFixed(2)}pt)`,
+            );
+          }
           blocks.push({
-            text: `#block(${stroke})[\n  #quote(block: true)[\n${indent(inner, "    ")}\n  ]\n]`,
+            text: `#block(${args.join(", ")})[\n  #quote(block: true)[\n${indent(inner, "    ")}\n  ]\n]`,
             flow: false,
           });
           i = closeIdx + 1;
@@ -696,7 +753,7 @@ export async function renderTokens(
           closeIdx >= 0 ? closeIdx : tokens.length,
         );
         blocks.push({
-          text: (await renderListItemContent(inner, ctx)) || "",
+          text: (await renderListItemContent(inner, ctx)).text || "",
           flow: true,
         });
         i = closeIdx >= 0 ? closeIdx + 1 : i + 1;

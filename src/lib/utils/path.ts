@@ -1,5 +1,7 @@
 /**
- * Single source of truth for resolving markdown link/image hrefs.
+ * Single source of truth for path-string handling: resolving markdown
+ * link/image hrefs, plus building save-dialog default paths
+ * ({@link defaultSavePath}).
  *
  * Designed to behave identically on Windows, macOS, and Linux without runtime
  * platform detection: the classification is purely string-based and covers
@@ -142,6 +144,81 @@ export function samePath(a: string, b: string): boolean {
     return normA.toLowerCase() === normB.toLowerCase();
   }
   return normA === normB;
+}
+
+/* ────────────────────── Save-dialog default paths ─────────────────────── */
+
+/** Options for {@link defaultSavePath}. */
+export type SavePathOptions = {
+  /**
+   * Full path whose folder the dialog should open in (normally the open
+   * document). Omit to suggest a bare file name.
+   */
+  dirSource?: string | null;
+  /**
+   * What the suggested *file name* is derived from: a bare name or a full
+   * path (the directory and any extension are stripped). The folder is
+   * where the dialog opens — never part of the name.
+   */
+  nameSource?: string | null;
+  /** Target extension without the dot (e.g. `"pdf"`). */
+  extension: string;
+  /** Name stem when there is no document name (default `"Untitled"`). */
+  fallbackStem?: string;
+};
+
+/**
+ * Build the `defaultPath` for a save dialog: the open document's folder plus
+ * `<document name>.<extension>`, or `<fallbackStem>.<extension>` for an
+ * unsaved document. One implementation for every export format and for
+ * Save As, so every dialog suggests names by the same principle.
+ */
+export function defaultSavePath({
+  dirSource,
+  nameSource,
+  extension,
+  fallbackStem = "Untitled",
+}: SavePathOptions): string {
+  const dir = dirSource ? directoryOf(dirSource) : "";
+  const stem = fileStem(nameSource) ?? fallbackStem;
+  return `${dir}${stem}.${extension.replace(/^\./, "")}`;
+}
+
+/** Extension of a path without the dot (`"md"` for `notes.md`), or `null`. */
+export function pathExtension(path: string | null | undefined): string | null {
+  if (!path) return null;
+  const base = path.slice(
+    Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1,
+  );
+  return /\.[^.]+$/.test(base) ? base.slice(base.lastIndexOf(".") + 1) : null;
+}
+
+/** Directory of a full path with its trailing separator kept (`""` if none). */
+function directoryOf(path: string): string {
+  const lastSep = Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\"));
+  return lastSep >= 0 ? path.slice(0, lastSep + 1) : "";
+}
+
+/**
+ * Strip a single trailing extension from a name: `notes.v2.md` → `notes.v2`,
+ * `README` unchanged. Shared by `fileStem` (save-name suggestions) and the
+ * export document-title fallback (`deriveTitle` in `frontmatter-card.ts`).
+ */
+export function stripExtension(name: string): string {
+  return name.replace(/\.[^.]*$/, "");
+}
+
+/**
+ * Base name of a path with any extension stripped; `null` when empty. Used
+ * for save-dialog name suggestions.
+ */
+export function fileStem(path: string | null | undefined): string | null {
+  if (!path) return null;
+  const base = path.slice(
+    Math.max(path.lastIndexOf("/"), path.lastIndexOf("\\")) + 1,
+  );
+  const stem = stripExtension(base);
+  return stem.length > 0 ? stem : base;
 }
 
 /** Percent-decode a string, returning the input unchanged on malformed input. */

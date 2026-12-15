@@ -186,6 +186,53 @@ disable is not honored by all engines' style resolution — remove/re-insert
 is the contract). The neutral sample then threads through math ink, card
 chrome and the diagrams' neutral variants (§4) like any sample.
 
+### 7.1 The sampled vocabulary (theme chrome)
+
+The probe's vocabulary is the contract for what a theme can carry into the
+PDF — everything outside it is dropped (Typst has no CSS engine). Widened
+2026-12 for the custom-theme fidelity pass (Winter's cards): beyond the
+core colors/fonts/sizes the probe reads
+
+- **quote card chrome** — `blockquote` background, border (the left rule
+  stays its own sample), `border-radius`, padding → `blocks.ts` emits the
+  wrapping `#block(fill:, stroke:, radius:, inset:)` card. When the card
+  carries the theme's padding, the preamble zeroes `#quote`'s built-in
+  1em side padding (`#show quote: set pad(x: 0pt)` — a show-set on `pad`
+  is the only handle Typst offers on it), or every card sits double-padded.
+- **code pane chrome** — `pre`/`code` border, radius, padding
+  (`chromeArgs` in `theme.ts`; the fence pane in `highlight.ts` and the
+  `raw` block rule share it). An all-zero chrome falls back to the
+  established pane look (`inset: 8pt, radius: 4pt` / the inline chip's
+  `inset: (x: 2pt, y: 0pt), radius: 2pt`) — "unstyled" is not "styled to
+  zero".
+- **gradient bars** — `background-image: linear-gradient(…)` + a px
+  `background-size` height on headings and `hr` (Winter's shimmer
+  underlines/dividers) → `#line(…, stroke: Hpt + gradient.linear(…))`.
+  Contracts: the bar is its **static first frame** (animation is
+  unrenderable); CSS stops get their CSS distribution applied and are
+  padded to 0%/100% ends (Typst's offset rule matches CSS's solid
+  extension); the Typst angle is the CSS angle **− 90°** (CSS 90deg "to
+  right" is Typst 0deg left→right); anything untranslatable (radial,
+  mixed position units, out-of-range stops) drops the bar — never guess.
+- **bullet markers** — `ul > li::before` `content` (with CSS string
+  escapes resolved) + ink → `#set list(marker: text(fill: …)[#"❄"])`.
+  All-task lists suppress the marker entirely (`marker: []`; `enum` has
+  no marker — `numbering: n => []` blanks the numbers), mirroring the
+  app's `list-style: none` on task items. Mixed task/plain lists keep the
+  marker on all items (Typst markers are per list, not per item).
+- **accent inks** — `strong`/`em` colors (skipped when they just inherit
+  the body ink), per-level heading `font`/`letter-spacing` (fonts through
+  the book pass like the body list), `li` margin-bottom → list `spacing`,
+  `img` border-radius → `#box(radius:, clip: true, image(…))`.
+  What remains untranslatable by construction: `backdrop-filter`, shadows,
+  animation/hover states, and page background textures (the page fill is a
+  solid color). Full CSS fidelity lives in the HTML exports.
+
+Pinned by `parseLinearGradient`/`markerFromContent`/`buildPreamble` cases in
+`typst-theme.test.ts`, the chrome emission cases in `typst.test.ts`, and
+the Rust contract test `theme_chrome_emissions_compile` (every new
+emission shape, byte-for-byte).
+
 ## Anchor links and details
 
 Internal `#fragment` links resolve through `knownSlugs`, which mirrors the

@@ -187,6 +187,22 @@ describe("odtExporter", () => {
     expect(result.savedPath).toBeUndefined();
   });
 
+  it("suggests the document name in the document's folder", async () => {
+    // Same naming principle as every other export format (and the PDF one in
+    // particular): the folder is where the dialog opens, never part of the
+    // suggested file name.
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    fileState.currentFile = "/home/u/docs/my notes.md";
+    try {
+      await runOdtExport("# Hello", { fileName: "my notes.md" });
+      expect(vi.mocked(save).mock.calls.at(-1)?.[0]).toMatchObject({
+        defaultPath: "/home/u/docs/my notes.odt",
+      });
+    } finally {
+      fileState.currentFile = null;
+    }
+  });
+
   it("produces a valid ZIP with correct structure", async () => {
     const { save } = await import("@tauri-apps/plugin-dialog");
     const { invoke } = await import("@tauri-apps/api/core");
@@ -418,6 +434,21 @@ describe("odtExporter", () => {
     const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
     const zip = await JSZip.loadAsync(new Uint8Array(content.content));
     expect(await zip.file("meta.xml")!.async("text")).toContain("my-doc");
+  });
+
+  it("meta.xml dc:title strips the file extension from the fallback", async () => {
+    const { save } = await import("@tauri-apps/plugin-dialog");
+    const { invoke } = await import("@tauri-apps/api/core");
+    vi.mocked(save).mockResolvedValue("/tmp/test.odt");
+    vi.mocked(invoke).mockResolvedValue(undefined);
+    await runOdtExport("# Hello", { fileName: "Rendering-All.md" });
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
+    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const meta = await zip.file("meta.xml")!.async("text");
+    expect(meta).toContain(
+      '<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">Rendering-All</dc:title>',
+    );
+    expect(meta).not.toContain("Rendering-All.md");
   });
 
   it("meta.xml dc:title uses frontmatter title when no name", async () => {

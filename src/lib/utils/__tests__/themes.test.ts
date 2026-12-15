@@ -231,4 +231,61 @@ describe("themes", () => {
       expect(appCss).toContain("background: var(--scrollbar-thumb)");
     });
   });
+
+  describe("pop-scale checkboxes (markdown.css default)", () => {
+    // The checkbox treatment (docs/CustomThemes.md "Pop-scale checkboxes")
+    // ships as the app default: accent-colored, a small pop on hover/focus,
+    // reduced-motion aware. The hover pop must stay scoped to :not(:disabled)
+    // — exports and print keep the checkboxes disabled and plain.
+    const markdownCss = readFileSync(
+      fileURLToPath(new URL("../../styles/markdown.css", import.meta.url)),
+      "utf8",
+    );
+
+    it("colors checkboxes with the theme accent and transitions the pop", () => {
+      const block =
+        markdownCss.match(
+          /\.viewer-content \.task-list-item input\[type="checkbox"\]\s*\{[^}]*\}/,
+        )?.[0] ?? "";
+      expect(block).toContain("accent-color: var(--accent)");
+      expect(block).toContain("transition: transform 0.15s ease");
+    });
+
+    it("pops on hover and keyboard focus, live checkboxes only", () => {
+      expect(markdownCss).toMatch(
+        /\.task-list-item\s+input\[type="checkbox"\]:not\(:disabled\):hover/,
+      );
+      expect(markdownCss).toMatch(
+        /\.task-list-item\s+input\[type="checkbox"\]:not\(:disabled\):focus-visible/,
+      );
+      // No unscoped pop rule that would carry into exports/print.
+      expect(markdownCss).not.toMatch(
+        /\.task-list-item\s+input\[type="checkbox"\]:hover/,
+      );
+    });
+
+    it("respects prefers-reduced-motion", () => {
+      expect(
+        markdownCss.match(
+          /@media \(prefers-reduced-motion: reduce\)\s*\{[^}]*\.task-list-item[^}]*\{[^}]*transition: none/,
+        ),
+        "reduced-motion guard for the checkbox pop",
+      ).not.toBeNull();
+    });
+
+    it("printer-friendly keeps checkboxes plain (neutral contract)", () => {
+      const css = readFileSync(
+        fileURLToPath(
+          new URL(
+            "../../styles/highlight/printer-friendly.css",
+            import.meta.url,
+          ),
+        ),
+        "utf8",
+      );
+      expect(css).toContain("accent-color: auto");
+      expect(css).toContain("transition: none");
+      expect(css).toContain("transform: none");
+    });
+  });
 });

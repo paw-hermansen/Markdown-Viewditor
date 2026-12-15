@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent } from "@testing-library/svelte";
 import { describe, it, expect, vi } from "vitest";
+import { openUrl } from "@tauri-apps/plugin-opener";
 import AboutDialog from "../AboutDialog.svelte";
 import { checkA11y } from "$lib/utils/__tests__/a11y-helper";
 import { clearCommands, registerCommands } from "$lib/commands/registry.svelte";
@@ -189,14 +190,17 @@ describe("AboutDialog", () => {
     );
   });
 
-  it("shows the full link target without truncation", () => {
+  it("links Documentation to the rendered docs on GitHub Pages", async () => {
     render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
-    // The docs rows carry one URL feeding both tooltip and click handler —
-    // the full path is the tooltip's emphasized line (via use:tooltip).
-    expect(screen.getByText("Custom Themes")).toBeInTheDocument();
-    expect(
-      screen.getByText("creating and installing custom CSS themes"),
-    ).toBeInTheDocument();
+    // The Documentation section is one link to the rendered docs landing
+    // page (which indexes every guide and example); its URL feeds both the
+    // tooltip and the click handler.
+    const link = screen.getByRole("button", { name: "Docs and Examples" });
+    expect(link).toBeInTheDocument();
+    await fireEvent.click(link);
+    expect(vi.mocked(openUrl)).toHaveBeenCalledWith(
+      "https://paw-hermansen.github.io/Markdown-Viewditor/index.html",
+    );
   });
 
   it("shows all four tabs", () => {
@@ -288,7 +292,7 @@ describe("AboutDialog", () => {
     render(AboutDialog, { props: { open: true, onClose: vi.fn() } });
     await fireEvent.click(screen.getByRole("tab", { name: "Dependencies" }));
     expect(screen.getByText("Tauri v2")).toBeInTheDocument();
-    expect(screen.getByText("Svelte 5")).toBeInTheDocument();
+    expect(screen.getByText("Svelte")).toBeInTheDocument();
   });
 
   it("switches to License tab on click", async () => {

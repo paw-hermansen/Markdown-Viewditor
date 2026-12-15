@@ -1191,6 +1191,62 @@ mod tests {
         assert!(pdf.starts_with(b"%PDF"), "{warnings:?}");
     }
 
+    /// The theme-chrome emissions of the frontend generator
+    /// (`src/lib/export/typst/` — quote cards, gradient bars, themed list
+    /// markers/spacing, clipped image boxes) must compile clean against
+    /// the pinned Typst. Mirrors the TS emission byte for byte.
+    #[test]
+    fn theme_chrome_emissions_compile() {
+        let main = r##"#set page(paper: "a4", margin: 10mm)
+#show quote.where(block: true): set pad(x: 0pt)
+#show strong: set text(fill: rgb(43, 127, 191))
+#show emph: it => text(style: "italic", font: ("__italic__"), fill: rgb(120, 130, 140))[#it.body]
+#show heading.where(level: 1): set text(size: 24.00pt, font: ("DejaVu Serif"), tracking: 0.60pt)
+#show heading.where(level: 1): it => [#it#v(0.35em)#line(length: 100%, stroke: 2.25pt + gradient.linear((rgb("#f2f8fb"), 0.00%), (rgb("#2b7fbf"), 100.00%), angle: 0.00deg))]
+#show raw.where(block: true): it => block(width: 100%, fill: rgb("#161b22"), stroke: 0.75pt + rgb("#d3e3ee"), inset: 12.00pt, radius: 9.00pt, it)
+#set list(marker: text(fill: rgb(43, 127, 191))[#"❄"])
+
+= #"Winter"
+
+#block(fill: rgb(255, 255, 255, 55%), stroke: (left: 3.00pt + rgb("#e8f2fa")), radius: 9.00pt, inset: (x: 13.50pt, y: 9.00pt))[
+  #quote(block: true)[
+    #"one"
+  ]
+]
+
+#list(
+  tight: true,
+  spacing: 4.80pt,
+  marker: [],
+  [#text(font: ("__checkmarks__"))[#"☐ "]#"todo"],
+)
+
+#list(
+  tight: true,
+  spacing: 4.80pt,
+  [#"a"],
+)
+
+#enum(
+  tight: true,
+  spacing: 4.80pt,
+  numbering: n => [],
+  [#text(font: ("__checkmarks__"))[#"☑ "]#"done"],
+)
+
+#line(length: 100%, stroke: 2.25pt + gradient.linear((rgb(242, 248, 251), 0.00%), (rgb(43, 127, 191), 25.00%), (rgb(242, 248, 251), 100.00%), angle: 0.00deg))
+
+#box(radius: 9.00pt, clip: true, image("a.png", width: 18.00pt)) #box(radius: 9.00pt, clip: true, image("b.png", width: 18.00pt))
+"##;
+        let png: Vec<u8> = TINY_PNG.to_vec();
+        let (pdf, _) = compile_typst_to_bytes(
+            main,
+            &[("a.png".to_string(), png.clone()), ("b.png".to_string(), png)],
+        )
+        .unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+    }
+
     /// End-to-end syntax net for the *generator's* output: a representative
     /// document built the way `src/lib/export/typst/` builds it (every
     /// preamble rule and emission shape). The generator's own tests pin the
@@ -1231,7 +1287,7 @@ mod tests {
 
 "Hello " #emph[#"world"] #" " #highlight(fill: rgb("#ffff00"))[#text(fill: rgb("#000000"))[#"m"]] #" " #strong[#"!"] #" and " #link("https://example.com")[#"x"] #" and " #link(<title>)[#"y"] #" and " #raw("code") #" and " #box(stroke: 0.5pt, radius: 2pt, inset: (x: 3pt, y: 1pt), baseline: 2pt)[#"Ctrl"] #" and " #super[#"2"]#sub[#"3"]
 
-#block(stroke: (left: 3.00pt + rgb("#30363d")), )[
+#block(stroke: (left: 3.00pt + rgb("#30363d")))[
   #quote(block: true)[
     #"quoted"
   ]

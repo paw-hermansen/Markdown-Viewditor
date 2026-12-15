@@ -18,7 +18,9 @@ import { vi } from "vitest";
 import type Token from "markdown-it/lib/token.mjs";
 import mathBracketsPlugin from "$lib/utils/math-brackets";
 import { directivePlugin } from "$lib/extensions/directives";
+import { registerExportDirectiveSchema } from "$lib/extensions/export-directive";
 import { layoutPlugin } from "$lib/extensions/layout/plugin";
+import { filterExportSkipped } from "../skip";
 import { docxExporter } from "../exporters/docx";
 import type { ExportContext, ExportResult } from "../types";
 
@@ -40,6 +42,11 @@ export interface DocxExportOptions {
 /** The markdown-it instance the exporter's `tokens`/`html` pair is built with. */
 export function markdownIt(plugins: DocxPlugin[] = []): MarkdownIt {
   let md = new MarkdownIt({ html: true }).use(footnote).use(taskLists);
+  // Document directives (<!-- export: skip --> …) are always active, like in
+  // the app's parser — the harness builds its export context through the same
+  // skip filter the export pipeline uses.
+  md = md.use(directivePlugin);
+  registerExportDirectiveSchema();
   if (plugins.includes("mark")) md = md.use(mark);
   if (plugins.includes("math")) {
     md = md
@@ -53,7 +60,7 @@ export function markdownIt(plugins: DocxPlugin[] = []): MarkdownIt {
   if (plugins.includes("layout")) {
     // Layout blocks need the directive core rule and the layout plugin's
     // `layout_resolve` pass (token meta `resolvedGrid`/`resolvedCell`).
-    md = md.use(directivePlugin).use(layoutPlugin);
+    md = md.use(layoutPlugin);
   }
   return md;
 }
@@ -73,12 +80,16 @@ async function runExport(
 ): Promise<{ result: ExportResult; payload: number[] }> {
   const plugins = opts.plugins ?? [];
   const md = markdownIt(plugins);
+  // Mirror the export pipeline's render: drop <!-- export: skip --> regions
+  // and render the HTML from the filtered stream.
+  const env: Record<string, unknown> = {};
+  const tokens = filterExportSkipped(md.parse(src, env), env);
   const ctx: ExportContext = {
     markdown: src,
-    html: md.render(src),
+    html: md.renderer.render(tokens, md.options, env),
     frontmatter: opts.frontmatter ?? null,
     fileName: opts.fileName ?? "test",
-    tokens: md.parse(src, {}),
+    tokens,
     options: opts.options,
   };
 

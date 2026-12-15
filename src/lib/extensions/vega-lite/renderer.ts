@@ -104,10 +104,14 @@ export function parseVegaLiteSpec(content: string): object {
 function jsonErrorMessage(err: unknown, content: string): string {
   const message = err instanceof Error ? err.message : String(err);
   const reason = message
+    // WebKit names its parser ("JSON Parse error: …"); the "Invalid JSON:"
+    // label below already says that.
+    .replace(/^JSON Parse error:\s*/, "")
     .replace(/ in JSON at position.*$/, "")
     .replace(/ at position.*$/, "");
-  // Older engines report the error offset in the message; modern V8/WebKit
-  // only include a snippet. Recover the offset by prefix scan when missing.
+  // Some engines carry the error offset in the message (V8: "at position
+  // N"); WebKit's message has none at all. Recover the offset by prefix
+  // scan when the message does not.
   const match = /position (\d+)/.exec(message);
   const offset = match ? Number(match[1]) : findJsonErrorOffset(content);
   if (offset === null) return `Invalid JSON: ${reason}`;
@@ -123,23 +127,125 @@ function jsonErrorMessage(err: unknown, content: string): string {
  * unterminated strings — are expected mid-scan and skipped. Returns null
  * when the content is only ever incomplete (e.g. an unclosed brace) or
  * when the content is too large to scan prefix-by-prefix.
+ *
+ * "Incomplete" is decided structurally ({@link isCompletableJsonPrefix}),
+ * never from the engine's error wording: WebKit reports a truncated `{` as
+ * "Expected '}'" — the very message it gives for a real missing comma — so
+ * a wording match abandons the scan at offset 0 and pins every error to
+ * line 1, column 1.
  */
 function findJsonErrorOffset(content: string): number | null {
   const MAX_SCAN = 100_000;
   if (content.length > MAX_SCAN) return null;
   for (let end = 1; end <= content.length; end++) {
+    const prefix = content.slice(0, end);
     try {
-      JSON.parse(content.slice(0, end));
+      JSON.parse(prefix);
       // A prefix parsed cleanly: the remaining error (if any) is trailing
       // garbage whose first character is at `end`.
       return end < content.length ? end : null;
-    } catch (prefixErr) {
-      const msg = prefixErr instanceof Error ? prefixErr.message : "";
-      if (/end of JSON input|Unterminated string/i.test(msg)) continue;
+    } catch {
+      if (isCompletableJsonPrefix(prefix)) continue;
       return end - 1;
     }
   }
   return null;
+}
+
+/**
+ * Is `prefix` merely truncated (still growable into valid JSON) or already
+ * syntactically wrong? Structural and engine-independent: build the
+ * completions a truncated-but-valid prefix could take — close an open
+ * string, fill an expected key/value/literal tail, close open brackets —
+ * and let `JSON.parse` judge each. The engine stays the syntax authority;
+ * no engine error *wording* is trusted (see `findJsonErrorOffset`).
+ */
+export function isCompletableJsonPrefix(prefix: string): boolean {
+  return jsonCompletionSuffixes(prefix).some((suffix) => {
+    try {
+      JSON.parse(prefix + suffix);
+      return true;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** Candidate suffixes that could complete a truncated-but-valid prefix. */
+function jsonCompletionSuffixes(prefix: string): string[] {
+  let inString = false;
+  let escaped = false;
+  /** Remaining hex digits of an open `\uXXXX` escape inside a string. */
+  let escapeDigits = 0;
+  const stack: Array<"{" | "["> = [];
+  let lastSig = "";
+  for (const ch of prefix) {
+    if (inString) {
+      if (escapeDigits > 0) {
+        if (/[0-9a-fA-F]/.test(ch)) escapeDigits--;
+        else escapeDigits = 0;
+        continue;
+      }
+      if (escaped) {
+        escaped = false;
+        if (ch === "u") escapeDigits = 4;
+        continue;
+      }
+      if (ch === "\\") escaped = true;
+      else if (ch === '"') inString = false;
+      continue;
+    }
+    if (ch === '"') inString = true;
+    else if (ch === "{" || ch === "[") stack.push(ch);
+    else if (ch === "}" || ch === "]") stack.pop();
+    if (!/\s/.test(ch)) lastSig = ch;
+  }
+
+  // Close the open string first: complete a partial `\uXXXX` escape, or
+  // escape a dangling backslash, before the closing quote.
+  const head = inString
+    ? escapeDigits > 0
+      ? "0".repeat(escapeDigits) + '"'
+      : escaped
+        ? '\\"'
+        : '"'
+    : "";
+  const closers = stack
+    .slice()
+    .reverse()
+    .map((frame) => (frame === "{" ? "}" : "]"))
+    .join("");
+
+  let tails: string[];
+  if (lastSig === '"') {
+    // A string token is either an object key awaiting `: value` or a
+    // finished value.
+    tails = [":null", ""];
+  } else if (lastSig === ":") {
+    tails = ["null"];
+  } else if (lastSig === "," || lastSig === "{" || lastSig === "[") {
+    // A key/value is expected: `"":null` in objects, `null` in arrays.
+    tails = [stack[stack.length - 1] === "{" ? '"":null' : "null"];
+  } else if (
+    lastSig === "-" ||
+    lastSig === "+" ||
+    lastSig === "." ||
+    lastSig === "e" ||
+    lastSig === "E"
+  ) {
+    // A number is mid-token.
+    tails = ["0"];
+  } else {
+    // A finished value — or a truncated `true`/`false`/`null`.
+    tails = [""];
+    const word = /[A-Za-z]+$/.exec(prefix)?.[0] ?? "";
+    for (const literal of ["true", "false", "null"]) {
+      if (word !== "" && literal.startsWith(word) && literal !== word) {
+        tails.push(literal.slice(word.length));
+      }
+    }
+  }
+  return tails.map((tail) => head + tail + closers);
 }
 
 /**

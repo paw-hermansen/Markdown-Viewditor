@@ -57,6 +57,20 @@ this guide used to document retired in Phase 2 of that migration.
 - `document.ts` — `buildStandaloneHtml()` collects same-origin stylesheets,
   inlines `url()` fonts and `localimg://` images to data URIs (via
   `assets.ts`), and wraps the body in `.viewer-content`.
+- Suggested save names — every save dialog (each export format and Save
+  As) builds its `defaultPath` with `defaultSavePath()` in
+  `src/lib/utils/path.ts`: the suggested _file name_ is the document name
+  with the extension swapped (`my notes.md` → `my notes.pdf`,
+  `Untitled.<ext>` when unsaved) and the dialog opens in the document's
+  folder. The folder is where the dialog opens — never part of the file
+  name. Don't hand-roll this per exporter again: copy-pasted naming code
+  is how the PDF dialog ended up suggesting `docsmy notes.pdf` (its
+  `defaultDir` regex dropped the trailing separator) while the others
+  were fine.
+- Document title — one rule for every format's metadata (HTML `<title>`,
+  DOCX/ODT `dc:title`, PDF title): `deriveTitle()` in `frontmatter-card.ts`
+  prefers frontmatter `name`, then `title`, then the file name with the
+  extension stripped (`Rendering-All.md` → `Rendering-All`).
 - `exporters/typst-pdf.ts` (the PDF exporter) and `export/print-preview.ts`
   (the Print button) share one compile core — see
   [Typst Export](typst-export.md) for the engine contract. ~~The old
@@ -124,6 +138,46 @@ this guide used to document retired in Phase 2 of that migration.
     clipping, and forcing `none` on them flattens the curves — keep the
     exact-match gate. Regression: `__tests__/math-render.test.ts`
     ("stabilizeSvgForRaster"), TEST-PLAN S7.5.
+
+## Export-Only Document Directives (`export: skip`)
+
+The `export` document-directive namespace controls what leaves the document
+as output (HTML, PDF/print, ODT, DOCX) — never what is on screen:
+
+```
+<!-- export: skip -->
+…blocks omitted from exports and print…
+<!-- export: !skip -->
+```
+
+- **Syntax and semantics** match the extension directives (`<!-- math:
+fontsize=1.5 -->`): the same `namespace: attrs` grammar, the same
+  "rest of the document or until another directive changes it" scoping.
+  The namespace is catch-all on purpose — `skip` has no per-format meaning,
+  and future per-export settings join the schema in
+  `src/lib/extensions/export-directive.ts` as new keys (e.g. `pdf.pagebreak`)
+  without breaking `export: skip`.
+- **Filter** — `src/lib/export/skip.ts` `filterExportSkipped(tokens, env)`
+  drops skipped blocks from a parsed stream, keeping paired tokens balanced
+  (a directive inside e.g. a blockquote never leaves a dangling open; a
+  close survives iff its open did).
+- **Remap contract** — directive state (`env.directives`) and the math
+  renderers' `meta._parentStreamIndex` annotations are keyed on stream
+  positions, and filtering shifts them. `filterExportSkipped` re-anchors
+  both onto the filtered stream (snapshots on dropped tokens move forward
+  to the next kept token) so every kept block sees the same directive state
+  as in the unfiltered stream. Never filter a stream without it.
+- **Hook** — `renderMarkdown(content, filePath, { forExport: true })`
+  filters tokens before pre-render and renders the HTML from the filtered
+  stream. The export and print entry points in `src/routes/+page.svelte`
+  (`handleExport`, `handlePrintBody`) pass the flag; the Viewer never does —
+  skipped blocks stay visible in the app. The test harnesses
+  (`__tests__/odt-harness.ts`, `__tests__/docx-harness.ts`) build their
+  export context through the same filter, so exporter tests exercise the
+  production path.
+- **Tests** — `__tests__/export-skip.test.ts` covers the filter's stream
+  surgery, the `forExport` render contract, and one regression per exporter
+  family (HTML, ODT, DOCX, Typst/PDF).
 
 ## Warnings & the latest-warnings log
 

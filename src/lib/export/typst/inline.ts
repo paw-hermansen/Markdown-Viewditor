@@ -253,6 +253,7 @@ function imageCall(
   name: string,
   dims: { widthPx: number; heightPx: number },
   altText: string,
+  radiusPx = 0,
 ): string {
   const alt = altText ? `, alt: ${stringLiteral(altText)}` : "";
   let inner: string;
@@ -268,8 +269,12 @@ function imageCall(
   }
   // Bare `image` block-izes in Typst flow — every inline image broke its
   // line (the "linebreaks around the inline SVG" / "squares not on one
-  // line" bugs). `#box` keeps it inline at natural size.
-  return `#box(${inner})`;
+  // line" bugs). `#box` keeps it inline at natural size. A themed
+  // `img { border-radius }` rounds via the clipping box (Winter's
+  // rounded photos).
+  return radiusPx > 0
+    ? `#box(radius: ${pxToPt(radiusPx).toFixed(2)}pt, clip: true, ${inner})`
+    : `#box(${inner})`;
 }
 
 /** Unresolvable image → the red error frame (other error boxes' look). */
@@ -309,6 +314,7 @@ export async function imageMarkup(
     name,
     imageDims(ctx.images.get(src), widthHint, heightHint),
     altText,
+    ctx.imgRadiusPx,
   );
 }
 

@@ -4,6 +4,8 @@ import { generateTypst } from "../typst/generate";
 import {
   DEFAULT_THEME,
   buildPreamble,
+  markerFromContent,
+  parseLinearGradient,
   sampleNeutralTheme,
   sampleTheme,
   type ThemeSample,
@@ -173,6 +175,115 @@ describe("sampleTheme", () => {
     const viewer = mountViewer("");
     expect(sampleTheme(viewer).codeBlockFill).toBe("rgba(0, 0, 0, 0)");
   });
+
+  it("samples the quote card chrome and fill", () => {
+    const viewer = mountViewer(`
+      #viewer-content blockquote {
+        background-color: rgba(255, 255, 255, 0.55);
+        border-left: 4px solid rgb(232, 242, 250);
+        border-radius: 12px;
+        padding: 12px 18px;
+      }
+    `);
+    const sample = sampleTheme(viewer);
+    expect(sample.quoteCardFill).toBe("rgba(255, 255, 255, 0.55)");
+    expect(sample.quoteBarFill).toBe("rgb(232, 242, 250)");
+    expect(sample.quoteBarWidthPx).toBe(4);
+    expect(sample.quoteChrome.insetXPx).toBe(18);
+    expect(sample.quoteChrome.insetYPx).toBe(12);
+  });
+
+  it("samples the code pane chrome from pre", () => {
+    const viewer = mountViewer(`
+      #viewer-content pre {
+        background-color: rgb(231, 242, 248);
+        border-top: 1px solid rgb(211, 227, 238);
+        padding: 16px;
+      }
+    `);
+    const sample = sampleTheme(viewer);
+    expect(sample.codeBlockFill).toBe("rgb(231, 242, 248)");
+    expect(sample.codeChrome.stroke).toBe("rgb(211, 227, 238)");
+    expect(sample.codeChrome.strokeWidthPx).toBe(1);
+    expect(sample.codeChrome.insetXPx).toBe(16);
+    expect(sample.codeChrome.insetYPx).toBe(16);
+  });
+});
+
+describe("parseLinearGradient", () => {
+  it("maps CSS angles to Typst angles at emission (90deg CSS = 0 Typst)", () => {
+    const parsed = parseLinearGradient(
+      "linear-gradient(90deg, rgb(242, 248, 251) 0%, rgb(43, 127, 191) 100%)",
+    );
+    expect(parsed).not.toBeNull();
+    expect(parsed?.angleCssDeg).toBe(90);
+    expect(parsed?.stops).toEqual([
+      { color: "rgb(242, 248, 251)", pos: 0 },
+      { color: "rgb(43, 127, 191)", pos: 100 },
+    ]);
+  });
+
+  it("distributes missing stop positions per CSS rules", () => {
+    const parsed = parseLinearGradient(
+      "linear-gradient(to right, red, white 50%, blue)",
+    );
+    expect(parsed?.stops).toEqual([
+      { color: "red", pos: 0 },
+      { color: "white", pos: 50 },
+      { color: "blue", pos: 100 },
+    ]);
+    const runs = parseLinearGradient(
+      "linear-gradient(to right, red 25%, white, pink, blue 75%)",
+    );
+    // Explicit runs still pad to 0%/100% (Typst's rule + CSS's solid
+    // extension): red 0, red 25, white 41.67, pink 58.33, blue 75, blue 100.
+    const positions = runs?.stops.map((s) => s.pos) ?? [];
+    expect(positions).toHaveLength(6);
+    expect(positions[0]).toBe(0);
+    expect(positions[1]).toBe(25);
+    expect(positions[2]).toBeCloseTo(41.67, 1);
+    expect(positions[3]).toBeCloseTo(58.33, 1);
+    expect(positions[4]).toBe(75);
+    expect(positions[5]).toBe(100);
+  });
+
+  it("pads the ends so Typst's 0%/100% rule matches CSS's solid extension", () => {
+    const parsed = parseLinearGradient(
+      "linear-gradient(90deg, red 25%, blue 75%)",
+    );
+    expect(parsed?.stops).toEqual([
+      { color: "red", pos: 0 },
+      { color: "red", pos: 25 },
+      { color: "blue", pos: 75 },
+      { color: "blue", pos: 100 },
+    ]);
+  });
+
+  it("rejects anything it cannot translate faithfully", () => {
+    expect(parseLinearGradient("radial-gradient(red, blue)")).toBeNull();
+    expect(
+      parseLinearGradient("linear-gradient(90deg, red 10px, blue)"),
+    ).toBeNull();
+    expect(parseLinearGradient("linear-gradient(90deg, red)")).toBeNull();
+    expect(parseLinearGradient("none")).toBeNull();
+  });
+});
+
+describe("markerFromContent", () => {
+  it("resolves quotes, escapes and the separator space", () => {
+    expect(markerFromContent('"❄ "')).toBe("❄");
+    expect(markerFromContent("'🌸 '")).toBe("🌸");
+    expect(markerFromContent('"\\2744 "')).toBe("❄");
+    expect(markerFromContent('"\\2744\\a0"')).toBe("❄");
+  });
+
+  it("returns null for non-string content", () => {
+    expect(markerFromContent("none")).toBeNull();
+    expect(markerFromContent("normal")).toBeNull();
+    expect(markerFromContent("")).toBeNull();
+    expect(markerFromContent(undefined)).toBeNull();
+    expect(markerFromContent("counter(item)")).toBeNull();
+  });
 });
 
 describe("sampleNeutralTheme", () => {
@@ -326,6 +437,105 @@ describe("buildPreamble", () => {
     };
     expect(buildPreamble(dark, { headerFooter: "full", title: "T" })).toContain(
       "text(size: 8pt, fill: rgb(201, 209, 217))",
+    );
+  });
+
+  it("emits gradient heading bars as their static first frame", () => {
+    const sample: ThemeSample = {
+      ...DEFAULT_THEME,
+      headingBars: [
+        {
+          stops: [
+            { color: "#f2f8fb", pos: 0 },
+            { color: "#2b7fbf", pos: 100 },
+          ],
+          angleDeg: 0,
+          heightPx: 3,
+        },
+        ...(Array(5).fill(null) as Array<null>),
+      ],
+    };
+    const preamble = buildPreamble(sample);
+    expect(preamble).toContain(
+      '#show heading.where(level: 1): it => [#it#v(0.35em)#line(length: 100%, stroke: 2.25pt + gradient.linear((rgb("#f2f8fb"), 0.00%), (rgb("#2b7fbf"), 100.00%), angle: 0.00deg))]',
+    );
+  });
+
+  it("zeroes the quote's built-in padding when the card carries its own", () => {
+    const sample: ThemeSample = {
+      ...DEFAULT_THEME,
+      quoteChrome: {
+        ...DEFAULT_THEME.quoteChrome,
+        insetXPx: 18,
+        insetYPx: 12,
+      },
+    };
+    expect(buildPreamble(sample)).toContain(
+      "#show quote.where(block: true): set pad(x: 0pt)",
+    );
+    expect(buildPreamble(DEFAULT_THEME)).not.toContain("set pad(");
+  });
+
+  it("emits themed bullet markers as string literals", () => {
+    const sample: ThemeSample = {
+      ...DEFAULT_THEME,
+      bulletMarker: "❄",
+      bulletMarkerFill: "rgb(43, 127, 191)",
+    };
+    expect(buildPreamble(sample)).toContain(
+      '#set list(marker: text(fill: rgb(43, 127, 191))[#"❄"])',
+    );
+    expect(buildPreamble(DEFAULT_THEME)).not.toContain("#set list(marker:");
+  });
+
+  it("emits accent inks for strong/em only when they differ from body ink", () => {
+    const sample: ThemeSample = {
+      ...DEFAULT_THEME,
+      textFill: "rgb(31, 41, 55)",
+      strongFill: "rgb(43, 127, 191)",
+      emFill: "rgb(120, 130, 140)",
+    };
+    const preamble = buildPreamble(sample);
+    expect(preamble).toContain(
+      "#show strong: set text(fill: rgb(43, 127, 191))",
+    );
+    expect(preamble).toContain(
+      'font: ("__italic__"), fill: rgb(120, 130, 140)',
+    );
+    // Unstyled accents inherit the body ink — no rule then.
+    const plain: ThemeSample = {
+      ...DEFAULT_THEME,
+      textFill: "rgb(31, 41, 55)",
+      strongFill: "rgb(31, 41, 55)",
+    };
+    expect(buildPreamble(plain)).not.toContain("#show strong:");
+  });
+
+  it("emits per-level heading fonts and tracking", () => {
+    const sample: ThemeSample = {
+      ...DEFAULT_THEME,
+      bodyFont: "Inter, sans-serif",
+      headingFills: Array(6).fill("rgba(0, 0, 0, 0)"),
+      headingFonts: [
+        'Georgia, "Times New Roman", serif',
+        ...(Array(5).fill("") as string[]),
+      ],
+      headingTrackingPx: [0.8, 0, 0, 0, 0, 0],
+    };
+    const preamble = buildPreamble(sample);
+    // Generics are stripped (never reach Typst); tracking is px→pt.
+    expect(preamble).toContain(
+      '#show heading.where(level: 1): set text(size: 24.00pt, font: ("Georgia", "Times New Roman"), tracking: 0.60pt)',
+    );
+    // Same stack as the body font → no redundant heading font rule.
+    const same: ThemeSample = {
+      ...DEFAULT_THEME,
+      bodyFont: "Georgia, serif",
+      headingFills: Array(6).fill("rgba(0, 0, 0, 0)"),
+      headingFonts: Array(6).fill("Georgia, serif"),
+    };
+    expect(buildPreamble(same)).toContain(
+      "#show heading.where(level: 1): set text(size: 24.00pt)",
     );
   });
 });

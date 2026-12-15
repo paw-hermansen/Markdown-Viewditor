@@ -516,6 +516,13 @@ describe("docxExporter frontmatter and meta", () => {
     expect(core).toContain("<dc:title>My Doc</dc:title>");
   });
 
+  it("strips the file extension from the dc:title fallback", async () => {
+    const zip = await exportToZip("body", { fileName: "Rendering-All.md" });
+    const core = await zipText(zip, "docProps/core.xml");
+    expect(core).toContain("<dc:title>Rendering-All</dc:title>");
+    expect(core).not.toContain("Rendering-All.md");
+  });
+
   it("renders skill cards with the SKILL badge", async () => {
     const zip = await exportToZip("body", {
       frontmatter: {

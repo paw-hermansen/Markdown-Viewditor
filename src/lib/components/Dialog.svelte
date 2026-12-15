@@ -7,6 +7,8 @@
    * The button-row contract (`.actions` / `.btn` / `.btn.primary` /
    * `.btn.danger`) is defined here as anchored :global styles so every
    * dialog's action buttons share one look without wrapper components.
+   * Colored variants fill with the --accent-strong* tokens (white text
+   * clears 4.5:1 on them in both skins) and own their hover backgrounds.
    */
   import type { Snippet } from 'svelte';
   import { focusTrap } from '$lib/utils/focus-trap';
@@ -137,7 +139,11 @@
   }
 
   /* Button-row contract for dialog content (snippets render in the
-     caller's scope, so these must be global — anchored on .dialog). */
+     caller's scope, so these must be global — anchored on .dialog).
+     Colored variants (primary, danger) paint FILLED accents, so they carry
+     their own hover backgrounds: the neutral hover must not touch them, or
+     white text lands on a near-white surface in the light skin. New
+     variants must declare their own fill + hover the same way. */
   .dialog :global(.actions) {
     display: flex;
     justify-content: flex-end;
@@ -161,7 +167,7 @@
     min-width: 72px;
   }
 
-  .dialog :global(.btn:hover:not(:disabled)) {
+  .dialog :global(.btn:not(.primary):not(.danger):hover:not(:disabled)) {
     background: var(--bg-hover);
   }
 
@@ -171,22 +177,24 @@
   }
 
   .dialog :global(.btn.primary) {
-    background: var(--accent);
+    background: var(--accent-strong);
     color: #fff;
-    border-color: var(--accent);
+    border-color: var(--accent-strong);
   }
 
   .dialog :global(.btn.primary:hover:not(:disabled)) {
-    opacity: 0.85;
+    background: var(--accent-strong-hover);
+    border-color: var(--accent-strong-hover);
   }
 
   .dialog :global(.btn.danger) {
-    background: var(--accent-danger);
+    background: var(--accent-danger-strong);
     color: #fff;
-    border-color: var(--accent-danger);
+    border-color: var(--accent-danger-strong);
   }
 
   .dialog :global(.btn.danger:hover:not(:disabled)) {
-    opacity: 0.85;
+    background: var(--accent-danger-strong-hover);
+    border-color: var(--accent-danger-strong-hover);
   }
 </style>

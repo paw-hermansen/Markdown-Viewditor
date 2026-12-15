@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Examples.md</title>
+<title>Examples</title>
 <style>
-:root { color-scheme: dark; --bg-primary: #15171c; --bg-secondary: #1c1f26; --bg-tertiary: #262a33; --bg-hover: rgba(255, 255, 255, 0.08); --text-primary: #eaeaea; --text-secondary: #9aa4b2; --text-muted: #7c8592; --accent: #ff6b81; --accent-tint: rgba(255, 107, 129, 0.2); --accent-danger: #ff6b6b; --accent-success: #4ade80; --accent-warning: #f59e0b; --accent-warning-tint: rgba(245, 158, 11, 0.15); --accent-snap: #4ade80; --border: #2f343e; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6); --radius-2xs: 2px; --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 9999px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-md: 13px; --text-lg: 14px; --text-xl: 16px; --text-2xl: 20px; --text-3xl: 22px; --weight-medium: 500; --weight-semibold: 600; --weight-bold: 700; --space-0-5: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --z-findbar: 30; --z-modal: 250; --z-overlay: 260; --z-toast: 300; --z-dropdown: 400; --z-palette: 900; --z-tooltip: 1000; --z-topmost: 9999; --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas,
+:root { color-scheme: dark; --bg-primary: #15171c; --bg-secondary: #1c1f26; --bg-tertiary: #262a33; --bg-hover: rgba(255, 255, 255, 0.08); --text-primary: #eaeaea; --text-secondary: #9aa4b2; --text-muted: #7c8592; --accent: #ff6b81; --accent-tint: rgba(255, 107, 129, 0.2); --accent-danger: #ff6b6b; --accent-strong: #d1294c; --accent-strong-hover: #b82342; --accent-danger-strong: #dc2626; --accent-danger-strong-hover: #b91c1c; --accent-success: #4ade80; --accent-warning: #f59e0b; --accent-warning-tint: rgba(245, 158, 11, 0.15); --accent-snap: #4ade80; --border: #2f343e; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6); --radius-2xs: 2px; --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 9999px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-md: 13px; --text-lg: 14px; --text-xl: 16px; --text-2xl: 20px; --text-3xl: 22px; --weight-medium: 500; --weight-semibold: 600; --weight-bold: 700; --space-0-5: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --z-findbar: 30; --z-modal: 250; --z-overlay: 260; --z-toast: 300; --z-dropdown: 400; --z-palette: 900; --z-tooltip: 1000; --z-topmost: 9999; --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas,
     "Liberation Mono", monospace; --viewer-bg: var(--bg-primary); --toolbar-highlight: #d4a72c; --find-hit-bg: rgb(98, 81, 36); --find-hit-active-bg: rgb(168, 102, 71); --scrollbar-thumb: var(--text-secondary); --scrollbar-thumb-hover: var(--text-primary); }
 [data-theme="light"] { color-scheme: light; --bg-primary: #fafafa; --bg-secondary: #ffffff; --bg-tertiary: #f5f5f5; --bg-hover: rgba(0, 0, 0, 0.05); --text-primary: #2d2d2d; --text-secondary: #6b7280; --text-muted: #9ca3af; --accent: #e94560; --accent-tint: rgba(233, 69, 96, 0.2); --accent-danger: #dc2626; --accent-success: #16a34a; --accent-warning: #d97706; --accent-warning-tint: rgba(217, 119, 6, 0.12); --accent-snap: #16a34a; --border: #e5e7eb; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.3); --toolbar-highlight: #fde68a; --find-hit-bg: rgb(250, 223, 186); --find-hit-active-bg: rgb(246, 164, 112); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px; }
@@ -20,8 +20,8 @@ mark.viewer-find-hit-active { background-color: var(--find-hit-active-bg); }
 ::-webkit-scrollbar-track { background: none; }
 ::-webkit-scrollbar-thumb { background: var(--scrollbar-thumb); border-radius: var(--radius-full); }
 ::-webkit-scrollbar-thumb:hover { background: var(--scrollbar-thumb-hover); }
-#viewer-content { --scrollbar-thumb: var(--text-secondary); --scrollbar-thumb-hover: var(--text-primary); }
-::selection { background: var(--accent); color: white; }
+#viewer-content { --scrollbar-thumb: var(--text-secondary); --scrollbar-thumb-hover: var(--text-primary); --accent-strong: var(--accent); }
+::selection { background: var(--accent-strong); color: white; }
 button:active:not(:disabled) { translate: 0px 1px; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) {
@@ -61,8 +61,12 @@ button:active:not(:disabled) { translate: 0px 1px; }
 .viewer-content strong { font-weight: 600; }
 .viewer-content em { font-style: italic; }
 .viewer-content .task-list-item { list-style: none; margin-left: -1.5em; }
-.viewer-content .task-list-item input[type="checkbox"] { margin-right: 0.5em; }
+.viewer-content .task-list-item input[type="checkbox"] { margin-right: 0.5em; accent-color: var(--accent); transition: transform 0.15s; }
 .viewer-content .task-list-item input[type="checkbox"]:not(:disabled) { cursor: pointer; }
+.viewer-content .task-list-item input[type="checkbox"]:not(:disabled):hover, .viewer-content .task-list-item input[type="checkbox"]:not(:disabled):focus-visible { transform: scale(1.2); }
+@media (prefers-reduced-motion: reduce) {
+  .viewer-content .task-list-item input[type="checkbox"] { transition: none; }
+}
 .viewer-content .footnotes-sep { border-top: 1px solid var(--border); margin-top: 2em; }
 .viewer-content .footnotes { font-size: 0.85em; color: var(--text-secondary); }
 .viewer-content .footnotes ol { padding-left: 1.5em; }
@@ -369,99 +373,96 @@ body { padding: 32px 16px; }
 </head>
 <body>
 <div class="viewer-content" id="viewer-content">
-<p data-line="1"><strong>Note</strong>: The rendered look of this file might not be correct if you view it in
-any other Markdown viewer than <code>Markdown Viewditor</code> because it uses extensions to
-Markdown that not all Markdown viewers can render correct and beautiful.</p>
-<h1 id="markdown-examples" data-line="5">Markdown Examples</h1>
-<p data-line="7">A quick-reference for every markdown feature supported by Markdown Viewditor.</p>
-<h2 id="text-formatting" data-line="9">Text Formatting</h2>
-<p data-line="11"><strong>Bold text</strong> with <code>**text**</code> or <code>__text__</code>.
+<div data-line="6"></div><h1 id="markdown-examples" data-line="8">Markdown Examples</h1>
+<p data-line="10">A quick-reference for every markdown feature supported by Markdown Viewditor.</p>
+<h2 id="text-formatting" data-line="12">Text Formatting</h2>
+<p data-line="14"><strong>Bold text</strong> with <code>**text**</code> or <code>__text__</code>.
 <em>Italic text</em> with <code>_text_</code> or <code>*text*</code>.
 <strong><em>Bold italic</em></strong> with <code>_**text**_</code>.
 <s>Strikethrough</s> with <code>~~text~~</code>.
 <mark>Highlighted text</mark> with <code>==text==</code>.
 <code>Inline code</code> with backticks.</p>
-<h2 id="headings" data-line="18">Headings</h2>
-<pre data-line="20"><code class="hljs"># Heading <span class="hljs-number">1</span>
+<h2 id="headings" data-line="21">Headings</h2>
+<pre data-line="23"><code class="hljs"># Heading <span class="hljs-number">1</span>
 ## Heading <span class="hljs-number">2</span>
 ### Heading <span class="hljs-number">3</span>
 #### Heading <span class="hljs-number">4</span>
 ##### Heading <span class="hljs-number">5</span>
 ###### Heading <span class="hljs-number">6</span>
 </code></pre>
-<h2 id="paragraphs-and-line-breaks" data-line="29">Paragraphs and Line Breaks</h2>
-<p data-line="31">Separate paragraphs with a blank line. Use two trailing spaces or <code>&lt;br/&gt;</code> for a line break within a paragraph.</p>
-<h2 id="lists" data-line="33">Lists</h2>
-<h3 id="unordered" data-line="35">Unordered</h3>
-<pre data-line="37"><code class="hljs"><span class="hljs-bullet">-</span> Item one
+<h2 id="paragraphs-and-line-breaks" data-line="32">Paragraphs and Line Breaks</h2>
+<p data-line="34">Separate paragraphs with a blank line. Use two trailing spaces or <code>&lt;br/&gt;</code> for a line break within a paragraph.</p>
+<h2 id="lists" data-line="36">Lists</h2>
+<h3 id="unordered" data-line="38">Unordered</h3>
+<pre data-line="40"><code class="hljs"><span class="hljs-bullet">-</span> Item one
 <span class="hljs-bullet">-</span> Item two
 <span class="hljs-bullet">  -</span> Nested item
 </code></pre>
-<h3 id="ordered" data-line="43">Ordered</h3>
-<pre data-line="45"><code class="hljs"><span class="hljs-bullet">1.</span> First
+<h3 id="ordered" data-line="46">Ordered</h3>
+<pre data-line="48"><code class="hljs"><span class="hljs-bullet">1.</span> First
 <span class="hljs-bullet">2.</span> Second
 <span class="hljs-bullet">3.</span> Third
 </code></pre>
-<h3 id="task-lists" data-line="51">Task Lists</h3>
-<pre data-line="53"><code class="hljs"><span class="hljs-bullet">- </span>[x] Done
+<h3 id="task-lists" data-line="54">Task Lists</h3>
+<pre data-line="56"><code class="hljs"><span class="hljs-bullet">- </span>[x] Done
 <span class="hljs-bullet">- </span>[ ] Not done
 </code></pre>
-<h3 id="nesting" data-line="58">Nesting</h3>
-<p data-line="60">Lists can be nested to arbitrary depth — mix ordered, unordered, and task lists:</p>
-<pre data-line="62"><code class="hljs"><span class="hljs-bullet">-</span> Level 1
+<h3 id="nesting" data-line="61">Nesting</h3>
+<p data-line="63">Lists can be nested to arbitrary depth — mix ordered, unordered, and task lists:</p>
+<pre data-line="65"><code class="hljs"><span class="hljs-bullet">-</span> Level 1
 <span class="hljs-bullet">  1.</span> Level 2
 <span class="hljs-bullet">     -</span> Level 3
 <span class="hljs-bullet">       -</span> [ ] Task item
 </code></pre>
-<h2 id="links-and-images" data-line="69">Links and Images</h2>
-<pre data-line="71"><code class="hljs">[Link text]<span class="hljs-punctuation">(</span>https://example.com<span class="hljs-punctuation">)</span>
+<h2 id="links-and-images" data-line="72">Links and Images</h2>
+<pre data-line="74"><code class="hljs">[Link text]<span class="hljs-punctuation">(</span>https://example.com<span class="hljs-punctuation">)</span>
 [Internal anchor]<span class="hljs-punctuation">(</span>#heading-text<span class="hljs-punctuation">)</span>
 ![Alt text]<span class="hljs-punctuation">(</span>image.png<span class="hljs-punctuation">)</span>
 </code></pre>
-<p data-line="77">Bare URLs are auto-linked: <code>https://example.com</code></p>
-<p data-line="79">Local file links open in the default app. Internal anchor links (e.g. <code>[see above](#lists)</code>) scroll to the heading.</p>
-<h2 id="blockquotes" data-line="81">Blockquotes</h2>
-<pre data-line="83"><code class="hljs"><span class="hljs-meta prompt_">&gt;</span> <span class="language-javascript"><span class="hljs-title class_">Quoted</span> text.</span>
+<p data-line="80">Bare URLs are auto-linked: <code>https://example.com</code></p>
+<p data-line="82">Local file links open in the default app. Internal anchor links (e.g. <code>[see above](#lists)</code>) scroll to the heading.</p>
+<h2 id="blockquotes" data-line="84">Blockquotes</h2>
+<pre data-line="86"><code class="hljs"><span class="hljs-meta prompt_">&gt;</span> <span class="language-javascript"><span class="hljs-title class_">Quoted</span> text.</span>
 <span class="hljs-meta prompt_">&gt;</span>
 <span class="hljs-meta prompt_">&gt;</span> <span class="language-javascript">&gt; <span class="hljs-title class_">Nested</span> quote.</span>
 </code></pre>
-<h2 id="tables" data-line="89">Tables</h2>
-<p data-line="91">Column alignment with <code>:---</code> (left), <code>:---:</code> (center), <code>---:</code> (right):</p>
-<pre data-line="93"><code class="hljs">|<span class="hljs-string"> Left </span>|<span class="hljs-string"> Center </span>|<span class="hljs-string"> Right </span>|
+<h2 id="tables" data-line="92">Tables</h2>
+<p data-line="94">Column alignment with <code>:---</code> (left), <code>:---:</code> (center), <code>---:</code> (right):</p>
+<pre data-line="96"><code class="hljs">|<span class="hljs-string"> Left </span>|<span class="hljs-string"> Center </span>|<span class="hljs-string"> Right </span>|
 |<span class="hljs-string"> :--- </span>|<span class="hljs-string"> :---: </span>|<span class="hljs-string"> ---: </span>|
 |<span class="hljs-string"> a </span>|<span class="hljs-string"> b </span>|<span class="hljs-string"> c </span>|
 </code></pre>
-<h2 id="code-blocks" data-line="99">Code Blocks</h2>
-<p data-line="101">Fenced code blocks with language identifier for syntax highlighting:</p>
-<pre data-line="103"><code class="hljs">```javascript
+<h2 id="code-blocks" data-line="102">Code Blocks</h2>
+<p data-line="104">Fenced code blocks with language identifier for syntax highlighting:</p>
+<pre data-line="106"><code class="hljs">```javascript
 const x = <span class="hljs-number">42</span><span class="hljs-comment">;</span>
 ```
 </code></pre>
-<p data-line="109">Supported languages: JavaScript, TypeScript, Python, CSS, XML/HTML, JSON, Bash, Markdown, SQL.</p>
-<h2 id="horizontal-rules" data-line="111">Horizontal Rules</h2>
-<p data-line="113">Three or more dashes, asterisks, or underscores on a line by themselves:</p>
-<pre data-line="115"><code class="hljs"><span class="hljs-meta">---
+<p data-line="112">Supported languages: JavaScript, TypeScript, Python, CSS, XML/HTML, JSON, Bash, Markdown, SQL.</p>
+<h2 id="horizontal-rules" data-line="114">Horizontal Rules</h2>
+<p data-line="116">Three or more dashes, asterisks, or underscores on a line by themselves:</p>
+<pre data-line="118"><code class="hljs"><span class="hljs-meta">---
 </span></code></pre>
-<h2 id="footnotes" data-line="119">Footnotes</h2>
-<pre data-line="121"><code class="hljs"><span class="hljs-selector-tag">Text</span> with <span class="hljs-selector-tag">a</span> footnote<span class="hljs-selector-attr">[^1]</span>.
+<h2 id="footnotes" data-line="122">Footnotes</h2>
+<pre data-line="124"><code class="hljs"><span class="hljs-selector-tag">Text</span> with <span class="hljs-selector-tag">a</span> footnote<span class="hljs-selector-attr">[^1]</span>.
 
 <span class="hljs-selector-attr">[^1]</span>: Footnote content here.
 </code></pre>
-<h2 id="yaml-frontmatter" data-line="127">YAML Frontmatter</h2>
-<p data-line="129">Content between <code>---</code> delimiters at the top of a file is parsed as YAML frontmatter and rendered as a styled card:</p>
-<pre data-line="131"><code class="hljs language-yaml"><span class="hljs-meta">---</span>
+<h2 id="yaml-frontmatter" data-line="130">YAML Frontmatter</h2>
+<p data-line="132">Content between <code>---</code> delimiters at the top of a file is parsed as YAML frontmatter and rendered as a styled card:</p>
+<pre data-line="134"><code class="hljs language-yaml"><span class="hljs-meta">---</span>
 <span class="hljs-attr">title:</span> <span class="hljs-string">My</span> <span class="hljs-string">Document</span>
 <span class="hljs-attr">author:</span> <span class="hljs-string">Jane</span> <span class="hljs-string">Doe</span>
 <span class="hljs-meta">---
 </span></code></pre>
-<p data-line="138">Skill files with <code>name</code> and <code>description</code> fields get special badge styling.</p>
-<h2 id="custom-heading-ids" data-line="140">Custom Heading IDs</h2>
-<pre data-line="142"><code class="hljs">## My Heading {#custom-id}
+<p data-line="141">Skill files with <code>name</code> and <code>description</code> fields get special badge styling.</p>
+<h2 id="custom-heading-ids" data-line="143">Custom Heading IDs</h2>
+<pre data-line="145"><code class="hljs">## My Heading {#custom-id}
 </code></pre>
-<p data-line="146">Link to it with <code>[click here](#custom-id)</code>.</p>
-<h2 id="raw-html" data-line="148">Raw HTML</h2>
-<p data-line="150">The following HTML elements work inline when raw HTML is enabled (default at GitHub compatibility level and above):</p>
-<table data-line="152">
+<p data-line="149">Link to it with <code>[click here](#custom-id)</code>.</p>
+<h2 id="raw-html" data-line="151">Raw HTML</h2>
+<p data-line="153">The following HTML elements work inline when raw HTML is enabled (default at GitHub compatibility level and above):</p>
+<table data-line="155">
 <thead>
 <tr>
 <th>HTML</th>
@@ -499,18 +500,37 @@ const x = <span class="hljs-number">42</span><span class="hljs-comment">;</span>
 </tr>
 </tbody>
 </table>
-<p data-line="162">Inline HTML with styling: <code>&lt;span style=&quot;color: red&quot;&gt;red text&lt;/span&gt;</code></p>
-<p data-line="164">Inline SVG is supported — both simple shapes and animated elements.</p>
-<h2 id="math-and-chemistry" data-line="166">Math and Chemistry</h2>
-<p data-line="168">See <a href="Math.md" data-href="Math.md">Math.md</a> and <a href="Chemistry.md" data-href="Chemistry.md">Chemistry.md</a> for formula syntax.</p>
-<h2 id="mermaid-diagrams" data-line="170">Mermaid Diagrams</h2>
-<p data-line="172">See <a href="Mermaid.md" data-href="Mermaid.md">Mermaid.md</a> for examples and syntax.</p>
-<h2 id="layout-blocks" data-line="174">Layout Blocks</h2>
-<p data-line="176">See <a href="Layout.md" data-href="Layout.md">Layout.md</a> for side-by-side cells, column widths, borders and
+<p data-line="165">Inline HTML with styling: <code>&lt;span style=&quot;color: red&quot;&gt;red text&lt;/span&gt;</code></p>
+<p data-line="167">Inline SVG is supported — both simple shapes and animated elements.</p>
+<h2 id="document-directives" data-line="169">Document Directives</h2>
+<p data-line="171">Document directives are HTML comments that set options for the rest of the
+document — or until another directive changes them. The <code>export</code> namespace
+controls what leaves the document as output (HTML, PDF/print, ODT, DOCX);
+rendering is never affected:</p>
+<pre data-line="176"><code class="hljs"><span class="hljs-comment">&lt;!-- export: skip --&gt;</span>
+
+This note is for readers of the source file only — it never reaches
+exported output.
+
+<span class="hljs-comment">&lt;!-- export: !skip --&gt;</span>
+</code></pre>
+<p data-line="185">Everything from <code>&lt;!-- export: skip --&gt;</code> until <code>&lt;!-- export: !skip --&gt;</code> is
+left out of exports and print. Skipped blocks still show in the preview. A
+<code>skip</code> that is never re-enabled keeps the rest of the document out of
+exports.</p>
+<p data-line="190">Other namespaces set rendering options for their feature — see
+<a href="../Math.md" data-href="../Math.md">Math.md</a> (<code>&lt;!-- math: fontsize=1.5 --&gt;</code>), <a href="../Mermaid.md" data-href="../Mermaid.md">Mermaid.md</a>,
+<a href="../Smiles.md" data-href="../Smiles.md">Smiles.md</a> and <a href="../VegaLite.md" data-href="../VegaLite.md">VegaLite.md</a>.</p>
+<h2 id="math-and-chemistry" data-line="194">Math and Chemistry</h2>
+<p data-line="196">See <a href="../Math.md" data-href="../Math.md">Math.md</a> and <a href="../Chemistry.md" data-href="../Chemistry.md">Chemistry.md</a> for formula syntax.</p>
+<h2 id="mermaid-diagrams" data-line="198">Mermaid Diagrams</h2>
+<p data-line="200">See <a href="../Mermaid.md" data-href="../Mermaid.md">Mermaid.md</a> for examples and syntax.</p>
+<h2 id="layout-blocks" data-line="202">Layout Blocks</h2>
+<p data-line="204">See <a href="../Layout.md" data-href="../Layout.md">Layout.md</a> for side-by-side cells, column widths, borders and
 export behavior.</p>
-<h2 id="compatibility-levels" data-line="179">Compatibility Levels</h2>
-<p data-line="181">Not all features work everywhere. The status bar lets you pick a compatibility level — the editor warns about features that exceed it:</p>
-<table data-line="183">
+<h2 id="compatibility-levels" data-line="207">Compatibility Levels</h2>
+<p data-line="209">Not all features work everywhere. The status bar lets you pick a compatibility level — the editor warns about features that exceed it:</p>
+<table data-line="211">
 <thead>
 <tr>
 <th>Level</th>
@@ -536,7 +556,7 @@ export behavior.</p>
 </tr>
 </tbody>
 </table>
-<p data-line="190">Rendering is never restricted — this is a portability indicator, not a hard limit.</p>
+<p data-line="218">Rendering is never restricted — this is a portability indicator, not a hard limit.</p>
 
 </div>
 </body>

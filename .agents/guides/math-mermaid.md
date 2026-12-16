@@ -831,8 +831,8 @@ own config last, over whatever the site was initialized with):
 2. **The `theme` fence/directive option** — `{theme=forest}` on the fence,
    `<!-- mermaid: theme=forest -->` for the rest of the document (`!theme`
    resets to the default), values in `MERMAID_THEME_OPTION_VALUES`. Stock
-   themes selected this way render unmodified (clean); `quiet` (default,
-   `app` is its alias) and `tinted` are the app-derived schemes below.
+   themes selected this way render unmodified (clean); `quiet` (default)
+   and `tinted` are the app-derived schemes below.
 3. **The app-derived schemes**: `theme: "base"` + `appThemeVariables(dark,
 scheme)` — surfaces from the viewer's CSS tokens (`--bg-primary`,
    `--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary`,
@@ -859,16 +859,15 @@ scheme)` — surfaces from the viewer's CSS tokens (`--bg-primary`,
 
 Contracts riding on the resolution:
 
-- **The neutral export document**: unpinned `app`/`quiet` degrades to
-  Mermaid's light `default` in the export variant (ODT/DOCX), while HTML
-  export (viewer markup) and the typeset PDF are theme-capable. Explicitly
-  pinned themes AND pinned schemes are **honored in every variant** — author
-  intent beats the neutral contract — but a pinned scheme's export derives
-  from the **fixed light skin** (`resolution.fixedSkin`), never live DOM
-  tokens: a dark-editor export would otherwise solve its grays against the
-  dark page and print washed-out on white paper.
+- **The neutral export document**: the export variant (ODT/DOCX) renders
+  Mermaid's light `default` for every SCHEME (`quiet`/`tinted` are the
+  app-theme look for screen formats — viewer, HTML export, the typeset
+  PDF), while **stock pins are honored in every variant**: they are
+  Mermaid-native author intent. Neutral documents must not depend on the
+  editor's theme — a dark-editor export of the derived palettes would solve
+  its grays against the dark page and print washed-out on white.
 - **`resolution.dark`** is the _effective_ theme's look (`isDarkMermaidTheme`
-  for stock names, the app theme type for `app`) and drives the dark-paint
+  for stock names, the app theme type for the schemes) and drives the dark-paint
   repairs and the sankey blend fix — see "Mermaid Theme Colors" below. Stock
   dark themes: `dark`, `neo-dark`, `redux-dark`, `redux-dark-color`.
 - **The dark shim** in `appThemeVariables` (`altSectionBkgColor`,

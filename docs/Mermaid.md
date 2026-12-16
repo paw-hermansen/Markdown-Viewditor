@@ -218,7 +218,7 @@ Fence attributes are placed in `{...}` after the `mermaid` language identifier. 
 | `align`      | string  | `center` | `left`, `center`, `right` | Horizontal alignment when the host is narrower than the content  |
 | `maxWidth`   | number  | `800`    | 200-2000                  | Maximum outer host width in pixels                               |
 | `fitToWidth` | boolean | `true`   | `true`, `false`           | Scale the diagram to the host width (`false` keeps natural size) |
-| `theme`      | string  | `quiet`  | `quiet`, `tinted`, `app` (alias of `quiet`), or a stock Mermaid theme name (see [Theme Behavior](#theme-behavior)) | Diagram theme |
+| `theme`      | string  | `quiet`  | `quiet`, `tinted`, or a stock Mermaid theme name (see [Theme Behavior](#theme-behavior)) | Diagram theme |
 
 Examples:
 
@@ -391,8 +391,8 @@ flowchart LR
 <!-- mermaid: theme=quiet -->
 ````
 
-`app` is an alias of `quiet`, and `<!-- mermaid: !theme -->` reverts to the
-default. Series colors can be steered per theme with `--vega-category-1` …
+`<!-- mermaid: !theme -->` reverts to the default. Series colors can be
+steered per theme with `--vega-category-1` …
 `--vega-category-8` (see
 [CustomThemes.md](CustomThemes.md#chart-series-colors)).
 
@@ -415,12 +415,12 @@ Mermaid's native pins — `config.theme` in frontmatter or `theme` in an
 `config.theme: default` means Mermaid's native default theme; it does not
 mean "follow the app".
 
-Exports honor pinned themes and pinned schemes in every format. Unpinned
-diagrams export to ODT/DOCX with Mermaid's light `default` theme so exported
-documents stay printer-friendly — HTML export and the typeset PDF follow the
-app theme. A pinned scheme in an ODT/DOCX export derives from the built-in
-light palette (deterministic and printer-friendly regardless of the editor
-theme).
+Pinned **stock** themes are honored in every export format. The schemes are
+the app-theme look for screen formats: HTML export and the typeset PDF
+follow the active scheme, while ODT/DOCX are neutral documents — diagrams
+export there with Mermaid's light `default` theme (or the pinned stock
+theme) so printed pages stay printer-friendly regardless of the editor
+theme.
 
 A few of Mermaid's more exotic diagram families keep small fixed accents
 upstream (wardley's annotation look, gantt's today-line red, architecture's

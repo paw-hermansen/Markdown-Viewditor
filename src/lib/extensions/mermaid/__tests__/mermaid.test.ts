@@ -122,8 +122,16 @@ describe("mermaid extension", () => {
   });
 
   describe("schema", () => {
-    it("uses host alignment instead of a Mermaid theme option", () => {
-      expect(MERMAID_OPTIONS_SCHEMA).not.toHaveProperty("theme");
+    it("has a theme option: app by default, stock Mermaid themes selectable", () => {
+      const theme = MERMAID_OPTIONS_SCHEMA.theme;
+      expect(theme.type).toBe("string");
+      expect(theme.default).toBe("app");
+      expect(theme.values).toContain("app");
+      expect(theme.values).toContain("forest");
+      expect(theme.values).toContain("neo-dark");
+      // `base` is the theming substrate, not a selectable look — `app` is
+      // the seeded base theme (theme.ts).
+      expect(theme.values).not.toContain("base");
 
       const align = MERMAID_OPTIONS_SCHEMA.align;
       expect(align.type).toBe("string");
@@ -190,7 +198,7 @@ describe("mermaid extension", () => {
   });
 
   describe("pre-rendering and themes", () => {
-    it("uses the selected dark app theme to initialize Mermaid", async () => {
+    it("derives the dark app palette on the base theme for dark app themes", async () => {
       setAppTheme("dark");
       const source = "graph LR\n    A-->B\n";
 
@@ -201,7 +209,13 @@ describe("mermaid extension", () => {
       );
 
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
-        expect.objectContaining({ theme: "dark" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({
+            darkMode: true,
+            background: "#15171c",
+          }),
+        }),
       );
       expect(mermaidMock.render).toHaveBeenCalledWith(
         expect.stringMatching(/^mmd-/),
@@ -209,7 +223,7 @@ describe("mermaid extension", () => {
       );
     });
 
-    it("uses Mermaid default for non-dark app themes", async () => {
+    it("derives the light app palette on the base theme for light app themes", async () => {
       setAppTheme("light");
 
       await preRenderMermaidBlocks(
@@ -219,11 +233,19 @@ describe("mermaid extension", () => {
       );
 
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
-        expect.objectContaining({ theme: "default" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({
+            background: "#fafafa",
+          }),
+        }),
       );
+      expect(
+        mermaidMock.initialize.mock.calls[0][0].themeVariables.darkMode,
+      ).toBeUndefined();
     });
 
-    it("passes native YAML frontmatter unchanged for Mermaid to resolve", async () => {
+    it("passes native YAML frontmatter unchanged and renders the pinned theme clean", async () => {
       setAppTheme("dark");
       const source = [
         "---",
@@ -242,7 +264,13 @@ describe("mermaid extension", () => {
       );
 
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
-        expect.objectContaining({ theme: "dark" }),
+        // The diagram pins Mermaid's stock default theme — initialized
+        // CLEAN (fontSize pin only), so Mermaid's re-derivation yields the
+        // pure upstream palette instead of the app palette bleeding in.
+        expect.objectContaining({
+          theme: "default",
+          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+        }),
       );
       expect(mermaidMock.render.mock.calls[0][1]).toBe(source);
       expect(mermaidMock.render.mock.calls[0][1]).toContain("  theme: default");
@@ -288,7 +316,7 @@ describe("mermaid extension", () => {
       expect(mermaidMock.render).toHaveBeenCalledTimes(1);
     });
 
-    it("passes themeVariables.mainBkg when viewer defines --mermaid-main-bkg", async () => {
+    it("derives mainBkg from --mermaid-main-bkg when the viewer defines it", async () => {
       setAppTheme("light", "nord-light", "#D8DEE9");
 
       await preRenderMermaidBlocks(
@@ -299,13 +327,17 @@ describe("mermaid extension", () => {
 
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
         expect.objectContaining({
-          theme: "default",
-          themeVariables: { mainBkg: "#D8DEE9", fontSize: MERMAID_FONT_SIZE },
+          theme: "base",
+          themeVariables: expect.objectContaining({
+            mainBkg: "#D8DEE9",
+            primaryColor: "#D8DEE9",
+            fontSize: MERMAID_FONT_SIZE,
+          }),
         }),
       );
     });
 
-    it("passes only the pinned label font size when no --mermaid-main-bkg is set", async () => {
+    it("derives the palette from the viewer tokens with the pinned label font size", async () => {
       setAppTheme("light", "github-light");
 
       await preRenderMermaidBlocks(
@@ -314,9 +346,17 @@ describe("mermaid extension", () => {
         MERMAID_OPTIONS_SCHEMA,
       );
 
+      // No --mermaid-main-bkg: the node fill derives from --bg-secondary.
+      // (Empty token reads fall back to the built-in light skin — see
+      // theme.ts's FALLBACK_TOKENS.)
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
         expect.objectContaining({
-          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+          themeVariables: expect.objectContaining({
+            background: "#fafafa",
+            mainBkg: "#ffffff",
+            textColor: "#2d2d2d",
+            fontSize: MERMAID_FONT_SIZE,
+          }),
         }),
       );
     });
@@ -363,7 +403,9 @@ describe("mermaid extension", () => {
       // and get clipped — so both sides read one constant.
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
         expect.objectContaining({
-          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+          themeVariables: expect.objectContaining({
+            fontSize: MERMAID_FONT_SIZE,
+          }),
         }),
       );
       expect(MERMAID_FONT_SIZE).toBe("16px");
@@ -424,7 +466,7 @@ describe("mermaid extension", () => {
       expect(wrappers[1][0]).toContain('data-line="6"');
     });
 
-    it("ignores Mermaid theme attributes because theme is native source config", async () => {
+    it("selects a stock Mermaid theme from fence attributes (clean, unmodified)", async () => {
       setAppTheme("light");
       const content = [
         "```mermaid {theme=forest align=left}",
@@ -437,9 +479,45 @@ describe("mermaid extension", () => {
 
       expect(html).toContain('data-align="left"');
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
-        expect.objectContaining({ theme: "default" }),
+        expect.objectContaining({
+          theme: "forest",
+          // Stock themes carry only the label font-size pin — the app
+          // palette must not bleed into Mermaid's re-derived theme.
+          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+        }),
       );
       expect(mermaidMock.render.mock.calls[0][1]).toBe("graph LR\n    A-->B\n");
+    });
+
+    it("applies a document-level mermaid theme directive to following diagrams", async () => {
+      setAppTheme("light");
+      const content = [
+        "<!-- mermaid: theme=forest -->",
+        "```mermaid",
+        "graph LR",
+        "    A-->B",
+        "```",
+        "<!-- mermaid: !theme -->",
+        "```mermaid",
+        "graph LR",
+        "    C-->D",
+        "```",
+      ].join("\n");
+
+      await renderWithExtension(content);
+
+      expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          theme: "forest",
+          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+        }),
+      );
+      // `!theme` resets to the default `app` (base + derived palette).
+      expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ theme: "base" }),
+      );
     });
   });
 
@@ -507,11 +585,17 @@ describe("mermaid extension", () => {
       expect(mermaidMock.render).toHaveBeenCalledTimes(2);
       expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ theme: "default" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({ background: "#fafafa" }),
+        }),
       );
       expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ theme: "dark" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({ background: "#15171c" }),
+        }),
       );
     });
 
@@ -562,11 +646,17 @@ describe("mermaid extension", () => {
       expect(mermaidMock.render).toHaveBeenCalledTimes(2);
       expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
         1,
-        expect.objectContaining({ theme: "default" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({ background: "#fafafa" }),
+        }),
       );
       expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ theme: "dark" }),
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({ background: "#15171c" }),
+        }),
       );
       expect(renderMermaid(source, {})).not.toContain("mermaid-error");
     });
@@ -927,7 +1017,7 @@ describe("mermaid extension", () => {
       expect(svg).toContain('id="mmd-exp-0-box"');
     });
 
-    it("forces neutral theme, HTML labels (converted after render), and a concrete font stack", async () => {
+    it("keeps the neutral export look for app-themed diagrams", async () => {
       setAppTheme("dark");
 
       await renderMermaidSvgForExport("graph LR\n    A-->B");
@@ -946,6 +1036,29 @@ describe("mermaid extension", () => {
       expect(mermaidMock.render).toHaveBeenCalledWith(
         expect.stringMatching(/^mmd-export-/),
         "graph LR\n    A-->B",
+      );
+    });
+
+    it("honors an explicitly pinned theme in the export too", async () => {
+      setAppTheme("light");
+
+      await renderMermaidSvgForExport("graph LR\n    A-->B", {
+        theme: "forest",
+      });
+      await renderMermaidSvgForExport("graph LR\n    A-->C");
+
+      // Pinned: stock forest, unmodified (neutral contract does not
+      // override author intent) — the unpinned diagram stays neutral.
+      expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
+        1,
+        expect.objectContaining({
+          theme: "forest",
+          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+        }),
+      );
+      expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
+        2,
+        expect.objectContaining({ theme: "default" }),
       );
     });
 

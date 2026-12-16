@@ -1,4 +1,5 @@
 import type { FenceOptionSchema } from "../types";
+import { MERMAID_THEME_OPTION_VALUES } from "./theme";
 
 /**
  * Fence/directive options for mermaid diagrams. Lives in its own module so
@@ -24,5 +25,12 @@ export const MERMAID_OPTIONS_SCHEMA: FenceOptionSchema = {
     default: true,
     description:
       "Scale diagram to fit container width (false = show at full size with scrollbars)",
+  },
+  theme: {
+    type: "string",
+    default: "app",
+    values: [...MERMAID_THEME_OPTION_VALUES],
+    description:
+      "Diagram theme: 'app' derives from the app theme (custom themes included); a stock name renders that Mermaid theme unmodified",
   },
 };

@@ -492,7 +492,7 @@ export function buildMermaidOptions(
   ctx: DocxBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
-): { align: string; maxWidth: number; fitToWidth: boolean } {
+): { align: string; maxWidth: number; fitToWidth: boolean; theme: string } {
   const dirState = lookupDirectiveState(
     ctx.mermaidDirectiveStateMap,
     sourceLine,
@@ -513,6 +513,10 @@ export function buildMermaidOptions(
     maxWidth: typeof merged.maxWidth === "number" ? merged.maxWidth : 800,
     fitToWidth:
       typeof merged.fitToWidth === "boolean" ? merged.fitToWidth : true,
+    // The resolved theme option rides to the renderer, which decides the
+    // effective theme together with any native config.theme pin in the
+    // diagram source (theme.ts) — pinned themes are honored in exports.
+    theme: typeof merged.theme === "string" ? merged.theme : "app",
   };
 }
 

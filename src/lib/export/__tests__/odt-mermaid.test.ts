@@ -94,8 +94,14 @@ describe("ODT Mermaid diagram export", () => {
     expect(mockRenderMermaidSvgForExport).toHaveBeenCalledWith(
       `${MERMAID_SRC}\n`,
       // Resolved host options ride along so diagrams that lay out for their
-      // display width (gantt) are built for the same width as the viewer.
-      { align: "center", maxWidth: 800, fitToWidth: true },
+      // display width (gantt) are built for the same width as the viewer;
+      // `theme` is resolved there together with any native config.theme pin.
+      {
+        align: "center",
+        maxWidth: 800,
+        fitToWidth: true,
+        theme: "app",
+      },
     );
     expect(mockRasterizeSvg).not.toHaveBeenCalled();
   });

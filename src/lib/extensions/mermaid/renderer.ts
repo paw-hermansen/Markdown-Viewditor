@@ -12,7 +12,14 @@ import { withZoomNormalizedLabelMeasurement } from "./fo-measure";
 import { escapeHtml } from "$lib/utils/escape";
 import { VIEWER_CONTENT_MAX_WIDTH_PX } from "$lib/constants/layout";
 import { MERMAID_FONT_SIZE } from "./styles";
-import { readCategoryPalette } from "../vega-lite/theme-config";
+import {
+  appThemeVariables,
+  resolveMermaidTheme,
+  type AppTheme,
+  type AppThemeInfo,
+  type MermaidRenderVariant,
+  type MermaidThemeResolution,
+} from "./theme";
 import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
 import { bakeSvgTextStyles } from "$lib/export/svg-fonts";
@@ -24,11 +31,7 @@ import { rewriteIdSelectors } from "$lib/utils/css-id-rewrite";
 import { currentZoom } from "$lib/stores/zoom.svelte";
 
 type MermaidModule = typeof import("mermaid");
-type AppTheme = "default" | "dark";
-export interface AppThemeInfo {
-  type: AppTheme;
-  themeId: string;
-}
+export type { AppThemeInfo } from "./theme";
 /**
  * Which Mermaid config / cache family a render belongs to. The viewer
  * inherits the page font and uses HTML labels; export must stand alone
@@ -37,7 +40,7 @@ export interface AppThemeInfo {
  * served the webview print clone; Phase 2 of the Typst PDF migration
  * retired it with the print stack.)
  */
-type RenderVariant = "viewer" | "export" | "typst";
+type RenderVariant = MermaidRenderVariant;
 
 let mermaidModule: MermaidModule | null = null;
 let initialized = false;
@@ -180,10 +183,13 @@ export function isContainerSizedDiagram(content: string): boolean {
 }
 
 /**
- * Build the cache key from the diagram source, app theme, render variant, and
- * render width. The variant is part of the key because viewer and export
- * SVGs have different label structure (foreignObject vs `<text>`) and must
- * never be reused across pipelines. The render width is part of it only for
+ * Build the cache key from the diagram source, resolved theme identity,
+ * render variant, and render width. The variant is part of the key because
+ * viewer and export SVGs have different label structure (foreignObject vs
+ * `<text>`) and must never be reused across pipelines. The theme key (see
+ * {@link MermaidThemeResolution.key}) covers the app-theme-derived palette,
+ * stock-theme options and native `config.theme` pins alike — a theme change
+ * must always re-render. The render width is part of it only for
  * container-sized diagrams (see {@link isContainerSizedDiagram}), which bake
  * it into their geometry — pre-render pass and fence renderer must agree on
  * it or the fence lookup turns into an error block. Mermaid's own frontmatter
@@ -192,13 +198,12 @@ export function isContainerSizedDiagram(content: string): boolean {
  */
 function cacheKey(
   content: string,
-  appTheme: AppThemeInfo,
+  themeKey: string,
   renderWidth: number,
   variant: RenderVariant = "viewer",
 ): string {
   return JSON.stringify([
-    appTheme.type,
-    appTheme.themeId,
+    themeKey,
     variant,
     isContainerSizedDiagram(content) ? renderWidth : null,
     content,
@@ -231,7 +236,9 @@ async function awaitLabelFonts(content: string): Promise<void> {
 }
 
 /**
- * Initialize (or re-initialize) Mermaid for a render variant.
+ * Initialize (or re-initialize) Mermaid for a render variant, from the
+ * diagram's resolved theme ({@link MermaidThemeResolution} — theme.ts owns
+ * the resolution; this only turns it into a config).
  *
  * Every config pins `themeVariables.fontSize` to {@link MERMAID_FONT_SIZE},
  * matching the static `font-size` MERMAID_STYLES puts on `<foreignObject>`
@@ -240,6 +247,13 @@ async function awaitLabelFonts(content: string): Promise<void> {
  * stylesheet resolves; keeping both on one constant is what stops labels from
  * being clipped (see the rule comment in styles.ts). Mermaid 12 ignores the
  * top-level `fontSize` config key for this, so `themeVariables` is the lever.
+ *
+ * Theme palette: `app` resolutions seed `themeVariables` with the palette
+ * derived from the app theme's CSS tokens ({@link appThemeVariables}) on top
+ * of Mermaid's `base` theme; `clean` resolutions (stock themes, native pins,
+ * the neutral export) pass ONLY the fontSize pin — Mermaid re-derives the
+ * pinned theme's own palette from `configFromInitialize.themeVariables`, so
+ * any parked override would bleed into a stock theme.
  *
  * Always pins `gantt.useWidth` to the diagram's render width
  * ({@link diagramRenderWidth}) so gantt charts are laid out for the width
@@ -255,22 +269,22 @@ async function awaitLabelFonts(content: string): Promise<void> {
  */
 async function ensureInitialized(
   mod: MermaidModule,
-  theme: AppThemeInfo,
+  resolution: MermaidThemeResolution,
   variant: RenderVariant = "viewer",
   renderWidth: number = VIEWER_COLUMN_FALLBACK_PX,
 ): Promise<void> {
-  const key = `${variant}:${theme.type}:${theme.themeId}:${renderWidth}`;
+  const key = `${variant}:${resolution.key}:${renderWidth}`;
   if (initialized && lastInitKey === key) return;
-  // Two axes: the *export family* (export, typst) renders standalone SVGs
-  // — concrete font stack, labels converted from HTML to `<text>`
-  // (fo-labels.ts); *theme-awareness* (everything but the neutral export)
-  // follows the app theme, so dark themes get dark diagrams. The typeset
-  // PDF is theme-capable, so it sits in both camps (plan §5.5).
+  // The *export family* (export, typst) renders standalone SVGs — concrete
+  // font stack, labels converted from HTML to `<text>` (fo-labels.ts).
+  // Theme-awareness is decided per diagram by the resolution (theme.ts): the
+  // neutral export document degrades `app` to Mermaid's light default, the
+  // typeset PDF is theme-capable (plan §5.5), and explicit themes are
+  // honored everywhere.
   const standalone = variant === "export" || variant === "typst";
-  const themeAware = variant !== "export";
   const config: MermaidConfig = {
     startOnLoad: false,
-    theme: themeAware ? (theme.type as MermaidConfig["theme"]) : "default",
+    theme: resolution.theme as MermaidConfig["theme"],
     securityLevel: "strict",
     fontFamily: standalone ? EXPORT_FONT_FAMILY : "inherit",
     htmlLabels: true,
@@ -290,14 +304,16 @@ async function ensureInitialized(
     deterministicIDSeed: "markdown-viewditor",
     handDrawnSeed: 42,
     themeVariables: {
+      ...(resolution.palette === "app"
+        ? appThemeVariables(resolution.dark)
+        : {}),
       fontSize: MERMAID_FONT_SIZE,
-      ...(themeAware ? getViewerThemeOverrides(theme.type).themeVariables : {}),
     },
     // Sankey's gradient links are drawn with `mix-blend-mode: multiply`
     // at 0.5 opacity: on white that keeps them bright, on a dark
     // background multiply crushes them into the "large dark fields" look.
     // The renderer sets the blend inline, so CSS needs `!important`.
-    ...(themeAware && theme.type === "dark"
+    ...(resolution.dark
       ? {
           themeCSS: ".links .link { mix-blend-mode: normal !important; }",
         }
@@ -333,81 +349,6 @@ export function repairTimelineHardcodedPaint(svg: string, ink: string): string {
   return svg
     .replace(/stroke="black"/gi, `stroke="${ink}"`)
     .replace(/(fill|stroke)="#666"/gi, `$1="${ink}"`);
-}
-
-/** Dark ink on light fills, light ink on dark fills (relative luminance). */
-export function contrastInk(color: string): string {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
-  if (!hex) return "#f0f0f0";
-  const digits =
-    hex[1].length === 3
-      ? hex[1]
-          .split("")
-          .map((d) => d + d)
-          .join("")
-      : hex[1];
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
-  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return luminance > 0.55 ? "#1a1a1a" : "#f0f0f0";
-}
-
-/**
- * Scale color tokens for pie/mindmap (and friends) from the app's
- * categorical palette. Mermaid's own dark palette fills every unmapped
- * token with near-black `cScale*` values — the "black boxes / dark purple
- * pie / muddy sankey" look. Label ink contrasts its fill.
- */
-export function mermaidScaleVariables(cats: string[]): Record<string, string> {
-  const vars: Record<string, string> = {};
-  for (let i = 0; i < 12; i++) {
-    const fill = cats[i % cats.length];
-    vars[`cScale${i}`] = fill;
-    vars[`cScaleLabel${i}`] = contrastInk(fill);
-    vars[`pie${i + 1}`] = fill;
-  }
-  vars.git0 = cats[0];
-  vars.gitBranchLabel0 = contrastInk(cats[0]);
-  // Slices separate by the page showing through, not black hairlines.
-  vars.pieStrokeColor = "none";
-  vars.pieOuterStrokeColor = "none";
-  vars.pieOpacity = "1";
-  // Mermaid's dark theme derives `tertiaryColor` at 5% lightness
-  // (near-black) — timeline axes/section fills and friends become
-  // invisible against dark backgrounds. A visible dark surface instead.
-  vars.tertiaryColor = "#555b63";
-  return vars;
-}
-
-/**
- * Read theme-specific Mermaid overrides from the viewer's CSS.
- *
- * Some themes (e.g. Nord Light) define `--mermaid-main-bkg` to
- * override Mermaid's default `mainBkg` palette color, which would
- * otherwise be nearly invisible against the viewer background.
- * Custom themes can opt in by setting this CSS variable on
- * `#viewer-content`.
- */
-function getViewerThemeOverrides(theme: AppTheme): {
-  themeVariables?: Record<string, string>;
-} {
-  const vars: Record<string, string> = {};
-  // Dark themes: Mermaid's own dark palette fills every unmapped scale
-  // token with near-black values (black mindmap boxes, dark-purple pie,
-  // muddy sankey). Feed the app's categorical palette instead.
-  if (theme === "dark") {
-    Object.assign(vars, mermaidScaleVariables(readCategoryPalette()));
-  }
-  // Light custom themes can opt in to a Mermaid background override.
-  if (theme === "default" && typeof document !== "undefined") {
-    const viewerEl = document.getElementById("viewer-content");
-    if (viewerEl) {
-      const mainBkg = getComputedStyle(viewerEl)
-        .getPropertyValue("--mermaid-main-bkg")
-        .trim();
-      if (mainBkg) vars.mainBkg = mainBkg;
-    }
-  }
-  return Object.keys(vars).length > 0 ? { themeVariables: vars } : {};
 }
 
 /**
@@ -571,13 +512,20 @@ async function preRenderMermaidBlocksPass(
 
     const diagramContent = token.content ?? "";
     // Resolve host options here so pre-rendering observes the same positional
-    // directive and fence state as the synchronous fence renderer. Only the
-    // render width derived from them participates in the raw SVG cache key
-    // (and only for container-sized diagrams, which are laid out for exactly
-    // that width); alignment does not.
+    // directive and fence state as the synchronous fence renderer. The
+    // resolved theme (theme.ts — from the `theme` option and any native
+    // config.theme pin) and the render width derived from the options
+    // participate in the raw SVG cache key (the width only for container-sized
+    // diagrams, which are laid out for exactly that width); alignment does not.
     const options = resolveFenceOptions(token, env, idx, schema);
     const renderWidth = diagramRenderWidth(options);
-    const key = cacheKey(diagramContent, appTheme, renderWidth);
+    const resolution = resolveMermaidTheme({
+      themeOption: options.theme,
+      content: diagramContent,
+      appTheme,
+      variant: "viewer",
+    });
+    const key = cacheKey(diagramContent, resolution.key, renderWidth);
     if (svgCache.has(key)) continue;
 
     if (loadFailed) {
@@ -591,13 +539,14 @@ async function preRenderMermaidBlocksPass(
       // Init inside the guarded region on purpose: a failed initialize lands
       // in the error block below (export/print initialize outside it — see
       // renderMermaidSvgForVariant).
-      await ensureInitialized(mod, appTheme, "viewer", renderWidth);
+      await ensureInitialized(mod, resolution, "viewer", renderWidth);
       svgCache.set(
         key,
         await renderDiagramSvg(mod, {
           content: diagramContent,
           renderId,
           labelPass: "rasterize",
+          darkTheme: resolution.dark,
         }),
       );
     } catch (err) {
@@ -642,11 +591,17 @@ export function renderMermaid(
   options: Record<string, unknown>,
   appTheme?: AppThemeInfo,
 ): string {
-  const key = cacheKey(
+  // The same resolution as the pre-render pass (theme.ts): the `theme`
+  // fence/directive option plus any native config.theme pin in `content`,
+  // over the pass's app-theme snapshot. The two must agree on the cache key
+  // or the fence lookup degrades to an error block.
+  const resolution = resolveMermaidTheme({
+    themeOption: options.theme,
     content,
-    appTheme ?? getAppTheme(),
-    diagramRenderWidth(options),
-  );
+    appTheme: appTheme ?? getAppTheme(),
+    variant: "viewer",
+  });
+  const key = cacheKey(content, resolution.key, diagramRenderWidth(options));
   const cached = svgCache.get(key);
   // Tag the wrapper with a stable id — the SVG id namespace below.
   const wrapperId = nextWrapperId++;
@@ -698,8 +653,11 @@ export function clearMermaidCache(): void {
  *     with the SVG defaults (`fill: black`, `stroke: none`) — black node
  *     boxes, missing edge lines, black fill wedges on curved edges.
  *
- * Always uses Mermaid's light ("default") theme so exports stay neutral /
- * printer-friendly regardless of the app theme. Captured label math follows
+ * Always uses Mermaid's light ("default") theme for `app`-themed diagrams
+ * so exports stay neutral / printer-friendly regardless of the app theme
+ * (the neutral-document contract — an explicitly pinned theme, from the
+ * `theme` option or a native `config.theme`, is author intent and is honored
+ * in every variant). Captured label math follows
  * that theme too: its bitmaps are inked with the theme's text colour, not
  * the app viewer's (see `postProcessSvg` / .agents/guides/math-mermaid.md,
  * "Mermaid Label Math Ink"). The raw SVG (with labels
@@ -721,7 +679,7 @@ export async function renderMermaidSvgForExport(
   options: Record<string, unknown> = {},
 ): Promise<string> {
   return renderMermaidSvgForVariant(content, options, {
-    theme: { type: "default", themeId: "export" },
+    appTheme: { type: "default", themeId: "export" },
     variant: "export",
     renderIdPrefix: "mmd-export-",
     namespacePrefix: "mmd-exp-",
@@ -749,7 +707,7 @@ export async function renderMermaidSvgForTypst(
   options: Record<string, unknown> = {},
 ): Promise<string> {
   return renderMermaidSvgForVariant(content, options, {
-    theme: getAppTheme(),
+    appTheme: getAppTheme(),
     variant: "typst",
     renderIdPrefix: "mmd-typst-",
     namespacePrefix: "mmd-typst-",
@@ -785,7 +743,12 @@ async function renderMermaidSvgForVariant(
   content: string,
   options: Record<string, unknown>,
   cfg: {
-    theme: AppThemeInfo;
+    /**
+     * App theme for theme-aware variants (typst); the neutral export
+     * resolves `app` without it. Explicit themes (the `theme` option or a
+     * native config.theme pin in `content`) are honored in every variant.
+     */
+    appTheme: AppThemeInfo;
     variant: "export" | "typst";
     /** Prefix of this render's Mermaid render id (`mmd-export-` / `mmd-print-`). */
     renderIdPrefix: string;
@@ -805,24 +768,31 @@ async function renderMermaidSvgForVariant(
      * before paint materialization. The typeset PDF sets this.
      */
     bakeTextStyles?: boolean;
-    /** Dark (theme-aware) render: dark-paint repairs apply. */
-    darkTheme?: boolean;
   },
 ): Promise<string> {
   const renderWidth = diagramRenderWidth(options);
-  const key = cacheKey(content, cfg.theme, renderWidth, cfg.variant);
+  // Same resolution as the viewer paths (theme.ts) — stock themes and native
+  // pins render unmodified here too; `app` degrades to the neutral light
+  // export look or follows the app theme, per variant.
+  const resolution = resolveMermaidTheme({
+    themeOption: options.theme,
+    content,
+    appTheme: cfg.appTheme,
+    variant: cfg.variant,
+  });
+  const key = cacheKey(content, resolution.key, renderWidth, cfg.variant);
   let raw = svgCache.get(key);
   if (raw === ERROR) raw = undefined;
 
   if (!raw) {
     const mod = await ensureLoaded();
-    await ensureInitialized(mod, cfg.theme, cfg.variant, renderWidth);
+    await ensureInitialized(mod, resolution, cfg.variant, renderWidth);
     try {
       raw = await renderDiagramSvg(mod, {
         content,
         renderId: `${cfg.renderIdPrefix}${nextRenderId++}`,
         labelPass: "convert",
-        darkTheme: cfg.variant !== "export" && cfg.theme.type === "dark",
+        darkTheme: resolution.dark,
       });
       svgCache.set(key, raw);
     } catch (err) {

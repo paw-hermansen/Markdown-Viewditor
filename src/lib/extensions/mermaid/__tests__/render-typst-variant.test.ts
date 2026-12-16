@@ -103,14 +103,20 @@ describe("renderMermaidSvgForTypst", () => {
   it("renders in the app theme — dark themes get dark diagrams", async () => {
     await renderMermaidSvgForTypst("graph LR; A-->B");
     expect(mermaidMock.initialize).toHaveBeenCalledWith(
-      expect.objectContaining({ theme: "dark" }),
+      expect.objectContaining({
+        theme: "base",
+        themeVariables: expect.objectContaining({ background: "#15171c" }),
+      }),
     );
 
     await renderMermaidSvgForTypst("graph LR; A-->C");
     setAppTheme("light");
     await renderMermaidSvgForTypst("graph LR; A-->D");
     expect(mermaidMock.initialize).toHaveBeenLastCalledWith(
-      expect.objectContaining({ theme: "default" }),
+      expect.objectContaining({
+        theme: "base",
+        themeVariables: expect.objectContaining({ background: "#fafafa" }),
+      }),
     );
   });
 

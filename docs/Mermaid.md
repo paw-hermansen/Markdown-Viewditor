@@ -204,10 +204,10 @@ Formulas in diagrams are drawn as high-resolution images, so they paint identica
 
 Mermaid rendering has two separate configuration layers:
 
-- **Viewditor host options** control the outer diagram host: alignment, maximum width, and width fitting.
-- **Mermaid YAML frontmatter** controls Mermaid's native diagram configuration, including themes, theme variables, layout, spacing, and font sizes.
+- **Viewditor host options** control the outer diagram host and the diagram theme: alignment, maximum width, width fitting, and theme selection.
+- **Mermaid YAML frontmatter** controls Mermaid's native diagram configuration, including theme variables, layout, spacing, and font sizes. A `config.theme` pin in frontmatter (or an `%%{init: …}%%` directive) selects a stock Mermaid theme and wins over the Viewditor `theme` option.
 
-Viewditor host options can be set per block with fence attributes or positionally with standalone HTML comment directives. `theme` is not a Viewditor host option and is not available in directives or fenced Mermaid attributes.
+Viewditor host options can be set per block with fence attributes or positionally with standalone HTML comment directives.
 
 ### Fence Attributes (per-block)
 
@@ -218,6 +218,7 @@ Fence attributes are placed in `{...}` after the `mermaid` language identifier. 
 | `align`      | string  | `center` | `left`, `center`, `right` | Horizontal alignment when the host is narrower than the content  |
 | `maxWidth`   | number  | `800`    | 200-2000                  | Maximum outer host width in pixels                               |
 | `fitToWidth` | boolean | `true`   | `true`, `false`           | Scale the diagram to the host width (`false` keeps natural size) |
+| `theme`      | string  | `app`    | `app` or a stock Mermaid theme name (see [Theme Behavior](#theme-behavior)) | Diagram theme |
 
 Examples:
 
@@ -355,12 +356,41 @@ The fenced block does not affect surrounding diagrams; it overrides only its own
 
 ## Theme Behavior
 
-When a diagram does not set `config.theme` in Mermaid frontmatter, the app-selected theme is the default Mermaid theme:
+By default (`theme=app`), diagrams follow the selected app theme: node fills,
+text, lines and borders derive from the theme's colors, so every theme —
+including custom ones — gets diagrams that match it. App dark and app light
+both use this derived palette; custom-theme authors steer it through theme
+tokens (see [CustomThemes.md](CustomThemes.md#mermaid-diagram-colors)).
 
-- App dark selects Mermaid `dark`.
-- App light selects Mermaid `default`.
+To render one of Mermaid's own stock themes instead, pin it with the `theme`
+option. A pinned diagram renders the stock theme exactly as Mermaid ships it
+— unmodified, regardless of the app theme:
 
-Mermaid frontmatter can override the app-selected theme with `config.theme`. `config.theme: default` means Mermaid's native default theme; it does not mean "follow the app".
+````
+```mermaid {theme=forest}
+flowchart LR
+    A --> B
+```
+````
+
+…or once for the rest of a document:
+
+````
+<!-- mermaid: theme=forest -->
+````
+
+Stock values: `default`, `dark`, `forest`, `neutral`, `neo`, `neo-dark`,
+`redux`, `redux-dark`, `redux-color`, `redux-dark-color`. `<!-- mermaid:
+!theme -->` reverts to `app`.
+
+Mermaid's native pins — `config.theme` in frontmatter or `theme` in an
+`%%{init: …}%%` directive — work too and win over the `theme` option.
+`config.theme: default` means Mermaid's native default theme; it does not
+mean "follow the app".
+
+Exports honor pinned themes in every format. Unpinned (`app`) diagrams export
+to ODT/DOCX with Mermaid's light `default` theme so exported documents stay
+printer-friendly — HTML export and the typeset PDF follow the app theme.
 
 ## Scaling vs Scrolling
 

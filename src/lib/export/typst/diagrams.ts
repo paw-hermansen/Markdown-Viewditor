@@ -214,6 +214,10 @@ export async function renderDiagramFence(
       maxWidth: typeof merged.maxWidth === "number" ? merged.maxWidth : 800,
       fitToWidth:
         typeof merged.fitToWidth === "boolean" ? merged.fitToWidth : true,
+      // The resolved theme option rides to the renderer, which decides the
+      // effective theme together with any native config.theme pin in the
+      // diagram source (theme.ts) — pinned themes are honored in exports.
+      theme: typeof merged.theme === "string" ? merged.theme : "app",
     };
     try {
       // Neutral output uses the export variant (Mermaid's light "default"

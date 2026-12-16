@@ -151,14 +151,20 @@ fallback and must mirror them.
 
 ## Theme changes and Mermaid cache keys
 
-Mermaid SVGs are cached per `[appTheme.type, appTheme.themeId, variant,
-content]`. The app theme for one render is **snapshotted once** in
+Mermaid SVGs are cached per `[resolved theme key, variant, content(, render
+width)]` — the resolved key comes from `theme.ts` and covers the app theme
+(`app:<type>:<themeId>`), the `theme` fence/directive option (`stock:<name>`)
+and native `config.theme` pins (`pin:<name>`) alike. The app theme for one
+render is **snapshotted once** in
 `preRenderMermaidBlocks` onto the markdown-it env (`mermaidAppTheme`);
 `renderFence` must look the cache up with that snapshot
 (`themeSnapshotFromEnv(env)`) and never re-read `getAppTheme()` — a theme
 change mid-render then makes the fence lookup miss the keys the pass filled,
 and every diagram renders as a "Mermaid rendering failed" block (or hits a
-stale theme's cached SVGs and keeps the old colors).
+stale theme's cached SVGs and keeps the old colors). The pre-render pass and
+the fence renderer must resolve the same theme and render width (both go
+through `resolveFenceOptions` + `resolveMermaidTheme`) or the same failure
+mode appears.
 
 Theme commits must be **atomic**: `viewerState.theme` is what triggers the
 render `$effect`, so it may only change together with the theme CSS injection

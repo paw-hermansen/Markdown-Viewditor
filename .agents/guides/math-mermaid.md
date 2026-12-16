@@ -522,10 +522,11 @@ and follows custom theme colors Mermaid's theme variables don't know.
 ## Mermaid Label Math Ink (export captures)
 
 Captured label math must be inked in the **render variant's theme ink**,
-never the app viewer's text colour. The export variant renders every
-diagram in Mermaid's light `default` theme (printer-friendly regardless of
-the app theme), so all its `<text>` labels paint with the theme's
-`textColor` (`#333`) — but label _math_ is a bitmap captured from KaTeX
+never the app viewer's text colour. The export variant renders `app`-themed
+diagrams in Mermaid's light `default` theme (printer-friendly regardless of
+the app theme; explicitly pinned themes render in their own ink — see
+"Mermaid Theme Contract"), so all its `<text>` labels paint with the theme's
+`textColor` (`#333` in the neutral look) — but label _math_ is a bitmap captured from KaTeX
 HTML (`fo-labels.ts`), and the capture paints the label's computed `color`.
 That colour is wrong in two independent ways:
 
@@ -721,8 +722,8 @@ height: auto`), `false` keeps the scaled size and scrolls horizontally —
    strokes/labels on transparency, invisible on ODT's white, background-less
    page. ODT export resolves `theme=auto` to the `light` palette
    (`buildSmilesOptions` in `export/odt/media.ts`) — the same
-   neutral-document contract as Mermaid's export variant (its
-   `themeId: "export"` pins the default/light Mermaid theme), the hardcoded
+   neutral-document contract as Mermaid's export variant (its `app` mode
+   pins the default/light Mermaid theme — see "Mermaid Theme Contract"), the hardcoded
    light hljs palette in `odt/highlight.ts`, and math-render's forced `#000`
    raster text. Explicitly pinned themes are honored in every export (Mermaid
    honors frontmatter `config.theme` pins the same way). PDF/print and HTML
@@ -755,7 +756,10 @@ Upgrade checklist:
    stylesheet the pin targets.
 3. `npx vitest run` — the upgrade-contract suites are the tripwires, and the
    SMILES renderer contract tests pin the smiles-drawer drawing API and size
-   behavior.
+   behavior. The theme map tripwires (`theme.test.ts` "stock theme
+   registration", `theme-palette-integration.test.ts`) fail when an upgrade
+   renames/drops themes or grows the token surface the `app` palette derives
+   from — see "Mermaid Theme Contract".
 4. On Linux: `python3 testing/tools/zoom-sweep/mermaid-zoom-sweep.py`.
 5. Manual (the zoom bugs only reproduce on WebKit): S6 and S15 of the test
    plan — especially 15.7–15.10 and 15.19–15.26 — on Linux and macOS.
@@ -772,6 +776,62 @@ order and covers `$$…$$`, `\[…\]`, bare `\begin{}`, and ` ```math `
 fences. If you touch this, the monotonicity test in
 `__tests__/markdown-math.test.ts` must stay green.
 
+## Mermaid Theme Contract (base theme, stock themes, pins)
+
+`src/lib/extensions/mermaid/theme.ts` decides **which** Mermaid theme a
+diagram renders with and **which palette** feeds it; `renderer.ts` only turns
+the resolution (`MermaidThemeResolution`) into a `mermaid.initialize` config
+and a cache key. Precedence (later wins — Mermaid always applies a diagram's
+own config last, over whatever the site was initialized with):
+
+1. **A native pin in the diagram source**: `config.theme` in YAML frontmatter
+   or `theme` in an `%%{init: …}%%` directive (`detectNativeThemePin`; the
+   last pin in the source wins). Mermaid re-derives the pinned theme over
+   `configFromInitialize.themeVariables`, so pinned diagrams initialize
+   **clean** (`palette: "clean"` — only the label `fontSize` pin). A parked
+   app palette would bleed into the re-derivation and "stock" would stop
+   being stock — that is the whole reason the clean mode exists.
+2. **The `theme` fence/directive option** — `{theme=forest}` on the fence,
+   `<!-- mermaid: theme=forest -->` for the rest of the document (`!theme`
+   resets to `app`), values in `MERMAID_THEME_OPTION_VALUES`. Stock themes
+   selected this way also render unmodified (clean).
+3. **`app` (the default)**: `theme: "base"` + `appThemeVariables(dark)` — a
+   palette derived from the viewer's CSS tokens (`--bg-primary`,
+   `--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary`,
+   `--border`, the `--mermaid-main-bkg` override, and
+   `--vega-category-1..8` for the scale colors) so every app theme — built-in
+   and custom alike — gets diagrams that match it. `base`'s
+   `updateColors()` derives the remaining token surface (shape shades, rows,
+   activation fills, …) from those seeds.
+
+Contracts riding on the resolution:
+
+- **The neutral export document**: `app` degrades to Mermaid's light
+  `default` in the export variant (ODT/DOCX), while HTML export (viewer
+  markup) and the typeset PDF are theme-capable. Explicitly pinned themes
+  (option or native pin) are **honored in every variant** — author intent
+  beats the neutral contract.
+- **`resolution.dark`** is the _effective_ theme's look (`isDarkMermaidTheme`
+  for stock names, the app theme type for `app`) and drives the dark-paint
+  repairs and the sankey blend fix — see "Mermaid Theme Colors" below. Stock
+  dark themes: `dark`, `neo-dark`, `redux-dark`, `redux-dark-color`.
+- **The dark shim** in `appThemeVariables` (`altSectionBkgColor`,
+  `excludeBkgColor`, `attributeBackgroundColor*`, `tertiaryColor`,
+  `darkMode: true`) covers the `base` derivations that are literal light
+  values even with `darkMode` — white table rows/sections on a dark page.
+  Extend it when `__tests__/theme-palette-integration.test.ts` fails (it
+  compares unresolved-paint-token counts against Mermaid's own dark theme,
+  family by family, on real output).
+- **Stock names** (`STOCK_MERMAID_THEMES`, schema `values`) are pinned
+  against Mermaid's theme registry by the "stock theme registration" test in
+  `__tests__/theme.test.ts` — the tripwire for a Mermaid upgrade renaming or
+  dropping themes.
+
+Regression: `__tests__/theme.test.ts` (resolution chain, pin detection, CSS
+token mapping), `__tests__/theme-palette-integration.test.ts` (real Mermaid),
+`__tests__/mermaid.test.ts` (option/directive wiring, clean-vs-palette init,
+cache keys), `__tests__/render-typst-variant.test.ts` (variant theme axes).
+
 ## Mermaid Theme Colors (C4 paint, dark scales, sankey blend)
 
 Three diagram families bypass `themeVariables`; their colors are pinned
@@ -783,24 +843,28 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   theme's `textColor`. `repairC4HardcodedPaint` (renderer.ts,
   `postProcessSvg`, C4 diagrams only) remaps the hard-coded paint to the
   theme ink so edges match their heads in both themes and all exports.
-- **Dark scale palettes** — pie/mindmap read `cScale0..11`,
-  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own _dark_ theme fills
-  unmapped tokens with near-black values (black mindmap boxes, dark
-  purple pie slices). Dark app themes feed those tokens from the app's
-  categorical palette (`--vega-category-1..8` — the same contract the
-  Vega-Lite charts use, so chart colors match across diagram types),
-  with contrasting label ink and `pieStrokeColor/Outer: none`,
-  `pieOpacity: 1`. Light themes keep Mermaid's defaults (unchanged on
-  purpose).
+- **Scale palettes** — pie/mindmap read `cScale0..11`,
+  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own palettes fill
+  unmapped tokens with the theme's shape colors (black mindmap boxes, dark
+  purple pie slices on dark backgrounds). The `app` palette feeds those
+  tokens from the app's categorical palette in **both** light and dark
+  (`mermaidScaleVariables` in theme.ts, `--vega-category-1..8` — the same
+  contract the Vega-Lite charts use, so chart colors match across diagram
+  types), with contrasting label ink and `pieStrokeColor/Outer: none`,
+  `pieOpacity: 1`. Stock themes keep their own scale palettes (clean
+  init). Dark additionally maps `tertiaryColor` to a visible dark surface
+  (the dark shim in `appThemeVariables`) — Mermaid derives it near-black
+  there.
 - **Timeline axes and lines** — the timeline renderer hard-codes
   `stroke="black"` and `#666` strokes/fills (axes, dotted lines, event
   text) and derives `tertiaryColor` near-black in Mermaid's dark theme.
-  Dark themes run `repairTimelineHardcodedPaint` (postProcessSvg) and
-  map `tertiaryColor` to a visible dark surface; light themes keep
+  Effective-dark renders (`resolution.dark` — see the theme contract)
+  run `repairTimelineHardcodedPaint` (postProcessSvg) and
+  map `tertiaryColor` to a visible dark surface; light renders keep
   black (intended there).
 - **Sankey links** — sankey ignores `themeVariables` entirely; its
   gradient links are drawn with `mix-blend-mode: multiply` at 0.5
   opacity, which crushes them into dark fields on dark backgrounds.
-  Dark themes set `themeCSS: .links .link { mix-blend-mode: normal
+  Effective-dark renders set `themeCSS: .links .link { mix-blend-mode: normal
 !important; }` (the renderer writes the blend inline, so `!important`
   is required).

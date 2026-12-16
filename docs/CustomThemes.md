@@ -200,7 +200,7 @@ Two variables are hooks rather than tokens:
 | Variable                  | What it is                                                                                                             |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `--viewer-bg`             | The pane color behind the document. Derived automatically from the `#viewer-content` background — set the background, not this variable. |
-| `--mermaid-main-bkg`      | Mermaid node fill color (light themes only). See [Mermaid Diagrams](#mermaid-diagrams-cut-off-text).                    |
+| `--mermaid-main-bkg`      | Mermaid node fill color — the escape hatch when the derived fill (see [Mermaid Diagram Colors](#mermaid-diagram-colors)) does not fit. |
 
 ### Fonts
 
@@ -802,6 +802,54 @@ The season themes carry complete token palettes if you want a starting point,
 and [theme-kaleidoscope.css](themes/theme-kaleidoscope.css) shows every class in
 its own color.
 
+## Mermaid Diagram Colors
+
+Mermaid diagrams follow your theme automatically: node fills, text, lines and
+borders are derived from the theme tokens on `#viewer-content` — the same ones
+the rest of the document uses:
+
+| Mermaid paint                        | Derived from                                 |
+| ------------------------------------ | -------------------------------------------- |
+| Page background                      | `--bg-primary`                               |
+| Node / actor fills                   | `--mermaid-main-bkg` → `--bg-secondary`      |
+| Cluster and note fills, edge labels  | `--bg-tertiary`                              |
+| Text and labels                      | `--text-primary`                             |
+| Lines and arrowheads                 | `--text-secondary`                           |
+| Node and cluster borders             | `--border`                                   |
+| Pie / mindmap / git scale colors     | `--vega-category-1` … `--vega-category-8`    |
+
+Anything a theme does not set falls back to the built-in skin colors, so a
+partial palette still renders coherently. The scale palette is shared with
+Vega-Lite charts, so a pie chart and a bar chart show the same category
+colors. To override just the node fill, set `--mermaid-main-bkg` on
+`#viewer-content`.
+
+### Stock Mermaid themes
+
+Prefer one of Mermaid's own looks? Pin it. Pinned diagrams render the stock
+theme exactly as Mermaid ships it — the derived palette never bleeds in — and
+the pin is honored in every export (ODT/DOCX exports of *unpinned* diagrams
+render the light `default` theme so documents stay printer-friendly):
+
+````markdown
+<!-- mermaid: theme=forest --> everything below renders in Mermaid's forest theme
+
+<!-- mermaid: !theme --> back to the theme-derived palette
+
+```mermaid {theme=neo-dark}
+flowchart LR
+    A --> B
+```
+````
+
+The value is one of Mermaid's stock themes: `default`, `dark`, `forest`,
+`neutral`, `neo`, `neo-dark`, `redux`, `redux-dark`, `redux-color`,
+`redux-dark-color`. The comment directive applies to the rest of the document
+(until another `<!-- mermaid: … -->` changes it — `!theme` reverts to the
+default), the `{theme=…}` attribute pins a single diagram. Mermaid's own pins
+(`config.theme` in YAML frontmatter, `theme` in an `%%{init: …}%%` directive)
+work too and win over both.
+
 ## Mermaid Diagrams: Cut-Off Text
 
 Mermaid diagrams render their labels as HTML and **measure each label once** to
@@ -823,9 +871,8 @@ node labels). **Colors are safe; text metrics are not.**
 
 Affected diagram types are those with HTML labels: flowchart, class, state,
 sequence, journey, mindmap and block. HTML and PDF exports reuse the viewer
-styles, so the same rules carry over. Mermaid's node fill color can be
-customized safely with `--mermaid-main-bkg` on `#viewer-content` (light themes
-only).
+styles, so the same rules carry over. Diagram *colors* are safe to theme —
+see [Mermaid Diagram Colors](#mermaid-diagram-colors).
 
 ### Keeping Text Metrics Out of Diagrams
 

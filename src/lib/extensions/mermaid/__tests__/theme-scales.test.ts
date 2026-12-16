@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
-  contrastInk,
-  mermaidScaleVariables,
   repairC4HardcodedPaint,
   repairTimelineHardcodedPaint,
 } from "../renderer";
+import {
+  appThemeVariables,
+  contrastInk,
+  mermaidScaleVariables,
+} from "../theme";
 
 describe("repairC4HardcodedPaint", () => {
   it("remaps C4's hard-coded relationship paint to the theme ink", () => {
@@ -60,9 +63,22 @@ describe("repairTimelineHardcodedPaint", () => {
   });
 });
 
-describe("mermaidScaleVariables (dark surfaces)", () => {
+describe("appThemeVariables (dark surfaces)", () => {
   it("replaces the near-black tertiary derivation with a visible surface", () => {
-    const vars = mermaidScaleVariables(["#4c78a8"]);
+    const vars = appThemeVariables(true);
     expect(vars.tertiaryColor).toBe("#555b63");
+    expect(vars.darkMode).toBe(true);
+    // Base derives these as literal light values even with darkMode —
+    // white rows/sections would land on the dark page without the shim.
+    expect(vars.altSectionBkgColor).toBe(vars.attributeBackgroundColorOdd);
+    expect(vars.altSectionBkgColor).not.toBe("white");
+    expect(vars.attributeBackgroundColorEven).not.toBe("#f2f2f2");
+  });
+
+  it("keeps the light palette clear of the dark shim", () => {
+    const vars = appThemeVariables(false);
+    expect(vars.tertiaryColor).toBeUndefined();
+    expect(vars.darkMode).toBeUndefined();
+    expect(vars.altSectionBkgColor).toBeUndefined();
   });
 });

@@ -9,8 +9,6 @@
 
 Markdown Viewditor renders diagrams via [Mermaid](https://mermaid.ai). Diagrams work in all view modes and export to HTML and PDF. Mermaid is loaded lazily — it only activates when your document contains a `mermaid` code block.
 
-<!-- mermaid: theme=app -->
-
 ## Quick Start
 
 Write a fenced code block with the `mermaid` language identifier:

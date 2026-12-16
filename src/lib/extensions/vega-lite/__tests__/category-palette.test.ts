@@ -1,16 +1,19 @@
 // @vitest-environment jsdom
 /**
- * The derived categorical palette (theme-config's `deriveCategoryPalette`):
- * the accent-hued wheel every theme falls back to when it does not set
- * `--vega-category-*`. Accessibility targets are the contract — fills clear
- * WCAG 1.4.11's 3:1 against the page, label ink clears 4.5:1 against its
- * fill, and the alternating luminance bands keep the wheel distinguishable
- * under red-green color-vision deficiency and in grayscale.
+ * The theme-derived palettes (theme-config): the muted categorical wheel
+ * (`deriveCategoryPalette` — the marks band and the Vega-Lite chart
+ * palette), the page-polarity fill palette, the mark palette, and the ink
+ * variants. The accessibility targets are the contract — fills clear the
+ * page band with label ink above 4.5:1, marks clear 3:1, the alternating
+ * luminance bands keep colors distinguishable under red-green
+ * color-vision deficiency and in grayscale, and the saturation ceiling
+ * keeps the whole set in the Wong/ColorBrewer muted band.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   deriveCategoryPalette,
-  deriveGrayPalette,
+  deriveFillPalette,
+  deriveMarkPalette,
   inkVariant,
   readCategoryPalette,
 } from "../theme-config";
@@ -119,24 +122,73 @@ describe("deriveCategoryPalette", () => {
   });
 });
 
-describe("deriveGrayPalette (quiet scheme)", () => {
-  it("gives 12 distinct theme-tinted grays stepping off the page", () => {
-    for (const skin of SKINS) {
-      const ramp = deriveGrayPalette(skin.accent, skin.background, skin.dark);
-      expect(new Set(ramp).size).toBe(12);
-      const contrasts = ramp.map((color) =>
-        contrastRatio(color, skin.background)!,
-      );
-      // Slot 0 stands far off the page, slot 11 clears the 3:1 graphical
-      // floor, and the ramp is strictly ordered between them.
-      expect(Math.max(...contrasts)).toBeGreaterThanOrEqual(7);
-      expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(3);
-      for (let i = 1; i < contrasts.length; i++) {
-        expect(contrasts[i], `slot ${i}`).toBeLessThan(contrasts[i - 1]);
+describe("deriveFillPalette / deriveMarkPalette", () => {
+  for (const skin of SKINS) {
+    it(`${skin.name}: fills hug the page, marks take the middle band`, () => {
+      for (const scheme of ["quiet", "tinted"] as const) {
+        const fills = deriveFillPalette(
+          skin.accent,
+          skin.background,
+          skin.dark,
+          scheme,
+        );
+        const marks = deriveMarkPalette(
+          skin.accent,
+          skin.background,
+          skin.dark,
+          scheme,
+        );
+        expect(fills).toHaveLength(12);
+        expect(marks).toHaveLength(12);
+        for (const color of fills) {
+          // Page polarity: large areas read light-on-light / dark-on-dark,
+          // and the band's top end keeps the theme ink ≥ 4.5:1 on them.
+          const contrast = contrastRatio(color, skin.background)!;
+          expect(contrast, `${scheme} fill ${color}`).toBeGreaterThanOrEqual(
+            1.1,
+          );
+          expect(contrast, `${scheme} fill ${color}`).toBeLessThanOrEqual(2.75);
+          expect(
+            contrastRatio(color, contrastInk(color))!,
+            `${scheme} fill ${color} ink`,
+          ).toBeGreaterThanOrEqual(4.5);
+        }
+        for (const color of marks) {
+          const contrast = contrastRatio(color, skin.background)!;
+          expect(contrast, `${scheme} mark ${color}`).toBeGreaterThanOrEqual(3);
+          expect(contrast, `${scheme} mark ${color}`).toBeLessThanOrEqual(9.5);
+        }
       }
-      // Grays, not colors — the accent shows only as a faint tint.
-      for (const color of ramp) {
-        expect(hexToHsl(color)!.s, color).toBeLessThanOrEqual(12);
+    });
+
+    it(`${skin.name}: adjacent series draw distant palette steps`, () => {
+      for (const scheme of ["quiet", "tinted"] as const) {
+        const fills = deriveFillPalette(
+          skin.accent,
+          skin.background,
+          skin.dark,
+          scheme,
+        );
+        // A two-slice pie takes slots 0 and 1 — they must never look
+        // monochrome (the "extremely low contrast between slice colors"
+        // report). Contrast distance, since hues can be CVD-collapsed.
+        const contrast = (color: string): number =>
+          contrastRatio(color, skin.background)!;
+        const gap = Math.abs(contrast(fills[0]) - contrast(fills[1]));
+        expect(gap, `${scheme} slice gap`).toBeGreaterThanOrEqual(0.35);
+      }
+    });
+  }
+
+  it("keeps slot 0 on the accent hue in every palette", () => {
+    for (const skin of SKINS) {
+      for (const palette of [
+        deriveFillPalette(skin.accent, skin.background, skin.dark, "tinted"),
+        deriveMarkPalette(skin.accent, skin.background, skin.dark, "tinted"),
+      ]) {
+        expect(
+          hueDistance(hexToHsl(palette[0])!.h, hexToHsl(skin.accent)!.h),
+        ).toBeLessThanOrEqual(1);
       }
     }
   });

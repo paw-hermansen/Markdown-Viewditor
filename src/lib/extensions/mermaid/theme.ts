@@ -31,9 +31,10 @@
  * diagrams sit on a dark background.
  */
 import {
+  CATEGORY_HUE_OFFSETS,
   contrastColor,
-  deriveCategoryPalette,
-  deriveGrayPalette,
+  deriveFillPalette,
+  deriveMarkPalette,
   inkVariant,
 } from "../vega-lite/theme-config";
 import { contrastRatio, hexToHsl } from "$lib/utils/color";
@@ -436,33 +437,43 @@ function readViewerTokens(dark: boolean, fixedSkin = false): ViewerTokens {
 }
 
 /**
- * The scheme's series palette: `tinted` is the muted categorical wheel
- * (shared with the Vega-Lite charts' `deriveCategoryPalette`), `quiet` is
- * the theme-tinted gray ramp. Everything category-shaped is indexed off
- * this one array — pie/mindmap/git/xychart/sankey series, journey actors
- * and task fills, the `cScale*`/`pie*`/`git*` slots — so one choice paints
- * every diagram family coherently.
+ * The scheme's two palette layers (one choice paints every family
+ * coherently):
+ *
+ * - **fills** — large areas, especially the ones carrying text (pie slices,
+ *   mindmap boxes, gitGraph commits, journey bars, sankey nodes, C4 roles):
+ *   page-polarity colors, light on light themes and dark on dark ones, so
+ *   the theme's own label ink stays readable on them.
+ * - **marks** — bars, lines and small marks with no text on them (xychart):
+ *   middle-contrast colors.
  */
-function appSeriesPalette(
+function schemeFillPalette(
   t: ViewerTokens,
   dark: boolean,
   scheme: AppScheme,
 ): string[] {
-  return scheme === "tinted"
-    ? deriveCategoryPalette(t.accent, t.bgPrimary, dark)
-    : deriveGrayPalette(t.accent, t.bgPrimary, dark);
+  return deriveFillPalette(t.accent, t.bgPrimary, dark, scheme);
+}
+
+function schemeMarkPalette(
+  t: ViewerTokens,
+  dark: boolean,
+  scheme: AppScheme,
+): string[] {
+  return deriveMarkPalette(t.accent, t.bgPrimary, dark, scheme);
 }
 
 /**
- * The scheme's series palette as a public accessor (the sankey remap in
- * renderer.ts maps d3's hard-coded scheme onto these colors).
+ * The scheme's FILL palette as a public accessor (the sankey remap in
+ * renderer.ts maps d3's hard-coded scheme onto these colors — sankey nodes
+ * carry their names, so they are fills, not marks).
  */
 export function schemePalette(
   dark: boolean,
   scheme: AppScheme = "quiet",
   fixedSkin = false,
 ): string[] {
-  return appSeriesPalette(readViewerTokens(dark, fixedSkin), dark, scheme);
+  return schemeFillPalette(readViewerTokens(dark, fixedSkin), dark, scheme);
 }
 
 /**
@@ -492,7 +503,8 @@ export function appThemeVariables(
   fixedSkin = false,
 ): Record<string, unknown> {
   const t = readViewerTokens(dark, fixedSkin);
-  const series = appSeriesPalette(t, dark, scheme);
+  const fills = schemeFillPalette(t, dark, scheme);
+  const marks = schemeMarkPalette(t, dark, scheme);
   const box =
     scheme === "tinted"
       ? tintedBox(t)
@@ -527,36 +539,48 @@ export function appThemeVariables(
     defaultLinkColor: t.textSecondary,
     // Family token gaps — tokens no theme derives (base leaves these
     // undefined or hard-coded): state's composite border, gitGraph's commit
-    // line, the fishbone (ishikawa) blocks, packet's byte blocks, and the
+    // line, treemap's leaf/section blocks, packet's byte blocks, and the
     // shared label fallbacks.
     stateBorder: t.border,
     commitLineColor: t.textSecondary,
     archEdgeColor: t.textSecondary,
     archEdgeArrowColor: t.textSecondary,
+    // Shared label fallbacks (treemap's label/value text reads these from
+    // themeVariables; most families use `labelColor ?? textColor`).
     labelColor: t.textPrimary,
-    leafFillColor: nodeFill,
-    leafStrokeColor: box.border,
-    sectionFillColor: t.bgTertiary,
-    sectionStrokeColor: t.border,
     valueColor: t.textPrimary,
-    blockFillColor: nodeFill,
-    blockStrokeColor: box.border,
-    startByteColor: t.textPrimary,
-    endByteColor: t.textPrimary,
     // Flat fills: the fill color is the theme's, never a gradient blend of
     // border-derived stops. (Overriding `nodeBorder` would flip this off
     // inside base's calculate() anyway — be explicit.)
     useGradient: false,
-    // Series and the journey task bars ride the scheme's palette.
-    ...mermaidScaleVariables(series, t.bgPrimary),
-    fillType0: series[0],
-    fillType1: series[1],
-    fillType2: series[2],
-    fillType3: series[3],
-    fillType4: series[4],
-    fillType5: series[5],
-    fillType6: series[6],
-    fillType7: series[7],
+    // Series fills (pie/mindmap/git/journey) ride the scheme's fill
+    // palette — page-polarity areas, spread-drawn so adjacent series stay
+    // distinct.
+    ...mermaidScaleVariables(fills, t.bgPrimary),
+    fillType0: fills[0],
+    fillType1: fills[1],
+    fillType2: fills[2],
+    fillType3: fills[3],
+    fillType4: fills[4],
+    fillType5: fills[5],
+    fillType6: fills[6],
+    fillType7: fills[7],
+    // The four quadrants share ONE fill: quadrant colors encode nothing
+    // unless the author chooses them semantically (per-quadrant overrides
+    // stay available through %%{init}%%). Text reads against the fill.
+    quadrant1Fill: nodeFill,
+    quadrant2Fill: nodeFill,
+    quadrant3Fill: nodeFill,
+    quadrant4Fill: nodeFill,
+    quadrant1TextFill: t.textPrimary,
+    quadrant2TextFill: t.textPrimary,
+    quadrant3TextFill: t.textPrimary,
+    quadrant4TextFill: t.textPrimary,
+    quadrantPointFill: marks[0],
+    quadrantPointTextFill: t.textPrimary,
+    quadrantTitleFill: t.textPrimary,
+    quadrantXAxisTextFill: t.textSecondary,
+    quadrantYAxisTextFill: t.textSecondary,
     // xychart's series palette rides the `xyChart` object token — its
     // fallback is a fixed 10-color palette upstream. Pass the COMPLETE
     // object: Mermaid's calculate() re-applies overrides after deriving, so
@@ -574,7 +598,25 @@ export function appThemeVariables(
       yAxisLabelColor: t.textSecondary,
       yAxisTickColor: t.textSecondary,
       yAxisLineColor: t.textSecondary,
-      plotColorPalette: series.join(","),
+      plotColorPalette: marks.join(","),
+    },
+    // treemap and packet read their tokens from NESTED object tokens
+    // (their style providers destructure `treemap`/`packet` off the
+    // themeVariables object and merge their own upstream defaults —
+    // `#efefef` boxes, `black` text). Complete objects, like xyChart.
+    treemap: {
+      sectionFillColor: t.bgTertiary,
+      sectionStrokeColor: t.border,
+      leafFillColor: nodeFill,
+      leafStrokeColor: box.border,
+    },
+    packet: {
+      blockFillColor: nodeFill,
+      blockStrokeColor: box.border,
+      startByteColor: t.textPrimary,
+      endByteColor: t.textPrimary,
+      labelColor: t.textPrimary,
+      titleColor: t.textPrimary,
     },
     // Radar's grid/axis paint rides the `radar` object token (its
     // graticule falls back to a fixed `#DEDEDE` upstream) — complete object,
@@ -606,6 +648,29 @@ export function appThemeVariables(
 }
 
 /**
+ * App-side CSS that reaches paint `themeVariables` cannot: a few families
+ * leave shapes unfilled and let them inherit the root rule's text ink —
+ * big text-colored slabs (the ishikawa head/label boxes). Box-class rules
+ * put those back in the fill band. Stock themes keep upstream's look
+ * (clean renders never get this CSS).
+ */
+export function appThemeCss(
+  dark: boolean,
+  scheme: AppScheme = "quiet",
+  fixedSkin = false,
+): string {
+  const t = readViewerTokens(dark, fixedSkin);
+  const box =
+    scheme === "tinted"
+      ? tintedBox(t)
+      : { fill: t.mainBkgOverride ?? t.bgSecondary, border: t.border };
+  return [
+    `.ishikawa-head, .ishikawa-label-box { fill: ${box.fill}; stroke: ${box.border}; }`,
+    `.ishikawa-arrow { fill: ${t.textSecondary}; stroke: ${t.textSecondary}; }`,
+  ].join(" ");
+}
+
+/**
  * The C4 palette — the one family whose colors live in the diagram CONFIG
  * (`c4.person_bg_color` and friends, a fixed blue/gray palette upstream,
  * the "same boxes in every theme" report). Scalars replace cleanly in
@@ -623,26 +688,38 @@ export function appC4Variables(
   fixedSkin = false,
 ): Record<string, string> {
   const t = readViewerTokens(dark, fixedSkin);
-  const series = appSeriesPalette(t, dark, scheme);
-  const grays = deriveGrayPalette(t.accent, t.bgPrimary, dark);
-  const internals =
-    scheme === "tinted"
-      ? [series[0], series[1], series[2], series[3]]
-      : [grays[0], grays[1], grays[2], grays[3]];
-  const externals = [grays[8], grays[9], grays[10], grays[11]];
-  // [role, fill, has db/queue variants] — mirroring the upstream key set.
-  const roles: Array<[string, string, boolean]> = [
-    ["person", internals[0], false],
-    ["system", internals[1], true],
-    ["container", internals[2], true],
-    ["component", internals[3], true],
-    ["external_person", externals[0], false],
-    ["external_system", externals[1], true],
-    ["external_container", externals[2], true],
-    ["external_component", externals[3], true],
+  const hue =
+    hexToHsl(t.accent)?.h ??
+    hexToHsl(FALLBACK_TOKENS[dark ? "dark" : "default"].accent)!.h;
+  const saturation = scheme === "tinted" ? 32 : 7;
+  // Internal roles take progressively lighter fills from the FILL band
+  // (person is read first and carries the most text — the heaviest fill);
+  // external roles sit at the band floor and stay gray in both schemes —
+  // "external" is C4's own visual grammar and Tufte's de-emphasis rule.
+  const internalContrasts = [2.5, 2.15, 1.8, 1.5];
+  const externalContrasts = [1.15, 1.2, 1.25, 1.35];
+  const roleFill = (slot: number, external: boolean): string =>
+    contrastColor(
+      hue + (scheme === "tinted" && !external ? CATEGORY_HUE_OFFSETS[slot] : 0),
+      external ? 7 : saturation,
+      t.bgPrimary,
+      external ? externalContrasts[slot] : internalContrasts[slot],
+    );
+  // [role, slot, has db/queue variants] — mirroring the upstream key set.
+  const roles: Array<[string, number, boolean]> = [
+    ["person", 0, false],
+    ["system", 1, true],
+    ["container", 2, true],
+    ["component", 3, true],
+    ["external_person", 0, false],
+    ["external_system", 1, true],
+    ["external_container", 2, true],
+    ["external_component", 3, true],
   ];
   const vars: Record<string, string> = { rect_border_color: t.border };
-  for (const [role, fill, variants] of roles) {
+  for (const [role, slot, variants] of roles) {
+    const external = role.startsWith("external_");
+    const fill = roleFill(slot, external);
     for (const suffix of variants ? ["", "_db", "_queue"] : [""]) {
       vars[`${role}${suffix}_bg_color`] = fill;
       vars[`${role}${suffix}_border_color`] = inkVariant(fill, t.bgPrimary, 3);

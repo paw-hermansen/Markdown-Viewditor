@@ -21,7 +21,12 @@
  * `#viewer-content`; anything unset falls back to the palette derived from
  * the theme's own tokens ({@link deriveCategoryPalette}).
  */
-import { hexToHsl, hslToHex, relativeLuminance } from "$lib/utils/color";
+import {
+  contrastRatio,
+  hexToHsl,
+  hslToHex,
+  relativeLuminance,
+} from "$lib/utils/color";
 
 export interface VegaAppThemeInfo {
   type: "light" | "dark";
@@ -142,17 +147,32 @@ const FALLBACK_BACKGROUND: Record<"light" | "dark", string> = {
  * contrast targets below add the luminance separation that carries the
  * palette through red-green color-vision deficiency and grayscale.
  */
-const CATEGORY_HUE_OFFSETS = [
+export const CATEGORY_HUE_OFFSETS = [
   0, 28, 55, 85, 120, 155, 190, 215, 240, 270, 300, 330,
 ];
 
 /**
- * Contrast targets against the page background, alternating by index.
- * Light skins put chart fills darker than the page (3.3:1 / 5.2:1), dark
- * skins lighter (6.5:1 / 9:1). Both clear WCAG 1.4.11's 3:1 for graphical
- * objects, and the solved lightness keeps each fill's label ink (the better
- * of near-black / near-white) above 4.5:1 — fills in the mid-luminance band
- * are the only ones where either ink can reach that.
+ * Series draw order. Adjacent series (pie neighbors, consecutive chart
+ * bars) must NOT take adjacent palette entries — a two-slice quiet pie
+ * once drew the first two steps of a fine gray ramp and looked
+ * monochrome. Slot `i` draws raw entry `(i * SERIES_STRIDE) % 12`; stride
+ * 5 is coprime with 12, so wrap-around neighbors sit five raw steps apart
+ * too. Slot 0 stays raw 0 — the entry carrying the accent hue.
+ */
+export const SERIES_STRIDE = 5;
+
+export function spreadSeries<T>(raw: T[]): T[] {
+  return raw.map((_, i) => raw[(i * SERIES_STRIDE) % raw.length]);
+}
+
+/**
+ * Contrast targets against the page background, alternating by index — the
+ * MARK band (bars, lines, small marks: data marks with no text on them).
+ * "Right in the middle": stronger than the fill band's page-polarity
+ * areas, lighter than the ink wheel's structural lines. Light skins put
+ * chart marks darker than the page (3.3:1 / 5.2:1), dark skins lighter
+ * (6.5:1 / 9:1); the solved lightness keeps each mark's label ink above
+ * 4.5:1.
  */
 const CATEGORY_CONTRAST_TARGETS: Record<"light" | "dark", [number, number]> = {
   light: [3.3, 5.2],
@@ -160,41 +180,105 @@ const CATEGORY_CONTRAST_TARGETS: Record<"light" | "dark", [number, number]> = {
 };
 
 /**
- * Derive the 12-color categorical palette from the theme's accent hue and
- * page background: hues rotate around the accent (so every theme's charts
- * read "in family"), saturation stays in the muted band chart-color
- * guidance calls for — 28–45%, the Wong/ColorBrewer range; Tufte's "light
- * gray vs dark gray when it does the job, reserve high-contrast color for
- * the focal value" is the same verdict from the design side — and
- * lightness is solved per color so the alternating contrast targets hold
- * exactly. Deterministic — same inputs, same palette.
+ * The FILL band: large colored areas — especially ones carrying text —
+ * follow the PAGE's polarity (light fills on light themes, dark fills on
+ * dark ones). The good-looking families already did this (box surfaces at
+ * ~1.1–1.55:1 off the page); the series-driven families (pie, journey,
+ * mindmap, gitGraph, timeline, C4, sankey) solved their fills at 3–8:1 and
+ * read inverted against the app theme, with the theme's label ink left
+ * unreadable on them. The band's top end (2.5:1) is where the theme's own
+ * ink still clears 4.5:1 on every fill, and the whole band stays inside
+ * the page's look — Tufte's "light gray vs dark gray when it does the job".
+ */
+const FILL_CONTRAST: [number, number] = [1.15, 2.5];
+
+function accentHueOf(accent: string, dark: boolean): number {
+  return (
+    hexToHsl(accent)?.h ?? hexToHsl(FALLBACK_ACCENT[dark ? "dark" : "light"])!.h
+  );
+}
+
+function accentSaturationOf(accent: string): number {
+  return Math.min(Math.max(hexToHsl(accent)?.s ?? 35, 28), 45);
+}
+
+/**
+ * Derive the 12-color MARK palette from the theme's accent hue and page
+ * background: hues rotate around the accent (so every theme's charts read
+ * "in family"), saturation stays in the muted band chart-color guidance
+ * calls for — 28–45%, the Wong/ColorBrewer range; Tufte's "don't separate
+ * two categories with red vs blue when light gray vs dark gray does the
+ * job — reserve high-contrast color for the focal value" is the same
+ * verdict from the design side — and lightness is solved per color so the
+ * alternating contrast targets hold exactly. Deterministic — same inputs,
+ * same palette. This is also the palette Vega-Lite charts share.
  */
 export function deriveCategoryPalette(
   accent: string,
   background: string,
   dark: boolean,
 ): string[] {
-  const accentHsl = hexToHsl(accent);
-  const hue =
-    accentHsl?.h ?? hexToHsl(FALLBACK_ACCENT[dark ? "dark" : "light"])!.h;
-  const saturation = Math.min(Math.max(accentHsl?.s ?? 35, 28), 45);
-  const backgroundLuminance =
-    relativeLuminance(background) ?? (dark ? 0.05 : 0.9);
+  const hue = accentHueOf(accent, dark);
+  const saturation = accentSaturationOf(accent);
   const targets = CATEGORY_CONTRAST_TARGETS[dark ? "dark" : "light"];
-  return CATEGORY_HUE_OFFSETS.map((offset, index) => {
-    const target = targets[index % 2];
-    // Relative luminance the fill needs to hit `target` against the page.
-    const targetLuminance =
-      backgroundLuminance > 0.5
-        ? (backgroundLuminance + 0.05) / target - 0.05
-        : (backgroundLuminance + 0.05) * target - 0.05;
-    const colorHue = hue + offset;
-    return hslToHex(
-      colorHue,
-      saturation,
-      lightnessForLuminance(colorHue, saturation, targetLuminance),
-    );
+  return spreadSeries(
+    CATEGORY_HUE_OFFSETS.map((offset, index) =>
+      contrastColor(hue + offset, saturation, background, targets[index % 2]),
+    ),
+  );
+}
+
+/**
+ * The FILL palette (page-polarity areas, both schemes): `tinted` draws the
+ * accent-hued wheel at alternating 1.25:1 / 2.3:1 bands (the CVD luminance
+ * separation survives inside the band), `quiet` draws theme-tinted grays
+ * across the whole band. Returned in series-slot order (spread — see
+ * {@link spreadSeries}).
+ */
+export function deriveFillPalette(
+  accent: string,
+  background: string,
+  dark: boolean,
+  scheme: "quiet" | "tinted",
+): string[] {
+  const hue = accentHueOf(accent, dark);
+  const raw = Array.from({ length: 12 }, (_, index) => {
+    if (scheme === "tinted") {
+      return contrastColor(
+        hue + CATEGORY_HUE_OFFSETS[index],
+        32,
+        background,
+        index % 2 === 0 ? 1.25 : 2.3,
+      );
+    }
+    const contrast =
+      FILL_CONTRAST[0] + ((FILL_CONTRAST[1] - FILL_CONTRAST[0]) * index) / 11;
+    return contrastColor(hue, 7, background, contrast);
   });
+  return spreadSeries(raw);
+}
+
+/**
+ * The MARK palette (bars, lines, small marks — no text sits on them):
+ * `tinted` is {@link deriveCategoryPalette} (the muted wheel), `quiet`
+ * draws theme-tinted grays through the middle of the mark band. Returned
+ * in series-slot order.
+ */
+export function deriveMarkPalette(
+  accent: string,
+  background: string,
+  dark: boolean,
+  scheme: "quiet" | "tinted",
+): string[] {
+  if (scheme === "tinted") {
+    return deriveCategoryPalette(accent, background, dark);
+  }
+  const hue = accentHueOf(accent, dark);
+  return spreadSeries(
+    Array.from({ length: 12 }, (_, index) =>
+      contrastColor(hue, 7, background, 3.2 + (2.8 * index) / 11),
+    ),
+  );
 }
 
 /** Binary-search the HSL lightness whose color hits `target` luminance. */
@@ -218,6 +302,35 @@ function lightnessForLuminance(
 }
 
 /**
+ * A color at `hue`/`saturation` with its lightness solved to stand at least
+ * `contrast` off `background` — the building block behind every band above
+ * and the ink variants. The solve ends with a fine nudge away from the
+ * page so 8-bit hex quantization can never land under the contract.
+ */
+export function contrastColor(
+  hue: number,
+  saturation: number,
+  background: string,
+  contrast: number,
+): string {
+  const backgroundLuminance = relativeLuminance(background) ?? 0.9;
+  const awayFromPage = backgroundLuminance > 0.5 ? -1 : 1;
+  const target =
+    backgroundLuminance > 0.5
+      ? (backgroundLuminance + 0.05) / contrast - 0.05
+      : (backgroundLuminance + 0.05) * contrast - 0.05;
+  let lightness = lightnessForLuminance(hue, saturation, target);
+  let color = hslToHex(hue, saturation, lightness);
+  for (let guard = 0; guard < 16; guard++) {
+    const achieved = contrastRatio(color, background);
+    if (achieved !== null && achieved >= contrast) break;
+    lightness += awayFromPage * 0.1;
+    color = hslToHex(hue, saturation, lightness);
+  }
+  return color;
+}
+
+/**
  * The on-page "ink" variant of a palette color: same hue and saturation,
  * lightness solved for 4.5:1 against the page background. Mermaid derives
  * these as `invert(color)` (`cScaleInv*`, `gitInv*`), which keeps the
@@ -227,35 +340,6 @@ function lightnessForLuminance(
  * lines, mindmap strokes, gitGraph commit highlights), so page contrast is
  * the right target; ink on a colored fill stays `contrastInk`'s job.
  */
-/**
- * A color at `hue`/`saturation` with its lightness solved to stand exactly
- * `contrast` off `background`. The building block behind the ink variants
- * and the tinted scheme's box fill.
- */
-export function contrastColor(
-  hue: number,
-  saturation: number,
-  background: string,
-  contrast: number,
-): string {
-  let backgroundLuminance = relativeLuminance(background);
-  if (backgroundLuminance === null) {
-    backgroundLuminance = 0.9;
-  }
-  // Solve slightly above the target so 8-bit hex quantization of the
-  // computed lightness never lands under the line.
-  const safety = contrast + 0.2;
-  const target =
-    backgroundLuminance > 0.5
-      ? (backgroundLuminance + 0.05) / safety - 0.05
-      : (backgroundLuminance + 0.05) * safety - 0.05;
-  return hslToHex(
-    hue,
-    saturation,
-    lightnessForLuminance(hue, saturation, target),
-  );
-}
-
 export function inkVariant(
   color: string,
   background: string,
@@ -274,36 +358,6 @@ export function inkVariant(
     );
   }
   return contrastColor(hsl.h, hsl.s, background, contrast);
-}
-
-/**
- * The `quiet` scheme's series ramp: twelve theme-tinted grays (the accent
- * hue at ~7% saturation) stepped by contrast against the page — slot 0
- * stands 8:1 off the page, slot 11 clears 3:1 (WCAG's graphical-object
- * floor), every step between distinct. Grays separate by luminance alone,
- * so the ramp spends its whole range there instead of the wheel's
- * alternating bands. Tufte's gray-first rule ("light gray vs dark gray when
- * it does the job") is what this ramp implements; the darkest slots carry
- * the roles the reader reads first.
- */
-export function deriveGrayPalette(
-  accent: string,
-  background: string,
-  dark: boolean,
-): string[] {
-  const accentHsl = hexToHsl(accent);
-  const hue =
-    accentHsl?.h ?? hexToHsl(FALLBACK_ACCENT[dark ? "dark" : "light"])!.h;
-  const backgroundLuminance =
-    relativeLuminance(background) ?? (dark ? 0.05 : 0.9);
-  return Array.from({ length: 12 }, (_, index) => {
-    const contrast = 8 - (5 * index) / 11;
-    const targetLuminance =
-      backgroundLuminance > 0.5
-        ? (backgroundLuminance + 0.05) / contrast - 0.05
-        : (backgroundLuminance + 0.05) * contrast - 0.05;
-    return hslToHex(hue, 7, lightnessForLuminance(hue, 7, targetLuminance));
-  });
 }
 
 function domTokens(theme: "light" | "dark"): ThemeTokens {

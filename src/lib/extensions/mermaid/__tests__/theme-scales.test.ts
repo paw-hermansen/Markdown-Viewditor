@@ -211,20 +211,36 @@ describe("appThemeVariables (dark surfaces)", () => {
 
   it("fills the family token gaps no theme derives", () => {
     const vars = appThemeVariables(false);
-    // state composite borders, gitGraph commit line, fishbone/packet blocks,
+    // state composite borders, gitGraph commit line, architecture edges,
     // and the shared label ink fallback.
     expect(vars.stateBorder).toBe(vars.nodeBorder);
     expect(vars.commitLineColor).toBe(vars.lineColor);
     expect(vars.archEdgeColor).toBe(vars.lineColor);
     expect(vars.archEdgeArrowColor).toBe(vars.lineColor);
     expect(vars.labelColor).toBe(vars.textColor);
-    expect(vars.leafFillColor).toBe(vars.mainBkg);
-    expect(vars.leafStrokeColor).toBe(vars.nodeBorder);
-    expect(vars.sectionFillColor).toBe(vars.clusterBkg);
-    expect(vars.blockFillColor).toBe(vars.mainBkg);
-    expect(vars.startByteColor).toBe(vars.textColor);
-    expect(vars.endByteColor).toBe(vars.textColor);
     // Set in both skins — the gaps are skin-independent.
     expect(appThemeVariables(true).stateBorder).toBeDefined();
+  });
+
+  it("maps the treemap/packet nested object tokens", () => {
+    const vars = appThemeVariables(false);
+    // Their style providers destructure `treemap`/`packet` off the
+    // themeVariables object — nested object tokens like xyChart, and
+    // there are no flat-key dead-ends.
+    expect((vars.treemap as Record<string, string>).sectionFillColor).toBe(
+      vars.clusterBkg,
+    );
+    expect((vars.treemap as Record<string, string>).leafFillColor).toBe(
+      vars.mainBkg,
+    );
+    expect((vars.packet as Record<string, string>).blockFillColor).toBe(
+      vars.mainBkg,
+    );
+    expect((vars.packet as Record<string, string>).startByteColor).toBe(
+      vars.textColor,
+    );
+    expect(vars.blockFillColor).toBeUndefined();
+    expect(vars.leafFillColor).toBeUndefined();
+    expect(vars.startByteColor).toBeUndefined();
   });
 });

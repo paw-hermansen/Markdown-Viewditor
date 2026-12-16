@@ -13,7 +13,7 @@ import { directivePlugin } from "../../directives";
 import { extensionFencePlugin } from "../../fence-plugin";
 import { registerExtension, resetExtensions } from "../../registry";
 import {
-  deriveGrayPalette,
+  deriveFillPalette,
   FALLBACK_CATEGORY,
 } from "../../vega-lite/theme-config";
 import { MERMAID_FONT_SIZE, MERMAID_STYLES } from "../styles";
@@ -433,10 +433,11 @@ describe("mermaid extension", () => {
       const html = renderMermaid(source, {});
 
       // Sankey's renderer hard-codes d3's Tableau10 — remapped to the
-      // scheme's series palette (the default quiet ramp; no --accent set,
-      // so the derivation falls back to the built-in skin accent).
-      const derived = deriveGrayPalette("#e94560", "#fafafa", false);
-      expect(html).toContain(derived[0]);
+      // scheme's FILL palette (sankey nodes carry their names; the default
+      // quiet band, no --accent set so the derivation falls back to the
+      // built-in skin accent).
+      const fills = deriveFillPalette("#e94560", "#fafafa", false, "quiet");
+      expect(html).toContain(fills[0]);
       expect(html).not.toContain("#4e79a7");
     });
 

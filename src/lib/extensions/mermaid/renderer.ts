@@ -14,6 +14,7 @@ import { VIEWER_CONTENT_MAX_WIDTH_PX } from "$lib/constants/layout";
 import { MERMAID_FONT_SIZE } from "./styles";
 import {
   appC4Variables,
+  appThemeCss,
   appThemeVariables,
   resolveMermaidTheme,
   schemePalette,
@@ -335,15 +336,23 @@ async function ensureInitialized(
     // journey's bars follow the theme through the `actorN`/`fillTypeN`
     // themeVariables instead, and the default-array attributes they
     // override are listed in the palette integration test.)
-    // Sankey's gradient links are drawn with `mix-blend-mode: multiply`
-    // at 0.5 opacity: on white that keeps them bright, on a dark
-    // background multiply crushes them into the "large dark fields" look.
-    // The renderer sets the blend inline, so CSS needs `!important`.
-    ...(resolution.dark
-      ? {
-          themeCSS: ".links .link { mix-blend-mode: normal !important; }",
-        }
-      : {}),
+    // App-side CSS for paint themeVariables cannot reach (theme.ts's
+    // appThemeCss) plus the dark-only legibility repairs.
+    themeCSS:
+      (resolution.palette === "app"
+        ? appThemeCss(
+            resolution.dark,
+            resolution.scheme ?? "quiet",
+            resolution.fixedSkin,
+          )
+        : "") +
+      (resolution.dark
+        ? // Sankey's gradient links are drawn with `mix-blend-mode: multiply`
+          // at 0.5 opacity: on white that keeps them bright, on a dark
+          // background multiply crushes them into the "large dark fields"
+          // look. The renderer sets the blend inline, so `!important`.
+          " .links .link { mix-blend-mode: normal !important; }"
+        : ""),
     gantt: { useWidth: renderWidth },
   };
   await mod.default.initialize(config);

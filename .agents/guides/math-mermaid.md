@@ -481,6 +481,43 @@ must see live KaTeX to convert labels to SVG text + `<image>`. Any new
 Mermaid render path that feeds the viewer has to go through the pass.
 Regression: `__tests__/math-labels*.test.ts`, TEST-PLAN S2.3.
 
+## Mermaid Label Ink (diagram ink wins)
+
+Labels are `div > span.nodeLabel > p`; Mermaid's theme rules color the label
+wrapper (`#id span`, `#id .label`) and the `<p>`/`code`/`strong`/`em`/`a`
+leaves inside inherit. A custom theme rule targeting one of those leaves
+(`#viewer-content p { color: … }`) beats that inheritance and repaints the
+label in the APP's ink — the Fall/forest quirk: a forest-pinned diagram
+(light-green boxes, dark ink) showed Fall's light `--ember-ink` text.
+Built-in themes only set `color` on `#viewer-content` itself (inheritance,
+outranked by the diagram's rules), which is why the bug hid in custom
+themes.
+
+`pinLabelInkFloor()` (label-paint.ts, `postProcessSvg`, before
+`pinLabelMathPaint` — KaTeX glyph paths resolve `currentColor` against the
+floored ink) makes the diagram's ink win, in two pins:
+
+1. an inline `color: <diagram ink>` (`themeTextColorFromSvg`) on every
+   `<foreignObject>` — the inheritance floor for families whose label HTML
+   carries no color rule at all (the sequence-label case). Any rule
+   targeting any inner element still wins for its subtree — legitimately
+   colored labels (journey faces, state edge labels) stay faithful — and an
+   existing `color` on the foreignObject is diagram/author intent and is
+   kept.
+2. a `color: inherit` rule on the leaf elements (`p`, `code`, `strong`,
+   `em`, `a`, `i`, `b`, `sub`, `sup`) appended to the diagram's OWN
+   `<style>`, scoped by its root id. Id-scoped, it outranks custom-theme
+   element rules WITHOUT `!important` (which would also beat author inline
+   styles inside labels), and it travels with the SVG — viewer, pre-render
+   temp container, print clone and standalone exports alike.
+
+`span` is deliberately NOT floored — it is the diagram's own text-coloring
+channel. The precedence ladder inside labels: diagram rules (wrapper and
+spans) → the ink floor → inheritance → never the app/custom theme.
+
+Regression: `__tests__/label-paint.test.ts` (the unit pins plus a real
+Mermaid run of the forest-pinned flowchart from the report).
+
 ## Mermaid Label Math Paint (KaTeX glyph paths)
 
 Mermaid's theme CSS hard-codes the paint of KaTeX's SVG glyph paths inside

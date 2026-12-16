@@ -889,7 +889,11 @@ size across both steps, but it cannot pin your font family or line height.
 
 If a rule changes how text measures, the painted label is bigger than the
 reserved box and characters get cut off (typically the right edge of flowchart
-node labels). **Colors are safe; text metrics are not.**
+node labels). **Colors are safe; text metrics are not.** Label text always
+paints in the diagram's own ink — including pinned stock themes like
+`config.theme: forest` — so a `color` rule on `p`, `code`, `strong`, `em` or
+`a` cannot repaint labels (the label ink floor pins it; see the developer
+guides).
 
 | Rule                                                                                                                                 | Why it clips labels                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |

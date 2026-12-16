@@ -1398,8 +1398,12 @@ where your theme does <strong>not</strong> apply. The finished diagram is displa
 size across both steps, but it cannot pin your font family or line height.</p>
 <p data-line="890">If a rule changes how text measures, the painted label is bigger than the
 reserved box and characters get cut off (typically the right edge of flowchart
-node labels). <strong>Colors are safe; text metrics are not.</strong></p>
-<table data-line="894">
+node labels). <strong>Colors are safe; text metrics are not.</strong> Label text always
+paints in the diagram’s own ink — including pinned stock themes like
+<code>config.theme: forest</code> — so a <code>color</code> rule on <code>p</code>, <code>code</code>, <code>strong</code>, <code>em</code> or
+<code>a</code> cannot repaint labels (the label ink floor pins it; see the developer
+guides).</p>
+<table data-line="898">
 <thead>
 <tr>
 <th>Rule</th>
@@ -1425,41 +1429,41 @@ node labels). <strong>Colors are safe; text metrics are not.</strong></p>
 </tr>
 </tbody>
 </table>
-<p data-line="901">Affected diagram types are those with HTML labels: flowchart, class, state,
+<p data-line="905">Affected diagram types are those with HTML labels: flowchart, class, state,
 sequence, journey, mindmap and block. HTML and PDF exports reuse the viewer
 styles, so the same rules carry over. Diagram <em>colors</em> are safe to theme —
 see <a href="#mermaid-diagram-colors" data-href="#mermaid-diagram-colors">Mermaid Diagram Colors</a>.</p>
-<h3 id="keeping-text-metrics-out-of-diagrams" data-line="906">Keeping Text Metrics Out of Diagrams</h3>
-<p data-line="908">Either scope text-metric properties to elements that never appear in diagram
+<h3 id="keeping-text-metrics-out-of-diagrams" data-line="910">Keeping Text Metrics Out of Diagrams</h3>
+<p data-line="912">Either scope text-metric properties to elements that never appear in diagram
 labels — <code>h1</code>–<code>h6</code>, <code>li</code>, <code>blockquote</code>, <code>td</code>, <code>th</code>, <code>dt</code>, <code>dd</code>, <code>summary</code> —
 instead of <code>#viewer-content</code> itself or <code>p</code> / <code>strong</code> / <code>em</code> / <code>code</code> / <code>a</code> /
 inline elements:</p>
-<pre data-line="913"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
+<pre data-line="917"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">li</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">blockquote</span> {
   <span class="hljs-attribute">font-family</span>: Georgia, serif;
 }
 </code></pre>
-<p data-line="921">…or, if your design needs a document-wide font, reset the metrics inside
+<p data-line="925">…or, if your design needs a document-wide font, reset the metrics inside
 diagrams so labels still measure like the app default (<code>var(--font-sans)</code>, the
 font the app measures with):</p>
-<pre data-line="925"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> {
+<pre data-line="929"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> {
   <span class="hljs-attribute">font-family</span>: <span class="hljs-built_in">var</span>(--font-sans);
 }
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> <span class="hljs-selector-tag">p</span> {
   <span class="hljs-attribute">line-height</span>: <span class="hljs-number">1.5</span>;
 }
 </code></pre>
-<p data-line="934">Apply the same reset to any other text-metric rule your theme sets on label
+<p data-line="938">Apply the same reset to any other text-metric rule your theme sets on label
 elements. This keeps ordinary font and line-height theming safe; rules that
 deliberately target diagram internals (e.g. <code>#viewer-content svg text</code>,
 <code>.mermaid-block svg foreignObject &gt; div</code>) can still break diagram layout —
 there is no way to fully prevent that.</p>
-<h2 id="reference" data-line="940">Reference</h2>
-<h3 id="highlightjs-token-reference" data-line="942">Highlight.js Token Reference</h3>
-<p data-line="944">The following <code>.hljs-*</code> classes are emitted by the app’s registered languages
+<h2 id="reference" data-line="944">Reference</h2>
+<h3 id="highlightjs-token-reference" data-line="946">Highlight.js Token Reference</h3>
+<p data-line="948">The following <code>.hljs-*</code> classes are emitted by the app’s registered languages
 (JavaScript, TypeScript, Python, CSS, XML, HTML, JSON, Bash, Markdown, SQL):</p>
-<table data-line="947">
+<table data-line="951">
 <thead>
 <tr>
 <th>Class</th>
@@ -1633,11 +1637,11 @@ there is no way to fully prevent that.</p>
 </tr>
 </tbody>
 </table>
-<p data-line="991">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
+<p data-line="995">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
 <code>hljs-</code> prefix, subsequent parts get trailing underscores).</p>
-<h3 id="markdown-element-reference" data-line="994">Markdown Element Reference</h3>
-<p data-line="996">Markdown syntax is converted to HTML elements inside the viewer:</p>
-<table data-line="998">
+<h3 id="markdown-element-reference" data-line="998">Markdown Element Reference</h3>
+<p data-line="1000">Markdown syntax is converted to HTML elements inside the viewer:</p>
+<table data-line="1002">
 <thead>
 <tr>
 <th>Markdown</th>
@@ -1711,10 +1715,10 @@ there is no way to fully prevent that.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="raw-html-elements" data-line="1017">Raw HTML Elements</h3>
-<p data-line="1019">The following HTML elements can be used directly in markdown (with raw HTML
+<h3 id="raw-html-elements" data-line="1021">Raw HTML Elements</h3>
+<p data-line="1023">The following HTML elements can be used directly in markdown (with raw HTML
 enabled) and styled with custom themes:</p>
-<table data-line="1022">
+<table data-line="1026">
 <thead>
 <tr>
 <th>HTML</th>
@@ -1748,10 +1752,10 @@ enabled) and styled with custom themes:</p>
 </tr>
 </tbody>
 </table>
-<h3 id="yaml-frontmatter-styling" data-line="1031">YAML Frontmatter Styling</h3>
-<p data-line="1033">When a markdown file has YAML frontmatter, it is rendered as a card above the
+<h3 id="yaml-frontmatter-styling" data-line="1035">YAML Frontmatter Styling</h3>
+<p data-line="1037">When a markdown file has YAML frontmatter, it is rendered as a card above the
 content. Skill files (with <code>name</code> and <code>description</code>) get special treatment:</p>
-<table data-line="1036">
+<table data-line="1040">
 <thead>
 <tr>
 <th>Class</th>
@@ -1785,9 +1789,9 @@ content. Skill files (with <code>name</code> and <code>description</code>) get s
 </tr>
 </tbody>
 </table>
-<h3 id="additional-styling-selectors" data-line="1045">Additional Styling Selectors</h3>
-<p data-line="1047">These CSS selectors can be used for more granular control over viewer elements:</p>
-<table data-line="1049">
+<h3 id="additional-styling-selectors" data-line="1049">Additional Styling Selectors</h3>
+<p data-line="1051">These CSS selectors can be used for more granular control over viewer elements:</p>
+<table data-line="1053">
 <thead>
 <tr>
 <th>Selector</th>

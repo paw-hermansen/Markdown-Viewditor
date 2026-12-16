@@ -438,32 +438,6 @@ describe("mermaid extension", () => {
       expect(html).not.toContain("#4e79a7");
     });
 
-    it("feeds journey's bar colors from the palette in app mode only", async () => {
-      setAppTheme("light");
-      const source = "journey\n    section Work\n      Code: 5: Me\n";
-
-      await preRenderMermaidBlocks(
-        [fenceToken(source)],
-        {},
-        MERMAID_OPTIONS_SCHEMA,
-      );
-      const appConfig = mermaidMock.initialize.mock.calls[0][0];
-      // Journey's bars read journey.actorColours/sectionFills/sectionColours
-      // from the CONFIG axis — the app palette feeds them there.
-      expect(appConfig.journey.actorColours).toHaveLength(6);
-      expect(appConfig.journey.sectionFills).toHaveLength(7);
-      expect(appConfig.journey.sectionColours).toHaveLength(7);
-
-      clearMermaidCache();
-      await preRenderMermaidBlocks(
-        [fenceToken(source, "mermaid {theme=forest}")],
-        {},
-        MERMAID_OPTIONS_SCHEMA,
-      );
-      // Stock themes keep Mermaid's own arrays (clean init).
-      expect(mermaidMock.initialize.mock.calls[1][0].journey).toBeUndefined();
-    });
-
     it("gives Nord Light its own SVG cache separate from other light themes", async () => {
       setAppTheme("light", "github-light");
       const source = "graph LR\n    A-->B\n";

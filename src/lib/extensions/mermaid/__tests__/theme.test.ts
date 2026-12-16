@@ -8,7 +8,6 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  appJourneyVariables,
   appThemeVariables,
   contrastInk,
   detectNativeThemePin,
@@ -17,7 +16,6 @@ import {
   STOCK_MERMAID_THEMES,
   type AppThemeInfo,
 } from "../theme";
-import { readCategoryPalette } from "../../vega-lite/theme-config";
 
 const DARK_APP: AppThemeInfo = { type: "dark", themeId: "github-dark" };
 const LIGHT_APP: AppThemeInfo = { type: "default", themeId: "github-light" };
@@ -261,40 +259,6 @@ describe("appThemeVariables", () => {
     expect(dark.background).toBe("#15171c");
     expect(dark.mainBkg).toBe("#1c1f26");
     expect(dark.textColor).toBe("#eaeaea");
-  });
-});
-
-describe("appJourneyVariables", () => {
-  function setViewerTokens(tokens: Record<string, string>): void {
-    const viewerEl = { id: "viewer-content" };
-    vi.stubGlobal("document", {
-      documentElement: { getAttribute: () => "light" },
-      getElementById: (id: string) =>
-        id === "viewer-content" ? viewerEl : null,
-    });
-    vi.stubGlobal("getComputedStyle", () => ({
-      getPropertyValue: (prop: string) => tokens[prop] ?? "",
-    }));
-  }
-
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it("fills journey's config arrays from the categorical wheel with contrasting titles", () => {
-    setViewerTokens({ "--accent": "#e94560", "--bg-primary": "#fafafa" });
-    const cats = readCategoryPalette();
-    const vars = appJourneyVariables();
-
-    const actorColours = vars.actorColours as string[];
-    const sectionFills = vars.sectionFills as string[];
-    const sectionColours = vars.sectionColours as string[];
-    expect(actorColours).toHaveLength(6);
-    expect(sectionFills).toHaveLength(7);
-    expect(actorColours[0]).toBe(cats[0]);
-    expect(sectionFills[3]).toBe(cats[3]);
-    // Section titles sit on their fill — the same ink rule as slice labels.
-    expect(sectionColours).toEqual(sectionFills.map(contrastInk));
   });
 });
 

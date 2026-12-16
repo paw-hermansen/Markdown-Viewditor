@@ -106,7 +106,9 @@ describe("remapSankeyPalette", () => {
 describe("appThemeVariables (dark surfaces)", () => {
   it("replaces the near-black tertiary derivation with a visible surface", () => {
     const vars = appThemeVariables(true);
-    expect(vars.tertiaryColor).toBe("#555b63");
+    // Derived from the theme (not a fixed constant) — its derived twin
+    // `tertiaryTextColor` must follow the theme too.
+    expect(vars.tertiaryColor).toBe(vars.clusterBkg);
     expect(vars.darkMode).toBe(true);
     // Base derives these as literal light values even with darkMode —
     // white rows/sections would land on the dark page without the shim.
@@ -115,11 +117,14 @@ describe("appThemeVariables (dark surfaces)", () => {
     expect(vars.attributeBackgroundColorEven).not.toBe("#f2f2f2");
   });
 
-  it("keeps the light palette clear of the dark shim", () => {
+  it("keeps the dark-only keys out of the light palette", () => {
     const vars = appThemeVariables(false);
     expect(vars.tertiaryColor).toBeUndefined();
     expect(vars.darkMode).toBeUndefined();
-    expect(vars.altSectionBkgColor).toBeUndefined();
+    // The surface rows follow the theme in both skins (base leaves them
+    // literal light values either way).
+    expect(vars.altSectionBkgColor).toBe(vars.clusterBkg);
+    expect(vars.attributeBackgroundColorOdd).toBe(vars.clusterBkg);
   });
 
   it("fills the family token gaps no theme derives", () => {
@@ -128,6 +133,8 @@ describe("appThemeVariables (dark surfaces)", () => {
     // and the shared label ink fallback.
     expect(vars.stateBorder).toBe(vars.nodeBorder);
     expect(vars.commitLineColor).toBe(vars.lineColor);
+    expect(vars.archEdgeColor).toBe(vars.lineColor);
+    expect(vars.archEdgeArrowColor).toBe(vars.lineColor);
     expect(vars.labelColor).toBe(vars.textColor);
     expect(vars.leafFillColor).toBe(vars.mainBkg);
     expect(vars.leafStrokeColor).toBe(vars.nodeBorder);

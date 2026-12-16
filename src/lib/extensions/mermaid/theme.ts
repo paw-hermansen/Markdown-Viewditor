@@ -279,26 +279,6 @@ export function mermaidScaleVariables(cats: string[]): Record<string, string> {
 }
 
 /**
- * Journey's actor and section bars read their colors from the diagram
- * CONFIG (`journey.actorColours` / `sectionFills` / `sectionColours` — a
- * config axis, not themeVariables; the renderer indexes those arrays while
- * the stylesheet's `actorN` slots paint other elements). The app palette
- * feeds them through `mermaid.initialize` alongside the theme variables;
- * clean renders (stock themes) keep Mermaid's own arrays. Section titles sit
- * on their section fill, so their ink contrasts it.
- */
-export function appJourneyVariables(): Record<string, unknown> {
-  const cats = readCategoryPalette();
-  const at = (i: number): string => cats[i % cats.length];
-  const sectionFills = Array.from({ length: 7 }, (_, i) => at(i));
-  return {
-    actorColours: Array.from({ length: 6 }, (_, i) => at(i)),
-    sectionFills,
-    sectionColours: sectionFills.map((fill) => contrastInk(fill)),
-  };
-}
-
-/**
  * The viewer tokens the palette derives from, per skin. Values mirror the
  * built-in skins in app.css (the dark skin is `:root`, the light skin
  * `[data-theme="light"]`) and are what a custom theme falls back to for
@@ -386,11 +366,10 @@ function readViewerTokens(dark: boolean): ViewerTokens {
  * covers the handful of base derivations that are literal light-mode colors
  * regardless of `darkMode` (they would paint white boxes on dark themes).
  */
-export function appThemeVariables(
-  dark: boolean,
-): Record<string, string | boolean> {
+export function appThemeVariables(dark: boolean): Record<string, unknown> {
   const t = readViewerTokens(dark);
-  const vars: Record<string, string | boolean> = {
+  const cats = readCategoryPalette();
+  const vars: Record<string, unknown> = {
     // Surfaces.
     background: t.bgPrimary,
     primaryColor: t.mainBkg,
@@ -398,6 +377,12 @@ export function appThemeVariables(
     clusterBkg: t.bgTertiary,
     edgeLabelBackground: t.bgTertiary,
     noteBkgColor: t.bgTertiary,
+    // Base derives these as literal light values whatever the skin is —
+    // white table rows / alt sections on any page. Surface tokens instead.
+    altSectionBkgColor: t.bgTertiary,
+    excludeBkgColor: t.bgTertiary,
+    attributeBackgroundColorOdd: t.bgTertiary,
+    attributeBackgroundColorEven: t.bgSecondary,
     // Ink.
     textColor: t.textPrimary,
     primaryTextColor: t.textPrimary,
@@ -417,6 +402,8 @@ export function appThemeVariables(
     // shared label fallbacks.
     stateBorder: t.border,
     commitLineColor: t.textSecondary,
+    archEdgeColor: t.textSecondary,
+    archEdgeArrowColor: t.textSecondary,
     labelColor: t.textPrimary,
     leafFillColor: t.mainBkg,
     leafStrokeColor: t.border,
@@ -432,18 +419,48 @@ export function appThemeVariables(
     // inside base's calculate() anyway — be explicit.)
     useGradient: false,
     // Scale/pie/git colors from the shared categorical palette.
-    ...mermaidScaleVariables(readCategoryPalette()),
+    ...mermaidScaleVariables(cats),
+    // xychart's series palette rides the `xyChart` object token — its
+    // fallback is a fixed 10-color palette upstream. Pass the COMPLETE
+    // object: Mermaid's calculate() re-applies overrides after deriving, so
+    // a partial object would clobber every derived key with `undefined`.
+    xyChart: {
+      backgroundColor: t.bgPrimary,
+      titleColor: t.textPrimary,
+      dataLabelColor: t.textPrimary,
+      legendTextColor: t.textPrimary,
+      xAxisTitleColor: t.textPrimary,
+      xAxisLabelColor: t.textSecondary,
+      xAxisTickColor: t.textSecondary,
+      xAxisLineColor: t.textSecondary,
+      yAxisTitleColor: t.textPrimary,
+      yAxisLabelColor: t.textSecondary,
+      yAxisTickColor: t.textSecondary,
+      yAxisLineColor: t.textSecondary,
+      plotColorPalette: cats.join(","),
+    },
+    // Radar's grid/axis paint rides the `radar` object token (its
+    // graticule falls back to a fixed `#DEDEDE` upstream) — complete object,
+    // for the same calculate() reason as xyChart above.
+    radar: {
+      axisColor: t.textSecondary,
+      axisStrokeWidth: 2,
+      axisLabelFontSize: 12,
+      curveOpacity: 0.5,
+      curveStrokeWidth: 2,
+      graticuleColor: t.border,
+      graticuleStrokeWidth: 1,
+      graticuleOpacity: 0.3,
+      legendBoxSize: 12,
+      legendFontSize: 12,
+    },
   };
   if (dark) {
-    // `base` derives these as literal light values whatever `darkMode` is —
-    // white table rows / alt sections on a dark page. Dark surfaces instead.
-    vars.altSectionBkgColor = t.bgTertiary;
-    vars.excludeBkgColor = t.bgTertiary;
-    vars.attributeBackgroundColorOdd = t.bgTertiary;
-    vars.attributeBackgroundColorEven = t.bgSecondary;
     // Mermaid derives `tertiaryColor` at ~5% lightness for dark shapes
-    // (near-black — invisible on dark backgrounds). A visible dark surface.
-    vars.tertiaryColor = "#555b63";
+    // (near-black — invisible on dark backgrounds). The theme's visible
+    // dark surface instead — derived, so custom dark themes stay coherent
+    // (its derived twin `tertiaryTextColor` follows it).
+    vars.tertiaryColor = t.bgTertiary;
     // Base's derivation branches (row shades, scale peers, …) pick the dark
     // variants for the tokens we do not set explicitly.
     vars.darkMode = true;

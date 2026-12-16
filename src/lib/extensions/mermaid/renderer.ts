@@ -13,7 +13,6 @@ import { escapeHtml } from "$lib/utils/escape";
 import { VIEWER_CONTENT_MAX_WIDTH_PX } from "$lib/constants/layout";
 import { MERMAID_FONT_SIZE } from "./styles";
 import {
-  appJourneyVariables,
   appThemeVariables,
   resolveMermaidTheme,
   type AppTheme,
@@ -314,10 +313,12 @@ async function ensureInitialized(
         : {}),
       fontSize: MERMAID_FONT_SIZE,
     },
-    // Journey's actor/section bar colors ride the config axis, not
-    // themeVariables (theme.ts's appJourneyVariables) — app palette only,
-    // so stock themes keep Mermaid's own arrays.
-    ...(resolution.palette === "app" ? { journey: appJourneyVariables() } : {}),
+    // (Journey's `journey.actorColours`/`sectionFills` config arrays are
+    // deliberately NOT set: Mermaid's config merge appends arrays instead
+    // of replacing them, so the defaults would keep painting index 0..n —
+    // journey's bars follow the theme through the `actorN`/`fillTypeN`
+    // themeVariables instead, and the default-array attributes they
+    // override are listed in the palette integration test.)
     // Sankey's gradient links are drawn with `mix-blend-mode: multiply`
     // at 0.5 opacity: on white that keeps them bright, on a dark
     // background multiply crushes them into the "large dark fields" look.

@@ -9,7 +9,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   appThemeVariables,
-  contrastInk,
   detectNativeThemePin,
   isDarkMermaidTheme,
   resolveMermaidTheme,

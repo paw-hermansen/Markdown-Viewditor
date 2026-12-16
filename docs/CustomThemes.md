@@ -816,13 +816,25 @@ the rest of the document uses:
 | Text and labels                      | `--text-primary`                             |
 | Lines and arrowheads                 | `--text-secondary`                           |
 | Node and cluster borders             | `--border`                                   |
-| Pie / mindmap / git scale colors     | `--vega-category-1` … `--vega-category-8`    |
+| Pie / mindmap / git / chart series   | derived categorical wheel → `--vega-category-1` … `--vega-category-8` |
 
 Anything a theme does not set falls back to the built-in skin colors, so a
-partial palette still renders coherently. The scale palette is shared with
-Vega-Lite charts, so a pie chart and a bar chart show the same category
-colors. To override just the node fill, set `--mermaid-main-bkg` on
-`#viewer-content`.
+partial palette still renders coherently.
+
+### Chart series colors
+
+Series colors (pie slices, mindmap boxes, git branches, xychart plots,
+sankey nodes) come from a 12-color wheel **derived from your `--accent`**:
+hues rotate around the accent so every theme's charts read "in family",
+and each color's lightness is solved against the page background so fills
+clear 3:1 contrast and their labels 4.5:1 (WCAG), with alternating
+luminance bands for color-vision-deficiency and grayscale separation. The
+wheel is shared with Vega-Lite charts, so a pie chart and a bar chart show
+the same category colors.
+
+To steer the palette explicitly, declare `--vega-category-1` …
+`--vega-category-8` on `#viewer-content` — those eight colors then cycle
+through the series slots. A pie chart and a bar chart still agree.
 
 ### Stock Mermaid themes
 

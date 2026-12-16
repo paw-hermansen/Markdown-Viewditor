@@ -798,11 +798,13 @@ own config last, over whatever the site was initialized with):
 3. **`app` (the default)**: `theme: "base"` + `appThemeVariables(dark)` — a
    palette derived from the viewer's CSS tokens (`--bg-primary`,
    `--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary`,
-   `--border`, the `--mermaid-main-bkg` override, and
-   `--vega-category-1..8` for the scale colors) so every app theme — built-in
-   and custom alike — gets diagrams that match it. `base`'s
-   `updateColors()` derives the remaining token surface (shape shades, rows,
-   activation fills, …) from those seeds.
+   `--border`, and the `--mermaid-main-bkg` override) so every app theme —
+   built-in and custom alike — gets diagrams that match it. Chart series
+   colors come from the derived categorical wheel
+   (`deriveCategoryPalette` in vega-lite/theme-config: an accent-hued
+   12-color wheel with WCAG-checked fills and label ink — `--vega-category-1..8`
+   steers it per theme). `base`'s `updateColors()` derives the remaining
+   token surface (shape shades, rows, activation fills, …) from those seeds.
 
 Contracts riding on the resolution:
 
@@ -847,14 +849,14 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   `cScaleLabel*`, `git*`, `pie*`; Mermaid's own palettes fill
   unmapped tokens with the theme's shape colors (black mindmap boxes, dark
   purple pie slices on dark backgrounds). The `app` palette feeds those
-  tokens from the app's categorical palette in **both** light and dark
-  (`mermaidScaleVariables` in theme.ts, `--vega-category-1..8` — the same
-  contract the Vega-Lite charts use, so chart colors match across diagram
-  types), with contrasting label ink and `pieStrokeColor/Outer: none`,
-  `pieOpacity: 1`. Stock themes keep their own scale palettes (clean
-  init). Dark additionally maps `tertiaryColor` to a visible dark surface
-  (the dark shim in `appThemeVariables`) — Mermaid derives it near-black
-  there.
+  tokens from the theme-derived categorical wheel in **both** light and
+  dark (`mermaidScaleVariables` in theme.ts; `--vega-category-1..8` steers
+  it — the same contract the Vega-Lite charts use, so chart colors match
+  across diagram types), with contrasting label ink and
+  `pieStrokeColor/Outer: none`, `pieOpacity: 1`. Stock themes keep their
+  own scale palettes (clean init). Dark additionally maps `tertiaryColor`
+  to the theme's visible dark surface (the dark shim in
+  `appThemeVariables`) — Mermaid derives it near-black there.
 - **Timeline axes and lines** — the timeline renderer hard-codes
   `stroke="black"` and `#666` strokes/fills (axes, dotted lines, event
   text) and derives `tertiaryColor` near-black in Mermaid's dark theme.
@@ -862,9 +864,48 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   run `repairTimelineHardcodedPaint` (postProcessSvg) and
   map `tertiaryColor` to a visible dark surface; light renders keep
   black (intended there).
+- **Sankey's renderer palette** — sankey is the one family whose colors
+  never come from `themeVariables`: the renderer paints nodes and link
+  gradients with d3's `schemeTableau10`. `remapSankeyPalette` (renderer.ts,
+  postProcessSvg, sankey diagrams only) swaps those ten scheme colors for
+  the categorical wheel (`app` renders) or the fixed neutral palette
+  (exports) — stock themes keep the scheme (clean). User-specified sankey
+  node colors pass through untouched.
 - **Sankey links** — sankey ignores `themeVariables` entirely; its
   gradient links are drawn with `mix-blend-mode: multiply` at 0.5
   opacity, which crushes them into dark fields on dark backgrounds.
   Effective-dark renders set `themeCSS: .links .link { mix-blend-mode: normal
 !important; }` (the renderer writes the blend inline, so `!important`
   is required).
+
+### The A/B tripwire and the known-literal allowlist
+
+`__tests__/theme-palette-integration.test.ts` renders every family under
+two fully different palettes (per skin) and fails on any paint value that
+does not respond to the palette unless it is listed in the test's
+`KNOWN_LITERALS`. That allowlist is this audit's "known upstream literals"
+column — new hard-coded upstream paint must be repaired or added to both.
+The documented set today:
+
+| Family                                                                                                            | Theme-following paint                                                                                                                | Known literals (unrepaired)                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| flowchart, class, state, er, sequence, block, quadrant, requirement, cynefin, abnf, ebnf, peg, railroad, info, c4 | tokens (c4's `#444444` repaired)                                                                                                     | state: `#e0e0e0` alt-composite, `red` edge-label fallback (overridden by theme CSS), arrowhead `#333` fallback                         |
+| pie, mindmap, gitGraph                                                                                            | categorical wheel (`pie*`, `cScale*`, `git0..7`)                                                                                     | kanban/mindmap `#efefef` placeholder; gitGraph `lightgrey` commit chrome                                                               |
+| xychart                                                                                                           | `xyChart.plotColorPalette` ← wheel (complete-object token)                                                                           | —                                                                                                                                      |
+| radar                                                                                                             | `radar.graticuleColor` ← `--border` (complete-object token)                                                                          | —                                                                                                                                      |
+| journey                                                                                                           | `actor0..5` themeVariables + `fillType*` derivation                                                                                  | config-default actor/section attrs (dead — themed CSS overrides them; badges on actors past the sixth are the one gap), face `#FFF8DC` |
+| timeline                                                                                                          | `mainBkg`/`nodeBorder` sections (per-item palette look is gate-locked to the `redux-color` theme names — mermaid's `colorThemeGate`) | `black`/`#666` (repaired on dark), `#ffffff` flood color                                                                               |
+| sankey                                                                                                            | remap pass → wheel / fixed palette                                                                                                   | (scheme colors themselves are remapped in `app` renders)                                                                               |
+| ishikawa, packet                                                                                                  | block tokens (`leaf*`, `section*`, `block*`, byte colors)                                                                            | `#000000` accents                                                                                                                      |
+| venn                                                                                                              | `venn1..8` derivation                                                                                                                | `black`/`purple`/`#f4f4f4`                                                                                                             |
+| wardley                                                                                                           | —                                                                                                                                    | the fixed annotation look (33 literals — inherent to the diagram)                                                                      |
+| architecture                                                                                                      | `archEdge*` tokens                                                                                                                   | icon-tile accent `#087ebf`, `#777`-family strokes                                                                                      |
+| gantt                                                                                                             | task tokens                                                                                                                          | accents `#00B9FA`/`#F95002`, `#000`                                                                                                    |
+| usecase, swimlanes                                                                                                | not registered in Mermaid 12.0.0 (bundled only)                                                                                      | —                                                                                                                                      |
+
+Two merge-layer facts keep appearing above and are worth remembering:
+Mermaid's `config.calculate()` re-applies overrides _after_ deriving (a
+partial object token like `xyChart` would clobber every derived key — pass
+the complete object), and `assignWithDepth` **appends** arrays instead of
+replacing them (no array-valued config like `journey.actorColours` can
+ever be overridden through `initialize`).

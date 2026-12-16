@@ -392,6 +392,15 @@ Exports honor pinned themes in every format. Unpinned (`app`) diagrams export
 to ODT/DOCX with Mermaid's light `default` theme so exported documents stay
 printer-friendly — HTML export and the typeset PDF follow the app theme.
 
+Series colors (pie slices, mindmap boxes, git branches, chart plots, sankey
+nodes) follow the theme too: a 12-color wheel derived from the theme's
+accent, shared with Vega-Lite charts so a pie and a bar chart agree
+(custom themes steer it with `--vega-category-1` … `--vega-category-8` —
+see [CustomThemes.md](CustomThemes.md#chart-series-colors)). A few of
+Mermaid's more exotic diagram families keep small fixed accents upstream
+(wardley's annotation look, gantt's today-line red); those are listed in
+the diagram-family notes of the developer guides.
+
 ## Scaling vs Scrolling
 
 The outer host width is the smaller of `maxWidth` and the available content width. When `maxWidth` is less than the content width, `align=left`, `align=center`, or `align=right` positions that narrower host. If `maxWidth` is at least the content width, the host fills the available width and alignment has no visible effect.

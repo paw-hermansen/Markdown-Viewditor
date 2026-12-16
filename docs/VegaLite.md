@@ -1186,9 +1186,11 @@ scroll container on paper.
 - `theme=auto` (the default) follows the app's dark/light theme: axis,
   legend and label colors are taken from the active theme, and the chart
   background stays transparent so the document background shows through.
-- Custom themes can steer the chart palette with the CSS variables
-  `--vega-category-1` … `--vega-category-8` (see
-  [Custom Themes](CustomThemes.md)).
+- Series colors come from the palette derived from the active theme (an
+  accent-hued wheel, shared with Mermaid's diagram series colors — see
+  [Custom Themes](CustomThemes.md#chart-series-colors)). Custom themes can
+  steer it explicitly with the CSS variables `--vega-category-1` …
+  `--vega-category-8`.
 - `theme=light` or `theme=dark` pins a **self-contained** look: fixed
   colors plus the theme's own background (white for `light`, near-black
   for `dark`), identical in every app theme and in exports.

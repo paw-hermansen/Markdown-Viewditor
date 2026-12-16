@@ -30,8 +30,13 @@
  * styling. {@link MermaidThemeResolution.dark} is what tells them which
  * diagrams sit on a dark background.
  */
-import { inkVariant, readCategoryPalette } from "../vega-lite/theme-config";
-import { contrastRatio } from "$lib/utils/color";
+import {
+  contrastColor,
+  deriveCategoryPalette,
+  deriveGrayPalette,
+  inkVariant,
+} from "../vega-lite/theme-config";
+import { contrastRatio, hexToHsl } from "$lib/utils/color";
 
 /** Which Mermaid config / cache family a render belongs to (renderer.ts). */
 export type MermaidRenderVariant = "viewer" | "export" | "typst";
@@ -43,6 +48,20 @@ export interface AppThemeInfo {
   type: AppTheme;
   themeId: string;
 }
+
+/**
+ * The two app-derived color schemes (both follow the selected app theme's
+ * tokens — they are two voices for the same theme):
+ *
+ * - `quiet` — the Tufte-forward default: gray boxes, gray series ramp.
+ *   "Don't separate two categories with red vs blue when light gray vs
+ *   dark gray does the job."
+ * - `tinted` — muted theme-tinted color: uniform accent-family box fills,
+ *   the muted categorical wheel for series.
+ *
+ * `app` is the historical alias of `quiet` (the default look).
+ */
+export type AppScheme = "quiet" | "tinted";
 
 /**
  * Every theme name Mermaid 12 registers (its `themes` map). `base` is the
@@ -79,17 +98,21 @@ const DARK_STOCK_THEMES: ReadonlySet<StockMermaidTheme> = new Set([
 ]);
 
 /**
- * Values of the `theme` fence/directive option: `app` follows the app theme
- * (the base theme below), anything else selects a stock Mermaid theme.
- * `base` is deliberately not selectable on its own — unseeded it is Mermaid's
- * theming substrate, not a look; `app` is the seeded base.
+ * Values of the `theme` fence/directive option: `quiet` (default) and
+ * `tinted` are the app-derived schemes ({@link AppScheme}); `app` is the
+ * historical alias of `quiet`; anything else selects a stock Mermaid theme
+ * unmodified. `base` is deliberately not selectable on its own — unseeded
+ * it is Mermaid's theming substrate, not a look.
  */
 export const MERMAID_THEME_OPTION_VALUES = [
   "app",
+  "quiet",
+  "tinted",
   ...STOCK_MERMAID_THEMES.filter((name) => name !== "base"),
 ] as const;
 
-export type MermaidThemeOption = "app" | Exclude<StockMermaidTheme, "base">;
+export type MermaidThemeOption =
+  "app" | AppScheme | Exclude<StockMermaidTheme, "base">;
 
 export interface MermaidThemeResolution {
   /** The `theme` value for `mermaid.initialize`. */
@@ -101,14 +124,26 @@ export interface MermaidThemeResolution {
    */
   palette: "app" | "clean";
   /**
+   * The active app-derived scheme (`quiet`/`tinted`); `null` for stock
+   * themes and for the classic neutral export.
+   */
+  scheme: AppScheme | null;
+  /**
    * Where diagram *category* colors (sankey nodes/links — the one family
    * whose palette lives in the renderer instead of themeVariables) come
-   * from: `derived` — the theme-derived categorical wheel,
+   * from: `derived` — the scheme's wheel/ramp,
    * `fixed` — the neutral-document fixed palette (exports must not depend
    * on the editor's theme), `stock` — untouched (a stock theme is rendered
    * exactly as Mermaid ships it).
    */
   category: "derived" | "fixed" | "stock";
+  /**
+   * Derive from the fixed light skin instead of live DOM tokens. Exports
+   * of an explicitly pinned scheme must stay deterministic and
+   * printer-friendly — a dark-editor export would otherwise solve its
+   * grays against the dark page and print washed-out on white paper.
+   */
+  fixedSkin: boolean;
   /** Dark background: drives the dark-paint repairs and the sankey blend. */
   dark: boolean;
   /** Identity for the SVG cache key and the initialize key. */
@@ -143,7 +178,9 @@ export function resolveMermaidTheme(args: {
     return {
       theme: pin,
       palette: "clean",
+      scheme: null,
       category: "stock",
+      fixedSkin: false,
       dark: isDarkMermaidTheme(pin),
       key: `pin:${pin}`,
     };
@@ -153,35 +190,55 @@ export function resolveMermaidTheme(args: {
     isMermaidThemeOption(args.themeOption)
       ? args.themeOption
       : "app";
-  if (option !== "app") {
+  if (option !== "app" && option !== "quiet" && option !== "tinted") {
     return {
       theme: option,
       palette: "clean",
+      scheme: null,
       category: "stock",
+      fixedSkin: false,
       dark: isDarkMermaidTheme(option),
       key: `stock:${option}`,
     };
   }
-  // The neutral export document: the app theme must never leak into an
-  // ODT/DOCX export, so `app` degrades to Mermaid's light default there
-  // (the same neutral-document contract as the hardcoded light hljs palette
-  // in export/odt/highlight.ts). The viewer, HTML export and the typeset PDF
-  // are theme-capable and get the derived base palette.
+  const scheme: AppScheme = option === "tinted" ? "tinted" : "quiet";
   if (args.variant === "export") {
+    // The neutral export document (unpinned `app`): Mermaid's light default
+    // — the neutral-document contract. An explicitly pinned scheme is
+    // author intent and renders in every variant, but derives from the
+    // fixed light skin in exports: deterministic and printer-friendly (a
+    // dark-editor export would otherwise solve its grays against the dark
+    // page and print washed-out on white paper).
+    if (option === "app") {
+      return {
+        theme: "default",
+        palette: "clean",
+        scheme: null,
+        category: "fixed",
+        fixedSkin: true,
+        dark: false,
+        key: "neutral",
+      };
+    }
     return {
-      theme: "default",
-      palette: "clean",
-      category: "fixed",
+      theme: "base",
+      palette: "app",
+      scheme,
+      category: "derived",
+      fixedSkin: true,
       dark: false,
-      key: "neutral",
+      key: `scheme:${scheme}:fixed`,
     };
   }
+  // `app` and `quiet` are the same look — same cache identity.
   return {
     theme: "base",
     palette: "app",
+    scheme,
     category: "derived",
+    fixedSkin: false,
     dark: args.appTheme.type === "dark",
-    key: `app:${args.appTheme.type}:${args.appTheme.themeId}`,
+    key: `app:${scheme}:${args.appTheme.type}:${args.appTheme.themeId}`,
   };
 }
 
@@ -295,6 +352,7 @@ export function mermaidScaleVariables(
 const FALLBACK_TOKENS: Record<
   AppTheme,
   {
+    accent: string;
     bgPrimary: string;
     bgSecondary: string;
     bgTertiary: string;
@@ -304,6 +362,7 @@ const FALLBACK_TOKENS: Record<
   }
 > = {
   default: {
+    accent: "#e94560",
     bgPrimary: "#fafafa",
     bgSecondary: "#ffffff",
     bgTertiary: "#f5f5f5",
@@ -312,6 +371,7 @@ const FALLBACK_TOKENS: Record<
     border: "#e5e7eb",
   },
   dark: {
+    accent: "#ff6b81",
     bgPrimary: "#15171c",
     bgSecondary: "#1c1f26",
     bgTertiary: "#262a33",
@@ -322,25 +382,35 @@ const FALLBACK_TOKENS: Record<
 };
 
 interface ViewerTokens {
+  accent: string;
   bgPrimary: string;
   bgSecondary: string;
   bgTertiary: string;
   textPrimary: string;
   textSecondary: string;
   border: string;
-  /** `--mermaid-main-bkg` (custom-theme override) or the secondary surface. */
-  mainBkg: string;
+  /**
+   * `--mermaid-main-bkg` (custom-theme override) when the theme sets it,
+   * `null` otherwise — the scheme decides the derived box fill.
+   */
+  mainBkgOverride: string | null;
 }
 
 /**
  * Read the theme's CSS tokens from the live viewer (`#viewer-content`, where
  * theme CSS is scoped — custom themes included). Missing tokens fall back to
- * the built-in skin, same as vega-lite's `readCategoryPalette`.
+ * the built-in skin, same as vega-lite's `readCategoryPalette`. Exports of
+ * an explicitly pinned scheme pass `fixedSkin` and read nothing: their look
+ * must not depend on the editor's theme (the neutral-document contract).
  */
-function readViewerTokens(dark: boolean): ViewerTokens {
+function readViewerTokens(dark: boolean, fixedSkin = false): ViewerTokens {
   const fallback = FALLBACK_TOKENS[dark ? "dark" : "default"];
-  const tokens: ViewerTokens = { ...fallback, mainBkg: fallback.bgSecondary };
+  const tokens: ViewerTokens = {
+    ...fallback,
+    mainBkgOverride: null,
+  };
   if (
+    fixedSkin ||
     typeof document === "undefined" ||
     typeof getComputedStyle !== "function"
   ) {
@@ -351,6 +421,7 @@ function readViewerTokens(dark: boolean): ViewerTokens {
   const computed = getComputedStyle(viewerEl);
   const read = (name: string, fallbackValue: string): string =>
     computed.getPropertyValue(name).trim() || fallbackValue;
+  tokens.accent = read("--accent", fallback.accent);
   tokens.bgPrimary = read("--bg-primary", fallback.bgPrimary);
   tokens.bgSecondary = read("--bg-secondary", fallback.bgSecondary);
   tokens.bgTertiary = read("--bg-tertiary", fallback.bgTertiary);
@@ -359,29 +430,79 @@ function readViewerTokens(dark: boolean): ViewerTokens {
   tokens.border = read("--border", fallback.border);
   // The custom-theme escape hatch (kept from the pre-base-theme days):
   // `--mermaid-main-bkg` pins the node fill regardless of derivation.
-  tokens.mainBkg = read("--mermaid-main-bkg", tokens.bgSecondary);
+  tokens.mainBkgOverride =
+    computed.getPropertyValue("--mermaid-main-bkg").trim() || null;
   return tokens;
+}
+
+/**
+ * The scheme's series palette: `tinted` is the muted categorical wheel
+ * (shared with the Vega-Lite charts' `deriveCategoryPalette`), `quiet` is
+ * the theme-tinted gray ramp. Everything category-shaped is indexed off
+ * this one array — pie/mindmap/git/xychart/sankey series, journey actors
+ * and task fills, the `cScale*`/`pie*`/`git*` slots — so one choice paints
+ * every diagram family coherently.
+ */
+function appSeriesPalette(
+  t: ViewerTokens,
+  dark: boolean,
+  scheme: AppScheme,
+): string[] {
+  return scheme === "tinted"
+    ? deriveCategoryPalette(t.accent, t.bgPrimary, dark)
+    : deriveGrayPalette(t.accent, t.bgPrimary, dark);
+}
+
+/**
+ * The scheme's series palette as a public accessor (the sankey remap in
+ * renderer.ts maps d3's hard-coded scheme onto these colors).
+ */
+export function schemePalette(
+  dark: boolean,
+  scheme: AppScheme = "quiet",
+  fixedSkin = false,
+): string[] {
+  return appSeriesPalette(readViewerTokens(dark, fixedSkin), dark, scheme);
+}
+
+/**
+ * The `tinted` scheme's uniform box fill: one muted accent-family tint
+ * (the forest-look) at ~1.5:1 off the page, with an edge solved to clear
+ * 3:1 against the page (darker on light skins, a lift on dark ones).
+ */
+function tintedBox(t: ViewerTokens): { fill: string; border: string } {
+  const hue = hexToHsl(t.accent)?.h ?? 0;
+  const fill = contrastColor(hue, 30, t.bgPrimary, 1.55);
+  return { fill, border: inkVariant(fill, t.bgPrimary, 3) };
 }
 
 /**
  * The `app` palette: `theme: "base"` seeded from the viewer's CSS tokens so
  * every surface, ink and line color of every diagram family follows the app
  * theme — built-in and custom themes alike (see the module docstring).
- *
- * `base` derives everything else from these seeds (`updateColors()`: shape
- * shades, activation/row/surface tints, …), so the palette stays coherent
- * without enumerating Mermaid's full token surface. The dark shim below
- * covers the handful of base derivations that are literal light-mode colors
- * regardless of `darkMode` (they would paint white boxes on dark themes).
+ * `quiet` paints boxes in the theme's grays with gray series; `tinted`
+ * paints one muted accent-family box fill with the muted categorical wheel
+ * for series. `base` derives everything else from these seeds
+ * (`updateColors()`: shape shades, activation/row/surface tints, …), so the
+ * palette stays coherent without enumerating Mermaid's full token surface.
  */
-export function appThemeVariables(dark: boolean): Record<string, unknown> {
-  const t = readViewerTokens(dark);
-  const cats = readCategoryPalette();
+export function appThemeVariables(
+  dark: boolean,
+  scheme: AppScheme = "quiet",
+  fixedSkin = false,
+): Record<string, unknown> {
+  const t = readViewerTokens(dark, fixedSkin);
+  const series = appSeriesPalette(t, dark, scheme);
+  const box =
+    scheme === "tinted"
+      ? tintedBox(t)
+      : { fill: t.bgSecondary, border: t.border };
+  const nodeFill = t.mainBkgOverride ?? box.fill;
   const vars: Record<string, unknown> = {
     // Surfaces.
     background: t.bgPrimary,
-    primaryColor: t.mainBkg,
-    mainBkg: t.mainBkg,
+    primaryColor: nodeFill,
+    mainBkg: nodeFill,
     clusterBkg: t.bgTertiary,
     edgeLabelBackground: t.bgTertiary,
     noteBkgColor: t.bgTertiary,
@@ -398,8 +519,8 @@ export function appThemeVariables(dark: boolean): Record<string, unknown> {
     noteTextColor: t.textPrimary,
     titleColor: t.textPrimary,
     // Lines and borders.
-    primaryBorderColor: t.border,
-    nodeBorder: t.border,
+    primaryBorderColor: box.border,
+    nodeBorder: box.border,
     clusterBorder: t.border,
     lineColor: t.textSecondary,
     arrowheadColor: t.textSecondary,
@@ -413,21 +534,29 @@ export function appThemeVariables(dark: boolean): Record<string, unknown> {
     archEdgeColor: t.textSecondary,
     archEdgeArrowColor: t.textSecondary,
     labelColor: t.textPrimary,
-    leafFillColor: t.mainBkg,
-    leafStrokeColor: t.border,
+    leafFillColor: nodeFill,
+    leafStrokeColor: box.border,
     sectionFillColor: t.bgTertiary,
     sectionStrokeColor: t.border,
     valueColor: t.textPrimary,
-    blockFillColor: t.mainBkg,
-    blockStrokeColor: t.border,
+    blockFillColor: nodeFill,
+    blockStrokeColor: box.border,
     startByteColor: t.textPrimary,
     endByteColor: t.textPrimary,
     // Flat fills: the fill color is the theme's, never a gradient blend of
     // border-derived stops. (Overriding `nodeBorder` would flip this off
     // inside base's calculate() anyway — be explicit.)
     useGradient: false,
-    // Scale/pie/git colors from the shared categorical palette.
-    ...mermaidScaleVariables(cats, t.bgPrimary),
+    // Series and the journey task bars ride the scheme's palette.
+    ...mermaidScaleVariables(series, t.bgPrimary),
+    fillType0: series[0],
+    fillType1: series[1],
+    fillType2: series[2],
+    fillType3: series[3],
+    fillType4: series[4],
+    fillType5: series[5],
+    fillType6: series[6],
+    fillType7: series[7],
     // xychart's series palette rides the `xyChart` object token — its
     // fallback is a fixed 10-color palette upstream. Pass the COMPLETE
     // object: Mermaid's calculate() re-applies overrides after deriving, so
@@ -445,7 +574,7 @@ export function appThemeVariables(dark: boolean): Record<string, unknown> {
       yAxisLabelColor: t.textSecondary,
       yAxisTickColor: t.textSecondary,
       yAxisLineColor: t.textSecondary,
-      plotColorPalette: cats.join(","),
+      plotColorPalette: series.join(","),
     },
     // Radar's grid/axis paint rides the `radar` object token (its
     // graticule falls back to a fixed `#DEDEDE` upstream) — complete object,
@@ -472,6 +601,52 @@ export function appThemeVariables(dark: boolean): Record<string, unknown> {
     // Base's derivation branches (row shades, scale peers, …) pick the dark
     // variants for the tokens we do not set explicitly.
     vars.darkMode = true;
+  }
+  return vars;
+}
+
+/**
+ * The C4 palette — the one family whose colors live in the diagram CONFIG
+ * (`c4.person_bg_color` and friends, a fixed blue/gray palette upstream,
+ * the "same boxes in every theme" report). Scalars replace cleanly in
+ * Mermaid's config merge, so the scheme feeds them through `initialize`.
+ *
+ * Role order follows how the reader reads a C4 diagram (person → system →
+ * container → component); `tinted` colors the internal roles from the
+ * wheel, `quiet` shades them down the gray ramp, and EXTERNAL roles are
+ * grays in both — "external" is C4's own visual grammar and Tufte's
+ * de-emphasis rule agrees. Borders clear 3:1 against the page.
+ */
+export function appC4Variables(
+  dark: boolean,
+  scheme: AppScheme = "quiet",
+  fixedSkin = false,
+): Record<string, string> {
+  const t = readViewerTokens(dark, fixedSkin);
+  const series = appSeriesPalette(t, dark, scheme);
+  const grays = deriveGrayPalette(t.accent, t.bgPrimary, dark);
+  const internals =
+    scheme === "tinted"
+      ? [series[0], series[1], series[2], series[3]]
+      : [grays[0], grays[1], grays[2], grays[3]];
+  const externals = [grays[8], grays[9], grays[10], grays[11]];
+  // [role, fill, has db/queue variants] — mirroring the upstream key set.
+  const roles: Array<[string, string, boolean]> = [
+    ["person", internals[0], false],
+    ["system", internals[1], true],
+    ["container", internals[2], true],
+    ["component", internals[3], true],
+    ["external_person", externals[0], false],
+    ["external_system", externals[1], true],
+    ["external_container", externals[2], true],
+    ["external_component", externals[3], true],
+  ];
+  const vars: Record<string, string> = { rect_border_color: t.border };
+  for (const [role, fill, variants] of roles) {
+    for (const suffix of variants ? ["", "_db", "_queue"] : [""]) {
+      vars[`${role}${suffix}_bg_color`] = fill;
+      vars[`${role}${suffix}_border_color`] = inkVariant(fill, t.bgPrimary, 3);
+    }
   }
   return vars;
 }

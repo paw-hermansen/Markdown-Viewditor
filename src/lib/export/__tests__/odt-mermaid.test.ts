@@ -100,7 +100,7 @@ describe("ODT Mermaid diagram export", () => {
         align: "center",
         maxWidth: 800,
         fitToWidth: true,
-        theme: "app",
+        theme: "quiet",
       },
     );
     expect(mockRasterizeSvg).not.toHaveBeenCalled();

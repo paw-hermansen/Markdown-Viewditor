@@ -14,7 +14,8 @@
  */
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { installCanvasStub, installSvgLayoutShim } from "./svg-layout-shim";
-import { appThemeVariables } from "../theme";
+import { appC4Variables, appThemeVariables } from "../theme";
+import { hslToHex } from "$lib/utils/color";
 import { MERMAID_FONT_SIZE } from "../styles";
 
 const DIAGRAMS: Record<string, string> = {
@@ -47,6 +48,11 @@ const DIAGRAMS: Record<string, string> = {
   packet: 'packet-beta\n    0-15: "Source Port"\n    16-31: "Dest Port"',
   ishikawa: "ishikawa-beta\n    Problem\n      Cause",
   radar: "radar-beta\n    axis A\n    axis B\n    curve c { A: 1, B: 2 }",
+  c4:
+    'C4Context\n    title Our system\n    Person(user, "User")\n' +
+    '    System(sys, "System")\n    Container(con, "Container")\n' +
+    '    Component(comp, "Component")\n    System_Ext(ext, "External")\n' +
+    '    Rel(user, sys, "Uses")',
 };
 
 /** Built-in dark skin fallbacks (theme.ts FALLBACK_TOKENS.dark). */
@@ -188,9 +194,9 @@ function paintLiterals(svg: string): Set<string> {
 }
 
 /** Fully disjoint token sets per phase — nothing may collide across phases. */
-function phaseTokens(seed: string): Record<string, string> {
+function phaseTokens(hue: number, seed: string): Record<string, string> {
   return {
-    "--accent": `#${seed}0000`,
+    "--accent": hslToHex(hue, 70, 50),
     "--bg-primary": `#${seed}0011`,
     "--bg-secondary": `#${seed}0022`,
     "--bg-tertiary": `#${seed}0033`,
@@ -200,11 +206,60 @@ function phaseTokens(seed: string): Record<string, string> {
   };
 }
 
+/**
+ * Both schemes × both skins × two fully disjoint palettes (different accent
+ * hues AND different surfaces — derivation chains quantize, near-identical
+ * phases collide in hex space).
+ */
 const PHASES = [
-  { name: "darkA", dark: true, tokens: phaseTokens("a1") },
-  { name: "darkB", dark: true, tokens: phaseTokens("b2") },
-  { name: "lightA", dark: false, tokens: phaseTokens("c3") },
-  { name: "lightB", dark: false, tokens: phaseTokens("d4") },
+  {
+    name: "quiet-darkA",
+    dark: true,
+    scheme: "quiet",
+    tokens: phaseTokens(20, "a4"),
+  },
+  {
+    name: "quiet-darkB",
+    dark: true,
+    scheme: "quiet",
+    tokens: phaseTokens(250, "b6"),
+  },
+  {
+    name: "quiet-lightA",
+    dark: false,
+    scheme: "quiet",
+    tokens: phaseTokens(20, "c8"),
+  },
+  {
+    name: "quiet-lightB",
+    dark: false,
+    scheme: "quiet",
+    tokens: phaseTokens(250, "d0"),
+  },
+  {
+    name: "tinted-darkA",
+    dark: true,
+    scheme: "tinted",
+    tokens: phaseTokens(20, "a4"),
+  },
+  {
+    name: "tinted-darkB",
+    dark: true,
+    scheme: "tinted",
+    tokens: phaseTokens(250, "b6"),
+  },
+  {
+    name: "tinted-lightA",
+    dark: false,
+    scheme: "tinted",
+    tokens: phaseTokens(20, "c8"),
+  },
+  {
+    name: "tinted-lightB",
+    dark: false,
+    scheme: "tinted",
+    tokens: phaseTokens(250, "d0"),
+  },
 ] as const;
 
 const abRendered: Record<string, Record<string, string>> = {};
@@ -233,13 +288,17 @@ describe("theme-blind paint (A/B palette diff)", () => {
       // Build the palette under the stub, render with real globals — the
       // builders read DOM tokens, mermaid renders against the jsdom DOM.
       const themeVariables = withViewerTokens(phase.tokens, () => ({
-        ...appThemeVariables(phase.dark),
+        ...appThemeVariables(phase.dark, phase.scheme),
         fontSize: MERMAID_FONT_SIZE,
       }));
+      const c4 = withViewerTokens(phase.tokens, () =>
+        appC4Variables(phase.dark, phase.scheme),
+      );
       mermaid.initialize({
         startOnLoad: false,
         theme: "base",
         themeVariables,
+        c4,
       });
       for (const [name, code] of Object.entries(DIAGRAMS)) {
         try {
@@ -255,7 +314,7 @@ describe("theme-blind paint (A/B palette diff)", () => {
         }
       }
     }
-  }, 120000);
+  }, 240000);
 
   it("renders every family under every phase", () => {
     expect(abFailures).toEqual([]);
@@ -269,31 +328,30 @@ describe("theme-blind paint (A/B palette diff)", () => {
   it("moves every paint value that is not a documented literal", () => {
     const offenders: string[] = [];
     for (const [name, out] of Object.entries(abRendered)) {
-      for (const [a, b] of [
-        ["darkA", "darkB"],
-        ["lightA", "lightB"],
-      ] as const) {
-        const paintsA = paintLiterals(out[a]);
-        const paintsB = paintLiterals(out[b]);
-        const undocumented = [...paintsA]
-          .filter(
-            (value) =>
-              paintsB.has(value) &&
-              value !== "none" &&
-              value !== "transparent" &&
-              value !== "currentcolor",
-          )
-          .filter((value) => !KNOWN_LITERALS.has(value));
-        for (const value of undocumented) {
-          offenders.push(`${name} (${a}/${b}): ${value}`);
+      for (const scheme of ["quiet", "tinted"] as const) {
+        for (const skin of ["dark", "light"] as const) {
+          const a = paintLiterals(out[`${scheme}-${skin}A`]);
+          const b = paintLiterals(out[`${scheme}-${skin}B`]);
+          const undocumented = [...a]
+            .filter(
+              (value) =>
+                b.has(value) &&
+                value !== "none" &&
+                value !== "transparent" &&
+                value !== "currentcolor",
+            )
+            .filter((value) => !KNOWN_LITERALS.has(value));
+          for (const value of undocumented) {
+            offenders.push(`${name} (${scheme}/${skin}): ${value}`);
+          }
         }
       }
     }
     expect(
       offenders,
       "paint that does not respond to the palette — derive it from " +
-        "themeVariables, or document it in the audit table and add it to " +
-        "KNOWN_LITERALS",
+        "themeVariables or the c4 config, or document it in the audit table " +
+        "and add it to KNOWN_LITERALS",
     ).toEqual([]);
   });
 });

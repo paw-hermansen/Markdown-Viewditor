@@ -10,6 +10,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   deriveCategoryPalette,
+  deriveGrayPalette,
   inkVariant,
   readCategoryPalette,
 } from "../theme-config";
@@ -115,6 +116,29 @@ describe("deriveCategoryPalette", () => {
     expect(first).toEqual(second);
     // Pure blue anchor: the wheel starts at hue 240.
     expect(hueDistance(hexToHsl(first[0])!.h, 240)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("deriveGrayPalette (quiet scheme)", () => {
+  it("gives 12 distinct theme-tinted grays stepping off the page", () => {
+    for (const skin of SKINS) {
+      const ramp = deriveGrayPalette(skin.accent, skin.background, skin.dark);
+      expect(new Set(ramp).size).toBe(12);
+      const contrasts = ramp.map((color) =>
+        contrastRatio(color, skin.background)!,
+      );
+      // Slot 0 stands far off the page, slot 11 clears the 3:1 graphical
+      // floor, and the ramp is strictly ordered between them.
+      expect(Math.max(...contrasts)).toBeGreaterThanOrEqual(7);
+      expect(Math.min(...contrasts)).toBeGreaterThanOrEqual(3);
+      for (let i = 1; i < contrasts.length; i++) {
+        expect(contrasts[i], `slot ${i}`).toBeLessThan(contrasts[i - 1]);
+      }
+      // Grays, not colors — the accent shows only as a faint tint.
+      for (const color of ramp) {
+        expect(hexToHsl(color)!.s, color).toBeLessThanOrEqual(12);
+      }
+    }
   });
 });
 

@@ -13,17 +13,16 @@ import { escapeHtml } from "$lib/utils/escape";
 import { VIEWER_CONTENT_MAX_WIDTH_PX } from "$lib/constants/layout";
 import { MERMAID_FONT_SIZE } from "./styles";
 import {
+  appC4Variables,
   appThemeVariables,
   resolveMermaidTheme,
+  schemePalette,
   type AppTheme,
   type AppThemeInfo,
   type MermaidRenderVariant,
   type MermaidThemeResolution,
 } from "./theme";
-import {
-  FALLBACK_CATEGORY,
-  readCategoryPalette,
-} from "../vega-lite/theme-config";
+import { FALLBACK_CATEGORY } from "../vega-lite/theme-config";
 import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
 import { bakeSvgTextStyles } from "$lib/export/svg-fonts";
@@ -309,10 +308,27 @@ async function ensureInitialized(
     handDrawnSeed: 42,
     themeVariables: {
       ...(resolution.palette === "app"
-        ? appThemeVariables(resolution.dark)
+        ? appThemeVariables(
+            resolution.dark,
+            resolution.scheme ?? "quiet",
+            resolution.fixedSkin,
+          )
         : {}),
       fontSize: MERMAID_FONT_SIZE,
     },
+    // C4's box palette lives in the diagram CONFIG (the fixed blue/gray
+    // set upstream — scalars replace cleanly in Mermaid's merge, unlike the
+    // journey arrays below), so the scheme feeds it there. App palette
+    // only — stock themes keep Mermaid's own C4 colors.
+    ...(resolution.palette === "app"
+      ? {
+          c4: appC4Variables(
+            resolution.dark,
+            resolution.scheme ?? "quiet",
+            resolution.fixedSkin,
+          ),
+        }
+      : {}),
     // (Journey's `journey.actorColours`/`sectionFills` config arrays are
     // deliberately NOT set: Mermaid's config merge appends arrays instead
     // of replacing them, so the defaults would keep painting index 0..n —
@@ -414,7 +430,11 @@ function categoryPaletteFor(
   if (resolution.category === "stock") return null;
   return resolution.category === "fixed"
     ? FALLBACK_CATEGORY
-    : readCategoryPalette();
+    : schemePalette(
+        resolution.dark,
+        resolution.scheme ?? "quiet",
+        resolution.fixedSkin,
+      );
 }
 
 /**

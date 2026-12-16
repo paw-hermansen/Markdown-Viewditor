@@ -28,9 +28,9 @@ export const MERMAID_OPTIONS_SCHEMA: FenceOptionSchema = {
   },
   theme: {
     type: "string",
-    default: "app",
+    default: "quiet",
     values: [...MERMAID_THEME_OPTION_VALUES],
     description:
-      "Diagram theme: 'app' derives from the app theme (custom themes included); a stock name renders that Mermaid theme unmodified",
+      "Diagram theme: 'quiet' (default) and 'tinted' derive from the app theme (custom themes included); 'app' is an alias of 'quiet'; a stock name renders that Mermaid theme unmodified",
   },
 };

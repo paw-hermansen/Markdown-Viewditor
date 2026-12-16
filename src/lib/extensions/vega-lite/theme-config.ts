@@ -227,21 +227,83 @@ function lightnessForLuminance(
  * lines, mindmap strokes, gitGraph commit highlights), so page contrast is
  * the right target; ink on a colored fill stays `contrastInk`'s job.
  */
-export function inkVariant(color: string, background: string): string {
-  const hsl = hexToHsl(color);
-  if (!hsl) return color;
+/**
+ * A color at `hue`/`saturation` with its lightness solved to stand exactly
+ * `contrast` off `background`. The building block behind the ink variants
+ * and the tinted scheme's box fill.
+ */
+export function contrastColor(
+  hue: number,
+  saturation: number,
+  background: string,
+  contrast: number,
+): string {
   let backgroundLuminance = relativeLuminance(background);
   if (backgroundLuminance === null) {
-    const ownLuminance = relativeLuminance(color) ?? 0;
-    backgroundLuminance = ownLuminance > 0.5 ? 0.05 : 0.9;
+    backgroundLuminance = 0.9;
   }
-  // 4.5 is the contract; solve slightly above it so 8-bit hex quantization
-  // of the computed lightness never lands under the line.
+  // Solve slightly above the target so 8-bit hex quantization of the
+  // computed lightness never lands under the line.
+  const safety = contrast + 0.2;
   const target =
     backgroundLuminance > 0.5
-      ? (backgroundLuminance + 0.05) / 4.7 - 0.05
-      : (backgroundLuminance + 0.05) * 4.7 - 0.05;
-  return hslToHex(hsl.h, hsl.s, lightnessForLuminance(hsl.h, hsl.s, target));
+      ? (backgroundLuminance + 0.05) / safety - 0.05
+      : (backgroundLuminance + 0.05) * safety - 0.05;
+  return hslToHex(
+    hue,
+    saturation,
+    lightnessForLuminance(hue, saturation, target),
+  );
+}
+
+export function inkVariant(
+  color: string,
+  background: string,
+  contrast = 4.5,
+): string {
+  const hsl = hexToHsl(color);
+  if (!hsl) return color;
+  if (relativeLuminance(background) === null) {
+    // No page to solve against: keep the hue family, solve against the
+    // opposite pole of the color itself.
+    return contrastColor(
+      hsl.h,
+      hsl.s,
+      (relativeLuminance(color) ?? 0) > 0.5 ? "#000000" : "#ffffff",
+      contrast,
+    );
+  }
+  return contrastColor(hsl.h, hsl.s, background, contrast);
+}
+
+/**
+ * The `quiet` scheme's series ramp: twelve theme-tinted grays (the accent
+ * hue at ~7% saturation) stepped by contrast against the page — slot 0
+ * stands 8:1 off the page, slot 11 clears 3:1 (WCAG's graphical-object
+ * floor), every step between distinct. Grays separate by luminance alone,
+ * so the ramp spends its whole range there instead of the wheel's
+ * alternating bands. Tufte's gray-first rule ("light gray vs dark gray when
+ * it does the job") is what this ramp implements; the darkest slots carry
+ * the roles the reader reads first.
+ */
+export function deriveGrayPalette(
+  accent: string,
+  background: string,
+  dark: boolean,
+): string[] {
+  const accentHsl = hexToHsl(accent);
+  const hue =
+    accentHsl?.h ?? hexToHsl(FALLBACK_ACCENT[dark ? "dark" : "light"])!.h;
+  const backgroundLuminance =
+    relativeLuminance(background) ?? (dark ? 0.05 : 0.9);
+  return Array.from({ length: 12 }, (_, index) => {
+    const contrast = 8 - (5 * index) / 11;
+    const targetLuminance =
+      backgroundLuminance > 0.5
+        ? (backgroundLuminance + 0.05) / contrast - 0.05
+        : (backgroundLuminance + 0.05) * contrast - 0.05;
+    return hslToHex(hue, 7, lightnessForLuminance(hue, 7, targetLuminance));
+  });
 }
 
 function domTokens(theme: "light" | "dark"): ThemeTokens {

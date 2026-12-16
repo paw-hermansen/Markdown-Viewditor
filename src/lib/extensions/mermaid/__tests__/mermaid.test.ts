@@ -13,7 +13,7 @@ import { directivePlugin } from "../../directives";
 import { extensionFencePlugin } from "../../fence-plugin";
 import { registerExtension, resetExtensions } from "../../registry";
 import {
-  deriveCategoryPalette,
+  deriveGrayPalette,
   FALLBACK_CATEGORY,
 } from "../../vega-lite/theme-config";
 import { MERMAID_FONT_SIZE, MERMAID_STYLES } from "../styles";
@@ -126,10 +126,12 @@ describe("mermaid extension", () => {
   });
 
   describe("schema", () => {
-    it("has a theme option: app by default, stock Mermaid themes selectable", () => {
+    it("has a theme option: quiet by default, tinted and stock themes selectable", () => {
       const theme = MERMAID_OPTIONS_SCHEMA.theme;
       expect(theme.type).toBe("string");
-      expect(theme.default).toBe("app");
+      expect(theme.default).toBe("quiet");
+      expect(theme.values).toContain("quiet");
+      expect(theme.values).toContain("tinted");
       expect(theme.values).toContain("app");
       expect(theme.values).toContain("forest");
       expect(theme.values).toContain("neo-dark");
@@ -430,10 +432,10 @@ describe("mermaid extension", () => {
       );
       const html = renderMermaid(source, {});
 
-      // Sankey's renderer hard-codes d3's Tableau10 — remapped to the same
-      // theme-derived wheel pie and mindmap show (no --vega-category-* set,
-      // so the derivation falls back to the built-in skin accents).
-      const derived = deriveCategoryPalette("#e94560", "#fafafa", false);
+      // Sankey's renderer hard-codes d3's Tableau10 — remapped to the
+      // scheme's series palette (the default quiet ramp; no --accent set,
+      // so the derivation falls back to the built-in skin accent).
+      const derived = deriveGrayPalette("#e94560", "#fafafa", false);
       expect(html).toContain(derived[0]);
       expect(html).not.toContain("#4e79a7");
     });

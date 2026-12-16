@@ -5,11 +5,12 @@ import {
   repairTimelineHardcodedPaint,
 } from "../renderer";
 import {
+  appC4Variables,
   appThemeVariables,
   contrastInk,
   mermaidScaleVariables,
 } from "../theme";
-import { contrastRatio } from "$lib/utils/color";
+import { contrastRatio, hexToHsl } from "$lib/utils/color";
 
 describe("repairC4HardcodedPaint", () => {
   it("remaps C4's hard-coded relationship paint to the theme ink", () => {
@@ -124,6 +125,63 @@ describe("remapSankeyPalette", () => {
   it("is a no-op without a palette", () => {
     const svg = '<rect fill="#4e79a7"/>';
     expect(remapSankeyPalette(svg, [])).toBe(svg);
+  });
+});
+
+describe("schemes (quiet / tinted)", () => {
+  it("quiet paints gray boxes and a gray series ramp", () => {
+    const vars = appThemeVariables(false, "quiet");
+    // Built-in light skin fallback: boxes in the secondary surface.
+    expect(vars.mainBkg).toBe("#ffffff");
+    expect(hexToHsl(vars.cScale0 as string)!.s).toBeLessThanOrEqual(12);
+    expect(hexToHsl(vars.pie3 as string)!.s).toBeLessThanOrEqual(12);
+    expect(hexToHsl(vars.fillType1 as string)!.s).toBeLessThanOrEqual(12);
+  });
+
+  it("tinted paints one muted accent-family box fill with wheel series", () => {
+    const vars = appThemeVariables(false, "tinted");
+    const fill = vars.mainBkg as string;
+    const page = vars.background as string;
+    // A soft tint (~1.5:1 off the page), not a saturated slab.
+    const contrast = contrastRatio(fill, page)!;
+    expect(contrast).toBeGreaterThanOrEqual(1.3);
+    expect(contrast).toBeLessThanOrEqual(2.2);
+    expect(hexToHsl(fill)!.s).toBeGreaterThanOrEqual(15);
+    // The edge lifts off the page; series are the muted wheel.
+    expect(vars.nodeBorder).not.toBe(vars.clusterBorder);
+    expect(hexToHsl(vars.cScale0 as string)!.s).toBeGreaterThanOrEqual(15);
+  });
+
+  it("covers the C4 config palette per scheme (externals gray in both)", () => {
+    for (const scheme of ["quiet", "tinted"] as const) {
+      const c4 = appC4Variables(false, scheme);
+      for (const key of [
+        "person_bg_color",
+        "system_bg_color",
+        "system_db_bg_color",
+        "system_queue_bg_color",
+        "container_bg_color",
+        "component_bg_color",
+        "external_person_bg_color",
+        "external_component_queue_bg_color",
+        "rect_border_color",
+        "person_border_color",
+      ]) {
+        expect(c4[key], `${scheme}: ${key}`).toBeDefined();
+      }
+      for (const key of [
+        "external_person_bg_color",
+        "external_system_bg_color",
+        "external_container_bg_color",
+        "external_component_bg_color",
+      ]) {
+        expect(hexToHsl(c4[key])!.s, `${scheme}: ${key}`).toBeLessThanOrEqual(
+          12,
+        );
+      }
+      // Internal roles are colored only in the tinted scheme.
+      expect(hexToHsl(c4.person_bg_color)!.s <= 12).toBe(scheme === "quiet");
+    }
   });
 });
 

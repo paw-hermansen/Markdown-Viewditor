@@ -31,9 +31,11 @@ describe("resolveMermaidTheme", () => {
     ).toEqual({
       theme: "base",
       palette: "app",
+      scheme: "quiet",
       category: "derived",
+      fixedSkin: false,
       dark: true,
-      key: "app:dark:github-dark",
+      key: "app:quiet:dark:github-dark",
     });
   });
 
@@ -48,7 +50,9 @@ describe("resolveMermaidTheme", () => {
     ).toEqual({
       theme: "default",
       palette: "clean",
+      scheme: null,
       category: "fixed",
+      fixedSkin: true,
       dark: false,
       key: "neutral",
     });
@@ -75,7 +79,9 @@ describe("resolveMermaidTheme", () => {
     expect(resolution).toEqual({
       theme: "forest",
       palette: "clean",
+      scheme: null,
       category: "stock",
+      fixedSkin: false,
       dark: false,
       key: "stock:forest",
     });
@@ -93,7 +99,9 @@ describe("resolveMermaidTheme", () => {
       ).toEqual({
         theme: "redux-dark",
         palette: "clean",
+        scheme: null,
         category: "stock",
+        fixedSkin: false,
         dark: true,
         key: "stock:redux-dark",
       });
@@ -122,9 +130,56 @@ describe("resolveMermaidTheme", () => {
     expect(resolution).toEqual({
       theme: "neo-dark",
       palette: "clean",
+      scheme: null,
       category: "stock",
+      fixedSkin: false,
       dark: true,
       key: "pin:neo-dark",
+    });
+  });
+
+  it("resolves the two app schemes (app is the quiet alias)", () => {
+    for (const option of ["app", "quiet"] as const) {
+      expect(
+        resolveMermaidTheme({
+          themeOption: option,
+          content: "graph LR",
+          appTheme: LIGHT_APP,
+          variant: "viewer",
+        }),
+      ).toMatchObject({
+        scheme: "quiet",
+        palette: "app",
+        key: "app:quiet:default:github-light",
+      });
+    }
+    expect(
+      resolveMermaidTheme({
+        themeOption: "tinted",
+        content: "graph LR",
+        appTheme: LIGHT_APP,
+        variant: "viewer",
+      }),
+    ).toMatchObject({
+      scheme: "tinted",
+      key: "app:tinted:default:github-light",
+    });
+  });
+
+  it("renders an explicitly pinned scheme in exports from the fixed light skin", () => {
+    const resolution = resolveMermaidTheme({
+      themeOption: "tinted",
+      content: "graph LR",
+      appTheme: DARK_APP,
+      variant: "export",
+    });
+    expect(resolution).toMatchObject({
+      theme: "base",
+      palette: "app",
+      scheme: "tinted",
+      fixedSkin: true,
+      dark: false,
+      key: "scheme:tinted:fixed",
     });
   });
 

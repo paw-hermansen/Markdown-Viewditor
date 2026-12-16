@@ -793,26 +793,43 @@ own config last, over whatever the site was initialized with):
    being stock — that is the whole reason the clean mode exists.
 2. **The `theme` fence/directive option** — `{theme=forest}` on the fence,
    `<!-- mermaid: theme=forest -->` for the rest of the document (`!theme`
-   resets to `app`), values in `MERMAID_THEME_OPTION_VALUES`. Stock themes
-   selected this way also render unmodified (clean).
-3. **`app` (the default)**: `theme: "base"` + `appThemeVariables(dark)` — a
-   palette derived from the viewer's CSS tokens (`--bg-primary`,
+   resets to the default), values in `MERMAID_THEME_OPTION_VALUES`. Stock
+   themes selected this way render unmodified (clean); `quiet` (default,
+   `app` is its alias) and `tinted` are the app-derived schemes below.
+3. **The app-derived schemes**: `theme: "base"` + `appThemeVariables(dark,
+scheme)` — surfaces from the viewer's CSS tokens (`--bg-primary`,
    `--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary`,
-   `--border`, and the `--mermaid-main-bkg` override) so every app theme —
-   built-in and custom alike — gets diagrams that match it. Chart series
-   colors come from the derived categorical wheel
-   (`deriveCategoryPalette` in vega-lite/theme-config: an accent-hued
-   12-color wheel with WCAG-checked fills and label ink — `--vega-category-1..8`
-   steers it per theme). `base`'s `updateColors()` derives the remaining
-   token surface (shape shades, rows, activation fills, …) from those seeds.
+   `--border`, the `--mermaid-main-bkg` override) so every app theme —
+   built-in and custom alike — gets diagrams that match it. The two schemes
+   are two voices for one theme (`AppScheme` in theme.ts):
+   - `quiet` (default) — gray boxes, series on the 12-step theme-tinted gray
+     ramp (`deriveGrayPalette`: slot 0 at 8:1 off the page, slot 11 clearing
+     3:1). Tufte's gray-first rule applied to diagrams.
+   - `tinted` — one muted accent-family box fill (forest-look) and the muted
+     categorical wheel for series (`deriveCategoryPalette`, shared with the
+     Vega-Lite charts — 28–45% saturation, the Wong/ColorBrewer band; fills
+     clear 3:1, label ink 4.5:1, alternating luminance bands for CVD).
+
+   Both palettes are complete: box fills/borders, the `cScale*`/`pie*`/
+   `git*`/`actor*`/`fillType*` slots, the `xyChart.plotColorPalette` and
+   `radar.graticuleColor` object tokens, and C4's config palette
+   (`appC4Variables` — the one family whose colors live in the diagram
+   config). `base`'s `updateColors()` derives the remaining token surface
+   from those seeds. `--vega-category-1..8` steers the `tinted` wheel (and
+   Vega-Lite, whatever the Mermaid scheme); `quiet` stays gray on purpose.
+   The `*Inv` slots carry page-contrast ink variants (`inkVariant`), not
+   Mermaid's `invert()` derivation — see "Mermaid Theme Colors".
 
 Contracts riding on the resolution:
 
-- **The neutral export document**: `app` degrades to Mermaid's light
-  `default` in the export variant (ODT/DOCX), while HTML export (viewer
-  markup) and the typeset PDF are theme-capable. Explicitly pinned themes
-  (option or native pin) are **honored in every variant** — author intent
-  beats the neutral contract.
+- **The neutral export document**: unpinned `app`/`quiet` degrades to
+  Mermaid's light `default` in the export variant (ODT/DOCX), while HTML
+  export (viewer markup) and the typeset PDF are theme-capable. Explicitly
+  pinned themes AND pinned schemes are **honored in every variant** — author
+  intent beats the neutral contract — but a pinned scheme's export derives
+  from the **fixed light skin** (`resolution.fixedSkin`), never live DOM
+  tokens: a dark-editor export would otherwise solve its grays against the
+  dark page and print washed-out on white paper.
 - **`resolution.dark`** is the _effective_ theme's look (`isDarkMermaidTheme`
   for stock names, the app theme type for `app`) and drives the dark-paint
   repairs and the sankey blend fix — see "Mermaid Theme Colors" below. Stock
@@ -881,9 +898,10 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
 ### The A/B tripwire and the known-literal allowlist
 
 `__tests__/theme-palette-integration.test.ts` renders every family under
-two fully different palettes (per skin) and fails on any paint value that
-does not respond to the palette unless it is listed in the test's
-`KNOWN_LITERALS`. That allowlist is this audit's "known upstream literals"
+both schemes × both skins × two fully disjoint palettes (different accent
+hues AND surfaces — derivation chains quantize, near-identical phases
+collide in hex space) and fails on any paint value that does not respond to
+the palette unless it is listed in the test's `KNOWN_LITERALS`. That allowlist is this audit's "known upstream literals"
 column — new hard-coded upstream paint must be repaired or added to both.
 The documented set today:
 
@@ -902,6 +920,12 @@ The documented set today:
 | architecture                                                                                                      | `archEdge*` tokens                                                                                                                   | icon-tile accent `#087ebf`, `#777`-family strokes                                                                                      |
 | gantt                                                                                                             | task tokens                                                                                                                          | accents `#00B9FA`/`#F95002`, `#000`                                                                                                    |
 | usecase, swimlanes                                                                                                | not registered in Mermaid 12.0.0 (bundled only)                                                                                      | —                                                                                                                                      |
+
+The palette guidance behind `quiet`/`tinted`: Tufte (gray-first, high-
+contrast color reserved for the focal value), Bang Wong's CVD-safe
+qualitative palette and Cynthia Brewer's ColorBrewer sets (muted 28–45%
+saturation, luminance separation). The saturation band and the contrast/
+CVD solving are pinned by `__tests__/category-palette.test.ts`.
 
 Two merge-layer facts keep appearing above and are worth remembering:
 Mermaid's `config.calculate()` re-applies overrides _after_ deriving (a

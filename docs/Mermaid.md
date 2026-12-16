@@ -358,11 +358,36 @@ The fenced block does not affect surrounding diagrams; it overrides only its own
 
 ## Theme Behavior
 
-By default (`theme=app`), diagrams follow the selected app theme: node fills,
-text, lines and borders derive from the theme's colors, so every theme —
-including custom ones — gets diagrams that match it. App dark and app light
-both use this derived palette; custom-theme authors steer it through theme
-tokens (see [CustomThemes.md](CustomThemes.md#mermaid-diagram-colors)).
+Diagrams follow the selected app theme by default, in one of two color
+schemes. Both cover every diagram family and every settable color — box
+fills and borders included — derived from the theme's tokens, so built-in
+and custom themes alike match:
+
+|                                | `quiet` (default)                            | `tinted`                                    |
+| ------------------------------ | -------------------------------------------- | ------------------------------------------- |
+| Boxes (flowchart/state/class nodes, C4 internal roles) | the theme's grays                | one muted accent-family fill                |
+| Series (pie slices, mindmap boxes, git branches, chart plots, sankey nodes, journey bars) | a 12-step theme-tinted gray ramp | the muted categorical wheel (shared with Vega-Lite charts) |
+| C4 external roles              | grays (both — C4's own visual grammar)       | grays                                       |
+| Text, lines, page background   | theme tokens (both)                          | theme tokens (both)                         |
+
+Pick a scheme per diagram with fence attributes, or once for the rest of a
+document:
+
+````
+```mermaid {theme=tinted}
+flowchart LR
+    A --> B
+```
+````
+
+````
+<!-- mermaid: theme=quiet -->
+````
+
+`app` is an alias of `quiet`, and `<!-- mermaid: !theme -->` reverts to the
+default. Series colors can be steered per theme with `--vega-category-1` …
+`--vega-category-8` (see
+[CustomThemes.md](CustomThemes.md#chart-series-colors)).
 
 To render one of Mermaid's own stock themes instead, pin it with the `theme`
 option. A pinned diagram renders the stock theme exactly as Mermaid ships it
@@ -375,33 +400,25 @@ flowchart LR
 ```
 ````
 
-…or once for the rest of a document:
-
-````
-<!-- mermaid: theme=forest -->
-````
-
 Stock values: `default`, `dark`, `forest`, `neutral`, `neo`, `neo-dark`,
-`redux`, `redux-dark`, `redux-color`, `redux-dark-color`. `<!-- mermaid:
-!theme -->` reverts to `app`.
+`redux`, `redux-dark`, `redux-color`, `redux-dark-color`.
 
 Mermaid's native pins — `config.theme` in frontmatter or `theme` in an
 `%%{init: …}%%` directive — work too and win over the `theme` option.
 `config.theme: default` means Mermaid's native default theme; it does not
 mean "follow the app".
 
-Exports honor pinned themes in every format. Unpinned (`app`) diagrams export
-to ODT/DOCX with Mermaid's light `default` theme so exported documents stay
-printer-friendly — HTML export and the typeset PDF follow the app theme.
+Exports honor pinned themes and pinned schemes in every format. Unpinned
+diagrams export to ODT/DOCX with Mermaid's light `default` theme so exported
+documents stay printer-friendly — HTML export and the typeset PDF follow the
+app theme. A pinned scheme in an ODT/DOCX export derives from the built-in
+light palette (deterministic and printer-friendly regardless of the editor
+theme).
 
-Series colors (pie slices, mindmap boxes, git branches, chart plots, sankey
-nodes) follow the theme too: a 12-color wheel derived from the theme's
-accent, shared with Vega-Lite charts so a pie and a bar chart agree
-(custom themes steer it with `--vega-category-1` … `--vega-category-8` —
-see [CustomThemes.md](CustomThemes.md#chart-series-colors)). A few of
-Mermaid's more exotic diagram families keep small fixed accents upstream
-(wardley's annotation look, gantt's today-line red); those are listed in
-the diagram-family notes of the developer guides.
+A few of Mermaid's more exotic diagram families keep small fixed accents
+upstream (wardley's annotation look, gantt's today-line red, architecture's
+icon tiles); those are listed in the diagram-family notes of the developer
+guides.
 
 ## Scaling vs Scrolling
 

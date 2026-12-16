@@ -816,7 +816,7 @@ the rest of the document uses:
 | Text and labels                      | `--text-primary`                             |
 | Lines and arrowheads                 | `--text-secondary`                           |
 | Node and cluster borders             | `--border`                                   |
-| Pie / mindmap / git / chart series   | derived categorical wheel → `--vega-category-1` … `--vega-category-8` |
+| Pie / mindmap / git / chart series   | the scheme palette — see [Chart series colors](#chart-series-colors) |
 
 Anything a theme does not set falls back to the built-in skin colors, so a
 partial palette still renders coherently.
@@ -824,17 +824,30 @@ partial palette still renders coherently.
 ### Chart series colors
 
 Series colors (pie slices, mindmap boxes, git branches, xychart plots,
-sankey nodes) come from a 12-color wheel **derived from your `--accent`**:
-hues rotate around the accent so every theme's charts read "in family",
-and each color's lightness is solved against the page background so fills
-clear 3:1 contrast and their labels 4.5:1 (WCAG), with alternating
-luminance bands for color-vision-deficiency and grayscale separation. The
-wheel is shared with Vega-Lite charts, so a pie chart and a bar chart show
-the same category colors.
+sankey nodes, journey bars) come from one of the two palettes below,
+depending on the scheme the document picks (see
+[Mermaid.md](Mermaid.md#theme-behavior)):
 
-To steer the palette explicitly, declare `--vega-category-1` …
-`--vega-category-8` on `#viewer-content` — those eight colors then cycle
-through the series slots. A pie chart and a bar chart still agree.
+- **quiet** (default) — a 12-step gray ramp tinted by your `--accent`:
+  slot 0 stands 8:1 off the page, slot 11 clears the 3:1
+  graphical-object floor (WCAG 1.4.11). The grays-first treatment is
+  Tufte's rule applied to diagrams: "don't separate two categories with
+  red vs blue when light gray vs dark gray does the job."
+- **tinted** — a 12-color wheel around your `--accent` hue. Saturation
+  stays in the muted 28–45% band the chart-color guidance calls for
+  (Wong's color-vision-deficiency-safe qualitative palette, Cynthia
+  Brewer's ColorBrewer sets), lightness is solved per color against the
+  page so fills clear 3:1 and their labels 4.5:1, and the alternating
+  luminance bands carry the wheel through red-green CVD and grayscale.
+
+Both share one derivation with the Vega-Lite charts' `tinted` wheel, so a
+pie chart and a bar chart show the same category colors.
+
+To steer the colored series palette explicitly, declare
+`--vega-category-1` … `--vega-category-8` on `#viewer-content` — those
+eight colors then cycle through the `tinted` series slots (and through
+Vega-Lite's, whatever the Mermaid scheme). The `quiet` scheme deliberately
+stays gray — that is what it is for.
 
 ### Stock Mermaid themes
 

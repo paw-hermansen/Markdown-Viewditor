@@ -18,8 +18,11 @@
  *
  * Custom themes can steer the categorical palette of *auto* charts by
  * declaring `--vega-category-1` … `--vega-category-8` on
- * `#viewer-content`; anything unset falls back to the built-in palettes.
+ * `#viewer-content`; anything unset falls back to the palette derived from
+ * the theme's own tokens ({@link deriveCategoryPalette}).
  */
+import { hexToHsl, hslToHex, relativeLuminance } from "$lib/utils/color";
+
 export interface VegaAppThemeInfo {
   type: "light" | "dark";
   themeId: string;
@@ -112,13 +115,104 @@ function fixedTokens(theme: "light" | "dark"): ThemeTokens {
 }
 
 /**
- * The categorical palette as the viewer resolves it (custom themes steer
- * via `--vega-category-1..8` on `#viewer-content`, anything unset falls
- * back to the built-ins). Shared with the Mermaid scale tokens so charts
+ * The categorical palette as the viewer resolves it. Custom themes steer
+ * via `--vega-category-1..8` on `#viewer-content`; without overrides the
+ * palette is **derived from the theme's own tokens** so every theme — and
+ * every custom theme — gets chart colors that match it ({@link
+ * deriveCategoryPalette}). Shared with the Mermaid scale tokens so charts
  * across diagram types carry one palette.
  */
 export function readCategoryPalette(): string[] {
   return domTokens(getVegaAppTheme().type).category;
+}
+
+/** Skin tokens the derivation falls back to (the built-in skins in app.css). */
+const FALLBACK_ACCENT: Record<"light" | "dark", string> = {
+  light: "#e94560",
+  dark: "#ff6b81",
+};
+const FALLBACK_BACKGROUND: Record<"light" | "dark", string> = {
+  light: "#fafafa",
+  dark: "#15171c",
+};
+
+/**
+ * Hue wheel around the theme's accent hue. Offsets are spaced ≥ 25° so no
+ * two colors differ by hue alone in a confusable way; the alternating
+ * contrast targets below add the luminance separation that carries the
+ * palette through red-green color-vision deficiency and grayscale.
+ */
+const CATEGORY_HUE_OFFSETS = [
+  0, 28, 55, 85, 120, 155, 190, 215, 240, 270, 300, 330,
+];
+
+/**
+ * Contrast targets against the page background, alternating by index.
+ * Light skins put chart fills darker than the page (3.3:1 / 5.2:1), dark
+ * skins lighter (6.5:1 / 9:1). Both clear WCAG 1.4.11's 3:1 for graphical
+ * objects, and the solved lightness keeps each fill's label ink (the better
+ * of near-black / near-white) above 4.5:1 — fills in the mid-luminance band
+ * are the only ones where either ink can reach that.
+ */
+const CATEGORY_CONTRAST_TARGETS: Record<"light" | "dark", [number, number]> = {
+  light: [3.3, 5.2],
+  dark: [6.5, 9],
+};
+
+/**
+ * Derive the 12-color categorical palette from the theme's accent hue and
+ * page background: hues rotate around the accent (so every theme's charts
+ * read "in family"), saturation follows the accent clamped to 55–75% (the
+ * distinguishability band), and lightness is solved per color so the
+ * alternating contrast targets hold exactly. Deterministic — same inputs,
+ * same palette.
+ */
+export function deriveCategoryPalette(
+  accent: string,
+  background: string,
+  dark: boolean,
+): string[] {
+  const accentHsl = hexToHsl(accent);
+  const hue =
+    accentHsl?.h ?? hexToHsl(FALLBACK_ACCENT[dark ? "dark" : "light"])!.h;
+  const saturation = Math.min(Math.max(accentHsl?.s ?? 65, 55), 75);
+  const backgroundLuminance =
+    relativeLuminance(background) ?? (dark ? 0.05 : 0.9);
+  const targets = CATEGORY_CONTRAST_TARGETS[dark ? "dark" : "light"];
+  return CATEGORY_HUE_OFFSETS.map((offset, index) => {
+    const target = targets[index % 2];
+    // Relative luminance the fill needs to hit `target` against the page.
+    const targetLuminance =
+      backgroundLuminance > 0.5
+        ? (backgroundLuminance + 0.05) / target - 0.05
+        : (backgroundLuminance + 0.05) * target - 0.05;
+    const colorHue = hue + offset;
+    return hslToHex(
+      colorHue,
+      saturation,
+      lightnessForLuminance(colorHue, saturation, targetLuminance),
+    );
+  });
+}
+
+/** Binary-search the HSL lightness whose color hits `target` luminance. */
+function lightnessForLuminance(
+  hue: number,
+  saturation: number,
+  target: number,
+): number {
+  let lo = 0;
+  let hi = 100;
+  for (let i = 0; i < 32; i++) {
+    const mid = (lo + hi) / 2;
+    const luminance = relativeLuminance(hslToHex(hue, saturation, mid)) ?? 0;
+    if (luminance < target) {
+      lo = mid;
+    } else {
+      hi = mid;
+    }
+  }
+  return (lo + hi) / 2;
 }
 
 function domTokens(theme: "light" | "dark"): ThemeTokens {
@@ -134,14 +228,25 @@ function domTokens(theme: "light" | "dark"): ThemeTokens {
   const computed = getComputedStyle(host);
   const fg = computed.color || fallback.fg;
   const font = computed.fontFamily || fallback.font;
+  const derived = deriveCategoryPalette(
+    computed.getPropertyValue("--accent").trim() || FALLBACK_ACCENT[theme],
+    computed.getPropertyValue("--bg-primary").trim() ||
+      FALLBACK_BACKGROUND[theme],
+    theme === "dark",
+  );
   const category: string[] = [];
+  let anyOverride = false;
   for (let i = 1; i <= FALLBACK_CATEGORY.length; i++) {
-    category.push(
-      computed.getPropertyValue(`--vega-category-${i}`).trim() ||
-        FALLBACK_CATEGORY[i - 1],
-    );
+    const value = computed.getPropertyValue(`--vega-category-${i}`).trim();
+    if (value) anyOverride = true;
+    category.push(value || derived[i - 1]);
   }
-  return { fg, font, category };
+  // No explicit overrides: the full derived wheel (12 colors) — consumers
+  // that need more slots than that cycle the palette, consumers that need
+  // fewer take from the front, so pie slices 1..8 and Vega series 1..8
+  // always show the same colors. With any override, the documented 8-slot
+  // palette wins and cycles as before.
+  return { fg, font, category: anyOverride ? category : derived };
 }
 
 export interface VegaConfigOptions {

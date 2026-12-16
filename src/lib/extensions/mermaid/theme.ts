@@ -31,6 +31,7 @@
  * diagrams sit on a dark background.
  */
 import { readCategoryPalette } from "../vega-lite/theme-config";
+import { contrastRatio } from "$lib/utils/color";
 
 /** Which Mermaid config / cache family a render belongs to (renderer.ts). */
 export type MermaidRenderVariant = "viewer" | "export" | "typst";
@@ -213,22 +214,17 @@ export function detectNativeThemePin(
 /* ─────────────────────── app palette derivation ──────────────────────── */
 
 /**
- * Dark ink on light fills, light ink on dark fills (relative luminance).
+ * Label ink that contrasts its fill: the better of near-black / near-white
+ * by WCAG contrast ratio (≥ 4.5:1 for the mid-luminance fills the derived
+ * palette uses — see vega-lite/theme-config's `deriveCategoryPalette`).
  * Used for scale-label ink so pie/mindmap labels contrast their slice.
+ * Unparseable fills fall back to the light ink.
  */
 export function contrastInk(color: string): string {
-  const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
-  if (!hex) return "#f0f0f0";
-  const digits =
-    hex[1].length === 3
-      ? hex[1]
-          .split("")
-          .map((d) => d + d)
-          .join("")
-      : hex[1];
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(digits.slice(i, i + 2), 16));
-  const luminance = (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255;
-  return luminance > 0.55 ? "#1a1a1a" : "#f0f0f0";
+  const againstDark = contrastRatio(color, "#1a1a1a");
+  const againstLight = contrastRatio(color, "#f0f0f0");
+  if (againstDark === null || againstLight === null) return "#f0f0f0";
+  return againstDark >= againstLight ? "#1a1a1a" : "#f0f0f0";
 }
 
 /**

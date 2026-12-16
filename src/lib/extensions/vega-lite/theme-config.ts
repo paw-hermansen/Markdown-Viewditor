@@ -162,10 +162,12 @@ const CATEGORY_CONTRAST_TARGETS: Record<"light" | "dark", [number, number]> = {
 /**
  * Derive the 12-color categorical palette from the theme's accent hue and
  * page background: hues rotate around the accent (so every theme's charts
- * read "in family"), saturation follows the accent clamped to 55–75% (the
- * distinguishability band), and lightness is solved per color so the
- * alternating contrast targets hold exactly. Deterministic — same inputs,
- * same palette.
+ * read "in family"), saturation stays in the muted band chart-color
+ * guidance calls for — 28–45%, the Wong/ColorBrewer range; Tufte's "light
+ * gray vs dark gray when it does the job, reserve high-contrast color for
+ * the focal value" is the same verdict from the design side — and
+ * lightness is solved per color so the alternating contrast targets hold
+ * exactly. Deterministic — same inputs, same palette.
  */
 export function deriveCategoryPalette(
   accent: string,
@@ -175,7 +177,7 @@ export function deriveCategoryPalette(
   const accentHsl = hexToHsl(accent);
   const hue =
     accentHsl?.h ?? hexToHsl(FALLBACK_ACCENT[dark ? "dark" : "light"])!.h;
-  const saturation = Math.min(Math.max(accentHsl?.s ?? 65, 55), 75);
+  const saturation = Math.min(Math.max(accentHsl?.s ?? 35, 28), 45);
   const backgroundLuminance =
     relativeLuminance(background) ?? (dark ? 0.05 : 0.9);
   const targets = CATEGORY_CONTRAST_TARGETS[dark ? "dark" : "light"];

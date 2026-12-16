@@ -68,6 +68,23 @@ describe("deriveCategoryPalette", () => {
     });
   }
 
+  it("stays in the muted band — saturation must not creep back up", () => {
+    for (const skin of SKINS) {
+      const palette = deriveCategoryPalette(
+        skin.accent,
+        skin.background,
+        skin.dark,
+      );
+      for (const color of palette) {
+        // Wong/ColorBrewer muted categorical band; the palette's earlier
+        // 55–75% reading was the "too bright and colorful" report.
+        const saturation = hexToHsl(color)!.s;
+        expect(saturation, color).toBeGreaterThanOrEqual(15);
+        expect(saturation, color).toBeLessThanOrEqual(50);
+      }
+    }
+  });
+
   it("rotates hues around the theme's accent, ≥ 25° apart", () => {
     for (const skin of SKINS) {
       const palette = deriveCategoryPalette(

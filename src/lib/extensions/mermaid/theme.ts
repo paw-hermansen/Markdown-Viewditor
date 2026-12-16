@@ -149,6 +149,10 @@ export function isStockMermaidTheme(name: string): name is StockMermaidTheme {
   return (STOCK_MERMAID_THEMES as readonly string[]).includes(name);
 }
 
+export function isAppScheme(name: unknown): name is AppScheme {
+  return name === "quiet" || name === "tinted";
+}
+
 export function isMermaidThemeOption(name: string): name is MermaidThemeOption {
   return (MERMAID_THEME_OPTION_VALUES as readonly string[]).includes(name);
 }
@@ -166,7 +170,9 @@ export function resolveMermaidTheme(args: {
   variant: MermaidRenderVariant;
 }): MermaidThemeResolution {
   const pin = detectNativeThemePin(args.content);
-  if (pin) {
+  // Stock pins render exactly as Mermaid ships them (clean init — the
+  // theme's own derivation must not see a parked palette).
+  if (pin && !isAppScheme(pin)) {
     return {
       theme: pin,
       palette: "clean",
@@ -176,12 +182,8 @@ export function resolveMermaidTheme(args: {
       key: `pin:${pin}`,
     };
   }
-  const option =
-    typeof args.themeOption === "string" &&
-    isMermaidThemeOption(args.themeOption)
-      ? args.themeOption
-      : "quiet";
-  if (option !== "quiet" && option !== "tinted") {
+  const option = typeof args.themeOption === "string" ? args.themeOption : "";
+  if (!pin && isStockMermaidTheme(option)) {
     return {
       theme: option,
       palette: "clean",
@@ -191,7 +193,16 @@ export function resolveMermaidTheme(args: {
       key: `stock:${option}`,
     };
   }
-  const scheme: AppScheme = option;
+  // Scheme resolution — the native pin wins over the `theme` option
+  // (Mermaid applies a diagram's own config last), the option over the
+  // quiet default. A scheme pin needs no clean init: Mermaid only
+  // re-derives REGISTERED theme names, so the parked palette survives it.
+  const scheme: AppScheme = isAppScheme(pin)
+    ? pin
+    : isAppScheme(option)
+      ? option
+      : "quiet";
+  const schemeKey = isAppScheme(pin) ? "pin-scheme" : "scheme";
   if (args.variant === "export") {
     // The neutral export document: Mermaid's light default. Schemes are
     // the app-theme look for SCREEN formats (viewer, HTML export, the
@@ -215,7 +226,7 @@ export function resolveMermaidTheme(args: {
     scheme,
     category: "derived",
     dark: args.appTheme.type === "dark",
-    key: `scheme:${scheme}:${args.appTheme.type}:${args.appTheme.themeId}`,
+    key: `${schemeKey}:${scheme}:${args.appTheme.type}:${args.appTheme.themeId}`,
   };
 }
 
@@ -244,23 +255,33 @@ const THEME_KEY_RE =
  * our palette instead of its own (a stock theme with app-colored surface
  * tokens), never an unrenderable diagram.
  */
-export function detectNativeThemePin(
-  content: string,
-): StockMermaidTheme | null {
-  let found: StockMermaidTheme | null = null;
+/**
+ * A `theme` pin in the diagram source: a stock Mermaid theme (render it
+ * exactly as Mermaid ships it) or one of the app-derived schemes (render
+ * with that scheme's palette — same look as the `theme` fence/directive
+ * option, but native-pin precedence).
+ */
+export type NativeThemePin = StockMermaidTheme | AppScheme;
+
+export function detectNativeThemePin(content: string): NativeThemePin | null {
+  let found: NativeThemePin | null = null;
 
   const frontMatter = FRONT_MATTER_RE.exec(content)?.[2];
   if (frontMatter) {
     const match = THEME_KEY_RE.exec(frontMatter);
-    if (match && isStockMermaidTheme(match[1])) found = match[1];
+    if (match && isThemePin(match[1])) found = match[1];
   }
 
   for (const match of content.matchAll(INIT_DIRECTIVE_RE)) {
     const pin = THEME_KEY_RE.exec(match[1])?.[1];
-    if (pin && isStockMermaidTheme(pin)) found = pin;
+    if (pin && isThemePin(pin)) found = pin;
   }
 
   return found;
+}
+
+function isThemePin(value: string): value is NativeThemePin {
+  return isStockMermaidTheme(value) || isAppScheme(value);
 }
 
 /* ─────────────────────── app palette derivation ──────────────────────── */

@@ -133,6 +133,54 @@ describe("resolveMermaidTheme", () => {
     }
   });
 
+  it("resolves a native scheme pin like the option, at native-pin precedence", () => {
+    const pinned = resolveMermaidTheme({
+      themeOption: "forest",
+      content: `---
+config:
+  theme: tinted
+---
+graph LR
+`,
+      appTheme: LIGHT_APP,
+      variant: "viewer",
+    });
+    // The native pin wins over the option chain — same as Mermaid's own
+    // merge, which applies a diagram's config last.
+    expect(pinned).toMatchObject({
+      theme: "base",
+      palette: "app",
+      scheme: "tinted",
+      category: "derived",
+      key: "pin-scheme:tinted:default:github-light",
+    });
+    // …and a stock pin still wins over a scheme option, with its own look.
+    expect(
+      resolveMermaidTheme({
+        themeOption: "tinted",
+        content: "%%{init: {'theme': 'forest'}}%%\ngraph LR\n",
+        appTheme: LIGHT_APP,
+        variant: "viewer",
+      }),
+    ).toMatchObject({ theme: "forest", palette: "clean", scheme: null });
+  });
+
+  it("exports a native scheme pin neutrally (screen look — see the export option)", () => {
+    expect(
+      resolveMermaidTheme({
+        themeOption: "quiet",
+        content: `---
+config:
+  theme: tinted
+---
+graph LR
+`,
+        appTheme: DARK_APP,
+        variant: "export",
+      }),
+    ).toMatchObject({ key: "neutral", theme: "default" });
+  });
+
   it("degrades an unknown option (including the retired `app`) to quiet", () => {
     for (const themeOption of ["app", "plasma"] as const) {
       expect(
@@ -201,6 +249,20 @@ describe("detectNativeThemePin", () => {
         '%%{init: {"config": {"theme": "dark"}}}%%\ngantt\n',
       ),
     ).toBe("dark");
+  });
+
+  it("recognizes the app schemes as pins (frontmatter and init alike)", () => {
+    expect(
+      detectNativeThemePin(`---
+config:
+  theme: tinted
+---
+graph LR
+`),
+    ).toBe("tinted");
+    expect(
+      detectNativeThemePin("%%{init: {'theme': 'quiet'}}%%\ngraph LR\n"),
+    ).toBe("quiet");
   });
 
   it("ignores theme values that are not registered Mermaid themes", () => {

@@ -308,6 +308,54 @@ describe("mermaid extension", () => {
       expect(counts).toEqual([2]);
     });
 
+    it("renders a native scheme pin with the scheme palette (stock pins stay clean)", async () => {
+      setAppTheme("light");
+      const pinned = [
+        "---",
+        "config:",
+        "  theme: tinted",
+        "---",
+        "graph LR",
+        "    A-->B",
+        "",
+      ].join("\n");
+
+      await preRenderMermaidBlocks(
+        [fenceToken(pinned)],
+        {},
+        MERMAID_OPTIONS_SCHEMA,
+      );
+      // A scheme pin keeps the derived palette (Mermaid only re-derives
+      // registered theme names) — unlike a stock pin, which initializes
+      // clean so the pinned theme's derivation stays pure.
+      expect(mermaidMock.initialize).toHaveBeenCalledWith(
+        expect.objectContaining({
+          theme: "base",
+          themeVariables: expect.objectContaining({
+            mainBkg: expect.any(String),
+            fontSize: MERMAID_FONT_SIZE,
+          }),
+        }),
+      );
+
+      clearMermaidCache();
+      await preRenderMermaidBlocks(
+        [
+          fenceToken(
+            "---\nconfig:\n  theme: forest\n---\ngraph LR\n    C-->D\n",
+          ),
+        ],
+        {},
+        MERMAID_OPTIONS_SCHEMA,
+      );
+      expect(mermaidMock.initialize).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          theme: "forest",
+          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+        }),
+      );
+    });
+
     it("pre-renders parsed fence tokens instead of scanning raw markdown", async () => {
       setAppTheme("light");
       const source = "graph LR\n    A-->B\n";

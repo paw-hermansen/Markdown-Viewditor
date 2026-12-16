@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  remapSankeyPalette,
   repairC4HardcodedPaint,
   repairTimelineHardcodedPaint,
 } from "../renderer";
@@ -60,6 +61,34 @@ describe("repairTimelineHardcodedPaint", () => {
     expect(repairTimelineHardcodedPaint(svg, "#cccccc")).toBe(
       '<line stroke="#cccccc" stroke-dasharray="5,5"/><line stroke="#cccccc"/><text fill="#cccccc">2020</text>',
     );
+  });
+});
+
+describe("remapSankeyPalette", () => {
+  it("swaps d3's Tableau10 for the categorical palette in scheme order", () => {
+    const palette = Array.from({ length: 10 }, (_, i) => `#0${i}0000`);
+    const svg =
+      '<rect fill="#4e79a7"/><rect fill="#f28e2c"/><path stroke="#BAB0AB" fill="url(#g)"/>';
+    const out = remapSankeyPalette(svg, palette);
+    expect(out).toBe(
+      `<rect fill="${palette[0]}"/><rect fill="${palette[1]}"/>` +
+        `<path stroke="${palette[9]}" fill="url(#g)"/>`,
+    );
+  });
+
+  it("cycles a shorter palette and leaves non-scheme colors alone", () => {
+    const svg =
+      '<rect fill="#4e79a7"/><rect fill="#e15759"/><rect fill="#123456"/>';
+    const out = remapSankeyPalette(svg, ["#111111", "#222222"]);
+    // scheme index 2 cycles back to the first palette entry.
+    expect(out).toBe(
+      '<rect fill="#111111"/><rect fill="#111111"/><rect fill="#123456"/>',
+    );
+  });
+
+  it("is a no-op without a palette", () => {
+    const svg = '<rect fill="#4e79a7"/>';
+    expect(remapSankeyPalette(svg, [])).toBe(svg);
   });
 });
 

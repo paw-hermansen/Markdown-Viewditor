@@ -100,6 +100,15 @@ export interface MermaidThemeResolution {
    * `fontSize` — stock themes must stay byte-for-byte upstream.
    */
   palette: "app" | "clean";
+  /**
+   * Where diagram *category* colors (sankey nodes/links — the one family
+   * whose palette lives in the renderer instead of themeVariables) come
+   * from: `derived` — the theme-derived categorical wheel,
+   * `fixed` — the neutral-document fixed palette (exports must not depend
+   * on the editor's theme), `stock` — untouched (a stock theme is rendered
+   * exactly as Mermaid ships it).
+   */
+  category: "derived" | "fixed" | "stock";
   /** Dark background: drives the dark-paint repairs and the sankey blend. */
   dark: boolean;
   /** Identity for the SVG cache key and the initialize key. */
@@ -134,6 +143,7 @@ export function resolveMermaidTheme(args: {
     return {
       theme: pin,
       palette: "clean",
+      category: "stock",
       dark: isDarkMermaidTheme(pin),
       key: `pin:${pin}`,
     };
@@ -147,6 +157,7 @@ export function resolveMermaidTheme(args: {
     return {
       theme: option,
       palette: "clean",
+      category: "stock",
       dark: isDarkMermaidTheme(option),
       key: `stock:${option}`,
     };
@@ -157,11 +168,18 @@ export function resolveMermaidTheme(args: {
   // in export/odt/highlight.ts). The viewer, HTML export and the typeset PDF
   // are theme-capable and get the derived base palette.
   if (args.variant === "export") {
-    return { theme: "default", palette: "clean", dark: false, key: "neutral" };
+    return {
+      theme: "default",
+      palette: "clean",
+      category: "fixed",
+      dark: false,
+      key: "neutral",
+    };
   }
   return {
     theme: "base",
     palette: "app",
+    category: "derived",
     dark: args.appTheme.type === "dark",
     key: `app:${args.appTheme.type}:${args.appTheme.themeId}`,
   };

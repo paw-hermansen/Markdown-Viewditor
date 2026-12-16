@@ -12,6 +12,10 @@ import {
 import { directivePlugin } from "../../directives";
 import { extensionFencePlugin } from "../../fence-plugin";
 import { registerExtension, resetExtensions } from "../../registry";
+import {
+  deriveCategoryPalette,
+  FALLBACK_CATEGORY,
+} from "../../vega-lite/theme-config";
 import { MERMAID_FONT_SIZE, MERMAID_STYLES } from "../styles";
 
 const RAW_SVG =
@@ -410,6 +414,28 @@ describe("mermaid extension", () => {
       );
       expect(MERMAID_FONT_SIZE).toBe("16px");
       expect(MERMAID_STYLES).toContain(`font-size: ${MERMAID_FONT_SIZE};`);
+    });
+
+    it("remaps sankey to the theme-derived palette in the viewer", async () => {
+      setAppTheme("light");
+      const source = "sankey-beta\n    A --> B\n";
+      mermaidMock.render.mockResolvedValue({
+        svg: '<svg viewBox="0 0 20 20" width="20" height="20"><rect fill="#4e79a7" width="5" height="5"/></svg>',
+      });
+
+      await preRenderMermaidBlocks(
+        [fenceToken(source)],
+        {},
+        MERMAID_OPTIONS_SCHEMA,
+      );
+      const html = renderMermaid(source, {});
+
+      // Sankey's renderer hard-codes d3's Tableau10 — remapped to the same
+      // theme-derived wheel pie and mindmap show (no --vega-category-* set,
+      // so the derivation falls back to the built-in skin accents).
+      const derived = deriveCategoryPalette("#e94560", "#fafafa", false);
+      expect(html).toContain(derived[0]);
+      expect(html).not.toContain("#4e79a7");
     });
 
     it("gives Nord Light its own SVG cache separate from other light themes", async () => {
@@ -1060,6 +1086,38 @@ describe("mermaid extension", () => {
         2,
         expect.objectContaining({ theme: "default" }),
       );
+    });
+
+    it("remaps sankey's hard-coded d3 palette to the fixed export palette", async () => {
+      setAppTheme("light");
+      mermaidMock.render.mockResolvedValue({
+        svg:
+          '<svg viewBox="0 0 20 20" width="20" height="20">' +
+          '<rect fill="#4e79a7" width="5" height="5"/>' +
+          '<rect fill="#f28e2c" width="5" height="5"/></svg>',
+      });
+
+      const svg = await renderMermaidSvgForExport("sankey-beta\n    A --> B");
+
+      // Neutral exports map to the same fixed palette the exported Vega
+      // charts use — never the editor's theme (neutral-document contract).
+      expect(svg).toContain(FALLBACK_CATEGORY[0]);
+      expect(svg).toContain(FALLBACK_CATEGORY[1]);
+      expect(svg).not.toContain("#4e79a7");
+      expect(svg).not.toContain("#f28e2c");
+    });
+
+    it("keeps sankey's palette untouched for pinned stock themes", async () => {
+      setAppTheme("light");
+      mermaidMock.render.mockResolvedValue({
+        svg: '<svg viewBox="0 0 20 20" width="20" height="20"><rect fill="#4e79a7" width="5" height="5"/></svg>',
+      });
+
+      const svg = await renderMermaidSvgForExport("sankey-beta\n    A --> B", {
+        theme: "forest",
+      });
+
+      expect(svg).toContain("#4e79a7");
     });
 
     it("materializes font-family as presentation attributes on text shapes", async () => {

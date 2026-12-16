@@ -34,7 +34,7 @@ export const EXPORT_FONT_STACK =
 
 const FALLBACK_FONT_STACK = "Helvetica, Arial, sans-serif";
 
-const FALLBACK_CATEGORY = [
+export const FALLBACK_CATEGORY = [
   "#4c78a8",
   "#f58518",
   "#e45756",

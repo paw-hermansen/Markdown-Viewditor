@@ -31,6 +31,7 @@ describe("resolveMermaidTheme", () => {
     ).toEqual({
       theme: "base",
       palette: "app",
+      category: "derived",
       dark: true,
       key: "app:dark:github-dark",
     });
@@ -47,6 +48,7 @@ describe("resolveMermaidTheme", () => {
     ).toEqual({
       theme: "default",
       palette: "clean",
+      category: "fixed",
       dark: false,
       key: "neutral",
     });
@@ -73,6 +75,7 @@ describe("resolveMermaidTheme", () => {
     expect(resolution).toEqual({
       theme: "forest",
       palette: "clean",
+      category: "stock",
       dark: false,
       key: "stock:forest",
     });
@@ -90,6 +93,7 @@ describe("resolveMermaidTheme", () => {
       ).toEqual({
         theme: "redux-dark",
         palette: "clean",
+        category: "stock",
         dark: true,
         key: "stock:redux-dark",
       });
@@ -118,6 +122,7 @@ describe("resolveMermaidTheme", () => {
     expect(resolution).toEqual({
       theme: "neo-dark",
       palette: "clean",
+      category: "stock",
       dark: true,
       key: "pin:neo-dark",
     });

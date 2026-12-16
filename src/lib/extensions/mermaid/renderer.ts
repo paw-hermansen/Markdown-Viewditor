@@ -20,6 +20,10 @@ import {
   type MermaidRenderVariant,
   type MermaidThemeResolution,
 } from "./theme";
+import {
+  FALLBACK_CATEGORY,
+  readCategoryPalette,
+} from "../vega-lite/theme-config";
 import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
 import { bakeSvgTextStyles } from "$lib/export/svg-fonts";
@@ -352,6 +356,62 @@ export function repairTimelineHardcodedPaint(svg: string, ink: string): string {
 }
 
 /**
+ * d3-scale-chromatic's `schemeTableau10` — the palette Mermaid's sankey
+ * renderer hard-codes for node fills and link gradient stops when the
+ * diagram source sets no per-node colors (`themeVariables` cannot reach it:
+ * sankey is the one family whose palette lives in the renderer). Whatever
+ * theme is selected, sankey came out in these ten colors.
+ *
+ * `remapSankeyPalette` swaps them, in scheme order, for the app's
+ * categorical palette — the same colors pie slices and mindmap boxes show —
+ * so sankey follows the theme like every other family. Scoped to `app`
+ * renders ({@link MermaidThemeResolution.category}): a stock Mermaid theme
+ * keeps its upstream look, and user-specified sankey node colors (any value
+ * outside this scheme) are never touched.
+ */
+const SANKEY_D3_PALETTE = [
+  "#4e79a7",
+  "#f28e2c",
+  "#e15759",
+  "#76b7b2",
+  "#59a14f",
+  "#edc948",
+  "#b07aa1",
+  "#ff9da7",
+  "#9c755f",
+  "#bab0ab",
+];
+
+export function remapSankeyPalette(
+  svg: string,
+  palette: readonly string[],
+): string {
+  if (palette.length === 0) return svg;
+  let out = svg;
+  for (const [index, d3Color] of SANKEY_D3_PALETTE.entries()) {
+    out = out.replace(
+      new RegExp(d3Color, "gi"),
+      palette[index % palette.length],
+    );
+  }
+  return out;
+}
+
+/**
+ * The categorical palette a render's category-dependent paint (sankey) maps
+ * to: the theme-derived wheel, the neutral fixed palette, or nothing
+ * (stock themes stay stock) — see {@link MermaidThemeResolution.category}.
+ */
+function categoryPaletteFor(
+  resolution: MermaidThemeResolution,
+): readonly string[] | null {
+  if (resolution.category === "stock") return null;
+  return resolution.category === "fixed"
+    ? FALLBACK_CATEGORY
+    : readCategoryPalette();
+}
+
+/**
  * Cache-key field on the markdown-it env holding the app theme snapshot for
  * the current render. Taken once in {@link preRenderMermaidBlocks} and shared
  * by the pre-render pass and the fence renderer, so their cache keys can
@@ -390,15 +450,24 @@ export function themeSnapshotFromEnv(
 async function postProcessSvg(
   svg: string,
   labelPass: "rasterize" | "convert",
-  c4 = false,
-  darkTimeline = false,
+  repairs: {
+    c4?: boolean;
+    darkTimeline?: boolean;
+    /** Sankey's renderer-hard-coded palette → the categorical palette. */
+    categoryPalette?: readonly string[] | null;
+  } = {},
 ): Promise<string> {
   // Hard-coded diagram paint precedes everything else so the label
   // passes see the theme ink (see repairC4HardcodedPaint /
-  // repairTimelineHardcodedPaint).
+  // repairTimelineHardcodedPaint) and the categorical colors.
   const ink = themeTextColorFromSvg(svg) ?? EXPORT_LABEL_INK;
-  let source = c4 ? repairC4HardcodedPaint(svg, ink) : svg;
-  if (darkTimeline) source = repairTimelineHardcodedPaint(source, ink);
+  let source = repairs.c4 ? repairC4HardcodedPaint(svg, ink) : svg;
+  if (repairs.darkTimeline) {
+    source = repairTimelineHardcodedPaint(source, ink);
+  }
+  if (repairs.categoryPalette) {
+    source = remapSankeyPalette(source, repairs.categoryPalette);
+  }
   const engineProofed = pinLabelMathPaint(
     clampNegativeStrokeWidths(normalizeSvgTextOffsets(source)),
   );
@@ -455,6 +524,8 @@ async function renderDiagramSvg(
     labelPass: "rasterize" | "convert";
     /** Dark (theme-aware) render: dark-paint repairs apply. */
     darkTheme?: boolean;
+    /** Categorical palette for sankey's renderer palette (null = stock). */
+    categoryPalette?: readonly string[] | null;
   },
 ): Promise<string> {
   await awaitLabelFonts(cfg.content);
@@ -469,12 +540,14 @@ async function renderDiagramSvg(
     cfg.content,
   );
   const isTimeline = /^\s*timeline\b/m.test(cfg.content);
-  return postProcessSvg(
-    svg,
-    cfg.labelPass,
-    isC4,
-    isTimeline && cfg.darkTheme === true,
-  );
+  const isSankey = /^\s*sankey\b/m.test(cfg.content);
+  return postProcessSvg(svg, cfg.labelPass, {
+    c4: isC4,
+    darkTimeline: isTimeline && cfg.darkTheme === true,
+    // Scoped to sankey diagrams — elsewhere a Tableau hex may be
+    // legitimate user content.
+    categoryPalette: isSankey ? (cfg.categoryPalette ?? null) : null,
+  });
 }
 
 export function preRenderMermaidBlocks(
@@ -547,6 +620,7 @@ async function preRenderMermaidBlocksPass(
           renderId,
           labelPass: "rasterize",
           darkTheme: resolution.dark,
+          categoryPalette: categoryPaletteFor(resolution),
         }),
       );
     } catch (err) {
@@ -793,6 +867,7 @@ async function renderMermaidSvgForVariant(
         renderId: `${cfg.renderIdPrefix}${nextRenderId++}`,
         labelPass: "convert",
         darkTheme: resolution.dark,
+        categoryPalette: categoryPaletteFor(resolution),
       });
       svgCache.set(key, raw);
     } catch (err) {

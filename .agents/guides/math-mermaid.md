@@ -862,17 +862,15 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   theme's `textColor`. `repairC4HardcodedPaint` (renderer.ts,
   `postProcessSvg`, C4 diagrams only) remaps the hard-coded paint to the
   theme ink so edges match their heads in both themes and all exports.
-- **Scale palettes** — pie/mindmap read `cScale0..11`,
-  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own palettes fill
-  unmapped tokens with the theme's shape colors (black mindmap boxes, dark
-  purple pie slices on dark backgrounds). The `app` palette feeds those
-  tokens from the theme-derived categorical wheel in **both** light and
-  dark (`mermaidScaleVariables` in theme.ts; `--vega-category-1..8` steers
-  it — the same contract the Vega-Lite charts use, so chart colors match
-  across diagram types), with contrasting label ink and
-  `pieStrokeColor/Outer: none`, `pieOpacity: 1`. Stock themes keep their
-  own scale palettes (clean init). Dark additionally maps `tertiaryColor`
-  to the theme's visible dark surface (the dark shim in
+- **Scale palettes** — pie/mindmap/git/timeline/kanban read `cScale0..11`,
+  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own palettes fill unmapped
+  tokens with the theme's shape colors (black mindmap boxes, dark purple
+  pie slices on dark backgrounds). The `app` palette feeds those tokens
+  from the scheme's FILL palette in **both** light and dark
+  (`mermaidScaleVariables` in theme.ts), in spread order, with contrasting
+  label ink and `pieStrokeColor/Outer: none`, `pieOpacity: 1`. Stock themes
+  keep their own scale palettes (clean init). Dark additionally maps
+  `tertiaryColor` to the theme's visible dark surface (the dark shim in
   `appThemeVariables`) — Mermaid derives it near-black there.
 - **Timeline axes and lines** — the timeline renderer hard-codes
   `stroke="black"` and `#666` strokes/fills (axes, dotted lines, event
@@ -885,7 +883,7 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   never come from `themeVariables`: the renderer paints nodes and link
   gradients with d3's `schemeTableau10`. `remapSankeyPalette` (renderer.ts,
   postProcessSvg, sankey diagrams only) swaps those ten scheme colors for
-  the categorical wheel (`app` renders) or the fixed neutral palette
+  the scheme's FILL palette (`app` renders) or the fixed neutral palette
   (exports) — stock themes keep the scheme (clean). User-specified sankey
   node colors pass through untouched.
 - **Sankey links** — sankey ignores `themeVariables` entirely; its
@@ -921,11 +919,38 @@ The documented set today:
 | gantt                                                                                                             | task tokens                                                                                                                          | accents `#00B9FA`/`#F95002`, `#000`                                                                                                    |
 | usecase, swimlanes                                                                                                | not registered in Mermaid 12.0.0 (bundled only)                                                                                      | —                                                                                                                                      |
 
-The palette guidance behind `quiet`/`tinted`: Tufte (gray-first, high-
-contrast color reserved for the focal value), Bang Wong's CVD-safe
-qualitative palette and Cynthia Brewer's ColorBrewer sets (muted 28–45%
-saturation, luminance separation). The saturation band and the contrast/
-CVD solving are pinned by `__tests__/category-palette.test.ts`.
+### The polarity measurement (fill vs mark)
+
+The fill/mark split per family is **measured**, not asserted: the same
+suite parses every family's rendered SVG, flattens its CSS cascade
+(`materializeSvgPaint`), resolves class-rule and inline-style fills and
+gradient stops, estimates shape areas (exact for rect/circle/ellipse/
+polygon; shoelace for paths — a bbox counts a thin diagonal arrow as its
+full rectangle), and computes the area-weighted mean contrast of the
+theme-driven fills against the page. Geometry-only shapes (clipPath/mask/
+marker/defs content — treemap clips every leaf) are excluded, and so are
+the documented fixed literals (the A/B test owns those). Three classes,
+pinned per family and per scheme/skin:
+
+- **fill-dominant** (the areas carrying text: flowchart/class/state/er/
+  sequence/journey/mindmap/gitGraph/pie/timeline/c4/sankey/kanban/
+  quadrant/requirement/block/treemap/…): weighted mean ≤ 2.8 — the fill
+  band. This is the objective form of "light colors on light themes, dark
+  on dark".
+- **mark-dominant** (xychart): 2.8–6.5/9.5 — the middle band.
+- **line-art** (radar's translucent curves, architecture's stroked groups
+  and fixed icon tiles): whatever themed area they paint stays in the fill
+  band; they have no dominant slabs to invert.
+
+The classification itself came from the measurement (architecture
+measured "no themed fills at all" — its groups are stroke-based — and
+moved to line-art; ishikawa measured "text-ink slabs" and got its
+`appThemeCss` box rules). The palette guidance behind `quiet`/`tinted`:
+Tufte (gray-first, high-contrast color reserved for the focal value), Bang
+Wong's CVD-safe qualitative palette and Cynthia Brewer's ColorBrewer sets
+(muted 28–45% saturation, luminance separation). The saturation band and
+the contrast/CVD solving are pinned by
+`__tests__/category-palette.test.ts`.
 
 Two merge-layer facts keep appearing above and are worth remembering:
 Mermaid's `config.calculate()` re-applies overrides _after_ deriving (a

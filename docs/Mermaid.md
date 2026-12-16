@@ -218,7 +218,7 @@ Fence attributes are placed in `{...}` after the `mermaid` language identifier. 
 | `align`      | string  | `center` | `left`, `center`, `right` | Horizontal alignment when the host is narrower than the content  |
 | `maxWidth`   | number  | `800`    | 200-2000                  | Maximum outer host width in pixels                               |
 | `fitToWidth` | boolean | `true`   | `true`, `false`           | Scale the diagram to the host width (`false` keeps natural size) |
-| `theme`      | string  | `app`    | `app` or a stock Mermaid theme name (see [Theme Behavior](#theme-behavior)) | Diagram theme |
+| `theme`      | string  | `quiet`  | `quiet`, `tinted`, `app` (alias of `quiet`), or a stock Mermaid theme name (see [Theme Behavior](#theme-behavior)) | Diagram theme |
 
 Examples:
 
@@ -364,9 +364,18 @@ and custom themes alike match:
 |                                | `quiet` (default)                            | `tinted`                                    |
 | ------------------------------ | -------------------------------------------- | ------------------------------------------- |
 | Boxes (flowchart/state/class nodes, C4 internal roles) | the theme's grays                | one muted accent-family fill                |
-| Series (pie slices, mindmap boxes, git branches, chart plots, sankey nodes, journey bars) | a 12-step theme-tinted gray ramp | the muted categorical wheel (shared with Vega-Lite charts) |
+| Series (pie slices, mindmap boxes, git branches, sankey nodes, journey bars) | theme-tinted grays             | muted hue tints (shared family with Vega-Lite charts) |
+| Chart marks (xychart bars/lines) | mid-contrast grays                         | the muted categorical wheel                 |
 | C4 external roles              | grays (both — C4's own visual grammar)       | grays                                       |
 | Text, lines, page background   | theme tokens (both)                          | theme tokens (both)                         |
+
+Large colored areas follow the **page's polarity** — light fills on light
+themes, dark fills on dark ones (1.15–2.6:1 off the page) — so the theme's
+own label ink stays readable on every slice, bar and box. Data marks with
+no text on them (chart bars and lines) take middle-contrast colors
+instead. Colors that share a role are drawn in a spread order, so two
+neighboring slices never look the same. The whole model is measured per
+diagram family in the developer guides.
 
 Pick a scheme per diagram with fence attributes, or once for the rest of a
 document:

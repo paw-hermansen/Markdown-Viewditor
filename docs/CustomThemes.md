@@ -823,31 +823,35 @@ partial palette still renders coherently.
 
 ### Chart series colors
 
-Series colors (pie slices, mindmap boxes, git branches, xychart plots,
-sankey nodes, journey bars) come from one of the two palettes below,
-depending on the scheme the document picks (see
-[Mermaid.md](Mermaid.md#theme-behavior)):
+Series and box colors come from one of two palettes derived from your
+theme's tokens, depending on the scheme the document picks (see
+[Mermaid.md](Mermaid.md#theme-behavior)). Both are built to two rules the
+color-guidance literature agrees on: large areas follow the **page's
+polarity** (light fills on light themes, dark fills on dark ones, sitting
+1.15–2.6:1 off the page) so text on them stays readable, and colors that
+share a role are drawn in a **spread order** so two neighboring pie slices
+never look the same.
 
-- **quiet** (default) — a 12-step gray ramp tinted by your `--accent`:
-  slot 0 stands 8:1 off the page, slot 11 clears the 3:1
-  graphical-object floor (WCAG 1.4.11). The grays-first treatment is
-  Tufte's rule applied to diagrams: "don't separate two categories with
-  red vs blue when light gray vs dark gray does the job."
-- **tinted** — a 12-color wheel around your `--accent` hue. Saturation
-  stays in the muted 28–45% band the chart-color guidance calls for
-  (Wong's color-vision-deficiency-safe qualitative palette, Cynthia
-  Brewer's ColorBrewer sets), lightness is solved per color against the
-  page so fills clear 3:1 and their labels 4.5:1, and the alternating
-  luminance bands carry the wheel through red-green CVD and grayscale.
+- **quiet** (default) — theme-tinted grays across that band. The
+  grays-first treatment is Tufte's rule applied to diagrams: "don't
+  separate two categories with red vs blue when light gray vs dark gray
+  does the job."
+- **tinted** — muted hue tints around your `--accent`, alternating
+  slightly for color-vision-deficiency separation. Saturation stays in the
+  28–45% band the chart-color guidance calls for (Wong's CVD-safe
+  qualitative palette, Cynthia Brewer's ColorBrewer sets).
 
-Both share one derivation with the Vega-Lite charts' `tinted` wheel, so a
-pie chart and a bar chart show the same category colors.
+Data **marks** with no text on them — chart bars and lines — take
+middle-contrast colors of the same family (a line chart naturally looks
+lighter than a bar chart of the same color, because of the painted area).
 
-To steer the colored series palette explicitly, declare
-`--vega-category-1` … `--vega-category-8` on `#viewer-content` — those
-eight colors then cycle through the `tinted` series slots (and through
-Vega-Lite's, whatever the Mermaid scheme). The `quiet` scheme deliberately
-stays gray — that is what it is for.
+Both palettes are shared with the Vega-Lite charts' series colors, so a
+pie chart and a bar chart show the same category colors. To steer the
+colored palette explicitly, declare `--vega-category-1` …
+`--vega-category-8` on `#viewer-content` — those eight colors then cycle
+through the `tinted` series slots (and through Vega-Lite's, whatever the
+Mermaid scheme). The `quiet` scheme deliberately stays gray — that is what
+it is for.
 
 ### Stock Mermaid themes
 

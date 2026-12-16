@@ -96,6 +96,9 @@ describe("Viewer", () => {
     expect(mockRenderMarkdown).toHaveBeenCalledWith(
       "# Hello World",
       "/home/user/test.md",
+      // The heavy-work reporter: the Mermaid pre-render pass raises the
+      // busy overlay through it for 2+ cache-missing diagrams.
+      { onHeavyRenderWork: expect.any(Function) },
     );
   });
 
@@ -412,6 +415,7 @@ describe("Viewer", () => {
     expect(mockRenderMarkdown).toHaveBeenCalledWith(
       "updated",
       "/home/user/test.md",
+      { onHeavyRenderWork: expect.any(Function) },
     );
   });
 

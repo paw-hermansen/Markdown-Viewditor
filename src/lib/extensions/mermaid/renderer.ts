@@ -456,6 +456,15 @@ function categoryPaletteFor(
  */
 const THEME_SNAPSHOT_ENV_KEY = "mermaidAppTheme";
 
+/**
+ * Env key for the render's heavy-work reporter (`RenderOptions.
+ * onHeavyRenderWork` in markdown-render.ts): the pre-render pass calls it
+ * with the number of diagrams it is about to (re)render, so the viewer can
+ * raise its "Rendering…" overlay for the heavy cases (theme/directive
+ * changes) even on typing renders.
+ */
+const HEAVY_RENDER_WORK_ENV_KEY = "onHeavyRenderWork";
+
 export function themeSnapshotFromEnv(
   env: Record<string, unknown> | undefined,
 ): AppThemeInfo | undefined {
@@ -608,12 +617,16 @@ async function preRenderMermaidBlocksPass(
   const mermaidTokens = tokens.filter(isMermaidFence);
   if (mermaidTokens.length === 0) return;
 
-  let mod: MermaidModule | null = null;
-  let loadFailed = false;
-
-  // Render strictly one diagram after another. (A concurrent worker pool was
-  // measured at ~0 wall-clock gain — `mermaid.render` is synchronous CPU on
-  // the one JS thread, so JS-level concurrency has no async gaps to overlap.)
+  // First pass: which diagrams actually miss the cache? The heavy-work
+  // report goes out BEFORE the renders so the viewer can raise its busy
+  // overlay above them (a theme/directive change misses every diagram at
+  // once — the expensive case the overlay exists for).
+  const pending: Array<{
+    key: string;
+    diagramContent: string;
+    resolution: MermaidThemeResolution;
+    renderWidth: number;
+  }> = [];
   for (let idx = 0; idx < tokens.length; idx++) {
     const token = tokens[idx];
     if (!isMermaidFence(token)) continue;
@@ -634,8 +647,23 @@ async function preRenderMermaidBlocksPass(
       variant: "viewer",
     });
     const key = cacheKey(diagramContent, resolution.key, renderWidth);
-    if (svgCache.has(key)) continue;
+    if (!svgCache.has(key)) {
+      pending.push({ key, diagramContent, resolution, renderWidth });
+    }
+  }
+  if (pending.length > 0) {
+    const report = env[HEAVY_RENDER_WORK_ENV_KEY] as
+      ((count: number) => void) | undefined;
+    report?.(pending.length);
+  }
 
+  let mod: MermaidModule | null = null;
+  let loadFailed = false;
+
+  // Render strictly one diagram after another. (A concurrent worker pool was
+  // measured at ~0 wall-clock gain — `mermaid.render` is synchronous CPU on
+  // the one JS thread, so JS-level concurrency has no async gaps to overlap.)
+  for (const { key, diagramContent, resolution, renderWidth } of pending) {
     if (loadFailed) {
       svgCache.set(key, ERROR);
       continue;

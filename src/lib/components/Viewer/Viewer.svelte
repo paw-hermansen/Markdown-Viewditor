@@ -78,14 +78,32 @@
   // .agents/guides/zoom-theme-ui.md "Render busy overlay").
   const scheduler = createRenderScheduler();
 
+  /**
+   * The heavy-work reporter for a render task: the Mermaid pre-render pass
+   * counts the diagrams it is about to (re)render and the overlay rises for
+   * the heavy cases. Two or more diagrams = a theme/directive change or a
+   * multi-diagram paste; a single re-render is quick and must not flicker.
+   */
+  function heavyWorkOverlay(raiseBusy: () => void) {
+    return (pendingWork: number) => {
+      if (pendingWork >= 2) raiseBusy();
+    };
+  }
+
   /** The shared render body: render `currentContent` and commit it to the DOM. */
   function makeRenderTask(currentContent: string, theme: string) {
-    return async (generation: number, clearBusy: () => void) => {
+    return async (
+      generation: number,
+      clearBusy: () => void,
+      raiseBusy: () => void
+    ) => {
       // The pane may have been hidden after this render was scheduled (the
       // editor-only render guard): defer the work to ensureRendered()
       // instead of rendering into a hidden pane.
       if (untrack(() => hidden)) return;
-      const result = await renderMarkdown(currentContent, fileState.currentFile);
+      const result = await renderMarkdown(currentContent, fileState.currentFile, {
+        onHeavyRenderWork: heavyWorkOverlay(raiseBusy),
+      });
       if (!scheduler.isCurrent(generation)) return;
       html = result.html;
       frontmatter = result.frontmatter;
@@ -498,8 +516,10 @@
     const savedScrollTop = viewerElement?.scrollTop ?? 0;
     const anchor = captureScrollAnchor(viewerElement, viewerContentElement);
     const currentContent = content;
-    const request = scheduler.requestRender(async (generation, clearBusy) => {
-      const result = await renderMarkdown(currentContent, fileState.currentFile);
+    const request = scheduler.requestRender(async (generation, clearBusy, raiseBusy) => {
+      const result = await renderMarkdown(currentContent, fileState.currentFile, {
+        onHeavyRenderWork: heavyWorkOverlay(raiseBusy),
+      });
       if (!scheduler.isCurrent(generation)) return;
 
       // Bumping the key forces the {#key} block around {@html} to destroy and

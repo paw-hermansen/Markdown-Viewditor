@@ -19,6 +19,14 @@ export interface RenderOptions {
    * never what is on screen.
    */
   forExport?: boolean;
+  /**
+   * Heavy-work reporter for the render pipeline: extension pre-render
+   * passes call it with the number of units of work they are about to do
+   * (today: the Mermaid pre-render pass with its cache-missing diagram
+   * count) so the caller can raise progress UI above the work. The viewer
+   * raises its "Rendering…" overlay for two or more diagrams.
+   */
+  onHeavyRenderWork?: (pendingWork: number) => void;
 }
 
 export function extractFrontmatter(
@@ -62,9 +70,13 @@ export async function renderMarkdown(
       frontmatter?: string;
       filePath?: string;
       directives?: Map<number, Map<string, Record<string, unknown>>>;
+      onHeavyRenderWork?: (pendingWork: number) => void;
     } = {};
     if (filePath) {
       env.filePath = filePath;
+    }
+    if (options.onHeavyRenderWork) {
+      env.onHeavyRenderWork = options.onHeavyRenderWork;
     }
     let tokens = parser.parse(content, env);
     if (options.forExport) {

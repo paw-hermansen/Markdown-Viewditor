@@ -82,6 +82,43 @@ describe("createRenderScheduler", () => {
     expect(s.busy).toBe(false);
   });
 
+  it("lets a task raise the overlay mid-render (heavy Mermaid work)", async () => {
+    const s = createRenderScheduler();
+    let raiseBusy!: () => void;
+    let clearBusy!: () => void;
+    s.requestRender(async (_generation, clear, raise) => {
+      clearBusy = clear;
+      raiseBusy = raise;
+      await new Promise<void>(() => {});
+    }, 150);
+    vi.advanceTimersByTime(150);
+    // A routine typing render starts quiet…
+    expect(s.busy).toBe(false);
+
+    // …and rises when the task discovers heavy work (≥2 Mermaid
+    // re-renders), dropping with the request's own clearBusy.
+    raiseBusy();
+    expect(s.busy).toBe(true);
+    clearBusy();
+    expect(s.busy).toBe(false);
+  });
+
+  it("ignores a late raise from a superseded render", async () => {
+    const s = createRenderScheduler();
+    let staleRaise!: () => void;
+    s.requestRender(async (_generation, _clear, raise) => {
+      staleRaise = raise;
+      await new Promise<void>(() => {});
+    }, 0);
+
+    // The newer request supersedes A; A discovering heavy work afterwards
+    // must not paint its own overlay over B's render.
+    const b = deferredTask();
+    s.requestRender(b.task, 0);
+    staleRaise();
+    expect(s.busy).toBe(false);
+  });
+
   it("drops a superseded request's overlay; a stale settle cannot take down its successor's", async () => {
     const s = createRenderScheduler();
     const a = deferredTask();

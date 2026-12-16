@@ -18,6 +18,12 @@
  *     never paints the overlay at all.
  *   - The overlay drops once the new DOM is on screen — the task calls
  *     `clearBusy()` after its `flush()` — with `finish()` as a fallback.
+ *   - The task may also RAISE the overlay mid-render via its `raiseBusy`:
+ *     the Mermaid pre-render pass knows how many diagrams it is about to
+ *     (re)render, and heavy work (two or more — a theme/directive change
+ *     re-renders them all) deserves the overlay even on a typing render.
+ *     Same per-request ownership: a late raise from a superseded render is
+ *     inert.
  *   - Per-request busy ownership: a request only clears the overlay it
  *     raised itself, so a stale render settling late can never take down a
  *     newer request's overlay.
@@ -39,7 +45,11 @@ export interface RenderScheduler {
    * and a `clearBusy` to drop the overlay once the DOM is on screen.
    */
   requestRender(
-    task: (generation: number, clearBusy: () => void) => Promise<void>,
+    task: (
+      generation: number,
+      clearBusy: () => void,
+      raiseBusy: () => void,
+    ) => Promise<void>,
     delay: number,
     major?: boolean,
   ): RenderRequest;
@@ -66,7 +76,11 @@ export function createRenderScheduler(
   let currentRender: RenderRequest | null = null;
 
   function requestRender(
-    task: (generation: number, clearBusy: () => void) => Promise<void>,
+    task: (
+      generation: number,
+      clearBusy: () => void,
+      raiseBusy: () => void,
+    ) => Promise<void>,
     delay: number,
     major = false,
   ): RenderRequest {
@@ -95,6 +109,16 @@ export function createRenderScheduler(
       if (busyShown) {
         busyShown = false;
         busy = false;
+      }
+    };
+
+    // Late raise for work the task only discovers mid-render (heavy
+    // Mermaid re-renders): same ownership bookkeeping, and inert once the
+    // request is superseded or settled.
+    const raiseBusy = () => {
+      if (!wasSuperseded && !settled) {
+        busyShown = true;
+        busy = true;
       }
     };
 
@@ -137,7 +161,7 @@ export function createRenderScheduler(
         busyShown = true;
         busy = true;
       }
-      void task(generation, clearBusy).then(finish, finish);
+      void task(generation, clearBusy, raiseBusy).then(finish, finish);
     };
 
     currentRender = request;

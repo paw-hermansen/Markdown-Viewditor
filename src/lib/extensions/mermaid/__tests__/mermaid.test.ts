@@ -282,6 +282,32 @@ describe("mermaid extension", () => {
       expect(mermaidMock.render.mock.calls[0][1]).toContain("  theme: default");
     });
 
+    it("reports cache-missing diagrams up front (the busy-overlay hook)", async () => {
+      setAppTheme("light");
+      const counts: number[] = [];
+      const env = {
+        onHeavyRenderWork: (count: number) => counts.push(count),
+      };
+      await mermaidExtension.preRenderBlocks!("", {
+        tokens: [
+          fenceToken("graph LR\n    A-->B\n"),
+          fenceToken("graph LR\n    C-->D\n"),
+        ],
+        env,
+      });
+      // Two misses reported BEFORE the renders, so the viewer can raise
+      // its overlay above them.
+      expect(counts).toEqual([2]);
+      expect(mermaidMock.render).toHaveBeenCalledTimes(2);
+
+      // A re-render of cached diagrams is not heavy work — no report.
+      await mermaidExtension.preRenderBlocks!("", {
+        tokens: [fenceToken("graph LR\n    A-->B\n")],
+        env,
+      });
+      expect(counts).toEqual([2]);
+    });
+
     it("pre-renders parsed fence tokens instead of scanning raw markdown", async () => {
       setAppTheme("light");
       const source = "graph LR\n    A-->B\n";

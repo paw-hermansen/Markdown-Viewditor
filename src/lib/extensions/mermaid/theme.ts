@@ -261,13 +261,41 @@ export function mermaidScaleVariables(cats: string[]): Record<string, string> {
     vars[`cScaleLabel${i}`] = contrastInk(fill);
     vars[`pie${i + 1}`] = fill;
   }
-  vars.git0 = cats[0];
-  vars.gitBranchLabel0 = contrastInk(cats[0]);
+  // gitGraph branches and journey's actor/legend slots carry their own
+  // per-index tokens — same wheel, same ink rule.
+  for (let i = 0; i < 8; i++) {
+    const fill = cats[i % cats.length];
+    vars[`git${i}`] = fill;
+    vars[`gitBranchLabel${i}`] = contrastInk(fill);
+  }
+  for (let i = 0; i < 6; i++) {
+    vars[`actor${i}`] = cats[i % cats.length];
+  }
   // Slices separate by the page showing through, not black hairlines.
   vars.pieStrokeColor = "none";
   vars.pieOuterStrokeColor = "none";
   vars.pieOpacity = "1";
   return vars;
+}
+
+/**
+ * Journey's actor and section bars read their colors from the diagram
+ * CONFIG (`journey.actorColours` / `sectionFills` / `sectionColours` — a
+ * config axis, not themeVariables; the renderer indexes those arrays while
+ * the stylesheet's `actorN` slots paint other elements). The app palette
+ * feeds them through `mermaid.initialize` alongside the theme variables;
+ * clean renders (stock themes) keep Mermaid's own arrays. Section titles sit
+ * on their section fill, so their ink contrasts it.
+ */
+export function appJourneyVariables(): Record<string, unknown> {
+  const cats = readCategoryPalette();
+  const at = (i: number): string => cats[i % cats.length];
+  const sectionFills = Array.from({ length: 7 }, (_, i) => at(i));
+  return {
+    actorColours: Array.from({ length: 6 }, (_, i) => at(i)),
+    sectionFills,
+    sectionColours: sectionFills.map((fill) => contrastInk(fill)),
+  };
 }
 
 /**
@@ -383,6 +411,22 @@ export function appThemeVariables(
     lineColor: t.textSecondary,
     arrowheadColor: t.textSecondary,
     defaultLinkColor: t.textSecondary,
+    // Family token gaps — tokens no theme derives (base leaves these
+    // undefined or hard-coded): state's composite border, gitGraph's commit
+    // line, the fishbone (ishikawa) blocks, packet's byte blocks, and the
+    // shared label fallbacks.
+    stateBorder: t.border,
+    commitLineColor: t.textSecondary,
+    labelColor: t.textPrimary,
+    leafFillColor: t.mainBkg,
+    leafStrokeColor: t.border,
+    sectionFillColor: t.bgTertiary,
+    sectionStrokeColor: t.border,
+    valueColor: t.textPrimary,
+    blockFillColor: t.mainBkg,
+    blockStrokeColor: t.border,
+    startByteColor: t.textPrimary,
+    endByteColor: t.textPrimary,
     // Flat fills: the fill color is the theme's, never a gradient blend of
     // border-derived stops. (Overriding `nodeBorder` would flip this off
     // inside base's calculate() anyway — be explicit.)

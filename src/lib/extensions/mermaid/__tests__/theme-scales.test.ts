@@ -37,6 +37,17 @@ describe("mermaidScaleVariables", () => {
     expect(vars.cScaleLabel1).not.toBe(vars.cScale1);
   });
 
+  it("carries the same wheel through gitGraph branches and journey actors", () => {
+    const vars = mermaidScaleVariables(["#111111", "#eeeeee"]);
+    for (let i = 0; i < 8; i++) {
+      expect(vars[`git${i}`]).toBe(i % 2 === 0 ? "#111111" : "#eeeeee");
+      expect(vars[`gitBranchLabel${i}`]).not.toBe(vars[`git${i}`]);
+    }
+    for (let i = 0; i < 6; i++) {
+      expect(vars[`actor${i}`]).toBe(i % 2 === 0 ? "#111111" : "#eeeeee");
+    }
+  });
+
   it("replaces pie black hairlines and translucency", () => {
     const vars = mermaidScaleVariables(["#4c78a8"]);
     expect(vars.pieStrokeColor).toBe("none");
@@ -109,5 +120,22 @@ describe("appThemeVariables (dark surfaces)", () => {
     expect(vars.tertiaryColor).toBeUndefined();
     expect(vars.darkMode).toBeUndefined();
     expect(vars.altSectionBkgColor).toBeUndefined();
+  });
+
+  it("fills the family token gaps no theme derives", () => {
+    const vars = appThemeVariables(false);
+    // state composite borders, gitGraph commit line, fishbone/packet blocks,
+    // and the shared label ink fallback.
+    expect(vars.stateBorder).toBe(vars.nodeBorder);
+    expect(vars.commitLineColor).toBe(vars.lineColor);
+    expect(vars.labelColor).toBe(vars.textColor);
+    expect(vars.leafFillColor).toBe(vars.mainBkg);
+    expect(vars.leafStrokeColor).toBe(vars.nodeBorder);
+    expect(vars.sectionFillColor).toBe(vars.clusterBkg);
+    expect(vars.blockFillColor).toBe(vars.mainBkg);
+    expect(vars.startByteColor).toBe(vars.textColor);
+    expect(vars.endByteColor).toBe(vars.textColor);
+    // Set in both skins — the gaps are skin-independent.
+    expect(appThemeVariables(true).stateBorder).toBeDefined();
   });
 });

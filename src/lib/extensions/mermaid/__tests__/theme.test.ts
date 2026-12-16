@@ -20,10 +20,10 @@ const DARK_APP: AppThemeInfo = { type: "dark", themeId: "github-dark" };
 const LIGHT_APP: AppThemeInfo = { type: "default", themeId: "github-light" };
 
 describe("resolveMermaidTheme", () => {
-  it("derives the base palette from the app theme by default", () => {
+  it("derives the base palette from the app theme by default (unset = quiet)", () => {
     expect(
       resolveMermaidTheme({
-        themeOption: "app",
+        themeOption: undefined,
         content: "graph LR\n    A-->B\n",
         appTheme: DARK_APP,
         variant: "viewer",
@@ -33,35 +33,62 @@ describe("resolveMermaidTheme", () => {
       palette: "app",
       scheme: "quiet",
       category: "derived",
-      fixedSkin: false,
       dark: true,
-      key: "app:quiet:dark:github-dark",
+      key: "scheme:quiet:dark:github-dark",
     });
   });
 
-  it("keeps the neutral export document on Mermaid's light default for app themes", () => {
+  it("resolves quiet and tinted as app schemes (unset shares quiet's identity)", () => {
+    const unset = resolveMermaidTheme({
+      themeOption: undefined,
+      content: "graph LR",
+      appTheme: LIGHT_APP,
+      variant: "viewer",
+    });
+    const quiet = resolveMermaidTheme({
+      themeOption: "quiet",
+      content: "graph LR",
+      appTheme: LIGHT_APP,
+      variant: "viewer",
+    });
+    expect(quiet).toEqual(unset);
     expect(
       resolveMermaidTheme({
-        themeOption: "app",
-        content: "graph LR\n    A-->B\n",
-        appTheme: DARK_APP,
-        variant: "export",
+        themeOption: "tinted",
+        content: "graph LR",
+        appTheme: LIGHT_APP,
+        variant: "viewer",
       }),
-    ).toEqual({
-      theme: "default",
-      palette: "clean",
-      scheme: null,
-      category: "fixed",
-      fixedSkin: true,
-      dark: false,
-      key: "neutral",
+    ).toMatchObject({
+      scheme: "tinted",
+      key: "scheme:tinted:default:github-light",
     });
+  });
+
+  it("exports schemes neutrally — ODT/DOCX are neutral documents", () => {
+    for (const themeOption of [undefined, "quiet", "tinted"] as const) {
+      expect(
+        resolveMermaidTheme({
+          themeOption,
+          content: "graph LR\n    A-->B\n",
+          appTheme: DARK_APP,
+          variant: "export",
+        }),
+      ).toEqual({
+        theme: "default",
+        palette: "clean",
+        scheme: null,
+        category: "fixed",
+        dark: false,
+        key: "neutral",
+      });
+    }
   });
 
   it("follows the app theme in the theme-capable typeset variant", () => {
     expect(
       resolveMermaidTheme({
-        themeOption: "app",
+        themeOption: "tinted",
         content: "graph LR\n    A-->B\n",
         appTheme: DARK_APP,
         variant: "typst",
@@ -81,7 +108,6 @@ describe("resolveMermaidTheme", () => {
       palette: "clean",
       scheme: null,
       category: "stock",
-      fixedSkin: false,
       dark: false,
       key: "stock:forest",
     });
@@ -101,22 +127,26 @@ describe("resolveMermaidTheme", () => {
         palette: "clean",
         scheme: null,
         category: "stock",
-        fixedSkin: false,
         dark: true,
         key: "stock:redux-dark",
       });
     }
   });
 
-  it("degrades an unknown option to the app palette", () => {
-    expect(
-      resolveMermaidTheme({
-        themeOption: "plasma",
-        content: "graph LR\n    A-->B\n",
-        appTheme: LIGHT_APP,
-        variant: "viewer",
-      }).theme,
-    ).toBe("base");
+  it("degrades an unknown option (including the retired `app`) to quiet", () => {
+    for (const themeOption of ["app", "plasma"] as const) {
+      expect(
+        resolveMermaidTheme({
+          themeOption,
+          content: "graph LR",
+          appTheme: LIGHT_APP,
+          variant: "viewer",
+        }),
+      ).toMatchObject({
+        scheme: "quiet",
+        key: "scheme:quiet:default:github-light",
+      });
+    }
   });
 
   it("lets a native config.theme pin win over the option chain (Mermaid applies it last)", () => {
@@ -132,54 +162,8 @@ describe("resolveMermaidTheme", () => {
       palette: "clean",
       scheme: null,
       category: "stock",
-      fixedSkin: false,
       dark: true,
       key: "pin:neo-dark",
-    });
-  });
-
-  it("resolves the two app schemes (app is the quiet alias)", () => {
-    for (const option of ["app", "quiet"] as const) {
-      expect(
-        resolveMermaidTheme({
-          themeOption: option,
-          content: "graph LR",
-          appTheme: LIGHT_APP,
-          variant: "viewer",
-        }),
-      ).toMatchObject({
-        scheme: "quiet",
-        palette: "app",
-        key: "app:quiet:default:github-light",
-      });
-    }
-    expect(
-      resolveMermaidTheme({
-        themeOption: "tinted",
-        content: "graph LR",
-        appTheme: LIGHT_APP,
-        variant: "viewer",
-      }),
-    ).toMatchObject({
-      scheme: "tinted",
-      key: "app:tinted:default:github-light",
-    });
-  });
-
-  it("renders an explicitly pinned scheme in exports from the fixed light skin", () => {
-    const resolution = resolveMermaidTheme({
-      themeOption: "tinted",
-      content: "graph LR",
-      appTheme: DARK_APP,
-      variant: "export",
-    });
-    expect(resolution).toMatchObject({
-      theme: "base",
-      palette: "app",
-      scheme: "tinted",
-      fixedSkin: true,
-      dark: false,
-      key: "scheme:tinted:fixed",
     });
   });
 
@@ -193,7 +177,7 @@ describe("resolveMermaidTheme", () => {
     // The dark repairs follow the EFFECTIVE theme, not the app skin.
     expect(
       resolveMermaidTheme({
-        themeOption: "app",
+        themeOption: "quiet",
         content: "graph LR",
         appTheme: LIGHT_APP,
         variant: "viewer",

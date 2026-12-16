@@ -132,12 +132,12 @@ describe("mermaid extension", () => {
       expect(theme.default).toBe("quiet");
       expect(theme.values).toContain("quiet");
       expect(theme.values).toContain("tinted");
-      expect(theme.values).toContain("app");
       expect(theme.values).toContain("forest");
       expect(theme.values).toContain("neo-dark");
-      // `base` is the theming substrate, not a selectable look — `app` is
-      // the seeded base theme (theme.ts).
+      // `base` is the theming substrate, not a selectable look (theme.ts),
+      // and `app` — the pre-rename default — is retired: unset is quiet.
       expect(theme.values).not.toContain("base");
+      expect(theme.values).not.toContain("app");
 
       const align = MERMAID_OPTIONS_SCHEMA.align;
       expect(align.type).toBe("string");

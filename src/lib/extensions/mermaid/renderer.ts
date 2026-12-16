@@ -309,11 +309,7 @@ async function ensureInitialized(
     handDrawnSeed: 42,
     themeVariables: {
       ...(resolution.palette === "app"
-        ? appThemeVariables(
-            resolution.dark,
-            resolution.scheme ?? "quiet",
-            resolution.fixedSkin,
-          )
+        ? appThemeVariables(resolution.dark, resolution.scheme ?? "quiet")
         : {}),
       fontSize: MERMAID_FONT_SIZE,
     },
@@ -323,11 +319,7 @@ async function ensureInitialized(
     // only — stock themes keep Mermaid's own C4 colors.
     ...(resolution.palette === "app"
       ? {
-          c4: appC4Variables(
-            resolution.dark,
-            resolution.scheme ?? "quiet",
-            resolution.fixedSkin,
-          ),
+          c4: appC4Variables(resolution.dark, resolution.scheme ?? "quiet"),
         }
       : {}),
     // (Journey's `journey.actorColours`/`sectionFills` config arrays are
@@ -340,11 +332,7 @@ async function ensureInitialized(
     // appThemeCss) plus the dark-only legibility repairs.
     themeCSS:
       (resolution.palette === "app"
-        ? appThemeCss(
-            resolution.dark,
-            resolution.scheme ?? "quiet",
-            resolution.fixedSkin,
-          )
+        ? appThemeCss(resolution.dark, resolution.scheme ?? "quiet")
         : "") +
       (resolution.dark
         ? // Sankey's gradient links are drawn with `mix-blend-mode: multiply`
@@ -439,11 +427,7 @@ function categoryPaletteFor(
   if (resolution.category === "stock") return null;
   return resolution.category === "fixed"
     ? FALLBACK_CATEGORY
-    : schemePalette(
-        resolution.dark,
-        resolution.scheme ?? "quiet",
-        resolution.fixedSkin,
-      );
+    : schemePalette(resolution.dark, resolution.scheme ?? "quiet");
 }
 
 /**

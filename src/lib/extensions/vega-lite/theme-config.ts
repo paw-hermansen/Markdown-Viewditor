@@ -215,6 +215,33 @@ function lightnessForLuminance(
   return (lo + hi) / 2;
 }
 
+/**
+ * The on-page "ink" variant of a palette color: same hue and saturation,
+ * lightness solved for 4.5:1 against the page background. Mermaid derives
+ * these as `invert(color)` (`cScaleInv*`, `gitInv*`), which keeps the
+ * luminance and therefore paints lines/markers at page-luminance — the
+ * timeline's section lines and mindmap's strokes disappeared into light
+ * backgrounds. All upstream consumers paint on the page (timeline section
+ * lines, mindmap strokes, gitGraph commit highlights), so page contrast is
+ * the right target; ink on a colored fill stays `contrastInk`'s job.
+ */
+export function inkVariant(color: string, background: string): string {
+  const hsl = hexToHsl(color);
+  if (!hsl) return color;
+  let backgroundLuminance = relativeLuminance(background);
+  if (backgroundLuminance === null) {
+    const ownLuminance = relativeLuminance(color) ?? 0;
+    backgroundLuminance = ownLuminance > 0.5 ? 0.05 : 0.9;
+  }
+  // 4.5 is the contract; solve slightly above it so 8-bit hex quantization
+  // of the computed lightness never lands under the line.
+  const target =
+    backgroundLuminance > 0.5
+      ? (backgroundLuminance + 0.05) / 4.7 - 0.05
+      : (backgroundLuminance + 0.05) * 4.7 - 0.05;
+  return hslToHex(hsl.h, hsl.s, lightnessForLuminance(hsl.h, hsl.s, target));
+}
+
 function domTokens(theme: "light" | "dark"): ThemeTokens {
   const fallback = fixedTokens(theme);
   if (

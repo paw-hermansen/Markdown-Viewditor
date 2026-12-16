@@ -8,7 +8,11 @@
  * under red-green color-vision deficiency and in grayscale.
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { deriveCategoryPalette, readCategoryPalette } from "../theme-config";
+import {
+  deriveCategoryPalette,
+  inkVariant,
+  readCategoryPalette,
+} from "../theme-config";
 import { contrastInk } from "../../mermaid/theme";
 import { contrastRatio, hexToHsl, relativeLuminance } from "$lib/utils/color";
 
@@ -94,6 +98,28 @@ describe("deriveCategoryPalette", () => {
     expect(first).toEqual(second);
     // Pure blue anchor: the wheel starts at hue 240.
     expect(hueDistance(hexToHsl(first[0])!.h, 240)).toBeLessThanOrEqual(1);
+  });
+});
+
+describe("inkVariant (on-page lines and markers)", () => {
+  it("keeps the hue but clears 4.5:1 against the page", () => {
+    for (const skin of SKINS) {
+      const palette = deriveCategoryPalette(
+        skin.accent,
+        skin.background,
+        skin.dark,
+      );
+      for (const color of palette.slice(0, 4)) {
+        const ink = inkVariant(color, skin.background);
+        expect(
+          contrastRatio(ink, skin.background)!,
+          `${color} ink on ${skin.background}`,
+        ).toBeGreaterThanOrEqual(4.5);
+        expect(
+          hueDistance(hexToHsl(ink)!.h, hexToHsl(color)!.h),
+        ).toBeLessThanOrEqual(2);
+      }
+    }
   });
 });
 

@@ -9,6 +9,7 @@ import {
   contrastInk,
   mermaidScaleVariables,
 } from "../theme";
+import { contrastRatio } from "$lib/utils/color";
 
 describe("repairC4HardcodedPaint", () => {
   it("remaps C4's hard-coded relationship paint to the theme ink", () => {
@@ -27,7 +28,7 @@ describe("repairC4HardcodedPaint", () => {
 
 describe("mermaidScaleVariables", () => {
   it("cycles the categorical palette through the 12 scales", () => {
-    const vars = mermaidScaleVariables(["#111111", "#eeeeee"]);
+    const vars = mermaidScaleVariables(["#111111", "#eeeeee"], "#fafafa");
     expect(vars.cScale0).toBe("#111111");
     expect(vars.cScale2).toBe("#111111");
     expect(vars.pie1).toBe("#111111");
@@ -38,7 +39,7 @@ describe("mermaidScaleVariables", () => {
   });
 
   it("carries the same wheel through gitGraph branches and journey actors", () => {
-    const vars = mermaidScaleVariables(["#111111", "#eeeeee"]);
+    const vars = mermaidScaleVariables(["#111111", "#eeeeee"], "#fafafa");
     for (let i = 0; i < 8; i++) {
       expect(vars[`git${i}`]).toBe(i % 2 === 0 ? "#111111" : "#eeeeee");
       expect(vars[`gitBranchLabel${i}`]).not.toBe(vars[`git${i}`]);
@@ -48,8 +49,31 @@ describe("mermaidScaleVariables", () => {
     }
   });
 
+  it("gives the *Inv slots page-contrast inks (timeline/mindmap/git lines)", () => {
+    for (const background of ["#fafafa", "#15171c"]) {
+      const vars = mermaidScaleVariables(
+        ["#4c78a8", "#e45756", "#eeca3b"],
+        background,
+      );
+      for (let i = 0; i < 12; i++) {
+        // Mermaid's invert() derivation kept the luminance and sank these
+        // lines into the page — the ink variant must clear 4.5:1.
+        expect(
+          contrastRatio(vars[`cScaleInv${i}`], background)!,
+          `cScaleInv${i} on ${background}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+      for (let i = 0; i < 8; i++) {
+        expect(
+          contrastRatio(vars[`gitInv${i}`], background)!,
+          `gitInv${i} on ${background}`,
+        ).toBeGreaterThanOrEqual(4.5);
+      }
+    }
+  });
+
   it("replaces pie black hairlines and translucency", () => {
-    const vars = mermaidScaleVariables(["#4c78a8"]);
+    const vars = mermaidScaleVariables(["#4c78a8"], "#fafafa");
     expect(vars.pieStrokeColor).toBe("none");
     expect(vars.pieOuterStrokeColor).toBe("none");
     expect(vars.pieOpacity).toBe("1");

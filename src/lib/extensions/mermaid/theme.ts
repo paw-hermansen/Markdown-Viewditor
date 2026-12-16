@@ -30,7 +30,7 @@
  * styling. {@link MermaidThemeResolution.dark} is what tells them which
  * diagrams sit on a dark background.
  */
-import { readCategoryPalette } from "../vega-lite/theme-config";
+import { inkVariant, readCategoryPalette } from "../vega-lite/theme-config";
 import { contrastRatio } from "$lib/utils/color";
 
 /** Which Mermaid config / cache family a render belongs to (renderer.ts). */
@@ -251,14 +251,21 @@ export function contrastInk(color: string): string {
  * charts use, so chart colors match across diagram types). Mermaid's own
  * palettes fill every unmapped scale token with the theme's shape colors —
  * the "black boxes / dark purple pie" look on dark backgrounds. Label ink
- * contrasts its fill.
+ * contrasts its fill; the `*Inv` "ink" slots carry page-contrast variants of
+ * each color (timeline section lines, mindmap strokes, gitGraph commit
+ * highlights paint on the page — Mermaid's `invert()` derivation keeps the
+ * luminance and sank those lines into light backgrounds).
  */
-export function mermaidScaleVariables(cats: string[]): Record<string, string> {
+export function mermaidScaleVariables(
+  cats: string[],
+  background: string,
+): Record<string, string> {
   const vars: Record<string, string> = {};
   for (let i = 0; i < 12; i++) {
     const fill = cats[i % cats.length];
     vars[`cScale${i}`] = fill;
     vars[`cScaleLabel${i}`] = contrastInk(fill);
+    vars[`cScaleInv${i}`] = inkVariant(fill, background);
     vars[`pie${i + 1}`] = fill;
   }
   // gitGraph branches and journey's actor/legend slots carry their own
@@ -267,6 +274,7 @@ export function mermaidScaleVariables(cats: string[]): Record<string, string> {
     const fill = cats[i % cats.length];
     vars[`git${i}`] = fill;
     vars[`gitBranchLabel${i}`] = contrastInk(fill);
+    vars[`gitInv${i}`] = inkVariant(fill, background);
   }
   for (let i = 0; i < 6; i++) {
     vars[`actor${i}`] = cats[i % cats.length];
@@ -419,7 +427,7 @@ export function appThemeVariables(dark: boolean): Record<string, unknown> {
     // inside base's calculate() anyway — be explicit.)
     useGradient: false,
     // Scale/pie/git colors from the shared categorical palette.
-    ...mermaidScaleVariables(cats),
+    ...mermaidScaleVariables(cats, t.bgPrimary),
     // xychart's series palette rides the `xyChart` object token — its
     // fallback is a fixed 10-color palette upstream. Pass the COMPLETE
     // object: Mermaid's calculate() re-applies overrides after deriving, so

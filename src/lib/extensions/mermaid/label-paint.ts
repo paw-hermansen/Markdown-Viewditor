@@ -100,3 +100,100 @@ export function pinLabelMathPaint(svg: string): string {
 
   return changed ? host.innerHTML : svg;
 }
+
+/* ───────────────────────── label ink floor ───────────────────────── */
+
+/**
+ * Leaf formatting elements inside labels whose text color must come from
+ * the diagram, never from the app/custom theme. The diagram's own rules
+ * color the label WRAPPER (`#id span`, `#id .label`); these leaves have no
+ * Mermaid rule of their own and would otherwise INHERIT — and any custom
+ * theme rule targeting them directly (`#viewer-content p { color: … }`)
+ * beats inheritance and repaints the text in the theme's ink. Measured on
+ * the Fall example theme: forest-pinned light-green boxes with Fall's
+ * light `--ember-ink` text — unreadable. `span` is deliberately absent:
+ * that is the diagram's own text-coloring channel.
+ */
+const INK_FLOOR_LEAVES = [
+  "p",
+  "code",
+  "strong",
+  "em",
+  "a",
+  "i",
+  "b",
+  "sub",
+  "sup",
+];
+
+/**
+ * The inline `color` declaration the floor writes onto the
+ * `<foreignObject>` root (see {@link pinLabelInkFloor}). An existing
+ * `color` in the style attribute is diagram/author intent and wins.
+ */
+const INK_DECL = /(?:^|;)\s*color\s*:/;
+
+/**
+ * The label-ink floor: make every label's text paint in the DIAGRAM's ink
+ * — the root rule's `fill` (extracted by `themeTextColorFromSvg`), i.e. the
+ * theme the diagram pinned — regardless of what the surrounding app or
+ * custom theme says about `p`/`code`/… elements.
+ *
+ * Two complementary pins, both idempotent:
+ *
+ * 1. An inline `color` on each `<foreignObject>` — an inheritance floor for
+ *    the families whose label HTML carries NO color rule at all (the
+ *    sequence-label case). Inline style wins over every stylesheet rule on
+ *    the element itself, and nothing inside the label is affected: any
+ *    rule targeting any inner element still wins for its subtree, so
+ *    legitimately colored labels (journey faces, state edge labels) stay
+ *    faithful.
+ * 2. A `color: inherit` rule appended to the diagram's OWN `<style>`,
+ *    scoped by the diagram's root id, for the leaf formatting elements.
+ *    Id-scoped, it outranks custom-theme element rules (`#viewer-content
+ *    p`) without `!important` (which would also beat author inline styles),
+ *    and it travels with the SVG — viewer, pre-render temp container,
+ *    print clone and standalone exports all get it.
+ *
+ * Run at cache-fill time and in the export paths (renderer.ts
+ * `postProcessSvg`), before `pinLabelMathPaint` — KaTeX glyph paths resolve
+ * `currentColor` from the label ink this pass floors.
+ */
+export function pinLabelInkFloor(svg: string, ink: string): string {
+  if (!/foreignObject/i.test(svg)) return svg;
+  if (!ink) return svg;
+
+  let out = svg.replace(
+    /<foreignObject\b([^>]*?)(\/?)>/gi,
+    (tag, attrs: string, slash: string) => {
+      const styleMatch = /(\sstyle\s*=\s*")([^"]*)(")/i.exec(attrs);
+      if (styleMatch) {
+        const style = styleMatch[2].trim();
+        if (INK_DECL.test(style)) return tag;
+        const merged = `${style.replace(/;+\s*$/, "")}; color: ${ink}`;
+        return `<foreignObject${attrs.replace(
+          styleMatch[0],
+          ` style="${merged}"`,
+        )}${slash}>`;
+      }
+      return `<foreignObject${attrs} style="color: ${ink}"${slash}>`;
+    },
+  );
+
+  // The inheritance floor for the leaf elements. Scoped by the diagram's
+  // root id (like every rule Mermaid itself emits) so it outranks
+  // app/custom-theme element rules; absent when there is no stylesheet to
+  // append to (the foreignObject pin above still applies).
+  const rootId = /<svg\b[^>]*\bid="([^"]*)"/i.exec(out)?.[1];
+  if (rootId && /<style\b/i.test(out)) {
+    const rule = `${INK_FLOOR_LEAVES.map(
+      (leaf) => `#${rootId} foreignObject > div ${leaf}`,
+    ).join(",\n")} {
+  color: inherit;
+}`;
+    if (!out.includes(`#${rootId} foreignObject > div p`)) {
+      out = out.replace(/(<style[^>]*>)/i, `$1\n${rule}\n`);
+    }
+  }
+  return out;
+}

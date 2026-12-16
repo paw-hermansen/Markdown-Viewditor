@@ -342,6 +342,7 @@ Inline: \(\ce{H2O}\). Block:
 ---
 
 ## Mermaid — Basic Flowchart
+<!-- mermaid: theme=quiet -->
 
 ```mermaid
 graph TD

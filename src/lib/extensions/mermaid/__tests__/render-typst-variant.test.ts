@@ -46,6 +46,7 @@ vi.mock("../label-paint", () => ({
     order.push("pin");
     return svg;
   }),
+  pinLabelInkFloor: (svg: string) => svg,
 }));
 
 vi.mock("../math-labels", () => ({

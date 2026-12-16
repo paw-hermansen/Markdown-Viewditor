@@ -28,7 +28,7 @@ import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
 import { bakeSvgTextStyles } from "$lib/export/svg-fonts";
 import { materializeSvgPaint } from "./svg-paint";
-import { pinLabelMathPaint } from "./label-paint";
+import { pinLabelInkFloor, pinLabelMathPaint } from "./label-paint";
 import { convertForeignObjectLabels } from "./fo-labels";
 import { rasterizeMermaidLabelMath } from "./math-labels";
 import { rewriteIdSelectors } from "$lib/utils/css-id-rewrite";
@@ -480,10 +480,13 @@ export function themeSnapshotFromEnv(
  *      WebKit page zoom (text-offsets.ts).
  *   2. `clampNegativeStrokeWidths` — Mermaid's edge-depth ramp goes negative
  *      and vanishes on older WebKit (svg-css.ts).
- *   3. `pinLabelMathPaint` — label-math glyph paths are pinned to
+ *   3. `pinLabelInkFloor` — labels paint in the DIAGRAM's ink; custom-theme
+ *      rules targeting `p`/`code`/… inside labels must not repaint them
+ *      (label-paint.ts).
+ *   4. `pinLabelMathPaint` — label-math glyph paths are pinned to
  *      currentColor paint; Mermaid's theme CSS fills them black
  *      (label-paint.ts).
- *   4. The label pass, last and only after the paint pin — it bakes whatever
+ *   5. The label pass, last and only after the paint pin — it bakes whatever
  *      paint is in effect into its output. The viewer rasterizes label math
  *      to `<img>` (math-labels.ts: WebKit paints KaTeX's positioned boxes
  *      inside `<foreignObject>` at untransformed coordinates, so live
@@ -512,6 +515,11 @@ async function postProcessSvg(
   if (repairs.categoryPalette) {
     source = remapSankeyPalette(source, repairs.categoryPalette);
   }
+  // The label-ink floor first: labels paint in the DIAGRAM's ink (custom
+  // theme rules targeting p/code/… inside labels must not repaint them —
+  // the Fall/forest quirk), and KaTeX glyph paths resolve currentColor
+  // against it in the next pass.
+  source = pinLabelInkFloor(source, ink);
   const engineProofed = pinLabelMathPaint(
     clampNegativeStrokeWidths(normalizeSvgTextOffsets(source)),
   );

@@ -143,12 +143,12 @@ describe("renderMermaidSvgForTypst", () => {
     expect(svg).toContain("mmd-typst-");
   });
 
-  it("keeps the export variant on the fixed light skin (contract of the shared config)", async () => {
+  it("keeps the export variant in the theme's light form (contract of the shared config)", async () => {
     setAppTheme("dark");
     await renderMermaidSvgForExport("graph LR; A-->B");
-    // The document's themes are kept — but derived from the fixed light
-    // skin, never the editor's: a dark-editor export must print like a
-    // light-editor one.
+    // The document's themes are kept — in the theme's light form: the
+    // accent hue follows the theme, but surfaces stay light so a dark
+    // theme's export prints like a light one's page.
     expect(mermaidMock.initialize).toHaveBeenCalledWith(
       expect.objectContaining({
         theme: "base",

@@ -33,6 +33,7 @@ function setAppTheme(
   theme: "light" | "dark",
   themeId?: string,
   mermaidMainBkg?: string,
+  accent?: string,
 ) {
   const id = themeId ?? (theme === "dark" ? "github-dark" : "github-light");
   const getAttribute = vi.fn((attr: string) =>
@@ -45,8 +46,11 @@ function setAppTheme(
     elementId === "viewer-content" ? viewerEl : null,
   );
   const getComputedStyle = vi.fn(() => ({
-    getPropertyValue: (prop: string) =>
-      prop === "--mermaid-main-bkg" ? (mermaidMainBkg ?? "") : "",
+    getPropertyValue: (prop: string) => {
+      if (prop === "--mermaid-main-bkg") return mermaidMainBkg ?? "";
+      if (prop === "--accent") return accent ?? "";
+      return "";
+    },
   }));
   vi.stubGlobal("document", {
     documentElement: { getAttribute },
@@ -1121,7 +1125,7 @@ describe("mermaid extension", () => {
       expect(svg).toContain('id="mmd-exp-0-box"');
     });
 
-    it("exports app-themed diagrams with the document's themes — fixed light skin", async () => {
+    it("exports app-themed diagrams with the document's themes — the light form", async () => {
       setAppTheme("dark");
 
       await renderMermaidSvgForExport("graph LR\n    A-->B");
@@ -1147,6 +1151,33 @@ describe("mermaid extension", () => {
         expect.stringMatching(/^mmd-export-/),
         "graph LR\n    A-->B",
       );
+    });
+
+    it("exports schemes in the app theme's accent family — surfaces stay light", async () => {
+      mermaidMock.render.mockResolvedValue({ svg: RAW_SVG });
+
+      setAppTheme("dark", "green-dark", undefined, "#22aa44");
+      await renderMermaidSvgForExport("graph LR\n    A-->P", {
+        theme: "tinted",
+      });
+      const greenVars =
+        mermaidMock.initialize.mock.calls.at(-1)![0].themeVariables;
+
+      setAppTheme("light", "red-light", undefined, "#e94560");
+      await renderMermaidSvgForExport("graph LR\n    A-->Q", {
+        theme: "tinted",
+      });
+      const redVars =
+        mermaidMock.initialize.mock.calls.at(-1)![0].themeVariables;
+
+      // The theme's color family travels to paper: tinted boxes follow
+      // the theme's accent hue, not the built-in skin's (the "red boxes in
+      // a green theme's export" regression).
+      expect(greenVars.primaryColor).not.toBe(redVars.primaryColor);
+      // …while surfaces stay the fixed light skin, whatever the app theme:
+      // print never solves fills against a dark page.
+      expect(greenVars.background).toBe("#fafafa");
+      expect(redVars.background).toBe("#fafafa");
     });
 
     it("renders fully neutrally when the export option is off", async () => {

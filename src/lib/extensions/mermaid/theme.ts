@@ -137,12 +137,13 @@ export interface MermaidThemeResolution {
    */
   category: "derived" | "fixed" | "stock";
   /**
-   * Derive from the fixed light skin instead of live DOM tokens. An export
-   * that keeps the document's themes must stay deterministic and
-   * printer-friendly — a dark-editor export would otherwise solve its grays
-   * against the dark page and print washed-out on white paper.
+   * The theme's LIGHT FORM (exports that keep the document's themes): the
+   * accent hue read live from the theme — its color family travels to
+   * paper — while surfaces and inks come from the built-in light skin.
+   * Print must never solve fills against a dark page: a dark theme exports
+   * as its light form, never washed-out grays on white paper.
    */
-  fixedSkin: boolean;
+  lightProjection: boolean;
   /** Dark background: drives the dark-paint repairs and the sankey blend. */
   dark: boolean;
   /** Identity for the SVG cache key and the initialize key. */
@@ -197,7 +198,7 @@ export function resolveMermaidTheme(args: {
       palette: "clean",
       scheme: null,
       category: "fixed",
-      fixedSkin: false,
+      lightProjection: false,
       dark: false,
       key: "neutral",
     };
@@ -210,7 +211,7 @@ export function resolveMermaidTheme(args: {
       palette: "clean",
       scheme: null,
       category: "stock",
-      fixedSkin: false,
+      lightProjection: false,
       dark: isDarkMermaidTheme(pin),
       key: `pin:${pin}`,
     };
@@ -221,7 +222,7 @@ export function resolveMermaidTheme(args: {
       palette: "clean",
       scheme: null,
       category: "stock",
-      fixedSkin: false,
+      lightProjection: false,
       dark: isDarkMermaidTheme(option),
       key: `stock:${option}`,
     };
@@ -237,18 +238,19 @@ export function resolveMermaidTheme(args: {
       : "quiet";
   const schemeKey = isAppScheme(pin) ? "pin-scheme" : "scheme";
   if (isExport) {
-    // The export document with the document's themes kept: the scheme
-    // look, derived from the FIXED light skin — deterministic and
-    // printer-friendly (a dark-editor export would otherwise solve its
-    // grays against the dark page and print washed out on white).
+    // The export document with the document's themes kept: the scheme look
+    // in the theme's LIGHT FORM (lightProjection — the accent hue from the
+    // theme, surfaces/inks from the built-in light skin). The theme
+    // identity is part of the cache key: the look follows the theme, so a
+    // theme switch must re-render.
     return {
       theme: "base",
       palette: "app",
       scheme,
       category: "derived",
-      fixedSkin: true,
+      lightProjection: true,
       dark: false,
-      key: `${schemeKey}:${scheme}:fixed`,
+      key: `${schemeKey}:${scheme}:print:${args.appTheme.type}:${args.appTheme.themeId}`,
     };
   }
   return {
@@ -256,7 +258,7 @@ export function resolveMermaidTheme(args: {
     palette: "app",
     scheme,
     category: "derived",
-    fixedSkin: false,
+    lightProjection: false,
     dark: args.appTheme.type === "dark",
     key: `${schemeKey}:${scheme}:${args.appTheme.type}:${args.appTheme.themeId}`,
   };
@@ -333,9 +335,9 @@ export function contrastInk(color: string): string {
 }
 
 /**
- * Scale color tokens for pie/mindmap (and friends) from the app's
- * categorical palette (`--vega-category-1..8` — the same tokens the Vega-Lite
- * charts use, so chart colors match across diagram types). Mermaid's own
+ * Scale color tokens for pie/mindmap (and friends) from the scheme's FILL
+ * palette — the hue wheel shared with the Vega-Lite charts' category
+ * palette, so chart colors match across diagram types. Mermaid's own
  * palettes fill every unmapped scale token with the theme's shape colors —
  * the "black boxes / dark purple pie" look on dark backgrounds. Label ink
  * contrasts its fill; the `*Inv` "ink" slots carry page-contrast variants of
@@ -430,18 +432,23 @@ interface ViewerTokens {
  * Read the theme's CSS tokens from the live viewer (`#viewer-content`, where
  * theme CSS is scoped — custom themes included). Missing tokens fall back to
  * the built-in skin, same as vega-lite's `readCategoryPalette`. Exports
- * that keep the document's themes pass `fixedSkin` and read nothing: their
- * look must not depend on the editor's theme (the deterministic-print
- * contract).
+ * that keep the document's themes pass `lightProjection` — the theme's
+ * LIGHT FORM: only the accent hue is read live (the theme's color family
+ * travels to paper), while surfaces and inks stay the built-in light skin
+ * and the `--mermaid-main-bkg` pin is dropped (the box fill is derived in
+ * exports, so a dark custom theme can never smuggle dark boxes onto white
+ * paper).
  */
-function readViewerTokens(dark: boolean, fixedSkin = false): ViewerTokens {
+function readViewerTokens(
+  dark: boolean,
+  lightProjection = false,
+): ViewerTokens {
   const fallback = FALLBACK_TOKENS[dark ? "dark" : "default"];
   const tokens: ViewerTokens = {
     ...fallback,
     mainBkgOverride: null,
   };
   if (
-    fixedSkin ||
     typeof document === "undefined" ||
     typeof getComputedStyle !== "function"
   ) {
@@ -453,6 +460,7 @@ function readViewerTokens(dark: boolean, fixedSkin = false): ViewerTokens {
   const read = (name: string, fallbackValue: string): string =>
     computed.getPropertyValue(name).trim() || fallbackValue;
   tokens.accent = read("--accent", fallback.accent);
+  if (lightProjection) return tokens;
   tokens.bgPrimary = read("--bg-primary", fallback.bgPrimary);
   tokens.bgSecondary = read("--bg-secondary", fallback.bgSecondary);
   tokens.bgTertiary = read("--bg-tertiary", fallback.bgTertiary);
@@ -501,9 +509,13 @@ function schemeMarkPalette(
 export function schemePalette(
   dark: boolean,
   scheme: AppScheme = "quiet",
-  fixedSkin = false,
+  lightProjection = false,
 ): string[] {
-  return schemeFillPalette(readViewerTokens(dark, fixedSkin), dark, scheme);
+  return schemeFillPalette(
+    readViewerTokens(dark, lightProjection),
+    dark,
+    scheme,
+  );
 }
 
 /**
@@ -530,9 +542,9 @@ function tintedBox(t: ViewerTokens): { fill: string; border: string } {
 export function appThemeVariables(
   dark: boolean,
   scheme: AppScheme = "quiet",
-  fixedSkin = false,
+  lightProjection = false,
 ): Record<string, unknown> {
-  const t = readViewerTokens(dark, fixedSkin);
+  const t = readViewerTokens(dark, lightProjection);
   const fills = schemeFillPalette(t, dark, scheme);
   const marks = schemeMarkPalette(t, dark, scheme);
   const box =
@@ -687,9 +699,9 @@ export function appThemeVariables(
 export function appThemeCss(
   dark: boolean,
   scheme: AppScheme = "quiet",
-  fixedSkin = false,
+  lightProjection = false,
 ): string {
-  const t = readViewerTokens(dark, fixedSkin);
+  const t = readViewerTokens(dark, lightProjection);
   const box =
     scheme === "tinted"
       ? tintedBox(t)
@@ -715,9 +727,9 @@ export function appThemeCss(
 export function appC4Variables(
   dark: boolean,
   scheme: AppScheme = "quiet",
-  fixedSkin = false,
+  lightProjection = false,
 ): Record<string, string> {
-  const t = readViewerTokens(dark, fixedSkin);
+  const t = readViewerTokens(dark, lightProjection);
   const hue =
     hexToHsl(t.accent)?.h ??
     hexToHsl(FALLBACK_TOKENS[dark ? "dark" : "default"].accent)!.h;

@@ -33,7 +33,7 @@ describe("resolveMermaidTheme", () => {
       palette: "app",
       scheme: "quiet",
       category: "derived",
-      fixedSkin: false,
+      lightProjection: false,
       dark: true,
       key: "scheme:quiet:dark:github-dark",
     });
@@ -66,7 +66,7 @@ describe("resolveMermaidTheme", () => {
     });
   });
 
-  it("exports schemes as the document resolves them — fixed light skin (option default)", () => {
+  it("exports schemes as the document resolves them — the theme's light form (option default)", () => {
     for (const themeOption of [undefined, "quiet", "tinted"] as const) {
       const scheme = themeOption === "tinted" ? "tinted" : "quiet";
       expect(
@@ -81,9 +81,11 @@ describe("resolveMermaidTheme", () => {
         palette: "app",
         scheme,
         category: "derived",
-        fixedSkin: true,
+        lightProjection: true,
         dark: false,
-        key: `scheme:${scheme}:fixed`,
+        // The theme identity is in the key: the export look follows the
+        // theme (its accent family), so a theme switch must re-render.
+        key: `scheme:${scheme}:print:dark:github-dark`,
       });
     }
   });
@@ -106,7 +108,7 @@ describe("resolveMermaidTheme", () => {
         palette: "clean",
         scheme: null,
         category: "fixed",
-        fixedSkin: false,
+        lightProjection: false,
         dark: false,
         key: "neutral",
       });
@@ -136,7 +138,7 @@ describe("resolveMermaidTheme", () => {
       palette: "clean",
       scheme: null,
       category: "stock",
-      fixedSkin: false,
+      lightProjection: false,
       dark: false,
       key: "stock:forest",
     });
@@ -156,7 +158,7 @@ describe("resolveMermaidTheme", () => {
         palette: "clean",
         scheme: null,
         category: "stock",
-        fixedSkin: false,
+        lightProjection: false,
         dark: true,
         key: "stock:redux-dark",
       });
@@ -195,7 +197,7 @@ graph LR
     ).toMatchObject({ theme: "forest", palette: "clean", scheme: null });
   });
 
-  it("exports a native scheme pin with the document's themes (pin-scheme, fixed skin)", () => {
+  it("exports a native scheme pin with the document's themes (pin-scheme, light form)", () => {
     expect(
       resolveMermaidTheme({
         themeOption: "quiet",
@@ -211,8 +213,8 @@ graph LR
     ).toMatchObject({
       theme: "base",
       scheme: "tinted",
-      fixedSkin: true,
-      key: "pin-scheme:tinted:fixed",
+      lightProjection: true,
+      key: "pin-scheme:tinted:print:dark:github-dark",
     });
   });
 
@@ -245,7 +247,7 @@ graph LR
       palette: "clean",
       scheme: null,
       category: "stock",
-      fixedSkin: false,
+      lightProjection: false,
       dark: true,
       key: "pin:neo-dark",
     });

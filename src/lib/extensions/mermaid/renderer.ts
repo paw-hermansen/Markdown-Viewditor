@@ -313,7 +313,7 @@ async function ensureInitialized(
         ? appThemeVariables(
             resolution.dark,
             resolution.scheme ?? "quiet",
-            resolution.fixedSkin,
+            resolution.lightProjection,
           )
         : {}),
       fontSize: MERMAID_FONT_SIZE,
@@ -327,7 +327,7 @@ async function ensureInitialized(
           c4: appC4Variables(
             resolution.dark,
             resolution.scheme ?? "quiet",
-            resolution.fixedSkin,
+            resolution.lightProjection,
           ),
         }
       : {}),
@@ -344,7 +344,7 @@ async function ensureInitialized(
         ? appThemeCss(
             resolution.dark,
             resolution.scheme ?? "quiet",
-            resolution.fixedSkin,
+            resolution.lightProjection,
           )
         : "") +
       (resolution.dark
@@ -443,7 +443,7 @@ function categoryPaletteFor(
     : schemePalette(
         resolution.dark,
         resolution.scheme ?? "quiet",
-        resolution.fixedSkin,
+        resolution.lightProjection,
       );
 }
 
@@ -802,9 +802,11 @@ export function clearMermaidCache(): void {
  * Theme resolution honors the `options.documentThemes` flag (the ODT/DOCX
  * "keep the document's diagram themes" dialog option, default on): stock
  * pins render as pinned in every state, while the app-derived schemes
- * export either as the document resolves them (from the fixed light skin —
- * deterministic and printer-friendly) or, the option off, in Mermaid's
- * light "default" theme for a fully neutral artifact. Captured label math
+ * export either as the document resolves them — the theme's LIGHT FORM
+ * (lightProjection: the theme's accent family on a fixed light page, so a
+ * dark theme prints as its light form and never washed-out on white) — or,
+ * the option off, in Mermaid's light "default" theme for a fully neutral
+ * artifact. Captured label math
  * follows that theme too: its bitmaps are inked with the theme's text
  * colour, not the app viewer's (see `postProcessSvg` /
  * .agents/guides/math-mermaid.md, "Mermaid Label Math Ink"). The raw SVG
@@ -827,7 +829,9 @@ export async function renderMermaidSvgForExport(
   options: Record<string, unknown> = {},
 ): Promise<string> {
   return renderMermaidSvgForVariant(content, options, {
-    appTheme: { type: "default", themeId: "export" },
+    // The real app theme: its accent hue is the export's color family
+    // (lightProjection — theme.ts) and its identity keys the render cache.
+    appTheme: getAppTheme(),
     variant: "export",
     renderIdPrefix: "mmd-export-",
     namespacePrefix: "mmd-exp-",
@@ -892,9 +896,9 @@ async function renderMermaidSvgForVariant(
   options: Record<string, unknown>,
   cfg: {
     /**
-     * App theme for theme-aware variants (typst). The export variant runs
-     * without it: its schemes derive from the fixed light skin (or the
-     * neutral default), never the editor's live theme.
+     * App theme for theme-aware variants (typst) and for the export
+     * variant's light projection: the accent hue (the export's color
+     * family) and the theme identity (the render cache key).
      */
     appTheme: AppThemeInfo;
     variant: "export" | "typst";

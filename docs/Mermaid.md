@@ -358,24 +358,28 @@ The fenced block does not affect surrounding diagrams; it overrides only its own
 
 Mermaid ships built-in color themes (`default`, `forest`, `neo-dark`, …).
 Markdown Viewditor adds two more — `quiet` (default) and `tinted` — whose
-colors are created from the selected app theme. Every diagram family and
-every settable color — box fills and borders included — follows the theme,
-so built-in and custom app themes alike give matching diagrams.
+colors are created from the selected app theme.
 
 ### How a diagram's theme is chosen
 
-The `theme` value is `quiet`, `tinted`, or one of Mermaid's built-in theme
-names. Three places can set it; the first that applies wins:
+The `theme` can be set in four places; the first that applies wins:
 
-1. **A native Mermaid pin in the diagram's own source** — `config.theme` in
-   YAML frontmatter or `theme` in an `%%{init: …}%%` directive. Mermaid
-   applies a diagram's own config last, so a pin always wins over the two
-   below.
-2. **The Viewditor `theme` option** — a `{theme=…}` fence attribute or a
-   `<!-- mermaid: theme=… -->` directive.
-3. **The default** — `quiet`, following the app theme.
+#### 1. **A native Mermaid pin in the diagram's own source**
 
-Fence attribute, one block:
+````
+```mermaid
+---
+config:
+  theme: tinted
+---
+graph LR
+    A[Styled] --> B[Node]
+```
+````
+
+`config.theme: default` means Mermaid's built-in default theme.
+
+#### 2. **The Viewditor `theme` option**
 
 ````
 ```mermaid {theme=tinted}
@@ -384,64 +388,27 @@ flowchart LR
 ```
 ````
 
-HTML comment directive, from that line to the end of the document (a fence
-attribute still overrides it per block):
+#### 3. A `<!-- mermaid: theme=… -->` directive
 
 ````
 <!-- mermaid: theme=tinted -->
 ````
 
-`<!-- mermaid: !theme -->` reverts to the default.
+#### 4. **The default** — `quiet`
 
-Native pin in the diagram's own frontmatter — wins over both of the above:
+An unrecognized theme value degrades to `quiet`.
 
-````
-```mermaid
----
-config:
-  theme: tinted
----
-graph LR
-    A[Styled] --> B[Node]
-```
-````
-
-```mermaid
----
-config:
-  theme: tinted
----
-graph LR
-    A[Styled] --> B[Node]
-```
-
-An unrecognized theme value degrades to `quiet`. `config.theme: default`
-means Mermaid's built-in default theme; it does not mean "follow the app".
-
-### quiet vs tinted
-
-The two added schemes are two voices for the same theme:
-
-|                                | `quiet` (default)                            | `tinted`                                    |
-| ------------------------------ | -------------------------------------------- | ------------------------------------------- |
-| Boxes (flowchart/state/class nodes, C4 internal roles) | the theme's grays                | one muted accent-family fill                |
-| Series (pie slices, mindmap boxes, git branches, sankey nodes, journey bars) | theme-tinted grays             | muted hue tints (shared family with Vega-Lite charts) |
-| Chart marks (xychart bars/lines) | mid-contrast grays                         | the muted categorical wheel                 |
-| C4 external roles              | grays (both — C4's own visual grammar)       | grays                                       |
-| Text, lines, page background   | theme tokens (both)                          | theme tokens (both)                         |
-
-Series colors in `tinted` can be steered per app theme with
-`--vega-category-1` … `--vega-category-8`
-(see [CustomThemes.md](CustomThemes.md#chart-series-colors)); `quiet` stays
-gray on purpose.
-
-### Mermaid's built-in themes
+### Mermaid's built-in themes and `quiet` vs `tinted`
 
 A diagram pinned to one of Mermaid's built-in theme names — `default`,
 `dark`, `forest`, `neutral`, `neo`, `neo-dark`, `redux`, `redux-dark`,
 `redux-color`, `redux-dark-color` — renders that theme exactly as Mermaid
 ships it: unmodified, regardless of the app theme.
 
+`quiet` and `tinted` are Mermaid themes defined by Markdown Viewditor to adapt the Mermaid diagram
+colors to the currently selected app theme. `quiet` is all gray shades while `tinted` is
+more colorful. Mermaid diagram theme may change if the app theme is changed.
+
 ````
 ```mermaid
 ---
@@ -461,13 +428,34 @@ config:
 graph LR
     A[Styled] --> B[Node]
 ```
+
+````
+```mermaid
+---
+config:
+  theme: quiet
+---
+graph LR
+    A[Styled] --> B[Node]
+```
+````
+
+```mermaid
+---
+config:
+  theme: quiet
+---
+graph LR
+    A[Styled] --> B[Node]
+```
+
 
 ### Themes in exports
 
 What a diagram looks like in an export depends on its theme and the output
 format:
 
-| Output | `quiet` / `tinted` diagrams | Diagrams pinned to a built-in theme |
+| Output | `quiet` / `tinted` diagrams | Mermaid built-in theme diagrams |
 | ------ | --------------------------- | ----------------------------------- |
 | Viewer | the selected app theme (as shown) | as Mermaid ships it |
 | HTML export | same as the viewer | as Mermaid ships it |

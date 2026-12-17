@@ -868,11 +868,14 @@ Contracts riding on the resolution:
   `documentThemes` flag (the ODT/DOCX dialog option "Keep the document's
   diagram themes", persisted per format, default on — `options.documentThemes`
   on the render call). On: stock pins render as pinned, the schemes (and
-  the implicit quiet) derive from the **fixed light skin**
-  (`resolution.fixedSkin` — `readViewerTokens` reads no DOM tokens), never
-  the editor's live theme: a dark-editor export of the derived palettes
-  would otherwise solve its grays against the dark page and print
-  washed-out on white. Off: the fully neutral artifact — every diagram,
+  the implicit quiet) render in the theme's **light form**
+  (`resolution.lightProjection` — `readViewerTokens` reads only the
+  `--accent` hue live; surfaces/inks stay the built-in light skin and
+  `--mermaid-main-bkg` is dropped): the theme's color family travels to
+  paper, but fills never solve against a dark page — a dark theme exports
+  as its light form, never washed-out grays on white. The theme identity
+  rides the cache key (`scheme:…:print:<type>:<themeId>`) since the look
+  follows the theme. Off: the fully neutral artifact — every diagram,
   pinned or not, renders Mermaid's light `default` (`key: "neutral"`,
   `category: "fixed"` for sankey's fixed palette). The typeset PDF's
   theme-capable style follows the app theme instead (variant `typst`).
@@ -932,8 +935,8 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   gradients with d3's `schemeTableau10`. `remapSankeyPalette` (renderer.ts,
   postProcessSvg, sankey diagrams only) swaps those ten scheme colors for
   the scheme's FILL palette (`app` renders — the export variant from the
-  fixed light skin) or the fixed neutral palette (a fully neutral export,
-  `documentThemes: false`) — stock themes keep the scheme (clean).
+  theme's light form) or the fixed neutral palette (a fully neutral
+  export, `documentThemes: false`) — stock themes keep the scheme (clean).
   User-specified sankey node colors pass through untouched.
 - **Sankey links** — sankey ignores `themeVariables` entirely; its
   gradient links are drawn with `mix-blend-mode: multiply` at 0.5

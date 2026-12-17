@@ -331,9 +331,9 @@ is a webview, so CSS animation is real animation. A few habits keep it classy:
 Exports do not all render CSS. HTML and the HTML Bundle embed your theme
 stylesheet, so they reproduce the app exactly. ODT and DOCX always use the
 neutral printer-friendly look regardless of the selected theme — with one
-exception: Mermaid diagrams follow the document's diagram themes (a fixed
-printer-friendly light palette) when the "Mermaid diagram themes" export
-option is on, which it is by default. The PDF is
+exception: Mermaid diagrams follow the document's diagram themes (in the
+app theme's light form — its color family on a fixed light page) when the
+"Mermaid diagram themes" export option is on, which it is by default. The PDF is
 a **re-typeset through Typst** (a typesetting engine, not a browser): the
 exporter samples a fixed vocabulary of computed styles from the viewer and
 translates those into typesetting rules — everything outside the vocabulary
@@ -848,12 +848,13 @@ Data **marks** with no text on them — chart bars and lines — take
 middle-contrast colors of the same family (a line chart naturally looks
 lighter than a bar chart of the same color, because of the painted area).
 
-Both palettes are shared with the Vega-Lite charts' series colors, so a
-pie chart and a bar chart show the same category colors. To steer the
-colored palette explicitly, declare `--vega-category-1` …
-`--vega-category-8` on `#viewer-content` — those eight colors then cycle
-through the `tinted` series slots (and through Vega-Lite's, whatever the
-Mermaid scheme). The `quiet` scheme deliberately stays gray — that is what
+Both palettes share their hue wheel with the Vega-Lite charts' series
+colors, so a pie chart and a bar chart show the same category color
+family. To steer chart series colors explicitly, declare
+`--vega-category-1` … `--vega-category-8` on `#viewer-content` — those
+eight colors cycle through the Vega-Lite series slots (whatever the
+Mermaid scheme). The Mermaid schemes derive their series colors from the
+theme's accent instead, and `quiet` deliberately stays gray — that is what
 it is for.
 
 ### Stock Mermaid themes

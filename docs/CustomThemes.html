@@ -804,9 +804,9 @@ classic trap, annotated in place.</p>
 <p data-line="331">Exports do not all render CSS. HTML and the HTML Bundle embed your theme
 stylesheet, so they reproduce the app exactly. ODT and DOCX always use the
 neutral printer-friendly look regardless of the selected theme — with one
-exception: Mermaid diagrams follow the document’s diagram themes (a fixed
-printer-friendly light palette) when the “Mermaid diagram themes” export
-option is on, which it is by default. The PDF is
+exception: Mermaid diagrams follow the document’s diagram themes (in the
+app theme’s light form — its color family on a fixed light page) when the
+“Mermaid diagram themes” export option is on, which it is by default. The PDF is
 a <strong>re-typeset through Typst</strong> (a typesetting engine, not a browser): the
 exporter samples a fixed vocabulary of computed styles from the viewer and
 translates those into typesetting rules — everything outside the vocabulary
@@ -1365,19 +1365,20 @@ qualitative palette, Cynthia Brewer’s ColorBrewer sets).</li>
 <p data-line="847">Data <strong>marks</strong> with no text on them — chart bars and lines — take
 middle-contrast colors of the same family (a line chart naturally looks
 lighter than a bar chart of the same color, because of the painted area).</p>
-<p data-line="851">Both palettes are shared with the Vega-Lite charts’ series colors, so a
-pie chart and a bar chart show the same category colors. To steer the
-colored palette explicitly, declare <code>--vega-category-1</code> …
-<code>--vega-category-8</code> on <code>#viewer-content</code> — those eight colors then cycle
-through the <code>tinted</code> series slots (and through Vega-Lite’s, whatever the
-Mermaid scheme). The <code>quiet</code> scheme deliberately stays gray — that is what
+<p data-line="851">Both palettes share their hue wheel with the Vega-Lite charts’ series
+colors, so a pie chart and a bar chart show the same category color
+family. To steer chart series colors explicitly, declare
+<code>--vega-category-1</code> … <code>--vega-category-8</code> on <code>#viewer-content</code> — those
+eight colors cycle through the Vega-Lite series slots (whatever the
+Mermaid scheme). The Mermaid schemes derive their series colors from the
+theme’s accent instead, and <code>quiet</code> deliberately stays gray — that is what
 it is for.</p>
-<h3 id="stock-mermaid-themes" data-line="859">Stock Mermaid themes</h3>
-<p data-line="861">Prefer one of Mermaid’s own looks? Pin it. Pinned diagrams render the stock
+<h3 id="stock-mermaid-themes" data-line="860">Stock Mermaid themes</h3>
+<p data-line="862">Prefer one of Mermaid’s own looks? Pin it. Pinned diagrams render the stock
 theme exactly as Mermaid ships it — the derived palette never bleeds in — and
 the pin is honored in every export (what each format does per theme:
 <a href="Mermaid.md#themes-in-exports" data-href="Mermaid.md#themes-in-exports">Mermaid.md — Themes in exports</a>):</p>
-<pre data-line="866"><code class="hljs language-markdown">&lt;!-- mermaid: theme=forest --&gt; everything below renders in Mermaid&#x27;s forest theme
+<pre data-line="867"><code class="hljs language-markdown">&lt;!-- mermaid: theme=forest --&gt; everything below renders in Mermaid&#x27;s forest theme
 
 &lt;!-- mermaid: !theme --&gt; back to the theme-derived palette
 
@@ -1386,27 +1387,27 @@ flowchart LR
     A --&gt; B
 ```</span>
 </code></pre>
-<p data-line="877">The value is one of Mermaid’s stock themes: <code>default</code>, <code>dark</code>, <code>forest</code>,
+<p data-line="878">The value is one of Mermaid’s stock themes: <code>default</code>, <code>dark</code>, <code>forest</code>,
 <code>neutral</code>, <code>neo</code>, <code>neo-dark</code>, <code>redux</code>, <code>redux-dark</code>, <code>redux-color</code>,
 <code>redux-dark-color</code>. The comment directive applies to the rest of the document
 (until another <code>&lt;!-- mermaid: … --&gt;</code> changes it — <code>!theme</code> reverts to the
 default), the <code>{theme=…}</code> attribute pins a single diagram. Mermaid’s own pins
 (<code>config.theme</code> in YAML frontmatter, <code>theme</code> in an <code>%%{init: …}%%</code> directive)
 work too and win over both.</p>
-<h2 id="mermaid-diagrams-cut-off-text" data-line="885">Mermaid Diagrams: Cut-Off Text</h2>
-<p data-line="887">Mermaid diagrams render their labels as HTML and <strong>measure each label once</strong> to
+<h2 id="mermaid-diagrams-cut-off-text" data-line="886">Mermaid Diagrams: Cut-Off Text</h2>
+<p data-line="888">Mermaid diagrams render their labels as HTML and <strong>measure each label once</strong> to
 draw the box around it — in a temporary container outside <code>#viewer-content</code>,
 where your theme does <strong>not</strong> apply. The finished diagram is displayed inside
 <code>#viewer-content</code>, where your theme <strong>does</strong> apply. The app pins the label font
 size across both steps, but it cannot pin your font family or line height.</p>
-<p data-line="893">If a rule changes how text measures, the painted label is bigger than the
+<p data-line="894">If a rule changes how text measures, the painted label is bigger than the
 reserved box and characters get cut off (typically the right edge of flowchart
 node labels). <strong>Colors are safe; text metrics are not.</strong> Label text always
 paints in the diagram’s own ink — including pinned stock themes like
 <code>config.theme: forest</code> — so a <code>color</code> rule on <code>p</code>, <code>code</code>, <code>strong</code>, <code>em</code> or
 <code>a</code> cannot repaint labels (the label ink floor pins it; see the developer
 guides).</p>
-<table data-line="901">
+<table data-line="902">
 <thead>
 <tr>
 <th>Rule</th>
@@ -1432,41 +1433,41 @@ guides).</p>
 </tr>
 </tbody>
 </table>
-<p data-line="908">Affected diagram types are those with HTML labels: flowchart, class, state,
+<p data-line="909">Affected diagram types are those with HTML labels: flowchart, class, state,
 sequence, journey, mindmap and block. HTML and PDF exports reuse the viewer
 styles, so the same rules carry over. Diagram <em>colors</em> are safe to theme —
 see <a href="#mermaid-diagram-colors" data-href="#mermaid-diagram-colors">Mermaid Diagram Colors</a>.</p>
-<h3 id="keeping-text-metrics-out-of-diagrams" data-line="913">Keeping Text Metrics Out of Diagrams</h3>
-<p data-line="915">Either scope text-metric properties to elements that never appear in diagram
+<h3 id="keeping-text-metrics-out-of-diagrams" data-line="914">Keeping Text Metrics Out of Diagrams</h3>
+<p data-line="916">Either scope text-metric properties to elements that never appear in diagram
 labels — <code>h1</code>–<code>h6</code>, <code>li</code>, <code>blockquote</code>, <code>td</code>, <code>th</code>, <code>dt</code>, <code>dd</code>, <code>summary</code> —
 instead of <code>#viewer-content</code> itself or <code>p</code> / <code>strong</code> / <code>em</code> / <code>code</code> / <code>a</code> /
 inline elements:</p>
-<pre data-line="920"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
+<pre data-line="921"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">h1</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">li</span>,
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-tag">blockquote</span> {
   <span class="hljs-attribute">font-family</span>: Georgia, serif;
 }
 </code></pre>
-<p data-line="928">…or, if your design needs a document-wide font, reset the metrics inside
+<p data-line="929">…or, if your design needs a document-wide font, reset the metrics inside
 diagrams so labels still measure like the app default (<code>var(--font-sans)</code>, the
 font the app measures with):</p>
-<pre data-line="932"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> {
+<pre data-line="933"><code class="hljs language-css"><span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> {
   <span class="hljs-attribute">font-family</span>: <span class="hljs-built_in">var</span>(--font-sans);
 }
 <span class="hljs-selector-id">#viewer-content</span> <span class="hljs-selector-class">.mermaid-block</span> <span class="hljs-selector-tag">p</span> {
   <span class="hljs-attribute">line-height</span>: <span class="hljs-number">1.5</span>;
 }
 </code></pre>
-<p data-line="941">Apply the same reset to any other text-metric rule your theme sets on label
+<p data-line="942">Apply the same reset to any other text-metric rule your theme sets on label
 elements. This keeps ordinary font and line-height theming safe; rules that
 deliberately target diagram internals (e.g. <code>#viewer-content svg text</code>,
 <code>.mermaid-block svg foreignObject &gt; div</code>) can still break diagram layout —
 there is no way to fully prevent that.</p>
-<h2 id="reference" data-line="947">Reference</h2>
-<h3 id="highlightjs-token-reference" data-line="949">Highlight.js Token Reference</h3>
-<p data-line="951">The following <code>.hljs-*</code> classes are emitted by the app’s registered languages
+<h2 id="reference" data-line="948">Reference</h2>
+<h3 id="highlightjs-token-reference" data-line="950">Highlight.js Token Reference</h3>
+<p data-line="952">The following <code>.hljs-*</code> classes are emitted by the app’s registered languages
 (JavaScript, TypeScript, Python, CSS, XML, HTML, JSON, Bash, Markdown, SQL):</p>
-<table data-line="954">
+<table data-line="955">
 <thead>
 <tr>
 <th>Class</th>
@@ -1640,11 +1641,11 @@ there is no way to fully prevent that.</p>
 </tr>
 </tbody>
 </table>
-<p data-line="998">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
+<p data-line="999">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
 <code>hljs-</code> prefix, subsequent parts get trailing underscores).</p>
-<h3 id="markdown-element-reference" data-line="1001">Markdown Element Reference</h3>
-<p data-line="1003">Markdown syntax is converted to HTML elements inside the viewer:</p>
-<table data-line="1005">
+<h3 id="markdown-element-reference" data-line="1002">Markdown Element Reference</h3>
+<p data-line="1004">Markdown syntax is converted to HTML elements inside the viewer:</p>
+<table data-line="1006">
 <thead>
 <tr>
 <th>Markdown</th>
@@ -1718,10 +1719,10 @@ there is no way to fully prevent that.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="raw-html-elements" data-line="1024">Raw HTML Elements</h3>
-<p data-line="1026">The following HTML elements can be used directly in markdown (with raw HTML
+<h3 id="raw-html-elements" data-line="1025">Raw HTML Elements</h3>
+<p data-line="1027">The following HTML elements can be used directly in markdown (with raw HTML
 enabled) and styled with custom themes:</p>
-<table data-line="1029">
+<table data-line="1030">
 <thead>
 <tr>
 <th>HTML</th>
@@ -1755,10 +1756,10 @@ enabled) and styled with custom themes:</p>
 </tr>
 </tbody>
 </table>
-<h3 id="yaml-frontmatter-styling" data-line="1038">YAML Frontmatter Styling</h3>
-<p data-line="1040">When a markdown file has YAML frontmatter, it is rendered as a card above the
+<h3 id="yaml-frontmatter-styling" data-line="1039">YAML Frontmatter Styling</h3>
+<p data-line="1041">When a markdown file has YAML frontmatter, it is rendered as a card above the
 content. Skill files (with <code>name</code> and <code>description</code>) get special treatment:</p>
-<table data-line="1043">
+<table data-line="1044">
 <thead>
 <tr>
 <th>Class</th>
@@ -1792,9 +1793,9 @@ content. Skill files (with <code>name</code> and <code>description</code>) get s
 </tr>
 </tbody>
 </table>
-<h3 id="additional-styling-selectors" data-line="1052">Additional Styling Selectors</h3>
-<p data-line="1054">These CSS selectors can be used for more granular control over viewer elements:</p>
-<table data-line="1056">
+<h3 id="additional-styling-selectors" data-line="1053">Additional Styling Selectors</h3>
+<p data-line="1055">These CSS selectors can be used for more granular control over viewer elements:</p>
+<table data-line="1057">
 <thead>
 <tr>
 <th>Selector</th>

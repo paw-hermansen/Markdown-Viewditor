@@ -460,16 +460,17 @@ format:
 | Viewer | the selected app theme (as shown) | as Mermaid ships it |
 | HTML export | same as the viewer | as Mermaid ships it |
 | PDF — "Theme" output style | follows the app theme (dark themes get dark diagrams) | as Mermaid ships it |
-| PDF — "Neutral" output style | fixed printer-friendly light palette | as Mermaid ships it |
-| ODT / DOCX — "Mermaid diagram themes" on (default) | fixed printer-friendly light palette | as Mermaid ships it |
+| PDF — "Neutral" output style | the app theme's light form | as Mermaid ships it |
+| ODT / DOCX — "Mermaid diagram themes" on (default) | the app theme's light form | as Mermaid ships it |
 | ODT / DOCX — "Mermaid diagram themes" off | Mermaid's light `default` | Mermaid's light `default` |
 
-The fixed light palette is the same on every machine: exports are
-deterministic and printer-friendly — a dark-editor export prints exactly
-like a light-editor one. The ODT and DOCX export dialogs carry the
-"Mermaid diagram themes" toggle; untick it for a fully neutral document
-where every diagram, pinned or not, renders in Mermaid's light `default`
-theme. The choice is remembered per format.
+The **light form** keeps the theme's color family — boxes follow the
+theme's accent — on a fixed light page: a dark theme exports as its light
+form, never dark boxes on white paper, and the same theme always gives the
+same file. The ODT and DOCX export dialogs carry the "Mermaid diagram
+themes" toggle; untick it for a fully neutral document where every
+diagram, pinned or not, renders in Mermaid's light `default` theme. The
+choice is remembered per format.
 
 A few of Mermaid's more exotic diagram families keep small fixed accents
 upstream (wardley's annotation look, gantt's today-line red, architecture's

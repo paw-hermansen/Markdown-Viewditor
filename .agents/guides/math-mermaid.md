@@ -823,11 +823,15 @@ own config last, over whatever the site was initialized with):
 
 1. **A native pin in the diagram source**: `config.theme` in YAML frontmatter
    or `theme` in an `%%{init: …}%%` directive (`detectNativeThemePin`; the
-   last pin in the source wins). Mermaid re-derives the pinned theme over
-   `configFromInitialize.themeVariables`, so pinned diagrams initialize
-   **clean** (`palette: "clean"` — only the label `fontSize` pin). A parked
-   app palette would bleed into the re-derivation and "stock" would stop
-   being stock — that is the whole reason the clean mode exists.
+   last pin in the source wins — stock names and the two app schemes are
+   all pin values). Stock pins initialize **clean** (`palette: "clean"` —
+   only the label `fontSize` pin): Mermaid re-derives the pinned theme over
+   `configFromInitialize.themeVariables`, and a parked app palette would
+   bleed into the re-derivation ("stock" would stop being stock — the whole
+   reason the clean mode exists). Scheme pins (`config.theme: quiet|tinted`)
+   need no such care: Mermaid only re-derives REGISTERED names, so the
+   palette survives — they render with that scheme exactly like the `theme`
+   option does, at native-pin precedence.
 2. **The `theme` fence/directive option** — `{theme=forest}` on the fence,
    `<!-- mermaid: theme=forest -->` for the rest of the document (`!theme`
    resets to the default), values in `MERMAID_THEME_OPTION_VALUES`. Stock
@@ -859,13 +863,19 @@ scheme)` — surfaces from the viewer's CSS tokens (`--bg-primary`,
 
 Contracts riding on the resolution:
 
-- **The neutral export document**: the export variant (ODT/DOCX) renders
-  Mermaid's light `default` for every SCHEME (`quiet`/`tinted` are the
-  app-theme look for screen formats — viewer, HTML export, the typeset
-  PDF), while **stock pins are honored in every variant**: they are
-  Mermaid-native author intent. Neutral documents must not depend on the
-  editor's theme — a dark-editor export of the derived palettes would solve
-  its grays against the dark page and print washed-out on white.
+- **The export document** (ODT/DOCX, and the typeset PDF's neutral style):
+  `resolveMermaidTheme`'s export branch takes the pipeline's
+  `documentThemes` flag (the ODT/DOCX dialog option "Keep the document's
+  diagram themes", persisted per format, default on — `options.documentThemes`
+  on the render call). On: stock pins render as pinned, the schemes (and
+  the implicit quiet) derive from the **fixed light skin**
+  (`resolution.fixedSkin` — `readViewerTokens` reads no DOM tokens), never
+  the editor's live theme: a dark-editor export of the derived palettes
+  would otherwise solve its grays against the dark page and print
+  washed-out on white. Off: the fully neutral artifact — every diagram,
+  pinned or not, renders Mermaid's light `default` (`key: "neutral"`,
+  `category: "fixed"` for sankey's fixed palette). The typeset PDF's
+  theme-capable style follows the app theme instead (variant `typst`).
 - **`resolution.dark`** is the _effective_ theme's look (`isDarkMermaidTheme`
   for stock names, the app theme type for the schemes) and drives the dark-paint
   repairs and the sankey blend fix — see "Mermaid Theme Colors" below. Stock
@@ -885,7 +895,9 @@ Contracts riding on the resolution:
 Regression: `__tests__/theme.test.ts` (resolution chain, pin detection, CSS
 token mapping), `__tests__/theme-palette-integration.test.ts` (real Mermaid),
 `__tests__/mermaid.test.ts` (option/directive wiring, clean-vs-palette init,
-cache keys), `__tests__/render-typst-variant.test.ts` (variant theme axes).
+cache keys, the export `documentThemes` axis), `__tests__/render-typst-variant.test.ts`
+(variant theme axes), `export/__tests__/odt-mermaid.test.ts` +
+`docx.test.ts` (the option groups and the option's ride to the renderer).
 
 ## Mermaid Theme Colors (C4 paint, dark scales, sankey blend)
 
@@ -919,9 +931,10 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   never come from `themeVariables`: the renderer paints nodes and link
   gradients with d3's `schemeTableau10`. `remapSankeyPalette` (renderer.ts,
   postProcessSvg, sankey diagrams only) swaps those ten scheme colors for
-  the scheme's FILL palette (`app` renders) or the fixed neutral palette
-  (exports) — stock themes keep the scheme (clean). User-specified sankey
-  node colors pass through untouched.
+  the scheme's FILL palette (`app` renders — the export variant from the
+  fixed light skin) or the fixed neutral palette (a fully neutral export,
+  `documentThemes: false`) — stock themes keep the scheme (clean).
+  User-specified sankey node colors pass through untouched.
 - **Sankey links** — sankey ignores `themeVariables` entirely; its
   gradient links are drawn with `mix-blend-mode: multiply` at 0.5
   opacity, which crushes them into dark fields on dark backgrounds.

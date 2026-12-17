@@ -218,7 +218,7 @@ Fence attributes are placed in `{...}` after the `mermaid` language identifier. 
 | `align`      | string  | `center` | `left`, `center`, `right` | Horizontal alignment when the host is narrower than the content  |
 | `maxWidth`   | number  | `800`    | 200-2000                  | Maximum outer host width in pixels                               |
 | `fitToWidth` | boolean | `true`   | `true`, `false`           | Scale the diagram to the host width (`false` keeps natural size) |
-| `theme`      | string  | `quiet`  | `quiet`, `tinted`, or a stock Mermaid theme name (see [Theme Behavior](#theme-behavior)) | Diagram theme |
+| `theme`      | string  | `quiet`  | `quiet`, `tinted`, or a built-in Mermaid theme name (see [Theme Behavior](#theme-behavior)) | Diagram theme |
 
 Examples:
 
@@ -356,10 +356,11 @@ The fenced block does not affect surrounding diagrams; it overrides only its own
 
 ## Theme Behavior
 
-Diagrams follow the selected app theme by default, in one of two color
-schemes. Both cover every diagram family and every settable color — box
-fills and borders included — derived from the theme's tokens, so built-in
-and custom themes alike match:
+Mermaid ships built-in color themes (`default`, `forest`, `neo-dark`, …).
+Markdown Viewditor adds two more — `quiet` (default) and `tinted` — whose
+colors are created from the selected app theme. They cover every diagram
+family and every settable color — box fills and borders included — derived
+from the theme's tokens, so built-in and custom app themes alike match:
 
 |                                | `quiet` (default)                            | `tinted`                                    |
 | ------------------------------ | -------------------------------------------- | ------------------------------------------- |
@@ -396,9 +397,9 @@ steered per theme with `--vega-category-1` …
 `--vega-category-8` (see
 [CustomThemes.md](CustomThemes.md#chart-series-colors)).
 
-To render one of Mermaid's own stock themes instead, pin it with the `theme`
-option. A pinned diagram renders the stock theme exactly as Mermaid ships it
-— unmodified, regardless of the app theme:
+To render one of Mermaid's built-in themes instead, pin it with the `theme`
+option. A pinned diagram renders that theme exactly as Mermaid ships it —
+unmodified, regardless of the app theme:
 
 ````
 ```mermaid {theme=forest}
@@ -407,20 +408,23 @@ flowchart LR
 ```
 ````
 
-Stock values: `default`, `dark`, `forest`, `neutral`, `neo`, `neo-dark`,
+Built-in values: `default`, `dark`, `forest`, `neutral`, `neo`, `neo-dark`,
 `redux`, `redux-dark`, `redux-color`, `redux-dark-color`.
 
 Mermaid's native pins — `config.theme` in frontmatter or `theme` in an
-`%%{init: …}%%` directive — work too and win over the `theme` option.
-`config.theme: default` means Mermaid's native default theme; it does not
-mean "follow the app".
+`%%{init: …}%%` directive — work too and win over the `theme` option. The
+two added themes pin the same way (`config.theme: quiet` / `tinted`) and
+keep that scheme wherever the diagram travels. `config.theme: default`
+means Mermaid's built-in default theme; it does not mean "follow the app".
 
-Pinned **stock** themes are honored in every export format. The schemes are
-the app-theme look for screen formats: HTML export and the typeset PDF
-follow the active scheme, while ODT/DOCX are neutral documents — diagrams
-export there with Mermaid's light `default` theme (or the pinned stock
-theme) so printed pages stay printer-friendly regardless of the editor
-theme.
+Exports honor the document's diagram themes by default: pinned built-in
+themes render as pinned, and the added schemes render from a fixed
+printer-friendly light palette — so a dark-editor export prints exactly
+like a light-editor one. HTML export and the typeset PDF follow the active
+scheme as shown on screen (the PDF's "Neutral" output style uses the same
+fixed light look). The ODT and DOCX dialogs carry a "Mermaid diagram
+themes" toggle: untick it for a fully neutral document — every diagram,
+pinned or not, renders in Mermaid's light `default` theme.
 
 A few of Mermaid's more exotic diagram families keep small fixed accents
 upstream (wardley's annotation look, gantt's today-line red, architecture's
@@ -490,6 +494,29 @@ graph LR
     A[Styled] --> B[Node]
 ```
 
+The two themes Markdown Viewditor adds pin the same way — `config.theme:
+tinted` (shown) or `quiet`:
+
+````
+```mermaid
+---
+config:
+  theme: tinted
+---
+graph LR
+    A[Styled] --> B[Node]
+```
+````
+
+```mermaid
+---
+config:
+  theme: tinted
+---
+graph LR
+    A[Styled] --> B[Node]
+```
+
 ````
 ```mermaid
 ---
@@ -540,7 +567,8 @@ nonsense
 | ------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | HTML   | Diagrams are inline SVG — fully self-contained                                                                                                                                             |
 | PDF    | Vector SVG — prints cleanly at any resolution. Diagrams wider than the page content width are scaled down to fit it, including `fitToWidth=false` ones                                     |
-| ODT    | Diagrams embedded as vector SVG; the shared "SVG images & Mermaid diagrams" → "Rasterize as PNG images" option converts them to PNG. On render failure the source is kept as a code block. |
+| ODT    | Diagrams embedded as vector SVG; the shared "SVG images & Mermaid diagrams" → "Rasterize as PNG images" option converts them to PNG. The "Mermaid diagram themes" toggle (default on) keeps the document's diagram themes in a fixed printer-friendly light palette; off renders every diagram in Mermaid's light `default`. On render failure the source is kept as a code block. |
+| DOCX   | Diagrams embedded as PNG by default ("Rasterize as PNG images" off: SVG with a PNG fallback). The same "Mermaid diagram themes" toggle as ODT.                                                        |
 
 In PDF and print, `fitToWidth=false` keeps the diagram at its natural
 size when it fits the page content width, and is scaled down to that

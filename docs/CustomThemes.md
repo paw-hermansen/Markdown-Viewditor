@@ -330,7 +330,10 @@ is a webview, so CSS animation is real animation. A few habits keep it classy:
 
 Exports do not all render CSS. HTML and the HTML Bundle embed your theme
 stylesheet, so they reproduce the app exactly. ODT and DOCX always use the
-neutral printer-friendly look regardless of the selected theme. The PDF is
+neutral printer-friendly look regardless of the selected theme — with one
+exception: Mermaid diagrams follow the document's diagram themes (a fixed
+printer-friendly light palette) when the "Mermaid diagram themes" export
+option is on, which it is by default. The PDF is
 a **re-typeset through Typst** (a typesetting engine, not a browser): the
 exporter samples a fixed vocabulary of computed styles from the viewer and
 translates those into typesetting rules — everything outside the vocabulary

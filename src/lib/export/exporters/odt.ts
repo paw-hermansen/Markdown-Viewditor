@@ -34,6 +34,7 @@ import {
   OPTION_RASTERIZE_SVG,
   OPTION_RASTER_RESOLUTION,
   OPTION_ODT_INCLUDE_FRONTMATTER,
+  OPTION_ODT_DIAGRAM_THEMES,
   readOptions,
 } from "../odt/options";
 
@@ -83,6 +84,19 @@ export function odtOptionGroups(ctx: ExportContext): OptionGroup[] {
           hint: "Off (default): SVG vectors, may not render in all viewers. On: PNG images, wider compatibility. Applies to inline <svg>, <img src=*.svg>, markdown ![…](.svg), Mermaid diagrams, and SMILES structures.",
           kind: "toggle",
           value: false,
+        },
+      ],
+    },
+    {
+      id: "mermaid-themes",
+      label: "Mermaid diagram themes",
+      options: [
+        {
+          id: OPTION_ODT_DIAGRAM_THEMES,
+          label: "Keep the document's diagram themes",
+          hint: "On (default): diagrams export as the document resolves them — pinned themes as pinned, the quiet/tinted schemes in a fixed printer-friendly light palette. Off: every diagram renders in Mermaid's light default theme (fully neutral document).",
+          kind: "toggle",
+          value: true,
         },
       ],
     },

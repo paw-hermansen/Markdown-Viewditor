@@ -204,12 +204,21 @@ describe("docxExporter option groups", () => {
       tokens: [],
     }) ?? [];
 
-  it("declares the four option groups", () => {
+  it("declares the five option groups", () => {
     const labels = groups.map((g) => g.label);
     expect(labels).toContain("Frontmatter");
     expect(labels).toContain("Math formulas");
     expect(labels).toContain("SVG images, Mermaid diagrams, SMILES");
+    expect(labels).toContain("Mermaid diagram themes");
     expect(labels).toContain("Image resolution");
+  });
+
+  it("defaults the diagram-themes toggle to on (document themes kept)", () => {
+    const opt = groups.find((g) => g.label === "Mermaid diagram themes")
+      ?.options[0];
+    expect(opt?.value).toBe(true);
+    expect(opt?.hint).toMatch(/On \(default\)/);
+    expect(opt?.hint).toMatch(/light default theme/);
   });
 
   it("marks the recommended defaults on the rasterization checkboxes", () => {

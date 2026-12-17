@@ -106,7 +106,7 @@ describe("odtExporter", () => {
     expect(odtExporter.label).toBe("Export as ODT");
   });
 
-  it("declares three option groups", () => {
+  it("declares the five option groups", () => {
     const groups =
       odtExporter.optionGroups?.({
         markdown: "",
@@ -115,11 +115,12 @@ describe("odtExporter", () => {
         fileName: "test",
         tokens: [],
       }) ?? [];
-    expect(groups.length).toBe(4);
+    expect(groups.length).toBe(5);
     const labels = groups.map((g) => g.label);
     expect(labels).toContain("Frontmatter");
     expect(labels).toContain("Math formulas");
     expect(labels).toContain("SVG images & Mermaid diagrams");
+    expect(labels).toContain("Mermaid diagram themes");
     expect(labels).toContain("Image resolution");
   });
 

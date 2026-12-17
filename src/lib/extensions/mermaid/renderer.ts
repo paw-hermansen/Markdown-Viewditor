@@ -282,9 +282,10 @@ async function ensureInitialized(
   // The *export family* (export, typst) renders standalone SVGs — concrete
   // font stack, labels converted from HTML to `<text>` (fo-labels.ts).
   // Theme-awareness is decided per diagram by the resolution (theme.ts): the
-  // neutral export document degrades `app` to Mermaid's light default, the
-  // typeset PDF is theme-capable (plan §5.5), and explicit themes are
-  // honored everywhere.
+  // export document resolves the schemes per its "keep the document's
+  // themes" option (fixed light skin or Mermaid's neutral default), the
+  // typeset PDF is theme-capable (plan §5.5), and stock themes are honored
+  // everywhere.
   const standalone = variant === "export" || variant === "typst";
   const config: MermaidConfig = {
     startOnLoad: false,
@@ -309,7 +310,11 @@ async function ensureInitialized(
     handDrawnSeed: 42,
     themeVariables: {
       ...(resolution.palette === "app"
-        ? appThemeVariables(resolution.dark, resolution.scheme ?? "quiet")
+        ? appThemeVariables(
+            resolution.dark,
+            resolution.scheme ?? "quiet",
+            resolution.fixedSkin,
+          )
         : {}),
       fontSize: MERMAID_FONT_SIZE,
     },
@@ -319,7 +324,11 @@ async function ensureInitialized(
     // only — stock themes keep Mermaid's own C4 colors.
     ...(resolution.palette === "app"
       ? {
-          c4: appC4Variables(resolution.dark, resolution.scheme ?? "quiet"),
+          c4: appC4Variables(
+            resolution.dark,
+            resolution.scheme ?? "quiet",
+            resolution.fixedSkin,
+          ),
         }
       : {}),
     // (Journey's `journey.actorColours`/`sectionFills` config arrays are
@@ -332,7 +341,11 @@ async function ensureInitialized(
     // appThemeCss) plus the dark-only legibility repairs.
     themeCSS:
       (resolution.palette === "app"
-        ? appThemeCss(resolution.dark, resolution.scheme ?? "quiet")
+        ? appThemeCss(
+            resolution.dark,
+            resolution.scheme ?? "quiet",
+            resolution.fixedSkin,
+          )
         : "") +
       (resolution.dark
         ? // Sankey's gradient links are drawn with `mix-blend-mode: multiply`
@@ -427,7 +440,11 @@ function categoryPaletteFor(
   if (resolution.category === "stock") return null;
   return resolution.category === "fixed"
     ? FALLBACK_CATEGORY
-    : schemePalette(resolution.dark, resolution.scheme ?? "quiet");
+    : schemePalette(
+        resolution.dark,
+        resolution.scheme ?? "quiet",
+        resolution.fixedSkin,
+      );
 }
 
 /**
@@ -782,14 +799,16 @@ export function clearMermaidCache(): void {
  *     with the SVG defaults (`fill: black`, `stroke: none`) — black node
  *     boxes, missing edge lines, black fill wedges on curved edges.
  *
- * Always uses Mermaid's light ("default") theme for `app`-themed diagrams
- * so exports stay neutral / printer-friendly regardless of the app theme
- * (the neutral-document contract — an explicitly pinned theme, from the
- * `theme` option or a native `config.theme`, is author intent and is honored
- * in every variant). Captured label math follows
- * that theme too: its bitmaps are inked with the theme's text colour, not
- * the app viewer's (see `postProcessSvg` / .agents/guides/math-mermaid.md,
- * "Mermaid Label Math Ink"). The raw SVG (with labels
+ * Theme resolution honors the `options.documentThemes` flag (the ODT/DOCX
+ * "keep the document's diagram themes" dialog option, default on): stock
+ * pins render as pinned in every state, while the app-derived schemes
+ * export either as the document resolves them (from the fixed light skin —
+ * deterministic and printer-friendly) or, the option off, in Mermaid's
+ * light "default" theme for a fully neutral artifact. Captured label math
+ * follows that theme too: its bitmaps are inked with the theme's text
+ * colour, not the app viewer's (see `postProcessSvg` /
+ * .agents/guides/math-mermaid.md, "Mermaid Label Math Ink"). The raw SVG
+ * (with labels
  * already converted) is cached under an export-variant key so it is never
  * mixed up with the viewer's foreignObject output. IDs are namespaced per
  * call so several diagrams can coexist in one exported document, and the
@@ -873,9 +892,9 @@ async function renderMermaidSvgForVariant(
   options: Record<string, unknown>,
   cfg: {
     /**
-     * App theme for theme-aware variants (typst); the neutral export
-     * resolves `app` without it. Explicit themes (the `theme` option or a
-     * native config.theme pin in `content`) are honored in every variant.
+     * App theme for theme-aware variants (typst). The export variant runs
+     * without it: its schemes derive from the fixed light skin (or the
+     * neutral default), never the editor's live theme.
      */
     appTheme: AppThemeInfo;
     variant: "export" | "typst";
@@ -901,13 +920,17 @@ async function renderMermaidSvgForVariant(
 ): Promise<string> {
   const renderWidth = diagramRenderWidth(options);
   // Same resolution as the viewer paths (theme.ts) — stock themes and native
-  // pins render unmodified here too; `app` degrades to the neutral light
-  // export look or follows the app theme, per variant.
+  // pins render unmodified here too; the schemes follow the app theme
+  // (typeset) or the export pipeline's "keep the document's themes" option
+  // (`options.documentThemes` — the ODT/DOCX dialog checkbox, default on:
+  // the scheme look from the fixed light skin; off: Mermaid's light
+  // `default` for every diagram).
   const resolution = resolveMermaidTheme({
     themeOption: options.theme,
     content,
     appTheme: cfg.appTheme,
     variant: cfg.variant,
+    documentThemes: options.documentThemes !== false,
   });
   const key = cacheKey(content, resolution.key, renderWidth, cfg.variant);
   let raw = svgCache.get(key);

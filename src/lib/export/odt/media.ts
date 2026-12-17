@@ -26,6 +26,7 @@ import { escapeXml } from "$lib/utils/escape";
 import { S } from "./odf-styles";
 import { fitFrameToPage } from "./dimensions";
 import type { OdtBuildContext } from "./context";
+import { OPTION_ODT_DIAGRAM_THEMES } from "../odt/options";
 
 export function uniqueDrawName(ctx: OdtBuildContext, base: string): string {
   const count = ctx.drawNameCount.get(base) ?? 0;
@@ -61,7 +62,13 @@ export function buildMermaidOptions(
   ctx: OdtBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
-): { align: string; maxWidth: number; fitToWidth: boolean; theme: string } {
+): {
+  align: string;
+  maxWidth: number;
+  fitToWidth: boolean;
+  theme: string;
+  documentThemes: boolean;
+} {
   const dirState = lookupDirectiveState(
     ctx.mermaidDirectiveStateMap,
     sourceLine,
@@ -85,7 +92,11 @@ export function buildMermaidOptions(
     // The resolved theme option rides to the renderer, which decides the
     // effective theme together with any native config.theme pin in the
     // diagram source (theme.ts) — pinned themes are honored in exports.
-    theme: typeof merged.theme === "string" ? merged.theme : "app",
+    theme: typeof merged.theme === "string" ? merged.theme : "quiet",
+    // The export dialog's "keep the document's diagram themes" choice
+    // (option-settings.ts remembers it): schemes export as the document
+    // resolves them or, off, in Mermaid's light default theme.
+    documentThemes: ctx.options[OPTION_ODT_DIAGRAM_THEMES] !== false,
   };
 }
 

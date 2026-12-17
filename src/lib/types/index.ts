@@ -111,6 +111,13 @@ export interface Settings {
   pdfHeaderFooter: PdfHeaderFooterMode;
   /** Include frontmatter/skill card in ODT exports. */
   odtIncludeFrontmatter: boolean;
+  /**
+   * Keep the document's diagram themes in ODT exports (Mermaid): on —
+   * diagrams export as the document resolves them (stock pins as pinned,
+   * the quiet/tinted schemes from a fixed printer-friendly light palette);
+   * off — every diagram renders in Mermaid's light default theme.
+   */
+  odtDiagramThemes: boolean;
   /** Render math formulas as PNG images instead of native OMML equations. */
   docxRasterizeMath: boolean;
   /**
@@ -123,6 +130,8 @@ export interface Settings {
   docxRasterResolution: DocxRasterResolution;
   /** Include frontmatter/skill card in DOCX exports. */
   docxIncludeFrontmatter: boolean;
+  /** Keep the document's diagram themes in DOCX exports (Mermaid) — see `odtDiagramThemes`. */
+  docxDiagramThemes: boolean;
   /** App-wide zoom level (1 = 100%), applied via the webview's page zoom. */
   zoomLevel: number;
 }

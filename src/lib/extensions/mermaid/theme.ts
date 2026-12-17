@@ -101,8 +101,9 @@ const DARK_STOCK_THEMES: ReadonlySet<StockMermaidTheme> = new Set([
  * `tinted` are the app-derived schemes ({@link AppScheme}); anything else
  * selects a stock Mermaid theme unmodified. `base` is deliberately not
  * selectable on its own — unseeded it is Mermaid's theming substrate, not
- * a look. An unset option behaves exactly like `quiet` on screen (and
- * exports neutrally — see {@link resolveMermaidTheme}).
+ * a look. An unset option behaves exactly like `quiet` (the export
+ * behavior is the export pipeline's own option — see
+ * {@link resolveMermaidTheme}).
  */
 export const MERMAID_THEME_OPTION_VALUES = [
   "quiet",
@@ -130,11 +131,18 @@ export interface MermaidThemeResolution {
    * Where diagram *category* colors (sankey nodes/links — the one family
    * whose palette lives in the renderer instead of themeVariables) come
    * from: `derived` — the scheme's wheel/ramp,
-   * `fixed` — the neutral-document fixed palette (exports must not depend
-   * on the editor's theme), `stock` — untouched (a stock theme is rendered
-   * exactly as Mermaid ships it).
+   * `fixed` — the neutral-document fixed palette (a fully neutral export
+   * must not depend on the editor's theme), `stock` — untouched (a stock
+   * theme is rendered exactly as Mermaid ships it).
    */
   category: "derived" | "fixed" | "stock";
+  /**
+   * Derive from the fixed light skin instead of live DOM tokens. An export
+   * that keeps the document's themes must stay deterministic and
+   * printer-friendly — a dark-editor export would otherwise solve its grays
+   * against the dark page and print washed-out on white paper.
+   */
+  fixedSkin: boolean;
   /** Dark background: drives the dark-paint repairs and the sankey blend. */
   dark: boolean;
   /** Identity for the SVG cache key and the initialize key. */
@@ -168,8 +176,32 @@ export function resolveMermaidTheme(args: {
   content: string;
   appTheme: AppThemeInfo;
   variant: MermaidRenderVariant;
+  /**
+   * Export variant only — the ODT/DOCX "keep the document's diagram
+   * themes" option (default on). `true`: each diagram exports as the
+   * document resolves it — stock pins as pinned, the schemes (and the
+   * implicit quiet) from the fixed light skin. `false`: every diagram,
+   * pinned or not, renders in Mermaid's light `default` — a fully neutral
+   * artifact.
+   */
+  documentThemes?: boolean;
 }): MermaidThemeResolution {
   const pin = detectNativeThemePin(args.content);
+  const option = typeof args.themeOption === "string" ? args.themeOption : "";
+  const isExport = args.variant === "export";
+  // The fully neutral artifact (the export option off) flattens everything,
+  // pins included: "make this a neutral document" is absolute.
+  if (isExport && args.documentThemes === false) {
+    return {
+      theme: "default",
+      palette: "clean",
+      scheme: null,
+      category: "fixed",
+      fixedSkin: false,
+      dark: false,
+      key: "neutral",
+    };
+  }
   // Stock pins render exactly as Mermaid ships them (clean init — the
   // theme's own derivation must not see a parked palette).
   if (pin && !isAppScheme(pin)) {
@@ -178,17 +210,18 @@ export function resolveMermaidTheme(args: {
       palette: "clean",
       scheme: null,
       category: "stock",
+      fixedSkin: false,
       dark: isDarkMermaidTheme(pin),
       key: `pin:${pin}`,
     };
   }
-  const option = typeof args.themeOption === "string" ? args.themeOption : "";
   if (!pin && isStockMermaidTheme(option)) {
     return {
       theme: option,
       palette: "clean",
       scheme: null,
       category: "stock",
+      fixedSkin: false,
       dark: isDarkMermaidTheme(option),
       key: `stock:${option}`,
     };
@@ -203,21 +236,19 @@ export function resolveMermaidTheme(args: {
       ? option
       : "quiet";
   const schemeKey = isAppScheme(pin) ? "pin-scheme" : "scheme";
-  if (args.variant === "export") {
-    // The neutral export document: Mermaid's light default. Schemes are
-    // the app-theme look for SCREEN formats (viewer, HTML export, the
-    // typeset PDF); ODT/DOCX are neutral documents — a pinned scheme is
-    // not authoring intent about the printed page, and a dark-editor
-    // export would otherwise solve its grays against the dark page and
-    // print washed out on white. Stock pins (above) are honored in every
-    // variant: they are Mermaid-native author intent.
+  if (isExport) {
+    // The export document with the document's themes kept: the scheme
+    // look, derived from the FIXED light skin — deterministic and
+    // printer-friendly (a dark-editor export would otherwise solve its
+    // grays against the dark page and print washed out on white).
     return {
-      theme: "default",
-      palette: "clean",
-      scheme: null,
-      category: "fixed",
+      theme: "base",
+      palette: "app",
+      scheme,
+      category: "derived",
+      fixedSkin: true,
       dark: false,
-      key: "neutral",
+      key: `${schemeKey}:${scheme}:fixed`,
     };
   }
   return {
@@ -225,6 +256,7 @@ export function resolveMermaidTheme(args: {
     palette: "app",
     scheme,
     category: "derived",
+    fixedSkin: false,
     dark: args.appTheme.type === "dark",
     key: `${schemeKey}:${scheme}:${args.appTheme.type}:${args.appTheme.themeId}`,
   };
@@ -397,15 +429,19 @@ interface ViewerTokens {
 /**
  * Read the theme's CSS tokens from the live viewer (`#viewer-content`, where
  * theme CSS is scoped — custom themes included). Missing tokens fall back to
- * the built-in skin, same as vega-lite's `readCategoryPalette`.
+ * the built-in skin, same as vega-lite's `readCategoryPalette`. Exports
+ * that keep the document's themes pass `fixedSkin` and read nothing: their
+ * look must not depend on the editor's theme (the deterministic-print
+ * contract).
  */
-function readViewerTokens(dark: boolean): ViewerTokens {
+function readViewerTokens(dark: boolean, fixedSkin = false): ViewerTokens {
   const fallback = FALLBACK_TOKENS[dark ? "dark" : "default"];
   const tokens: ViewerTokens = {
     ...fallback,
     mainBkgOverride: null,
   };
   if (
+    fixedSkin ||
     typeof document === "undefined" ||
     typeof getComputedStyle !== "function"
   ) {
@@ -465,8 +501,9 @@ function schemeMarkPalette(
 export function schemePalette(
   dark: boolean,
   scheme: AppScheme = "quiet",
+  fixedSkin = false,
 ): string[] {
-  return schemeFillPalette(readViewerTokens(dark), dark, scheme);
+  return schemeFillPalette(readViewerTokens(dark, fixedSkin), dark, scheme);
 }
 
 /**
@@ -493,8 +530,9 @@ function tintedBox(t: ViewerTokens): { fill: string; border: string } {
 export function appThemeVariables(
   dark: boolean,
   scheme: AppScheme = "quiet",
+  fixedSkin = false,
 ): Record<string, unknown> {
-  const t = readViewerTokens(dark);
+  const t = readViewerTokens(dark, fixedSkin);
   const fills = schemeFillPalette(t, dark, scheme);
   const marks = schemeMarkPalette(t, dark, scheme);
   const box =
@@ -649,8 +687,9 @@ export function appThemeVariables(
 export function appThemeCss(
   dark: boolean,
   scheme: AppScheme = "quiet",
+  fixedSkin = false,
 ): string {
-  const t = readViewerTokens(dark);
+  const t = readViewerTokens(dark, fixedSkin);
   const box =
     scheme === "tinted"
       ? tintedBox(t)
@@ -676,8 +715,9 @@ export function appThemeCss(
 export function appC4Variables(
   dark: boolean,
   scheme: AppScheme = "quiet",
+  fixedSkin = false,
 ): Record<string, string> {
-  const t = readViewerTokens(dark);
+  const t = readViewerTokens(dark, fixedSkin);
   const hue =
     hexToHsl(t.accent)?.h ??
     hexToHsl(FALLBACK_TOKENS[dark ? "dark" : "default"].accent)!.h;

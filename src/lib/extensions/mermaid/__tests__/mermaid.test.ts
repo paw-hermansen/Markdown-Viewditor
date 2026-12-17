@@ -16,6 +16,7 @@ import {
   deriveFillPalette,
   FALLBACK_CATEGORY,
 } from "../../vega-lite/theme-config";
+import { schemePalette } from "../theme";
 import { MERMAID_FONT_SIZE, MERMAID_STYLES } from "../styles";
 
 const RAW_SVG =
@@ -1120,25 +1121,46 @@ describe("mermaid extension", () => {
       expect(svg).toContain('id="mmd-exp-0-box"');
     });
 
-    it("keeps the neutral export look for app-themed diagrams", async () => {
+    it("exports app-themed diagrams with the document's themes — fixed light skin", async () => {
       setAppTheme("dark");
 
       await renderMermaidSvgForExport("graph LR\n    A-->B");
 
+      // The document's themes are kept, but the schemes derive from the
+      // FIXED light skin: a dark-editor export must print like a
+      // light-editor one (deterministic, printer-friendly).
       expect(mermaidMock.initialize).toHaveBeenCalledWith(
         expect.objectContaining({
-          theme: "default",
+          theme: "base",
           // Labels render with the viewer's HTML layout and are rewritten
           // to measured <text> by convertForeignObjectLabels afterwards —
           // Mermaid's htmlLabels:false text dialect misplaces node labels.
           htmlLabels: true,
           fontFamily: "'trebuchet ms', verdana, arial, sans-serif",
-          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+          themeVariables: expect.objectContaining({
+            background: "#fafafa",
+            fontSize: MERMAID_FONT_SIZE,
+          }),
         }),
       );
       expect(mermaidMock.render).toHaveBeenCalledWith(
         expect.stringMatching(/^mmd-export-/),
         "graph LR\n    A-->B",
+      );
+    });
+
+    it("renders fully neutrally when the export option is off", async () => {
+      setAppTheme("dark");
+
+      await renderMermaidSvgForExport("graph LR\n    A-->B", {
+        documentThemes: false,
+      });
+
+      expect(mermaidMock.initialize).toHaveBeenLastCalledWith(
+        expect.objectContaining({
+          theme: "default",
+          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+        }),
       );
     });
 
@@ -1149,9 +1171,14 @@ describe("mermaid extension", () => {
         theme: "forest",
       });
       await renderMermaidSvgForExport("graph LR\n    A-->C");
+      await renderMermaidSvgForExport("graph LR\n    A-->D", {
+        documentThemes: false,
+      });
 
-      // Pinned: stock forest, unmodified (neutral contract does not
-      // override author intent) — the unpinned diagram stays neutral.
+      // Pinned: stock forest, unmodified — the export option does not
+      // override Mermaid-native author intent. The unpinned diagram follows
+      // the document's themes (the implicit quiet). Off flattens everything,
+      // pins included: a fully neutral artifact.
       expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
         1,
         expect.objectContaining({
@@ -1161,11 +1188,18 @@ describe("mermaid extension", () => {
       );
       expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
         2,
-        expect.objectContaining({ theme: "default" }),
+        expect.objectContaining({ theme: "base" }),
+      );
+      expect(mermaidMock.initialize).toHaveBeenNthCalledWith(
+        3,
+        expect.objectContaining({
+          theme: "default",
+          themeVariables: { fontSize: MERMAID_FONT_SIZE },
+        }),
       );
     });
 
-    it("remaps sankey's hard-coded d3 palette to the fixed export palette", async () => {
+    it("remaps sankey's hard-coded d3 palette to the document's themes or the fixed export palette", async () => {
       setAppTheme("light");
       mermaidMock.render.mockResolvedValue({
         svg:
@@ -1174,14 +1208,22 @@ describe("mermaid extension", () => {
           '<rect fill="#f28e2c" width="5" height="5"/></svg>',
       });
 
-      const svg = await renderMermaidSvgForExport("sankey-beta\n    A --> B");
-
-      // Neutral exports map to the same fixed palette the exported Vega
-      // charts use — never the editor's theme (neutral-document contract).
-      expect(svg).toContain(FALLBACK_CATEGORY[0]);
-      expect(svg).toContain(FALLBACK_CATEGORY[1]);
-      expect(svg).not.toContain("#4e79a7");
-      expect(svg).not.toContain("#f28e2c");
+      // Fully neutral exports map to the same fixed palette the exported
+      // Vega charts use — never the editor's theme.
+      const neutral = await renderMermaidSvgForExport(
+        "sankey-beta\n    A --> B",
+        { documentThemes: false },
+      );
+      expect(neutral).toContain(FALLBACK_CATEGORY[0]);
+      expect(neutral).toContain(FALLBACK_CATEGORY[1]);
+      // …while the default (the document's themes kept) maps to the scheme's
+      // fill palette, from the fixed light skin.
+      const kept = await renderMermaidSvgForExport("sankey-beta\n    A --> C");
+      const fills = schemePalette(false, "quiet", true);
+      expect(kept).toContain(fills[0]);
+      expect(kept).toContain(fills[1]);
+      expect(kept).not.toContain("#4e79a7");
+      expect(kept).not.toContain("#f28e2c");
     });
 
     it("keeps sankey's palette untouched for pinned stock themes", async () => {

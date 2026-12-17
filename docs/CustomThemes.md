@@ -35,12 +35,13 @@ keyword counts once:
 | light | `light`, `white`, `#fff`, `#fafafa`, `#f5f5f5`               |
 | dark  | `dark`, `#1e1e2e`, `#282c34`, `#272822`, `#0d1117`           |
 
-A tie resolves to dark. The scan is a plain substring test, so words like
-`highlighting` or `white-space` score as pale, and `#ffffff` scores as `#fff`.
-The reliable fix is to say it outright in your header comment — `A dark theme…`
-or `…a light theme…` — and to name your base color if it is one of the dark
-keywords. (Compare the header comments of [Fall.css](themes/Fall.css) and
-[Winter.css](themes/Winter.css).)
+A tie resolves to dark. Word keywords are plain substring tests, so words like
+`highlighting` or `white-space` still score as pale. Hex keywords match a whole
+color literal only: `#fff` scores `#fff` and `#ffffff`, but never the `#fff`
+inside `#fff5f7` or `#ffff00`. The reliable fix is to say it outright in your
+header comment — `A dark theme…` or `…a light theme…` — and to name your base
+color if it is one of the dark keywords. (Compare the header comments of
+[Fall.css](themes/Fall.css) and [Winter.css](themes/Winter.css).)
 
 ### Authoring workflow
 
@@ -183,6 +184,16 @@ instead of fighting it:
 | `--radius-2xs` … `--radius-full`     | Corner-radius scale                                            |
 | `--space-1` … `--space-6`            | Spacing scale                                                  |
 | `--shadow-sm` … `--shadow-xl`        | Shadow scale                                                   |
+
+Seven of these are also **yours to define**. `--accent`, `--bg-primary`,
+`--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary` and
+`--border` are the app's picture of your theme: set them on `#viewer-content`
+and everything the app derives from your theme follows — first and foremost
+the `quiet`/`tinted` Mermaid schemes and the Vega-Lite series colors (see
+[Mermaid Diagram Colors](#mermaid-diagram-colors)). They are ordinary custom
+properties, so you can map your own palette onto them, as the season themes
+do. Whatever you leave undefined falls back to the built-in skin of your
+theme's detected type.
 
 These tokens follow the chrome's dark/light mode, which follows your theme's
 detected type — `var(--accent)` resolves to a different color in a light theme
@@ -821,8 +832,38 @@ the rest of the document uses:
 | Node and cluster borders             | `--border`                                   |
 | Pie / mindmap / git / chart series   | the scheme palette — see [Chart series colors](#chart-series-colors) |
 
+The derivation reads exactly seven tokens — `--accent`, `--bg-primary`,
+`--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary` and
+`--border` — plus the `--mermaid-main-bkg` hook (see [CSS Variables](#css-variables)).
+If your theme keeps its palette in private variables, like the season themes'
+`--frost-*`, map them onto the seven in the same token block — otherwise the
+diagrams derive from the built-in skin instead of your palette:
+
+```css
+#viewer-content {
+  --frost-bg: #f2f8fb;
+  --frost-panel: #e7f2f8;
+  --frost-code-bg: #e9f3f8;
+  --frost-ink: #27485f;
+  --frost-muted: #5a7b92;
+  --frost-accent: #2b7fbf;
+  --frost-border: #cfe4ef;
+
+  --accent: var(--frost-accent);
+  --bg-primary: var(--frost-bg);
+  --bg-secondary: var(--frost-panel);
+  --bg-tertiary: var(--frost-code-bg);
+  --text-primary: var(--frost-ink);
+  --text-secondary: var(--frost-muted);
+  --border: var(--frost-border);
+}
+```
+
 Anything a theme does not set falls back to the built-in skin colors, so a
-partial palette still renders coherently.
+partial palette still renders coherently. Defining the seven also recolors the
+two derived details inside the document: the text-selection highlight
+(`--accent-strong` follows `--accent`, see [CSS Variables](#css-variables)) and
+the viewer scrollbar thumb (follows the text tokens).
 
 ### Chart series colors
 

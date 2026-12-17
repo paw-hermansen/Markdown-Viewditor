@@ -73,20 +73,36 @@ export async function loadUserThemes(): Promise<ThemeInfo[]> {
   }
 }
 
-function guessThemeType(css: string): "light" | "dark" {
+/**
+ * Expand the `#abc` shorthand to `#aabbcc` so `#fff` and `#ffffff` compare
+ * equal. Longer hexes pass through.
+ */
+function normalizeHex(hex: string): string {
+  if (hex.length !== 4) return hex;
+  return `#${hex[1]}${hex[1]}${hex[2]}${hex[2]}${hex[3]}${hex[3]}`;
+}
+
+/**
+ * Guess the theme's light/dark type from its CSS content (comments included).
+ *
+ * Word keywords match as substrings, so `highlighting` or `white-space` score
+ * as pale — say the type outright in the header comment to be certain. Hex
+ * keywords match a whole color literal only: `#fff` scores `#fff` and
+ * `#ffffff`, never the "#fff" inside `#fff5f7` or `#ffff00`.
+ */
+export function guessThemeType(css: string): "light" | "dark" {
   const lower = css.toLowerCase();
   const lightKeywords = ["light", "white", "#fff", "#fafafa", "#f5f5f5"];
   const darkKeywords = ["dark", "#1e1e2e", "#282c34", "#272822", "#0d1117"];
 
-  let lightScore = 0;
-  let darkScore = 0;
+  const hexes = new Set(
+    (lower.match(/#[0-9a-f]{3,8}\b/g) ?? []).map(normalizeHex),
+  );
+  const score = (keywords: string[]): number =>
+    keywords.filter((kw) =>
+      kw.startsWith("#") ? hexes.has(normalizeHex(kw)) : lower.includes(kw),
+    ).length;
 
-  for (const kw of lightKeywords) {
-    if (lower.includes(kw)) lightScore++;
-  }
-  for (const kw of darkKeywords) {
-    if (lower.includes(kw)) darkScore++;
-  }
-
-  return darkScore >= lightScore ? "dark" : "light";
+  // A tie resolves to dark.
+  return score(darkKeywords) >= score(lightKeywords) ? "dark" : "light";
 }

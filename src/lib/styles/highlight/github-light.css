@@ -121,6 +121,8 @@ code.hljs {
 #viewer-content {
   background: #ffffff;
   color: #24292e;
+  /* The app contract (docs/CustomThemes.md): these seven steer the
+     quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel. */
   --border: #d1d9e0;
   --bg-tertiary: #f6f8fa;
   --accent: #0969da;

@@ -147,6 +147,8 @@ Original Nord palette:
 #viewer-content {
   background: #ECEFF4;
   color: #2E3440;
+  /* The app contract (docs/CustomThemes.md): these seven steer the
+     quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel. */
   --border: #D8DEE9;
   --bg-tertiary: #E5E9F0;
   --accent: #5E81AC;

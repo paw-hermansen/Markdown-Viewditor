@@ -28,6 +28,17 @@
   --ember-brick: #c25a3d;
   --ember-olive: #a9b055;
   --ember-border: #4c382a;
+
+  /* The app contract (docs/CustomThemes.md): these seven steer the
+     quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel.
+     Mapped from the ember palette so diagrams follow this theme. */
+  --accent: var(--ember-amber);
+  --bg-primary: var(--ember-bg);
+  --bg-secondary: var(--ember-panel);
+  --bg-tertiary: var(--ember-code-bg);
+  --text-primary: var(--ember-ink);
+  --text-secondary: var(--ember-muted);
+  --border: var(--ember-border);
 }
 
 /* ===== Token colors (hljs) ===== */

@@ -24,6 +24,17 @@
   --frost-ice: #8fd3e8;
   --frost-indigo: #5b67c7;
   --frost-border: #cfe4ef;
+
+  /* The app contract (docs/CustomThemes.md): these seven steer the
+     quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel.
+     Mapped from the frost palette so diagrams follow this theme. */
+  --accent: var(--frost-accent);
+  --bg-primary: var(--frost-bg);
+  --bg-secondary: var(--frost-panel);
+  --bg-tertiary: var(--frost-code-bg);
+  --text-primary: var(--frost-ink);
+  --text-secondary: var(--frost-muted);
+  --border: var(--frost-border);
 }
 
 /* ===== Code highlighting ===== */

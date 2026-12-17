@@ -93,6 +93,8 @@ hue-6-2: #e6c07b
 #viewer-content {
   background: #282c34;
   color: #abb2bf;
+  /* The app contract (docs/CustomThemes.md): these seven steer the
+     quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel. */
   --border: #3e4451;
   --bg-tertiary: #2c313a;
   --accent: #61aeee;

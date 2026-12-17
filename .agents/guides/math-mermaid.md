@@ -991,6 +991,17 @@ pinned per family and per scheme/skin:
   and fixed icon tiles): whatever themed area they paint stays in the fill
   band; they have no dominant slabs to invert.
 
+The measured bands mirror the derivation targets in `theme-config.ts`: the
+FILL palette solves per entry across `FILL_CONTRAST = [1.15, 2.5]` off the
+page (`tinted` alternates 1.25/2.3 inside the band, `quiet` ramps across the
+whole of it), the MARK palette alternates `CATEGORY_CONTRAST_TARGETS` (light
+skins 3.3/5.2, dark skins 6.5/9) so the solved lightness keeps label ink
+above 4.5:1, and both palettes are returned in **spread order**
+(`spreadSeries` — slot `i` draws raw entry `(i * SERIES_STRIDE) % 12`,
+stride 5, coprime with 12): two neighboring slices or bars never sit on
+adjacent palette entries. This is the only home for the color model's
+numbers; user docs describe the look, not the solve.
+
 The classification itself came from the measurement (architecture
 measured "no themed fills at all" — its groups are stroke-based — and
 moved to line-art; ishikawa measured "text-ink slabs" and got its

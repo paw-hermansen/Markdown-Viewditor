@@ -828,10 +828,10 @@ partial palette still renders coherently.
 
 Series and box colors come from one of two palettes derived from your
 theme's tokens, depending on the scheme the document picks (see
-[Mermaid.md](Mermaid.md#theme-behavior)). Both are built to two rules the
+[Mermaid.md](Mermaid.md#themes)). Both are built to two rules the
 color-guidance literature agrees on: large areas follow the **page's
 polarity** (light fills on light themes, dark fills on dark ones, sitting
-1.15–2.6:1 off the page) so text on them stays readable, and colors that
+1.15–2.5:1 off the page) so text on them stays readable, and colors that
 share a role are drawn in a **spread order** so two neighboring pie slices
 never look the same.
 
@@ -860,8 +860,8 @@ it is for.
 
 Prefer one of Mermaid's own looks? Pin it. Pinned diagrams render the stock
 theme exactly as Mermaid ships it — the derived palette never bleeds in — and
-the pin is honored in every export (ODT/DOCX exports of *unpinned* diagrams
-render the light `default` theme so documents stay printer-friendly):
+the pin is honored in every export (what each format does per theme:
+[Mermaid.md — Themes in exports](Mermaid.md#themes-in-exports)):
 
 ````markdown
 <!-- mermaid: theme=forest --> everything below renders in Mermaid's forest theme

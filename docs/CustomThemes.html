@@ -1346,10 +1346,10 @@ partial palette still renders coherently.</p>
 <h3 id="chart-series-colors" data-line="827">Chart series colors</h3>
 <p data-line="829">Series and box colors come from one of two palettes derived from your
 theme’s tokens, depending on the scheme the document picks (see
-<a href="Mermaid.md#theme-behavior" data-href="Mermaid.md#theme-behavior">Mermaid.md</a>). Both are built to two rules the
+<a href="Mermaid.md#themes" data-href="Mermaid.md#themes">Mermaid.md</a>). Both are built to two rules the
 color-guidance literature agrees on: large areas follow the <strong>page’s
 polarity</strong> (light fills on light themes, dark fills on dark ones, sitting
-1.15–2.6:1 off the page) so text on them stays readable, and colors that
+1.15–2.5:1 off the page) so text on them stays readable, and colors that
 share a role are drawn in a <strong>spread order</strong> so two neighboring pie slices
 never look the same.</p>
 <ul data-line="838">
@@ -1375,8 +1375,8 @@ it is for.</p>
 <h3 id="stock-mermaid-themes" data-line="859">Stock Mermaid themes</h3>
 <p data-line="861">Prefer one of Mermaid’s own looks? Pin it. Pinned diagrams render the stock
 theme exactly as Mermaid ships it — the derived palette never bleeds in — and
-the pin is honored in every export (ODT/DOCX exports of <em>unpinned</em> diagrams
-render the light <code>default</code> theme so documents stay printer-friendly):</p>
+the pin is honored in every export (what each format does per theme:
+<a href="Mermaid.md#themes-in-exports" data-href="Mermaid.md#themes-in-exports">Mermaid.md — Themes in exports</a>):</p>
 <pre data-line="866"><code class="hljs language-markdown">&lt;!-- mermaid: theme=forest --&gt; everything below renders in Mermaid&#x27;s forest theme
 
 &lt;!-- mermaid: !theme --&gt; back to the theme-derived palette

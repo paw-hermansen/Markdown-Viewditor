@@ -5,6 +5,12 @@
  * (`Heading1`…`Heading6`, `Title`) so navigation panes and TOC insertion work
  * everywhere (rule 10), explicit fonts in `docDefaults` (rule 9 — no
  * `theme1.xml`), and shading as `w:val="clear"` (rule 5).
+ *
+ * Code styles use {@link CODE_FONT} and, for `CodeBlock`, explicit
+ * `w:lineRule="atLeast"` spacing (240 twips = 12pt for the 10pt code font):
+ * `w:lineRule="auto"` makes the line height follow the *resolved* font's
+ * metrics, so a viewer-side font substitution silently inflates code
+ * line spacing.
  */
 import { esc } from "./utils";
 
@@ -22,6 +28,21 @@ export const S = {
   heading: (level: number): string =>
     `Heading${Math.min(Math.max(level, 1), 6)}`,
 } as const;
+
+/**
+ * Monospace font for `CodeBlock`/`Code`. Cross-viewer safety, not taste:
+ * the font must resolve in every viewer, because an unknown name is not a
+ * soft fallback — LibreOffice substitutes an *arbitrary* installed font
+ * (observed: Lohit Telugu, whose `U+0060` has zero advance — a ``` fence
+ * renders as one merged backtick — and whose 1.83em line height blew the
+ * `w:lineRule="auto"` code spacing up to ~1.7×). `fontTable` `w:altName`
+ * hints do not help (LibreOffice ignores them). `Courier New` is the one
+ * monospace face that resolves everywhere: real Courier New in Word on
+ * Windows/macOS and Google Docs, Liberation Mono on Linux via fontconfig's
+ * metric-compatible alias (only *concrete* aliases resolve — the generic
+ * `Consolas` → `monospace` alias is the case that broke).
+ */
+export const CODE_FONT = "Courier New";
 
 const HEADING_SIZES: Record<number, number> = {
   1: 32,
@@ -118,12 +139,12 @@ export function generateStylesXml(extraStyles = ""): string {
     '<w:name w:val="Code Block"/><w:basedOn w:val="Normal"/>' +
     "<w:pPr><w:keepLines/>" +
     '<w:shd w:val="clear" w:color="auto" w:fill="F6F8FA"/>' +
-    '<w:spacing w:after="0" w:line="240" w:lineRule="auto"/></w:pPr>' +
-    '<w:rPr><w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>' +
+    '<w:spacing w:after="0" w:line="240" w:lineRule="atLeast"/></w:pPr>' +
+    `<w:rPr><w:rFonts w:ascii="${CODE_FONT}" w:hAnsi="${CODE_FONT}"/>` +
     '<w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>' +
     `<w:style w:type="character" w:styleId="${S.code}">` +
     '<w:name w:val="Code"/><w:rPr>' +
-    '<w:rFonts w:ascii="Consolas" w:hAnsi="Consolas"/>' +
+    `<w:rFonts w:ascii="${CODE_FONT}" w:hAnsi="${CODE_FONT}"/>` +
     '<w:sz w:val="20"/><w:szCs w:val="20"/>' +
     '<w:shd w:val="clear" w:color="auto" w:fill="F0F0F0"/>' +
     "</w:rPr></w:style>" +

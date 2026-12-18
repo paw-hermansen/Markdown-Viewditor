@@ -18,8 +18,9 @@
  * of consuming that formatting. The replace span is the ONE span the UI
  * shows: the marks in both panes, the Find bar's chip and Replace itself
  * all describe the same region. When the match cuts no markup the two spans
- * coincide and the marking stays exact; it grows only where a precise
- * highlight would mislead.
+ * coincide and the marking stays exact — including matches in unmodeled
+ * markup (fence info strings), where growth would swallow whole lines; it
+ * grows only where a precise highlight would mislead.
  *
  * Mapping failures degrade to fewer "text" matches, never to wrong spans:
  * regions the projection could not map are found by the literal pass instead.
@@ -189,6 +190,23 @@ export function expandSpan(
   to: number,
   bounds: number[] = tileBoundaries(projection),
 ): SourceSpan {
+  // A match that shows no visible text and cuts no paired markup sits in
+  // unmodeled source — a fence info string, a blank line between segments.
+  // There is no element to keep whole, and snapping to tile boundaries
+  // would swallow the markup around it (an entire fence line): replace
+  // exactly what matched. Matches that touch a pair delimiter (a lone `**`,
+  // a link destination) still expand, so a replace can never leave orphaned
+  // markers.
+  if (
+    !projectionSlice(projection, from, to) &&
+    !projection.pairs.some(
+      (pair) =>
+        (from < pair.open.end && pair.open.start < to) ||
+        (from < pair.close.end && pair.close.start < to),
+    )
+  ) {
+    return { start: from, end: to };
+  }
   let a = floorBoundary(bounds, from);
   let b = ceilBoundary(bounds, to);
 

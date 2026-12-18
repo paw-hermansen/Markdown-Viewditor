@@ -77,6 +77,41 @@ describe("matches outside modeled segments", () => {
     ]);
     expect(source.slice(matches[0].from, matches[0].to)).toBe("char");
   });
+
+  it("replaces a fence-info match exactly, never the fence line", async () => {
+    // The info string is unmodeled markup inside the fence's region: there
+    // is no element to keep whole, so the snap must not swallow the fence
+    // line around the match (Replace would delete the fence).
+    const source = "```js {highlight}\nlet x = 1;\n```";
+    const projection = await projectVisible(source);
+    const { matches } = findMatches(source, projection, "highlight");
+    expect(matches).toHaveLength(1);
+    expect([matches[0].expandFrom, matches[0].expandTo]).toEqual([
+      matches[0].from,
+      matches[0].to,
+    ]);
+  });
+});
+
+describe("the shipped docs keep exact spans in fences", () => {
+  it.each([
+    ["docs/Math.md", "leqno"],
+    ["docs/Mermaid.md", "mermaid {"],
+  ])("%s: %j", async (file, query) => {
+    // Both queries live in fence info strings and inside example fences —
+    // neither cuts markup, so every replace span must be the match itself.
+    // A span that grows here rewrites a whole fence line on Replace.
+    const source = readFileSync(file, "utf-8");
+    const projection = await projectVisible(source);
+    const { matches } = findMatches(source, projection, query);
+    expect(matches.length).toBeGreaterThan(3);
+    for (const m of matches) {
+      expect([m.expandFrom, m.expandTo], `line ${m.line}`).toEqual([
+        m.from,
+        m.to,
+      ]);
+    }
+  });
 });
 
 describe("visible text stays searchable after transformations", () => {

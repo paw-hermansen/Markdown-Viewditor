@@ -15,6 +15,16 @@ export interface MarkdownExtension {
   triggerLanguages?: string[];
 
   /**
+   * Fence languages this extension renders as generated (non-text) content
+   * through its own renderer path — content the user never reads as text
+   * (KaTeX's `math` fences render via the markdown-it-katex fence renderer,
+   * so they carry no `renderFence`). The visible projection excludes these
+   * fences' content; find/replace then treats it as source-only, like other
+   * generated content.
+   */
+  generatedFences?: string[];
+
+  /**
    * Pre-scan raw markdown content for extension triggers.
    * Returns true if content MIGHT use this extension.
    * Should be fast (regex-based) — false positives are acceptable,

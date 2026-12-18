@@ -8,7 +8,11 @@
  * cuts markup marks the whole element it cuts. Spans with no visible text
  * (raw HTML blocks, generated content like KaTeX/Mermaid) or that the text
  * walk cannot locate get the containing `[data-line]` block outlined
- * instead (`viewer-find-hit-block`) — never a guessed position.
+ * instead (`viewer-find-hit-block`) — never a guessed position. The one
+ * exception is relocated content (footnote bodies render at the document
+ * end, so the line mapping misses them): its text is looked up wherever
+ * the Viewer shows it, and only in blocks no match owns at its own
+ * location — a match must never steal text another match paints.
  *
  * Generated subtrees (`.katex`, diagrams, `svg`, …) are skipped entirely —
  * some of them measure their own DOM for label layout. The marks are
@@ -51,7 +55,9 @@ interface Piece {
   end: number;
 }
 
-/** Block text plus the source position of every char (null node = virtual). */
+/** Block text plus the source position of every char (null node = virtual).
+ * Only the block's own text: nested `[data-line]` blocks belong to their
+ * own hay. */
 interface Hay {
   text: string;
   nodes: Array<Text | null>;
@@ -74,6 +80,12 @@ function buildHay(block: HTMLElement): Hay {
       } else if (child.nodeType === 1 /* ELEMENT_NODE */) {
         const element = child as HTMLElement;
         if (element.matches(SKIP_SELECTOR)) continue;
+        // A nested [data-line] block (a list item, a blockquote paragraph)
+        // is its own paint target with its own hay. Walking it here would
+        // put the same DOM text in two blocks' walks, so two matches could
+        // consume it twice and the wrap loop would split an already-emptied
+        // text node.
+        if (element.hasAttribute("data-line")) continue;
         if (element.tagName === "BR") {
           // `<br>` shows a line break but has no text node: a virtual char.
           text += "\n";
@@ -194,28 +206,44 @@ export function paintViewerFind(
 
   const allPieces: Piece[][] = [];
   const markedBlocks: Array<Element | null> = [];
+  const localBlocks: Array<HTMLElement | null> = [];
   for (const [index, match] of matches.entries()) {
     const needle = needles[index];
-    let block: HTMLElement | null = blockForLine(root, match.line) ?? null;
-    let pieces = block ? consumeInBlock(block, needle, hays, resume) : null;
-    if (!pieces) {
-      // The line mapping misses relocated content (footnote bodies render at
-      // the document end). Find the text wherever the Viewer shows it.
-      for (const candidate of blocks) {
-        const found = consumeInBlock(candidate, needle, hays, resume);
-        if (found) {
-          pieces = found;
-          block = candidate;
-          break;
-        }
-      }
-    }
+    const block = blockForLine(root, match.line) ?? null;
+    const pieces = block ? consumeInBlock(block, needle, hays, resume) : null;
+    localBlocks.push(block);
     if (pieces && pieces.length > 0) {
       allPieces.push(pieces);
       markedBlocks.push(null);
     } else {
       allPieces.push([]);
       markedBlocks.push(block);
+    }
+  }
+
+  // Second pass for relocated content: the line mapping misses footnote
+  // bodies (they render at the document end), so find their text wherever
+  // the Viewer shows it — but only in blocks no match owns at its own
+  // location. Without that guard a match with no visible footprint (a
+  // fence info string, generated content) would steal the first block that
+  // merely contains its text, which belongs to another match, and both the
+  // marks and the reveal would land in the wrong place. A match whose text
+  // is shown nowhere keeps its block outline.
+  const owned = new Set<HTMLElement>();
+  for (const [index, block] of localBlocks.entries()) {
+    if (allPieces[index].length > 0 && block) owned.add(block);
+  }
+  for (const index of matches.keys()) {
+    if (allPieces[index].length > 0) continue;
+    const needle = needles[index];
+    for (const candidate of blocks) {
+      if (owned.has(candidate)) continue;
+      const found = consumeInBlock(candidate, needle, hays, resume);
+      if (found) {
+        allPieces[index] = found;
+        markedBlocks[index] = null;
+        break;
+      }
     }
   }
 
@@ -231,7 +259,11 @@ export function paintViewerFind(
     });
   const marks: HTMLElement[][] = matches.map(() => []);
   for (const { piece, index } of wrapOrder) {
-    if (!piece.node.parentNode) continue;
+    // A stale piece (its node was emptied or reshaped by an earlier wrap)
+    // is skipped, never thrown on: this runs from the render callback and
+    // the find executor, where an exception would silence marks AND the
+    // reveal that follows.
+    if (!piece.node.parentNode || piece.end > piece.node.length) continue;
     const target = piece.node.splitText(piece.start);
     target.splitText(piece.end - piece.start);
     const mark = document.createElement("mark");

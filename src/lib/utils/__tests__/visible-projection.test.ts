@@ -84,6 +84,16 @@ describe("buildVisibleProjection", () => {
     expect(p.spans[5]).toEqual({ start: 9, end: 10 }); // first of the two spaces
   });
 
+  it("maps example-fence content that starts with backticks verbatim", () => {
+    // The content of an example fence (a fence showing a nested fence)
+    // starts with the delimiter's own characters: it must not be scanned
+    // onto the opening delimiter and truncated there.
+    const p = project("````\n```js\nlet x\n```\n````");
+    expect(p.text).toBe("```js\nlet x\n```\n");
+    expect(p.spans[0]).toEqual({ start: 5, end: 6 }); // first content backtick
+    expect(p.spans[p.spans.length - 1]).toEqual({ start: 20, end: 21 });
+  });
+
   it("keeps inline code but pairs its backticks", () => {
     const p = project("run `co*de` now");
     expect(p.text).toBe("run co*de now");
@@ -166,5 +176,10 @@ describe("projectVisible (app pipeline)", () => {
   it("excludes extension fence content (mermaid)", async () => {
     const p = await projectVisible("```mermaid\ngraph TD\n```");
     expect(p.text).not.toContain("graph TD");
+  });
+
+  it("excludes fenced math content (KaTeX renders it as typeset math)", async () => {
+    const p = await projectVisible("```math\nx^2\n```");
+    expect(p.text).not.toContain("x^2");
   });
 });

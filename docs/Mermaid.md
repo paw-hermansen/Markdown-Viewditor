@@ -122,6 +122,8 @@ stateDiagram-v2
 ````
 ```mermaid
 gantt
+    axisFormat %b, %d
+    tickInterval 2day
     title Project Timeline
     section Design
     Sketch      :a1, 2024-01-01, 5d
@@ -133,6 +135,8 @@ gantt
 
 ```mermaid
 gantt
+    axisFormat %b, %d
+    tickInterval 2day
     title Project Timeline
     section Design
     Sketch      :a1, 2024-01-01, 5d

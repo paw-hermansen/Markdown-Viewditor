@@ -115,8 +115,8 @@ is a loess smooth.
 ## 3. Scatter — Marker Shapes and Series Colors
 
 Point shapes and category colors come from the app theme's palette
-(`--vega-category-*`, falling back to built-ins). Toggle the app theme and
-re-check this chart.
+(`--diagram-category-*` when the theme sets it, otherwise derived from its
+`--accent`). Toggle the app theme and re-check this chart.
 
 ```vega-lite
 {
@@ -335,9 +335,11 @@ recolor with the labels.
 }
 ```
 
-### theme=dark (forced, independent of the app theme)
+### theme=dark (the charcoal fixed theme, independent of the app theme)
 
-Toggle the app theme: this chart must stay dark-themed either way.
+Toggle the app theme: this chart must stay dark-themed either way (the
+background is the fixed theme's own page). `theme=dark` is the alias for
+`theme=charcoal`.
 
 ```vega-lite {theme=dark}
 {
@@ -350,6 +352,41 @@ Toggle the app theme: this chart must stay dark-themed either way.
   "width": 260,
   "height": 160,
   "title": "Forced dark theme"
+}
+```
+
+### Fixed themes and the fill/mark band split
+
+Four checks in one block. The pie must take the **fill** band (page-polarity
+slices, labels readable on them); the heatmap's cells must ramp from
+near-page to strong; the diverging chart must sit quiet at zero. Re-check
+under `theme=quiet`, `theme=tinted`, and one fixed theme (`theme=ocean`):
+everything must stay legible on the fixed theme's own background.
+
+```vega-lite {theme=tinted}
+{
+  "hconcat": [
+    {
+      "data": {"values": [{"c": "a", "v": 3}, {"c": "b", "v": 6}, {"c": "c", "v": 4}]},
+      "mark": {"type": "arc", "innerRadius": 40},
+      "encoding": {"theta": {"field": "v", "type": "quantitative"}, "color": {"field": "c", "type": "nominal"}},
+      "width": 160,
+      "height": 160,
+      "title": "Pie — fill band"
+    },
+    {
+      "data": {"values": [{"a": "x", "b": "p", "v": 0}, {"a": "y", "b": "q", "v": 5}, {"a": "z", "b": "r", "v": 10}]},
+      "mark": "rect",
+      "encoding": {
+        "x": {"field": "a", "type": "nominal"},
+        "y": {"field": "b", "type": "nominal"},
+        "color": {"field": "v", "type": "quantitative"}
+      },
+      "width": 160,
+      "height": 160,
+      "title": "Heatmap — heatmap ramp"
+    }
+  ]
 }
 ```
 

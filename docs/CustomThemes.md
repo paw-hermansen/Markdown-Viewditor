@@ -213,6 +213,12 @@ Two variables are hooks rather than tokens:
 | `--viewer-bg`             | The pane color behind the document. Derived automatically from the `#viewer-content` background — set the background, not this variable. |
 | `--mermaid-main-bkg`      | Mermaid node fill color — the escape hatch when the derived fill (see [Mermaid Diagram Colors](#mermaid-diagram-colors)) does not fit. |
 
+The diagram series colors are steered through three more hooks, covered with
+the palettes they feed in [Chart series colors](#chart-series-colors):
+`--diagram-category-1` … `--diagram-category-8` (explicit series colors),
+`--diagram-category-scheme` (a named Vega scheme for Vega-Lite charts), and
+the deprecated `--vega-category-1` … `--vega-category-8` alias.
+
 ### Fonts
 
 The webview's security policy blocks remote fonts and `@import`, so themes use
@@ -342,9 +348,10 @@ is a webview, so CSS animation is real animation. A few habits keep it classy:
 Exports do not all render CSS. HTML and the HTML Bundle embed your theme
 stylesheet, so they reproduce the app exactly. ODT and DOCX always use the
 neutral printer-friendly look regardless of the selected theme — with one
-exception: Mermaid diagrams follow the document's diagram themes (in the
-app theme's light form — its color family on a fixed light page) when the
-"Mermaid diagram themes" export option is on, which it is by default. The PDF is
+exception: diagrams follow the document's diagram themes (Mermaid diagrams
+and Vega-Lite charts, in the app theme's light form — its color family on a
+fixed light page) when the "Diagram themes" export option is on, which it
+is by default. The PDF is
 a **re-typeset through Typst** (a typesetting engine, not a browser): the
 exporter samples a fixed vocabulary of computed styles from the viewer and
 translates those into typesetting rules — everything outside the vocabulary
@@ -890,13 +897,38 @@ middle-contrast colors of the same family (a line chart naturally looks
 lighter than a bar chart of the same color, because of the painted area).
 
 Both palettes share their hue wheel with the Vega-Lite charts' series
-colors, so a pie chart and a bar chart show the same category color
-family. To steer chart series colors explicitly, declare
-`--vega-category-1` … `--vega-category-8` on `#viewer-content` — those
-eight colors cycle through the Vega-Lite series slots (whatever the
-Mermaid scheme). The Mermaid schemes derive their series colors from the
-theme's accent instead, and `quiet` deliberately stays gray — that is what
-it is for.
+colors, so a pie chart and a bar chart show the same category color family.
+Vega-Lite's sequential, ordinal and diverging encodings ride the same seed:
+`quiet` gives them theme-tinted gray ramps, `tinted` accent-anchored ones.
+
+The whole model derives from two of the seven tokens — `--accent` (the hue
+every derived color stays in family with) and `--bg-primary` (the page every
+contrast is solved against). A theme that sets only those two gets a
+coherent diagram palette; the rest fill surfaces and inks.
+
+To steer the series colors explicitly, declare the hooks on
+`#viewer-content`:
+
+```css
+#viewer-content {
+  /* Explicit series colors — win in both schemes, in every diagram
+     library. Slots you leave unset keep the derived palette. */
+  --diagram-category-1: #2b7fbf;
+  --diagram-category-2: #d95f02;
+
+  /* Or hand Vega-Lite a named Vega scheme instead (category10, tableau10,
+     set2, dark2, …). Ignored when any explicit slot above is set. */
+  --diagram-category-scheme: tableau10;
+}
+```
+
+These steer the series slots in **both** the `quiet` and the `tinted`
+scheme and in **every** diagram library — that is what makes them a
+document-level choice rather than a Mermaid one. You take responsibility
+for their contrast when you set them (the derived slots are solved against
+your page background; yours are used as written). The older
+`--vega-category-1` … `--vega-category-8` names still work as per-slot
+aliases.
 
 ### Stock Mermaid themes
 

@@ -835,17 +835,23 @@ own config last, over whatever the site was initialized with):
 2. **The `theme` fence/directive option** — `{theme=forest}` on the fence,
    `<!-- mermaid: theme=forest -->` for the rest of the document (`!theme`
    resets to the default), values in `MERMAID_THEME_OPTION_VALUES`. Stock
-   themes selected this way render unmodified (clean); `quiet` (default)
-   and `tinted` are the app-derived schemes below.
-3. **The app-derived schemes**: `theme: "base"` + `appThemeVariables(dark,
+   themes selected this way render unmodified (clean); the universal fixed
+   diagram themes (`paper`, `ocean`, `nord`, …) render with their pinned
+   seed; `quiet` (default) and `tinted` are the app-derived schemes below.
+3. **The universal fixed diagram themes** (`paper`, `ocean`, `nord`, … — see
+   [Diagram Color Contracts](diagram-colors.md)): `theme: "base"` +
+   `appThemeVariables(dark, scheme, lightProjection, seed)` with the theme's
+   own immutable seed, never the viewer's tokens. Self-contained: identical
+   in every app theme and every export.
+4. **The app-derived schemes**: `theme: "base"` + `appThemeVariables(dark,
 scheme)` — surfaces from the viewer's CSS tokens (`--bg-primary`,
    `--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary`,
    `--border`, the `--mermaid-main-bkg` override) so every app theme —
    built-in and custom alike — gets diagrams that match it. The two schemes
-   are two voices for one theme (`AppScheme` in theme.ts):
+   are two voices for one theme (`AppScheme`, an alias of `DiagramScheme`):
    - `quiet` (default) — gray boxes, series on the 12-step theme-tinted gray
-     ramp (`deriveGrayPalette`: slot 0 at 8:1 off the page, slot 11 clearing
-     3:1). Tufte's gray-first rule applied to diagrams.
+     ramp (the fill band's `1.15–2.5:1` and the mark band's mid-contrast
+     grays). Tufte's gray-first rule applied to diagrams.
    - `tinted` — one muted accent-family box fill (forest-look) and the muted
      categorical wheel for series (`deriveCategoryPalette`, shared with the
      Vega-Lite charts — 28–45% saturation, the Wong/ColorBrewer band; fills
@@ -856,10 +862,12 @@ scheme)` — surfaces from the viewer's CSS tokens (`--bg-primary`,
    `radar.graticuleColor` object tokens, and C4's config palette
    (`appC4Variables` — the one family whose colors live in the diagram
    config). `base`'s `updateColors()` derives the remaining token surface
-   from those seeds. `--vega-category-1..8` steers the `tinted` wheel (and
-   Vega-Lite, whatever the Mermaid scheme); `quiet` stays gray on purpose.
-   The `*Inv` slots carry page-contrast ink variants (`inkVariant`), not
-   Mermaid's `invert()` derivation — see "Mermaid Theme Colors".
+   from those seeds. Explicit `--diagram-category-1..8` colors on
+   `#viewer-content` (the deprecated `--vega-category-1..8` names still
+   work) steer the series slots in **both** voices and every library — the
+   gaps keep each band's derived colors. The `*Inv` slots carry
+   page-contrast ink variants (`inkVariant`), not Mermaid's `invert()`
+   derivation — see "Mermaid Theme Colors".
 
 Contracts riding on the resolution:
 
@@ -867,9 +875,10 @@ Contracts riding on the resolution:
   `resolveMermaidTheme`'s export branch takes the pipeline's
   `documentThemes` flag (the ODT/DOCX dialog option "Keep the document's
   diagram themes", persisted per format, default on — `options.documentThemes`
-  on the render call). On: stock pins render as pinned, the schemes (and
-  the implicit quiet) render in the theme's **light form**
-  (`resolution.lightProjection` — `readViewerTokens` reads only the
+  on the render call). On: stock pins render as pinned, fixed themes as
+  pinned, the schemes (and the implicit quiet) render in the theme's
+  **light form**
+  (`resolution.lightProjection` — `readViewerSeedTokens` reads only the
   `--accent` hue live; surfaces/inks stay the built-in light skin and
   `--mermaid-main-bkg` is dropped): the theme's color family travels to
   paper, but fills never solve against a dark page — a dark theme exports

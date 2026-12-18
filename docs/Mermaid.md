@@ -409,6 +409,18 @@ ships it: unmodified, regardless of the app theme.
 colors to the currently selected app theme. `quiet` is all gray shades while `tinted` is
 more colorful. Mermaid diagram theme may change if the app theme is changed.
 
+### Fixed diagram themes
+
+Fourteen more names pin a **self-contained** look that Markdown Viewditor
+defines: `paper`, `charcoal`, `mono`, `mono-dark`, `pine`, `pine-dark`,
+`ocean`, `ocean-dark`, `warm`, `warm-dark`, `nord-light`, `nord`,
+`github-light` and `github-dark` (as the names say, `nord` and `github-*`
+follow those well-known palettes). Each is a light/dark pair with its own
+palette and its own background, so the diagram looks identical in every app
+theme and in every export. `theme=light` is an alias for `paper`. These same
+names work on Vega-Lite charts, so a document that mixes diagram types can
+pin one look everywhere.
+
 ````
 ```mermaid
 ---
@@ -455,21 +467,22 @@ graph LR
 What a diagram looks like in an export depends on its theme and the output
 format:
 
-| Output | `quiet` / `tinted` diagrams | Mermaid built-in theme diagrams |
+| Output | `quiet` / `tinted` diagrams | Pinned-theme diagrams (Mermaid built-in or fixed diagram themes) |
 | ------ | --------------------------- | ----------------------------------- |
-| Viewer | the selected app theme (as shown) | as Mermaid ships it |
-| HTML export | same as the viewer | as Mermaid ships it |
-| PDF — "Theme" output style | follows the app theme (dark themes get dark diagrams) | as Mermaid ships it |
-| PDF — "Neutral" output style | the app theme's light form | as Mermaid ships it |
-| ODT / DOCX — "Mermaid diagram themes" on (default) | the app theme's light form | as Mermaid ships it |
-| ODT / DOCX — "Mermaid diagram themes" off | Mermaid's light `default` | Mermaid's light `default` |
+| Viewer | the selected app theme (as shown) | as pinned |
+| HTML export | same as the viewer | as pinned |
+| PDF — "Theme" output style | follows the app theme (dark themes get dark diagrams) | as pinned |
+| PDF — "Neutral" output style | the app theme's light form | as pinned |
+| ODT / DOCX — "Diagram themes" on (default) | the app theme's light form | as pinned |
+| ODT / DOCX — "Diagram themes" off | Mermaid's light `default` | Mermaid's light `default` |
 
 The **light form** keeps the theme's color family — boxes follow the
 theme's accent — on a fixed light page: a dark theme exports as its light
 form, never dark boxes on white paper, and the same theme always gives the
-same file. The ODT and DOCX export dialogs carry the "Mermaid diagram
-themes" toggle; untick it for a fully neutral document where every
-diagram, pinned or not, renders in Mermaid's light `default` theme. The
+same file. The ODT and DOCX export dialogs carry the "Diagram themes"
+toggle (it steers Vega-Lite charts the same way); untick it for a fully
+neutral document where every diagram, pinned or not, renders in Mermaid's
+light `default` theme and Vega-Lite charts in a neutral light palette. The
 choice is remembered per format.
 
 A few of Mermaid's more exotic diagram families keep small fixed accents

@@ -10,6 +10,9 @@ date: 2026-12-21
 > — or open `Winter-Essay.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
+<!-- mermaid: theme=tinted -->
+<!-- vega-lite: theme=tinted -->
+
 # The First Hard Frost
 
 The first hard frost of the year arrives overnight and without ceremony. One

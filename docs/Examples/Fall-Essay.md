@@ -10,6 +10,9 @@ date: 2026-10-12
 > — or open `Fall-Essay.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
+<!-- mermaid: theme=tinted -->
+<!-- vega-lite: theme=tinted -->
+
 # Leaf Fall
 
 Autumn is the season of ==unfinished business==. The garden is still producing —

@@ -10,6 +10,9 @@ date: 2026-06-21
 > — or open `Summer-Essay.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
+<!-- mermaid: theme=tinted -->
+<!-- vega-lite: theme=tinted -->
+
 # The Long Light
 
 Summer at 60° N is not really about heat. It is about light that stays: a

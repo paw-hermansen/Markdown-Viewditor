@@ -10,6 +10,9 @@ date: 2026-03-20
 > — or open `Spring-Essay.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
+<!-- mermaid: theme=tinted -->
+<!-- vega-lite: theme=tinted -->
+
 # The Garden Wakes
 
 Spring is the least dramatic of the seasons. Nothing happens for weeks, and then

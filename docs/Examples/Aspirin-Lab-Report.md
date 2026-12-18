@@ -8,7 +8,7 @@ date: 2026-05-12
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Aspirin Lab Report](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Aspirin-Lab-Report.html)
-> — or open `Aspirin-Lab-Report.md` in Markdown Viewditor.
+> — or open `Aspirin-Lab-Report.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # Synthesis of Aspirin (Acetylsalicylic Acid)

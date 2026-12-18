@@ -7,7 +7,7 @@ date: 2026-03-20
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Spring Essay](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Spring-Essay.html)
-> — or open `Spring-Essay.md` in Markdown Viewditor.
+> — or open `Spring-Essay.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # The Garden Wakes

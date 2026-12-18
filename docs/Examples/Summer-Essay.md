@@ -7,7 +7,7 @@ date: 2026-06-21
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Summer Essay](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Summer-Essay.html)
-> — or open `Summer-Essay.md` in Markdown Viewditor.
+> — or open `Summer-Essay.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # The Long Light

@@ -7,7 +7,7 @@ date: 2026-12-21
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Winter Essay](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Winter-Essay.html)
-> — or open `Winter-Essay.md` in Markdown Viewditor.
+> — or open `Winter-Essay.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # The First Hard Frost

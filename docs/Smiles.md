@@ -2,7 +2,7 @@
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Molecular Structures](https://paw-hermansen.github.io/Markdown-Viewditor/Smiles.html)
-> — or open `Smiles.md` in Markdown Viewditor.
+> — or open `Smiles.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # Molecular Structures (SMILES)

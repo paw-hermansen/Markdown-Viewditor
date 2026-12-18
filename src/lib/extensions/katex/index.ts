@@ -27,6 +27,9 @@ export const katexExtension: MarkdownExtension = {
   id: "katex",
   label: "KaTeX Math",
   fenceOptionsSchema: KATEX_OPTIONS_SCHEMA,
+  // `math` fences render as typeset math through the markdown-it-katex
+  // fence renderer (see loadPlugin), never as readable text.
+  generatedFences: ["math"],
 
   detect(content: string): boolean {
     return MATH_PATTERNS.some((p) => p.test(content));

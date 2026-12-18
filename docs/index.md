@@ -2,7 +2,7 @@
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Docs and Examples](https://paw-hermansen.github.io/Markdown-Viewditor/index.html)
-> — or open `index.md` in Markdown Viewditor.
+> — or open `index.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor) — Docs and Examples

@@ -258,6 +258,35 @@ describe("convertForeignObjectLabels", () => {
     expect(doc.getElementsByTagName("parsererror")).toHaveLength(0);
   });
 
+  it("maps a grown capture window back onto the measured box", async () => {
+    // The capture window is grown past the formula's box so ink overflow is
+    // not sliced off; the offsets place the bitmap so its box origin lands
+    // where the live formula's box origin was.
+    const svg = FO_SVG(label('<span class="katex">x<sup>2</sup></span>'));
+    const out = await convertForeignObjectLabels(svg, {
+      metrics: fakeMetrics({
+        foRect: { x: 0, y: 0, width: 200, height: 40 },
+        elementRectOf: (el) =>
+          el.classList?.contains("katex")
+            ? { x: 10, y: 12, width: 60, height: 16 }
+            : null,
+      }),
+      rasterizeHtml: async () => ({
+        dataUri: "data:image/png;base64,QUJD",
+        widthPx: 84,
+        heightPx: 40,
+        offsetX: -12,
+        offsetY: -12,
+      }),
+    });
+
+    // KaTeX box (10,12) maps through the foreignObject box (10,20); the
+    // window starts 12px above/left of the box.
+    expect(out).toMatch(
+      /<image[^>]*x="8"[^>]*y="20"[^>]*width="84"[^>]*height="40"/,
+    );
+  });
+
   it("pins the captured formula's ink to the engine-resolved colour", async () => {
     // html2canvas resolves Mermaid's id-scoped theme label rules more
     // weakly than the engine (state's `#id .label div .edgeLabel { color: … }`

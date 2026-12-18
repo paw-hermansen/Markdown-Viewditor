@@ -38,6 +38,8 @@ describe("EditorToolbar", () => {
         handleReplace: vi.fn(),
         handleFindNext: vi.fn(),
         handleFindPrev: vi.fn(),
+        handleFindClose: vi.fn(),
+        isFindOpen: vi.fn(() => true),
         handleUndo: vi.fn(),
         handleRedo: vi.fn(),
         handleFormat: vi.fn(),

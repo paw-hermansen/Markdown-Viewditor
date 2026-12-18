@@ -54,7 +54,8 @@ export interface PopupControllerOptions {
 export interface PopupController {
   /** Settle one frame, measure and write the inline styles. */
   place: () => void;
-  /** Install dismissal listeners (bubble-phase outside click, Escape). */
+  /** Install dismissal listeners (bubble-phase outside click, Escape —
+   * which the listener claims via `preventDefault`). */
   open: () => void;
   /** Remove listeners and clean up. */
   close: () => void;
@@ -197,6 +198,11 @@ export function createPopupController(
 
   function onDocKeydown(e: KeyboardEvent): void {
     if (e.key === "Escape") {
+      // Claim the key like the other Escape consumers (focusTrap,
+      // SelectField): global handlers such as the find bar's close skip
+      // events another handler already prevented, so dismissing this popup
+      // must not also dismiss whatever is layered below it.
+      e.preventDefault();
       onDismiss?.("escape");
     }
   }

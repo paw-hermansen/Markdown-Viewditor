@@ -173,6 +173,18 @@ const BUFFER_PX = 20;
  */
 const HORIZONTAL_BUFFER_PX = 20;
 
+/**
+ * Safety margin (CSS px) added around every side of a
+ * {@link captureElementToPng} capture window. The capture is not the
+ * element's border box: KaTeX ink routinely paints outside it (raised
+ * superscripts, deep descenders — the box can under-report descenders by
+ * 4–10px, see `BUFFER_PX`), and an element-bounds capture slices that ink
+ * off ("$$x^2$$" lost the top of its superscript along the box's top-right
+ * edge in label math). The window is grown by this margin on all sides and
+ * the caller maps the bitmap back with the returned `offsetX`/`offsetY`.
+ */
+const CAPTURE_OVERFLOW_BUFFER_PX = 12;
+
 export interface RenderedMathPng {
   png: Uint8Array;
   /** Logical width in CSS px, after cropping and target-font scaling.
@@ -1967,11 +1979,23 @@ async function canvasToPng(canvas: HTMLCanvasElement): Promise<Uint8Array> {
 
 /** PNG bitmap plus the element's logical CSS-px size (see
  * `RenderedMathPng.widthPx`: the bitmap may have more pixels — that only
- * affects sharpness, not display size). */
+ * affects sharpness, not display size). `widthPx`/`heightPx` are the
+ * capture window's size — the element's box grown by the overflow buffer
+ * (see `CAPTURE_OVERFLOW_BUFFER_PX`) — and `offsetX`/`offsetY` say where
+ * the element's border-box origin sits inside that window (negative: the
+ * window starts above/left of the box). A consumer that must reproduce the
+ * element's exact layout box displays the bitmap at `widthPx`×`heightPx`
+ * and maps it back with margins `offsetX`/`offsetY` on the top/left and
+ * `boxW - offsetX - widthPx` / `boxH - offsetY - heightPx` on the
+ * bottom/right. */
 export interface CapturedElementPng {
   png: Uint8Array;
   widthPx: number;
   heightPx: number;
+  /** Element box origin inside the bitmap, in CSS px (≤ 0). */
+  offsetX: number;
+  /** Element box origin inside the bitmap, in CSS px (≤ 0). */
+  offsetY: number;
 }
 
 /**
@@ -2035,9 +2059,9 @@ export function ensureMathFontsLoaded(doc?: Document): Promise<void> {
  * app renders for it. The element stays in place — html2canvas clones the
  * document to paint, so nothing in the live DOM is disturbed.
  *
- * Used by the Mermaid foreignObject→SVG label conversion
- * (`$lib/extensions/mermaid/fo-labels.ts`) to embed label math as
- * `<image>` data in export SVGs.
+ * Used by the Mermaid label passes (`$lib/extensions/mermaid/math-labels.ts`
+ * in the viewer and `fo-labels.ts` in export SVGs) to stand KaTeX label
+ * math in as rasterized images.
  *
  * @param el - The live element to capture.
  * @param scale - Pixel-scale multiplier (sharpness only; the returned
@@ -2087,18 +2111,32 @@ export async function captureElementToPng(
   const html2canvasLoadStart = timed ? rasterNow() : 0;
   const html2canvas = (await import("html2canvas-pro")).default;
   if (timed) html2canvasLoadMs = rasterNow() - html2canvasLoadStart;
+  // The capture window is the element's box grown by the overflow buffer on
+  // every side (see CAPTURE_OVERFLOW_BUFFER_PX): an element-bounds capture
+  // slices formula ink that paints outside the CSS box. html2canvas's
+  // `x`/`y` are offsets relative to the element's box origin and
+  // `width`/`height` replace the default element-bounds region, so the
+  // window grows without touching the live DOM. The integer box keeps the
+  // bitmap ↔ CSS-px mapping exact at every `scale`.
+  const buffer = CAPTURE_OVERFLOW_BUFFER_PX;
+  const widthPx = Math.ceil(rect.width) + 2 * buffer;
+  const heightPx = Math.ceil(rect.height) + 2 * buffer;
   const html2canvasStart = timed ? rasterNow() : 0;
   const canvas: HTMLCanvasElement = await html2canvas(el, {
     backgroundColor: null,
     scale,
     logging: false,
+    x: -buffer,
+    y: -buffer,
+    width: widthPx,
+    height: heightPx,
     // The clone must see the live page's KaTeX styles and web fonts before
     // it lays the content out (see syncCaptureEnvironment): html2canvas
     // sizes its canvas from the *clone's* layout, so a clone without
     // KaTeX's `font: 1.21em` produces an undersized bitmap that displays
     // stretched at the measured size — formulas came out with oversized,
     // overlapping characters. The sync makes clone and live layout agree,
-    // so the default (element-bounds) capture region is the measured box.
+    // so the window above sits where the live box sits.
     onclone: async (doc: Document) => {
       stabilizeSvgForRaster(doc);
       await syncCaptureEnvironment(doc);
@@ -2129,8 +2167,10 @@ export async function captureElementToPng(
   }
   return {
     png,
-    widthPx: rect.width,
-    heightPx: rect.height,
+    widthPx,
+    heightPx,
+    offsetX: -buffer,
+    offsetY: -buffer,
   };
 }
 

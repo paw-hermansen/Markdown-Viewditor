@@ -4,11 +4,21 @@
  * for what the user sees, block marks for matches with no visible text, and
  * nothing ever written inside generated content.
  */
+import { readFileSync } from "node:fs";
 import MarkdownIt from "markdown-it";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@tauri-apps/api/core", async () => {
+  const { tauriCoreMock } = await import("../../../test/mocks/tauri-core");
+  return tauriCoreMock();
+});
 
 import { findMatches } from "$lib/utils/find-matches";
-import { buildVisibleProjection } from "$lib/utils/visible-projection";
+import { renderMarkdown } from "$lib/utils/markdown-render";
+import {
+  buildVisibleProjection,
+  projectVisible,
+} from "$lib/utils/visible-projection";
 import {
   clearViewerFind,
   paintViewerFind,
@@ -155,6 +165,126 @@ describe("paintViewerFind", () => {
     const marks = root.querySelectorAll("mark.viewer-find-hit");
     expect(marks).toHaveLength(1);
     expect(marks[0].closest("section.footnotes")).not.toBeNull();
+  });
+
+  it("never steals another match's text for a match with no visible form", () => {
+    // A fence-info match (leqno in ```math {leqno}) renders nowhere: it must
+    // outline its own block, not mark the first block that merely contains
+    // the same word — that occurrence belongs to another match, and both
+    // the marks and the reveal would land in the wrong place.
+    const source = [
+      "````",
+      "```math {leqno}",
+      "E = mc^2",
+      "```",
+      "````",
+      "",
+      "```math {leqno}",
+      "E = mc^2",
+      "```",
+      "",
+      "table cell leqno here",
+    ].join("\n");
+    const html =
+      '<pre data-line="1"><code>```math {leqno}\nE = mc^2\n```\n</code></pre>' +
+      '<div data-line="7" class="math-block"><span class="katex">typeset</span></div>' +
+      '<p data-line="11">table cell leqno here</p>';
+    const projection = buildVisibleProjection(source, md.parse(source, {}));
+    const { matches } = findMatches(source, projection, "leqno");
+    expect(matches.map((m) => m.line)).toEqual([2, 7, 11]);
+
+    const root = mount(html);
+    const painted = paintViewerFind(root, {
+      source,
+      matches,
+      activeIndex: 1,
+      projection,
+    });
+
+    // The active match (line 7) shows no text: outline its own block.
+    expect(painted.marks[1]).toHaveLength(0);
+    expect(painted.blocks[1]?.getAttribute("data-line")).toBe("7");
+
+    // The visible matches keep their own occurrences.
+    expect(root.querySelectorAll("pre mark.viewer-find-hit")).toHaveLength(1);
+    const pMarks = root.querySelectorAll("p mark.viewer-find-hit");
+    expect(pMarks).toHaveLength(1);
+    expect(pMarks[0].textContent).toBe("leqno");
+    expect(root.querySelector("p mark.viewer-find-hit-active")).toBeNull();
+  });
+
+  it("never consumes the same text twice across nested blocks", () => {
+    // A list item's block is nested in the list's own `[data-line]` block,
+    // so the same text node used to live in both blocks' walks: a fallback
+    // match could consume it a second time and the wrap loop then split an
+    // already-emptied text node — the throw silenced the marks AND the
+    // reveal that follows it.
+    const source = [
+      "- bullet with leqno word",
+      "",
+      "```math {leqno}",
+      "E = mc^2",
+      "```",
+    ].join("\n");
+    const html =
+      '<ul data-line="1"><li data-line="1">' +
+      '<p data-line="1">bullet with leqno word</p></li></ul>' +
+      '<div data-line="3" class="math-block"><span class="katex">typeset</span></div>';
+    const projection = buildVisibleProjection(source, md.parse(source, {}));
+    const { matches } = findMatches(source, projection, "leqno");
+    expect(matches).toHaveLength(2);
+
+    const root = mount(html);
+    const painted = paintViewerFind(root, {
+      source,
+      matches,
+      activeIndex: 1,
+      projection,
+    });
+
+    // The bullet's match marks the bullet text exactly once.
+    const marks = root.querySelectorAll("p mark.viewer-find-hit");
+    expect(marks).toHaveLength(1);
+    expect(marks[0].textContent).toBe("leqno");
+    // The fence-info match shows no text: outline its own block.
+    expect(painted.marks[1]).toHaveLength(0);
+    expect(painted.blocks[1]?.getAttribute("data-line")).toBe("3");
+    // Every match has a reveal target.
+    for (const index of matches.keys()) {
+      expect(
+        painted.marks[index].length > 0 || painted.blocks[index] !== null,
+      ).toBe(true);
+    }
+  });
+
+  it("paints and reveals every match in the rendered docs (docs/Math.md)", async () => {
+    // The reported case end to end: "leqno" matches fence info strings,
+    // example fences and nested list items. Every one of them must end up
+    // with a mark or its own block outline — a paint that throws (or a
+    // match with no target) leaves the reveal with nothing to scroll to.
+    const source = readFileSync("docs/Math.md", "utf-8");
+    const projection = await projectVisible(source);
+    const { matches } = findMatches(source, projection, "leqno");
+    expect(matches.length).toBeGreaterThan(10);
+    const { html } = await renderMarkdown(source, "docs/Math.md", {
+      forExport: false,
+    });
+
+    for (const active of matches.keys()) {
+      const root = mount(html);
+      const painted = paintViewerFind(root, {
+        source,
+        matches,
+        activeIndex: active,
+        projection,
+      });
+      expect(
+        painted.marks[active].length > 0 || painted.blocks[active] !== null,
+        `match #${active} (line ${matches[active].line})`,
+      ).toBe(true);
+      expect(revealViewerFind(root), `match #${active}`).toBe(true);
+      root.remove();
+    }
   });
 
   it("never mutates generated content, block-marking instead", () => {

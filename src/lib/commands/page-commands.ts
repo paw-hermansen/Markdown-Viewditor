@@ -39,6 +39,10 @@ export interface PageCommandHandlers {
   handleReplace: () => void;
   handleFindNext: () => void;
   handleFindPrev: () => void;
+  /** Close the find & replace session (Escape, whatever has focus). */
+  handleFindClose: () => void;
+  /** Gate for `edit.find-close`: Escape only acts while find is open. */
+  isFindOpen: () => boolean;
   /** Document history (works whatever pane has focus). */
   handleUndo: () => void;
   handleRedo: () => void;
@@ -241,6 +245,19 @@ export function buildPageCommands(
       category: "Edit",
       shortcut: findPrevShortcut,
       run: h.handleFindPrev,
+    },
+    {
+      // Escape is the dismissal key for the whole app: dialogs, popovers and
+      // the editor (selection collapse) claim it first via preventDefault,
+      // and the registry skips claimed events — so this closes find from
+      // anywhere, but never steals the key from a more specific layer.
+      id: "edit.find-close",
+      title: "Close Find & Replace",
+      category: "Edit",
+      note: "works whatever has focus",
+      shortcut: { keys: ["Escape"], mod: false, shift: false, alt: false },
+      enabled: h.isFindOpen,
+      run: h.handleFindClose,
     },
     {
       id: "edit.undo",

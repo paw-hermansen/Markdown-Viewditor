@@ -2,7 +2,7 @@
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Diners in the USA](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Diners-in-the-usa.html)
-> — or open `Diners-in-the-usa.md` in Markdown Viewditor.
+> — or open `Diners-in-the-usa.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # Custom Theme Bubblegum

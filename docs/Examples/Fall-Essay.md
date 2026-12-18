@@ -7,8 +7,11 @@ date: 2026-10-12
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Fall Essay](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Fall-Essay.html)
-> — or open `Fall-Essay.md` in Markdown Viewditor.
+> — or open `Fall-Essay.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
+
+<!-- mermaid: theme=tinted -->
+<!-- vega-lite: theme=tinted -->
 
 # Leaf Fall
 

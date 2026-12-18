@@ -2,7 +2,7 @@
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Mermaid Diagrams](https://paw-hermansen.github.io/Markdown-Viewditor/Mermaid.html)
-> — or open `Mermaid.md` in Markdown Viewditor.
+> — or open `Mermaid.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # Mermaid Diagrams
@@ -122,6 +122,8 @@ stateDiagram-v2
 ````
 ```mermaid
 gantt
+    axisFormat %b, %d
+    tickInterval 2day
     title Project Timeline
     section Design
     Sketch      :a1, 2024-01-01, 5d
@@ -133,6 +135,8 @@ gantt
 
 ```mermaid
 gantt
+    axisFormat %b, %d
+    tickInterval 2day
     title Project Timeline
     section Design
     Sketch      :a1, 2024-01-01, 5d

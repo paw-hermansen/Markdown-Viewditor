@@ -118,12 +118,12 @@ Fenced math blocks also support per-block attributes in curly braces:
 
 ````
 ```math {leqno fontsize=1.5}
-E = mc^2
+E = mc^2 \tag{3a}
 ```
 ````
 
 ```math {leqno fontsize=1.5}
-E = mc^2
+E = mc^2 \tag{3a}
 ```
 
 See [Math Attributes](#math-attributes) below.

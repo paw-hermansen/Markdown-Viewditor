@@ -120,7 +120,7 @@ describe("odtExporter", () => {
     expect(labels).toContain("Frontmatter");
     expect(labels).toContain("Math formulas");
     expect(labels).toContain("SVG images & Mermaid diagrams");
-    expect(labels).toContain("Mermaid diagram themes");
+    expect(labels).toContain("Diagram themes");
     expect(labels).toContain("Image resolution");
   });
 

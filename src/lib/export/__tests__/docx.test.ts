@@ -209,13 +209,12 @@ describe("docxExporter option groups", () => {
     expect(labels).toContain("Frontmatter");
     expect(labels).toContain("Math formulas");
     expect(labels).toContain("SVG images, Mermaid diagrams, SMILES");
-    expect(labels).toContain("Mermaid diagram themes");
+    expect(labels).toContain("Diagram themes");
     expect(labels).toContain("Image resolution");
   });
 
   it("defaults the diagram-themes toggle to on (document themes kept)", () => {
-    const opt = groups.find((g) => g.label === "Mermaid diagram themes")
-      ?.options[0];
+    const opt = groups.find((g) => g.label === "Diagram themes")?.options[0];
     expect(opt?.value).toBe(true);
     expect(opt?.hint).toMatch(/On \(default\)/);
     expect(opt?.hint).toMatch(/light default theme/);

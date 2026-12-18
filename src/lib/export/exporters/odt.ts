@@ -88,13 +88,13 @@ export function odtOptionGroups(ctx: ExportContext): OptionGroup[] {
       ],
     },
     {
-      id: "mermaid-themes",
-      label: "Mermaid diagram themes",
+      id: "diagram-themes",
+      label: "Diagram themes",
       options: [
         {
           id: OPTION_ODT_DIAGRAM_THEMES,
           label: "Keep the document's diagram themes",
-          hint: "On (default): diagrams export as the document resolves them — pinned themes as pinned, the quiet/tinted schemes in a fixed printer-friendly light palette. Off: every diagram renders in Mermaid's light default theme (fully neutral document).",
+          hint: "On (default): diagrams export as the document resolves them — pinned themes as pinned, the quiet/tinted schemes in the theme's light form. Off: fully neutral document — Mermaid diagrams render in Mermaid's light default theme, Vega-Lite charts in a neutral light palette.",
           kind: "toggle",
           value: true,
         },

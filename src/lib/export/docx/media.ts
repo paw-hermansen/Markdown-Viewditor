@@ -581,9 +581,11 @@ export function buildVegaLiteOptions(
     },
   );
   const opts = narrowVegaLiteOptions(merged);
-  // DOCX is a neutral document (the SMILES `theme=auto` contract above):
-  // resolve auto to light; an explicitly pinned theme is honored.
-  if (opts.theme === "auto") opts.theme = "light";
+  // The export dialog's "keep the document's diagram themes" choice
+  // (option-settings.ts remembers it), shared with Mermaid: on renders the
+  // adaptive voices (quiet/tinted) in the app theme's light form and fixed
+  // themes as pinned; off flattens every chart to the neutral light look.
+  opts.documentThemes = ctx.options[OPTION_DOCX_DIAGRAM_THEMES] !== false;
   return opts;
 }
 

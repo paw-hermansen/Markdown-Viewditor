@@ -3,12 +3,11 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   buildDiagramPalette,
   contrastInk,
-  deriveCategoryPalette,
   deriveDivergingRamp,
   deriveFillPalette,
   deriveHeatmapRamp,
-  deriveMarkPalette,
   deriveSequentialRamp,
+  fillCategorySlots,
   FIXED_DIAGRAM_THEME_NAMES,
   FIXED_DIAGRAM_THEMES,
   isDiagramScheme,
@@ -200,30 +199,30 @@ describe("readCategoryOverrides & readViewerSeedTokens", () => {
   });
 
   it("reads --diagram-category-1..8 and falls back to --vega-category-1..8 per slot", () => {
-    const fallback = deriveCategoryPalette("#e94560", "#fafafa", false);
     stubViewerCss({
       "--diagram-category-1": "#112233",
       "--vega-category-1": "#999999",
       "--vega-category-2": "#223344",
       "--diagram-category-scheme": "set2",
     });
-    const overrides = readCategoryOverrides(fallback);
+    const overrides = readCategoryOverrides();
     expect(overrides.colors).toHaveLength(8);
     // Primary --diagram-category-1 beats legacy --vega-category-1.
     expect(overrides.colors![0]).toBe("#112233");
     // Slot 2 falls back to --vega-category-2.
     expect(overrides.colors![1]).toBe("#223344");
-    // Unset slots fill from derived fallback.
-    expect(overrides.colors![2]).toBe(fallback[2]);
+    // Unset slots stay unset; fillCategorySlots layers them per band.
+    expect(overrides.colors![2]).toBeNull();
     expect(overrides.scheme).toBe("set2");
+    const derived = deriveFillPalette("#e94560", "#fafafa", false, "tinted");
+    expect(fillCategorySlots(derived, overrides.colors)![2]).toBe(derived[2]);
   });
 
   it("returns scheme override when only --diagram-category-scheme is set", () => {
-    const fallback = deriveCategoryPalette("#e94560", "#fafafa", false);
     stubViewerCss({
       "--diagram-category-scheme": '"tableau10"',
     });
-    const overrides = readCategoryOverrides(fallback);
+    const overrides = readCategoryOverrides();
     expect(overrides.colors).toBeNull();
     expect(overrides.scheme).toBe("tableau10");
   });
@@ -249,19 +248,18 @@ describe("readCategoryOverrides & readViewerSeedTokens", () => {
 
   it("propagates explicit slot overrides into both categoryFill and categoryMark", () => {
     const seed = FIXED_DIAGRAM_THEMES.paper.tokens;
-    const derived = deriveFillPalette(
-      seed.accent,
-      seed.bgPrimary,
-      false,
-      "quiet",
-    );
     stubViewerCss({
       "--diagram-category-1": "#abcdef",
     });
-    const overrides = readCategoryOverrides(derived);
+    const overrides = readCategoryOverrides();
     const palette = buildDiagramPalette(seed, false, "quiet", overrides);
     expect(palette.scales.categoryFill[0]).toBe("#abcdef");
     expect(palette.scales.categoryMark[0]).toBe("#abcdef");
     expect(palette.scales.categoryScheme).toBeNull();
+    // A partial override keeps each band's remaining slots derived — the
+    // fill slots stay page-polarity while the mark slots stay mid-contrast.
+    expect(palette.scales.categoryFill[1]).not.toBe(
+      palette.scales.categoryMark[1],
+    );
   });
 });

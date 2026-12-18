@@ -42,6 +42,7 @@ import {
   deriveFillPalette,
   deriveMarkPalette,
   FALLBACK_SEED_TOKENS,
+  fillCategorySlots,
   FIXED_DIAGRAM_THEMES,
   FIXED_DIAGRAM_THEME_NAMES,
   inkVariant,
@@ -463,7 +464,9 @@ function schemeFillPalette(
 ): string[] {
   const derived = deriveFillPalette(t.accent, t.bgPrimary, dark, scheme);
   return (
-    (allowOverride ? readCategoryOverrides(derived).colors : null) ?? derived
+    (allowOverride
+      ? fillCategorySlots(derived, readCategoryOverrides().colors)
+      : null) ?? derived
   );
 }
 
@@ -475,7 +478,9 @@ function schemeMarkPalette(
 ): string[] {
   const derived = deriveMarkPalette(t.accent, t.bgPrimary, dark, scheme);
   return (
-    (allowOverride ? readCategoryOverrides(derived).colors : null) ?? derived
+    (allowOverride
+      ? fillCategorySlots(derived, readCategoryOverrides().colors)
+      : null) ?? derived
   );
 }
 

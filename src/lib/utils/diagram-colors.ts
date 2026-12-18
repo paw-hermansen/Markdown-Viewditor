@@ -386,11 +386,12 @@ export function readViewerSeedTokens(
 
 export interface CategoryOverrides {
   /**
-   * 8-slot category palette when any `--diagram-category-1..8` (or the
-   * deprecated `--vega-category-1..8` alias) is set on `#viewer-content`;
-   * `null` when no slot is overridden.
+   * Explicit 8 category slots (index 0 = `--diagram-category-1`), `null`
+   * for slots the theme left unset; `null` overall when no slot is set.
+   * `--diagram-category-1..8` is the primary hook, `--vega-category-1..8`
+   * the deprecated per-slot alias.
    */
-  colors: string[] | null;
+  colors: Array<string | null> | null;
   /**
    * Named Vega scheme from `--diagram-category-scheme` on `#viewer-content`
    * (e.g. `tableau10`, `set2`, `dark2`); `null` when unset.
@@ -399,14 +400,11 @@ export interface CategoryOverrides {
 }
 
 /**
- * Read custom-theme category overrides from `#viewer-content`.
- * `--diagram-category-1..8` is the primary hook; `--vega-category-1..8`
- * remains supported as a fallback alias per slot. Unset slots inside the
- * 8-color list are filled from `derivedFallback`.
+ * Read custom-theme category overrides from `#viewer-content`. Explicit
+ * slots win; consumers fill the gaps from their own derived palette via
+ * {@link fillCategorySlots}, so each band keeps its contrast contract.
  */
-export function readCategoryOverrides(
-  derivedFallback: readonly string[],
-): CategoryOverrides {
+export function readCategoryOverrides(): CategoryOverrides {
   if (
     typeof document === "undefined" ||
     typeof getComputedStyle !== "function"
@@ -416,14 +414,14 @@ export function readCategoryOverrides(
   const host =
     document.getElementById("viewer-content") ?? document.documentElement;
   const computed = getComputedStyle(host);
-  const colors: string[] = [];
+  const colors: Array<string | null> = [];
   let anySlot = false;
   for (let i = 1; i <= FALLBACK_CATEGORY.length; i++) {
     const primary = computed.getPropertyValue(`--diagram-category-${i}`).trim();
     const legacy = computed.getPropertyValue(`--vega-category-${i}`).trim();
     const value = primary || legacy;
     if (value) anySlot = true;
-    colors.push(value || derivedFallback[i - 1] || FALLBACK_CATEGORY[i - 1]);
+    colors.push(value || null);
   }
   const schemeRaw = computed
     .getPropertyValue("--diagram-category-scheme")
@@ -433,6 +431,22 @@ export function readCategoryOverrides(
     colors: anySlot ? colors : null,
     scheme: schemeRaw || null,
   };
+}
+
+/**
+ * Overlay explicit category slots onto a derived palette, keeping the
+ * derived color for every slot the theme left unset — a partial override
+ * never lands outside its band's contrast contract. Returns `null` when
+ * there is nothing to overlay.
+ */
+export function fillCategorySlots(
+  derived: readonly string[],
+  explicit: Array<string | null> | null | undefined,
+): string[] | null {
+  if (!explicit) return null;
+  return explicit.map(
+    (value, index) => value || derived[index] || FALLBACK_CATEGORY[index],
+  );
 }
 
 /* ─────────────────────────── color math & bands ────────────────────────── */
@@ -662,10 +676,85 @@ export function deriveMarkPalette(
 }
 
 /**
+ * A monotone ramp solved as a **linear lightness** sweep between two
+ * contrast endpoints, never a linear *contrast* sweep: WCAG contrast is a
+ * reciprocal of luminance, so equal contrast steps bunch every color at the
+ * dark end of the ramp and a discrete consumer sampling the interior (Vega
+ * draws ordinal slots from inside a scheme) then gets colors that all look
+ * alike. Linear lightness is what ColorBrewer ramps do — `blues` steps are
+ * near-even in L* — and the endpoints keep the contrast contracts exactly,
+ * since they are solved through {@link contrastColor}.
+ */
+function monotoneLightnessContrasts(args: {
+  hue: number;
+  saturation: number;
+  background: string;
+  minContrast: number;
+  maxContrast: number;
+  steps: number;
+}): number[] {
+  const from = contrastColor(
+    args.hue,
+    args.saturation,
+    args.background,
+    args.minContrast,
+  );
+  const to = contrastColor(
+    args.hue,
+    args.saturation,
+    args.background,
+    args.maxContrast,
+  );
+  const fromLightness = hexToHsl(from)!.l;
+  const toLightness = hexToHsl(to)!.l;
+  const denom = Math.max(args.steps - 1, 1);
+  return Array.from({ length: args.steps }, (_, index) => {
+    const t = index / denom;
+    const lightness = fromLightness + (toLightness - fromLightness) * t;
+    return (
+      contrastRatio(
+        hslToHex(args.hue, args.saturation, lightness),
+        args.background,
+      ) ?? args.minContrast
+    );
+  });
+}
+
+function monotoneLightnessRamp(args: {
+  hue: number;
+  hueEnd?: number;
+  saturation: number;
+  background: string;
+  minContrast: number;
+  maxContrast: number;
+  steps: number;
+}): string[] {
+  const { hue, saturation, background, minContrast, maxContrast, steps } = args;
+  const hueEnd = args.hueEnd ?? hue;
+  const contrasts = monotoneLightnessContrasts({
+    hue,
+    saturation,
+    background,
+    minContrast,
+    maxContrast,
+    steps,
+  });
+  const denom = Math.max(steps - 1, 1);
+  return contrasts.map((contrast, index) =>
+    contrastColor(
+      (hue + (hueEnd - hue) * (index / denom) + 360) % 360,
+      saturation,
+      background,
+      contrast,
+    ),
+  );
+}
+
+/**
  * Monotonic sequential ramp for ordered data (`ordinal` and `ramp` scales).
- * Contrast progresses smoothly from `1.3:1` (low value, closest to page) to
- * `7.5:1` (high value, strongest against page) — darker means "more" on
- * light pages and brighter means "more" on dark pages. Never spread-shuffled.
+ * Ends clear `1.3:1` (low value, closest to page) and `7.5:1` (high value,
+ * strongest against page) — darker means "more" on light pages and brighter
+ * means "more" on dark pages. Never spread-shuffled.
  */
 export function deriveSequentialRamp(
   accent: string,
@@ -674,15 +763,13 @@ export function deriveSequentialRamp(
   scheme: DiagramScheme,
   steps = 9,
 ): string[] {
-  const hue = accentHueOf(accent, dark);
-  const saturation = scheme === "tinted" ? accentSaturationOf(accent) : 7;
-  const minContrast = 1.3;
-  const maxContrast = 7.5;
-  const denom = Math.max(steps - 1, 1);
-  return Array.from({ length: steps }, (_, index) => {
-    const t = index / denom;
-    const contrast = minContrast + (maxContrast - minContrast) * t;
-    return contrastColor(hue, saturation, background, contrast);
+  return monotoneLightnessRamp({
+    hue: accentHueOf(accent, dark),
+    saturation: scheme === "tinted" ? accentSaturationOf(accent) : 7,
+    background,
+    minContrast: 1.3,
+    maxContrast: 7.5,
+    steps,
   });
 }
 
@@ -701,20 +788,14 @@ export function deriveHeatmapRamp(
   steps = 9,
 ): string[] {
   const baseHue = accentHueOf(accent, dark);
-  const saturation = scheme === "tinted" ? accentSaturationOf(accent) : 7;
-  const minContrast = 1.08;
-  const maxContrast = 8.0;
-  const denom = Math.max(steps - 1, 1);
-  return Array.from({ length: steps }, (_, index) => {
-    const t = index / denom;
-    const hueOffset = scheme === "tinted" ? -20 + 35 * t : 0;
-    const contrast = minContrast + (maxContrast - minContrast) * t;
-    return contrastColor(
-      (baseHue + hueOffset + 360) % 360,
-      saturation,
-      background,
-      contrast,
-    );
+  return monotoneLightnessRamp({
+    hue: (baseHue - 20 + 360) % 360,
+    hueEnd: (baseHue + 15) % 360,
+    saturation: scheme === "tinted" ? accentSaturationOf(accent) : 7,
+    background,
+    minContrast: 1.08,
+    maxContrast: 8.0,
+    steps,
   });
 }
 
@@ -722,7 +803,8 @@ export function deriveHeatmapRamp(
  * Symmetric two-arm `diverging` ramp around a page-neutral midpoint (`1.1:1`
  * off the page so zero = quiet). The negative arm uses the complement hue
  * (`accent + 180°`) and the positive arm uses the `accent` hue (`12%` cool
- * vs warm gray in `quiet`), with identical contrast steps on both sides.
+ * vs warm gray in `quiet`), with identical steps on both sides so equal
+ * magnitudes look equally strong.
  */
 export function deriveDivergingRamp(
   accent: string,
@@ -735,25 +817,38 @@ export function deriveDivergingRamp(
   const negHue = (posHue + 180) % 360;
   const armSaturation = scheme === "tinted" ? accentSaturationOf(accent) : 12;
   const mid = Math.floor(steps / 2);
-  const minArmContrast = 1.45;
-  const maxArmContrast = 6.8;
-  return Array.from({ length: steps }, (_, index) => {
-    if (index === mid) {
-      return contrastColor(posHue, 5, background, 1.1);
-    }
-    const isNegative = index < mid;
-    const distance = isNegative
-      ? (mid - index) / Math.max(mid, 1)
-      : (index - mid) / Math.max(steps - 1 - mid, 1);
-    const contrast =
-      minArmContrast + (maxArmContrast - minArmContrast) * distance;
-    return contrastColor(
-      isNegative ? negHue : posHue,
-      armSaturation,
-      background,
-      contrast,
-    );
+  const negativeLength = mid;
+  const positiveLength = steps - 1 - mid;
+  // One contrast sequence serves both arms, so equal magnitudes on either
+  // side of the midpoint measure equally strong — a shared *lightness*
+  // sweep would not, because equal lightness is not equal luminance across
+  // two hues.
+  const contrasts = monotoneLightnessContrasts({
+    hue: posHue,
+    saturation: armSaturation,
+    background,
+    minContrast: 1.45,
+    maxContrast: 6.8,
+    steps: Math.max(negativeLength, positiveLength),
   });
+  const pick = (length: number): number[] =>
+    Array.from(
+      { length },
+      (_, index) =>
+        contrasts[
+          Math.round((index * (contrasts.length - 1)) / Math.max(length - 1, 1))
+        ],
+    );
+  return [
+    // Outer end first: the arms' strong colors sit at the ramp's edges.
+    ...pick(negativeLength)
+      .reverse()
+      .map((c) => contrastColor(negHue, armSaturation, background, c)),
+    contrastColor(posHue, 5, background, 1.1),
+    ...pick(positiveLength).map((c) =>
+      contrastColor(posHue, armSaturation, background, c),
+    ),
+  ];
 }
 
 /* ────────────────────── universal DiagramPalette ──────────────────────── */
@@ -832,8 +927,10 @@ export function buildDiagramPalette(
       accent: seed.accent,
     },
     scales: {
-      categoryFill: overrides?.colors ?? derivedFill,
-      categoryMark: overrides?.colors ?? derivedMark,
+      categoryFill:
+        fillCategorySlots(derivedFill, overrides?.colors) ?? derivedFill,
+      categoryMark:
+        fillCategorySlots(derivedMark, overrides?.colors) ?? derivedMark,
       categoryScheme: overrides?.colors ? null : (overrides?.scheme ?? null),
       ordinal: sequential,
       ramp: sequential,

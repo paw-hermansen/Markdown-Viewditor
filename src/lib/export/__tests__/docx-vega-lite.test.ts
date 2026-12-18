@@ -75,7 +75,11 @@ const DEFAULT_OPTS = {
   align: "center",
   scale: 1,
   fitToWidth: true,
-  theme: "light", // auto → light: DOCX is a neutral document (SMILES contract)
+  // The adaptive voices resolve to `quiet` and export in the app theme's
+  // light form; `documentThemes` is the export dialog's "keep the document's
+  // diagram themes" choice (default on).
+  theme: "quiet",
+  documentThemes: true,
 };
 
 describe("DOCX Vega-Lite export", () => {
@@ -116,17 +120,31 @@ describe("DOCX Vega-Lite export", () => {
     expect(xml).toMatch(/<a:blip r:embed=/);
   });
 
-  it("resolves theme=auto to light and honors pinned themes", async () => {
+  it("keeps the document's diagram themes and honors pinned themes", async () => {
     await exportToZip(`\`\`\`vega-lite\n${SPEC_SRC}\n\`\`\``);
     expect(mockRenderVegaLiteSvgForExport).toHaveBeenCalledWith(
       `${SPEC_SRC}\n`,
-      { ...DEFAULT_OPTS, theme: "light" },
+      // `auto` is a deprecated alias for `quiet`: the adaptive voices export
+      // in the app theme's light form.
+      { ...DEFAULT_OPTS, theme: "quiet" },
       null,
     );
     await exportToZip(`\`\`\`vega-lite {theme=dark}\n${SPEC_SRC}\n\`\`\``);
     expect(mockRenderVegaLiteSvgForExport).toHaveBeenLastCalledWith(
       `${SPEC_SRC}\n`,
-      { ...DEFAULT_OPTS, theme: "dark" },
+      // `dark` is the alias for the `charcoal` fixed theme, pinned as-is.
+      { ...DEFAULT_OPTS, theme: "charcoal" },
+      null,
+    );
+  });
+
+  it("passes the document-diagram-themes option through to the Vega-Lite render", async () => {
+    await exportToZip(`\`\`\`vega-lite\n${SPEC_SRC}\n\`\`\``, {
+      options: { "docx.diagramThemes": false },
+    });
+    expect(mockRenderVegaLiteSvgForExport).toHaveBeenCalledWith(
+      `${SPEC_SRC}\n`,
+      expect.objectContaining({ documentThemes: false }),
       null,
     );
   });

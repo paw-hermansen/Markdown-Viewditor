@@ -11,13 +11,14 @@
  */
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  contrastInk,
   deriveCategoryPalette,
   deriveFillPalette,
   deriveMarkPalette,
+  fillCategorySlots,
   inkVariant,
-  readCategoryPalette,
-} from "../theme-config";
-import { contrastInk } from "../../mermaid/theme";
+  readCategoryOverrides,
+} from "$lib/utils/diagram-colors";
 import { contrastRatio, hexToHsl, relativeLuminance } from "$lib/utils/color";
 
 const SKINS = [
@@ -216,7 +217,7 @@ describe("inkVariant (on-page lines and markers)", () => {
   });
 });
 
-describe("readCategoryPalette (resolution)", () => {
+describe("readCategoryOverrides / fillCategorySlots (custom themes)", () => {
   function setViewerTokens(tokens: Record<string, string>): void {
     const viewerEl = { id: "viewer-content" };
     vi.stubGlobal("document", {
@@ -233,25 +234,39 @@ describe("readCategoryPalette (resolution)", () => {
     vi.unstubAllGlobals();
   });
 
-  it("falls back to the full 12-color derived wheel", () => {
-    setViewerTokens({ "--accent": "#e94560", "--bg-primary": "#fafafa" });
-    expect(readCategoryPalette()).toEqual(
-      deriveCategoryPalette("#e94560", "#fafafa", false),
-    );
-  });
-
-  it("keeps the documented 8-slot palette when --vega-category-* is set, filling gaps from the derivation", () => {
+  it("reads the 8-slot palette from --diagram-category-*, honoring the --vega-category-* alias", () => {
     setViewerTokens({
-      "--accent": "#e94560",
-      "--bg-primary": "#fafafa",
-      "--vega-category-1": "#111111",
+      "--diagram-category-1": "#111111",
+      "--vega-category-1": "#999999",
       "--vega-category-3": "#333333",
     });
-    const derived = deriveCategoryPalette("#e94560", "#fafafa", false);
-    const palette = readCategoryPalette();
-    expect(palette).toHaveLength(8);
-    expect(palette[0]).toBe("#111111");
-    expect(palette[1]).toBe(derived[1]);
-    expect(palette[2]).toBe("#333333");
+    const overrides = readCategoryOverrides();
+    expect(overrides.colors).toHaveLength(8);
+    // The primary hook wins over the deprecated alias on the same slot.
+    expect(overrides.colors![0]).toBe("#111111");
+    expect(overrides.colors![1]).toBeNull();
+    expect(overrides.colors![2]).toBe("#333333");
+  });
+
+  it("reports no overrides when the theme sets none", () => {
+    setViewerTokens({ "--accent": "#e94560", "--bg-primary": "#fafafa" });
+    expect(readCategoryOverrides().colors).toBeNull();
+  });
+
+  it("fills unset slots from each band's own palette, never off-band", () => {
+    const fills = deriveFillPalette("#e94560", "#fafafa", false, "quiet");
+    const marks = deriveMarkPalette("#e94560", "#fafafa", false, "quiet");
+    const explicit = ["#111111", null, "#333333", null, null, null, null, null];
+    const filledFills = fillCategorySlots(fills, explicit)!;
+    const filledMarks = fillCategorySlots(marks, explicit)!;
+    expect(filledFills[0]).toBe("#111111");
+    expect(filledFills[1]).toBe(fills[1]);
+    expect(filledMarks[1]).toBe(marks[1]);
+    expect(filledMarks[1]).not.toBe(filledFills[1]);
+  });
+
+  it("returns null when there is nothing to overlay", () => {
+    expect(fillCategorySlots(["a"], null)).toBeNull();
+    expect(fillCategorySlots(["a"], undefined)).toBeNull();
   });
 });

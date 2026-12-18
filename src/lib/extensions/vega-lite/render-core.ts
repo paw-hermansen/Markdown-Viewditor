@@ -2,8 +2,8 @@ import type { VegaLiteRenderOptions } from "./schema";
 import { createVegaLoader, INLINE_ONLY_DATA_MESSAGE } from "./loader";
 import {
   buildVegaConfig,
-  EXPORT_FONT_STACK,
-  resolveThemeChoice,
+  chooseCategoryBand,
+  resolveVegaThemeContext,
 } from "./theme-config";
 import { rasterizeVegaLabelMath } from "./math-labels";
 import { rewriteImageHrefs } from "./image-hrefs";
@@ -90,9 +90,13 @@ export function validateSpecInlineOnly(spec: unknown): void {
 }
 
 export interface VegaRenderContext {
-  /** `export` renders the neutral-document look (light theme, concrete font);
-   * `typst` keeps the viewer's theme (the typeset PDF is theme-capable) but
-   * uses the same concrete export font. */
+  /**
+   * `viewer` follows the app theme (or the pinned fixed theme); `typst` is
+   * the theme-capable typeset PDF (same look, concrete export font);
+   * `export` is the ODT/DOCX pipeline: the adaptive voices in the app
+   * theme's light form when `documentThemes` is on, the neutral light look
+   * when it is off (plan §5.5).
+   */
   variant?: "viewer" | "export" | "typst";
   /** Document file for local image-href resolution (may be null). */
   baseFile?: string | null;
@@ -200,11 +204,14 @@ export function scaleSvgString(svg: string, scale: number): string {
  * contract, plan §10). Throws on invalid specs; callers wanting a graceful
  * HTML fallback go through `renderVegaLiteFence` in renderer.ts.
  *
- * Theme contract (the `testing/VegaLite-All.md` dark-export bug): only the
- * viewer's `auto` mode reads live DOM tokens. Exports resolve `auto` to the
- * fixed light look, and a pinned `theme=light|dark` is a self-contained
- * look everywhere — fixed palette plus its own painted background — so it
- * never changes with the app theme and stays legible on a white page.
+ * Theme contract (the `testing/VegaLite-All.md` dark-export bug): the
+ * adaptive voices (`quiet`/`tinted`) read live DOM tokens so charts follow
+ * the app theme; universal fixed diagram themes are self-contained
+ * everywhere — their own palette plus a painted background — so they never
+ * change with the app theme and stay legible on a white page. Exports honor
+ * the "keep the document's diagram themes" option: on renders the adaptive
+ * voices in the app theme's light form (and fixed themes as pinned), off
+ * flattens everything to the neutral light look.
  */
 export async function renderVegaLiteSpec(
   spec: object,
@@ -214,23 +221,14 @@ export async function renderVegaLiteSpec(
   validateSpecInlineOnly(spec);
   const { vl, vega, expressionInterpreter } = await ensureVegaLoaded();
   const variant = context.variant ?? "viewer";
-  const pinned = options.theme === "light" || options.theme === "dark";
-  // Export family (export, typst) = concrete font stack; only the neutral
-  // export forces the light look — `typst` stays theme-aware with the
-  // viewer's theme resolution and DOM tokens (plan §5.5).
-  const exportFamily = variant === "export" || variant === "typst";
-  const theme =
-    variant === "export"
-      ? options.theme === "auto"
-        ? "light"
-        : options.theme
-      : resolveThemeChoice(options.theme);
   const warnings: string[] = [];
-  const config = buildVegaConfig(theme, {
-    font: exportFamily ? EXPORT_FONT_STACK : undefined,
-    useDomTokens: variant !== "export" && !pinned,
-    paintBackground: pinned,
+  const themeContext = resolveVegaThemeContext({
+    theme: options.theme,
+    variant,
+    documentThemes: options.documentThemes,
+    categoryBand: chooseCategoryBand(spec),
   });
+  const config = buildVegaConfig(themeContext);
   const compiled = vl.compile(spec as never, { config });
   const runtime = vega.parse(compiled.spec, undefined, { ast: true });
   const view = new vega.View(runtime, {

@@ -320,13 +320,14 @@ export async function renderDiagramFence(
       language,
     );
     const opts = narrowVegaLiteOptions(merged);
-    // Neutral output: pin auto→light (the SMILES `theme=auto` contract
-    // above) and render with the neutral export variant.
-    if (ctx.neutralStyle && opts.theme === "auto") opts.theme = "light";
+    // Neutral output renders through the export variant: the adaptive
+    // voices in the app theme's light form, fixed themes as pinned (the
+    // ODT/DOCX "keep the document's diagram themes" default). The "Theme"
+    // output style keeps the viewer's theme resolution instead — dark
+    // themes get dark charts on the dark page (plan §5.5).
+    opts.documentThemes = true;
     try {
       await ensureVegaLoaded();
-      // theme=auto resolves via the viewer theme in the "typst" render
-      // variant (not the neutral export's forced light look).
       const rendered = ctx.neutralStyle
         ? await renderVegaLiteSvgForExport(content, opts, ctx.filePath)
         : await renderVegaLiteSvgForTypst(content, opts, ctx.filePath);

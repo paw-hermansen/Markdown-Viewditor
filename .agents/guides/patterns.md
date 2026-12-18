@@ -210,6 +210,15 @@ words` matches `**some** ~~words~~`), a literal source pass (finds syntax
   background/outline only — no layout shift, so scroll-sync and anchors stay
   valid. They are safe because exports and print render from markdown
   tokens, never from the live viewer DOM.
+- Dismissal contract: Escape closes the bar from **anywhere** — it is the
+  registry command `edit.find-close`, gated on `isFindOpen()`. Escape is a
+  layered dismissal key: every consumer that owns it calls `preventDefault`
+  (`focusTrap` for modals, `popup` on Escape, `SelectField`, CodeMirror's
+  selection collapse / completion close), and the registry skips claimed
+  events — so find close takes the key only when nothing more specific did.
+  Click-outside deliberately does NOT close the bar: it is a persistent
+  session tool (VS Code find-widget parity), not a popover. The ✕ button
+  and Escape are the only dismissals.
 
 ## Build Warnings
 

@@ -109,6 +109,7 @@ import {
 import { buildPageCommands } from "$lib/commands/page-commands";
 import { redo, undo } from "@codemirror/commands";
 import {
+  closeFind,
   findNext,
   findPrev,
   findState,
@@ -1538,6 +1539,8 @@ import type { FindMatch } from "$lib/utils/find-matches";
           findState.open ? toggleReplace() : handleFind(true),
         handleFindNext: () => findNext(),
         handleFindPrev: () => findPrev(),
+        handleFindClose: () => closeFind(),
+        isFindOpen: () => findState.open,
         handleUndo: () => runHistory("undo"),
         handleRedo: () => runHistory("redo"),
         handleFormat,

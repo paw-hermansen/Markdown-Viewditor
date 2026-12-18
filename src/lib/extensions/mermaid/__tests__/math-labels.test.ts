@@ -80,6 +80,28 @@ describe("mermaid label math rasterization", () => {
     expect(out).toContain("height:24px;");
   });
 
+  it("maps a grown capture window back onto the formula's box", async () => {
+    // The capture window is grown past the CSS box so ink overflow (raised
+    // superscripts, deep descenders) is not sliced off. The margin maps the
+    // bitmap back so the occupied slot stays exactly the measured box —
+    // Mermaid's baked label geometry.
+    const out = await rasterizeMermaidLabelMath(svgWithLabel(katexDisplay()), {
+      measure: () => ({ widthPx: 20, heightPx: 24 }),
+      rasterize: async () => ({
+        dataUri: DATA_URI,
+        widthPx: 44,
+        heightPx: 48,
+        offsetX: -12,
+        offsetY: -12,
+      }),
+    });
+
+    expect(out).toContain("width:44px;");
+    expect(out).toContain("height:48px;");
+    // 44x48 window at (-12,-12) in a 20x24 box: every side short by 12.
+    expect(out).toContain("margin:-12px -12px -12px -12px;");
+  });
+
   it("pins the measurement host to the Mermaid label font size", async () => {
     // Formulas must measure and capture at the size they occupy in
     // Mermaid's baked label slot (MERMAID_FONT_SIZE). The viewer's font

@@ -364,6 +364,12 @@ code.hljs {
 #viewer-content .mermaid-block p {
   line-height: 1.5;
 }
+/* Label math is rasterized to <img> inside diagrams (docs/Mermaid.md) —
+   document image decoration must not paint on formulas. */
+#viewer-content .mermaid-block img {
+  border-radius: 0;
+  box-shadow: none;
+}
 
 /* ===== Motion ===== */
 @media (prefers-reduced-motion: reduce) {

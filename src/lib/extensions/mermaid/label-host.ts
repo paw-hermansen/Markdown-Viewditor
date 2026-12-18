@@ -48,10 +48,17 @@ import {
 } from "./styles";
 import { bytesToBase64 } from "$lib/utils/base64";
 
-/** Rasterizes an already-laid-out HTML element (e.g. KaTeX) to a PNG. */
-export type LabelRasterizer = (
-  el: HTMLElement,
-) => Promise<{ dataUri: string; widthPx: number; heightPx: number } | null>;
+/** Rasterizes an already-laid-out HTML element (e.g. KaTeX) to a PNG.
+ * `offsetX`/`offsetY` are optional: when set, they place the element's box
+ * origin inside the bitmap (≤ 0 — the capture window may start above/left
+ * of the box to include ink overflow; see `captureElementToPng`). */
+export type LabelRasterizer = (el: HTMLElement) => Promise<{
+  dataUri: string;
+  widthPx: number;
+  heightPx: number;
+  offsetX?: number;
+  offsetY?: number;
+} | null>;
 
 export interface LabelHostContext {
   /**
@@ -168,11 +175,14 @@ async function awaitFormulaFonts(): Promise<void> {
  */
 export const defaultRasterizer: LabelRasterizer = async (el) => {
   const { captureElementToPng } = await import("$lib/export/math-render");
-  const { png, widthPx, heightPx } = await captureElementToPng(el, 2);
+  const { png, widthPx, heightPx, offsetX, offsetY } =
+    await captureElementToPng(el, 2);
   return {
     dataUri: `data:image/png;base64,${bytesToBase64(png)}`,
     widthPx,
     heightPx,
+    offsetX,
+    offsetY,
   };
 };
 

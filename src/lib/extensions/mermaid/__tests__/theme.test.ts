@@ -11,10 +11,15 @@ import {
   appThemeVariables,
   detectNativeThemePin,
   isDarkMermaidTheme,
+  MERMAID_THEME_OPTION_VALUES,
   resolveMermaidTheme,
   STOCK_MERMAID_THEMES,
   type AppThemeInfo,
 } from "../theme";
+import {
+  FIXED_DIAGRAM_THEMES,
+  FIXED_DIAGRAM_THEME_NAMES,
+} from "$lib/utils/diagram-colors";
 
 const DARK_APP: AppThemeInfo = { type: "dark", themeId: "github-dark" };
 const LIGHT_APP: AppThemeInfo = { type: "default", themeId: "github-light" };
@@ -397,6 +402,140 @@ describe("appThemeVariables", () => {
     expect(dark.background).toBe("#15171c");
     expect(dark.mainBkg).toBe("#1c1f26");
     expect(dark.textColor).toBe("#eaeaea");
+  });
+
+  it("feeds explicit --diagram-category-1..8 colors into both series layers", () => {
+    setViewerTokens({
+      "--bg-primary": "#fafafa",
+      "--diagram-category-1": "#123456",
+      "--diagram-category-2": "#654321",
+    });
+    const vars = appThemeVariables(false, "tinted");
+    // Fills (pie/mindmap/git/sankey) and marks (xychart) both take the
+    // explicit list — one choice paints every family coherently.
+    expect(vars.pie1).toBe("#123456");
+    expect(vars.cScale0).toBe("#123456");
+    expect(vars.fillType0).toBe("#123456");
+    const chart = vars.xyChart as { plotColorPalette: string };
+    expect(chart.plotColorPalette.split(",")[0]).toBe("#123456");
+  });
+
+  it("keeps the derived gray ramp in quiet when no override is set", () => {
+    setViewerTokens({ "--bg-primary": "#fafafa" });
+    const vars = appThemeVariables(false, "quiet");
+    // quiet stays gray on purpose — the theme-tinted ramp, not a wheel.
+    expect(vars.pie1).toBe(vars.cScale0);
+  });
+
+  it("pins a fixed theme's seed instead of reading the viewer", () => {
+    setViewerTokens({
+      "--bg-primary": "#000000",
+      "--diagram-category-1": "#123456",
+    });
+    const ocean = FIXED_DIAGRAM_THEMES.ocean;
+    const vars = appThemeVariables(ocean.dark, ocean.scheme, false, {
+      ...ocean.tokens,
+    });
+    expect(vars.background).toBe(ocean.tokens.bgPrimary);
+    // A fixed theme is self-contained: no custom-theme series override.
+    expect(vars.pie1).toBe(vars.cScale0);
+    expect(vars.pie1).not.toBe("#123456");
+  });
+});
+
+describe("universal fixed diagram themes", () => {
+  it("resolves a fixed theme name to a base palette pinned to its seed", () => {
+    const spec = FIXED_DIAGRAM_THEMES["ocean-dark"];
+    const resolution = resolveMermaidTheme({
+      themeOption: "ocean-dark",
+      content: "graph LR",
+      appTheme: LIGHT_APP,
+      variant: "viewer",
+    });
+    expect(resolution).toEqual({
+      theme: "base",
+      palette: "app",
+      scheme: spec.scheme,
+      category: "derived",
+      lightProjection: false,
+      dark: true,
+      seed: { ...spec.tokens },
+      key: "fixed:ocean-dark",
+    });
+  });
+
+  it("renders the same pinned look in every app theme and in exports", () => {
+    for (const variant of ["viewer", "export", "typst"] as const) {
+      for (const appTheme of [LIGHT_APP, DARK_APP]) {
+        expect(
+          resolveMermaidTheme({
+            themeOption: "paper",
+            content: "graph LR",
+            appTheme,
+            variant,
+          }),
+        ).toMatchObject({
+          seed: { ...FIXED_DIAGRAM_THEMES.paper.tokens },
+          lightProjection: false,
+          key: "fixed:paper",
+        });
+      }
+    }
+  });
+
+  it("maps the `light` alias to `paper` but keeps `dark` as Mermaid's stock theme", () => {
+    expect(
+      resolveMermaidTheme({
+        themeOption: "light",
+        content: "graph LR",
+        appTheme: DARK_APP,
+        variant: "viewer",
+      }),
+    ).toMatchObject({ key: "fixed:paper", theme: "base" });
+    expect(
+      resolveMermaidTheme({
+        themeOption: "dark",
+        content: "graph LR",
+        appTheme: DARK_APP,
+        variant: "viewer",
+      }),
+    ).toMatchObject({ key: "stock:dark", theme: "dark", palette: "clean" });
+  });
+
+  it("honors fixed theme names as native pins (config.theme and %%{init}%%)", () => {
+    expect(
+      detectNativeThemePin("---\nconfig:\n  theme: nord\n---\ngraph LR\n"),
+    ).toBe("nord");
+    expect(
+      detectNativeThemePin("%%{init: {'theme': 'mono-dark'}}%%\ngraph LR\n"),
+    ).toBe("mono-dark");
+    expect(
+      resolveMermaidTheme({
+        themeOption: "tinted",
+        content: "---\nconfig:\n  theme: pine\n---\ngraph LR\n",
+        appTheme: LIGHT_APP,
+        variant: "viewer",
+      }),
+    ).toMatchObject({ key: "fixed:pine", theme: "base" });
+  });
+
+  it("flattens fixed themes to the neutral look when the export option is off", () => {
+    expect(
+      resolveMermaidTheme({
+        themeOption: "ocean-dark",
+        content: "graph LR",
+        appTheme: DARK_APP,
+        variant: "export",
+        documentThemes: false,
+      }),
+    ).toMatchObject({ key: "neutral", palette: "clean", theme: "default" });
+  });
+
+  it("covers all fixed names in the schema's option values", () => {
+    for (const name of FIXED_DIAGRAM_THEME_NAMES) {
+      expect(MERMAID_THEME_OPTION_VALUES).toContain(name);
+    }
+    expect(MERMAID_THEME_OPTION_VALUES).toContain("light");
   });
 });
 

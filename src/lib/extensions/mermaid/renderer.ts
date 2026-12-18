@@ -23,7 +23,7 @@ import {
   type MermaidRenderVariant,
   type MermaidThemeResolution,
 } from "./theme";
-import { FALLBACK_CATEGORY } from "../vega-lite/theme-config";
+import { FALLBACK_CATEGORY } from "$lib/utils/diagram-colors";
 import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
 import { bakeSvgTextStyles } from "$lib/export/svg-fonts";
@@ -253,11 +253,12 @@ async function awaitLabelFonts(content: string): Promise<void> {
  * top-level `fontSize` config key for this, so `themeVariables` is the lever.
  *
  * Theme palette: `app` resolutions seed `themeVariables` with the palette
- * derived from the app theme's CSS tokens ({@link appThemeVariables}) on top
- * of Mermaid's `base` theme; `clean` resolutions (stock themes, native pins,
- * the neutral export) pass ONLY the fontSize pin — Mermaid re-derives the
- * pinned theme's own palette from `configFromInitialize.themeVariables`, so
- * any parked override would bleed into a stock theme.
+ * derived from the app theme's CSS tokens ({@link appThemeVariables}) — or
+ * from a universal fixed diagram theme's pinned seed — on top of Mermaid's
+ * `base` theme; `clean` resolutions (stock themes, the neutral export) pass
+ * ONLY the fontSize pin — Mermaid re-derives the pinned theme's own palette
+ * from `configFromInitialize.themeVariables`, so any parked override would
+ * bleed into a stock theme.
  *
  * Always pins `gantt.useWidth` to the diagram's render width
  * ({@link diagramRenderWidth}) so gantt charts are laid out for the width
@@ -314,6 +315,7 @@ async function ensureInitialized(
             resolution.dark,
             resolution.scheme ?? "quiet",
             resolution.lightProjection,
+            resolution.seed,
           )
         : {}),
       fontSize: MERMAID_FONT_SIZE,
@@ -328,6 +330,7 @@ async function ensureInitialized(
             resolution.dark,
             resolution.scheme ?? "quiet",
             resolution.lightProjection,
+            resolution.seed,
           ),
         }
       : {}),
@@ -345,6 +348,7 @@ async function ensureInitialized(
             resolution.dark,
             resolution.scheme ?? "quiet",
             resolution.lightProjection,
+            resolution.seed,
           )
         : "") +
       (resolution.dark
@@ -433,6 +437,8 @@ export function remapSankeyPalette(
  * The categorical palette a render's category-dependent paint (sankey) maps
  * to: the theme-derived wheel, the neutral fixed palette, or nothing
  * (stock themes stay stock) — see {@link MermaidThemeResolution.category}.
+ * A universal fixed diagram theme passes its own seed so sankey follows the
+ * pinned look like every other family.
  */
 function categoryPaletteFor(
   resolution: MermaidThemeResolution,
@@ -444,6 +450,7 @@ function categoryPaletteFor(
         resolution.dark,
         resolution.scheme ?? "quiet",
         resolution.lightProjection,
+        resolution.seed,
       );
 }
 

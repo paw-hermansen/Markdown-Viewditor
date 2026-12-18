@@ -46,6 +46,7 @@ vi.mock("../label-paint", () => ({
     order.push("pin");
     return svg;
   }),
+  pinLabelInkFloor: (svg: string) => svg,
 }));
 
 vi.mock("../math-labels", () => ({
@@ -103,14 +104,20 @@ describe("renderMermaidSvgForTypst", () => {
   it("renders in the app theme — dark themes get dark diagrams", async () => {
     await renderMermaidSvgForTypst("graph LR; A-->B");
     expect(mermaidMock.initialize).toHaveBeenCalledWith(
-      expect.objectContaining({ theme: "dark" }),
+      expect.objectContaining({
+        theme: "base",
+        themeVariables: expect.objectContaining({ background: "#15171c" }),
+      }),
     );
 
     await renderMermaidSvgForTypst("graph LR; A-->C");
     setAppTheme("light");
     await renderMermaidSvgForTypst("graph LR; A-->D");
     expect(mermaidMock.initialize).toHaveBeenLastCalledWith(
-      expect.objectContaining({ theme: "default" }),
+      expect.objectContaining({
+        theme: "base",
+        themeVariables: expect.objectContaining({ background: "#fafafa" }),
+      }),
     );
   });
 
@@ -136,10 +143,17 @@ describe("renderMermaidSvgForTypst", () => {
     expect(svg).toContain("mmd-typst-");
   });
 
-  it("keeps the neutral export variant light (contract of the shared config)", async () => {
+  it("keeps the export variant in the theme's light form (contract of the shared config)", async () => {
+    setAppTheme("dark");
     await renderMermaidSvgForExport("graph LR; A-->B");
+    // The document's themes are kept — in the theme's light form: the
+    // accent hue follows the theme, but surfaces stay light so a dark
+    // theme's export prints like a light one's page.
     expect(mermaidMock.initialize).toHaveBeenCalledWith(
-      expect.objectContaining({ theme: "default" }),
+      expect.objectContaining({
+        theme: "base",
+        themeVariables: expect.objectContaining({ background: "#fafafa" }),
+      }),
     );
   });
 });

@@ -17,7 +17,10 @@ const { mockInvoke, mockAppDataDir } = vi.hoisted(() => ({
 vi.mock("@tauri-apps/api/path", () => ({ appDataDir: mockAppDataDir }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: mockInvoke }));
 
-import { loadUserThemes } from "../user-themes";
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import { guessThemeType, loadUserThemes } from "../user-themes";
 import { getThemeById, registerUserThemes } from "$lib/utils/themes";
 
 function fileEntry(name: string) {
@@ -146,5 +149,101 @@ describe("loadUserThemes", () => {
     } finally {
       warn.mockRestore();
     }
+  });
+});
+
+describe("guessThemeType", () => {
+  it("scores word keywords as substrings", () => {
+    expect(guessThemeType("/* highlighting, white-space */")).toBe("light");
+    expect(guessThemeType("/* a dark theme */")).toBe("dark");
+    expect(guessThemeType("A quiet pastel theme.")).toBe("dark"); // tie → dark
+  });
+
+  it("scores hex keywords as whole color literals only", () => {
+    // "#ffff00" and "#fff5f7" contain "#fff" as a substring but are not
+    // white — they must not score as pale (the Kaleidoscope trap).
+    expect(
+      guessThemeType(
+        "#viewer-content { background: #1a0a2e; color: #ffff00; }",
+      ),
+    ).toBe("dark");
+    expect(guessThemeType("#viewer-content { background: #fff5f7; }")).toBe(
+      "dark",
+    );
+  });
+
+  it("still scores the white shorthands", () => {
+    expect(guessThemeType("body { background: #fff; }")).toBe("light");
+    expect(guessThemeType("body { background: #ffffff; }")).toBe("light");
+    expect(guessThemeType("body { background: #fafafa; }")).toBe("light");
+    expect(guessThemeType("body { background: #f5f5f5; }")).toBe("light");
+  });
+
+  it("still scores the named dark base colors", () => {
+    expect(guessThemeType("body { background: #282c34; }")).toBe("dark");
+    expect(guessThemeType("body { background: #0d1117; }")).toBe("dark");
+    expect(guessThemeType("body { background: #1e1e2e; }")).toBe("dark");
+  });
+});
+
+describe("example themes in docs/themes", () => {
+  // The types CustomThemes.md's example table promises — locked here so a
+  // keyword-scoring change can never silently flip a shipped theme.
+  const expected: Record<string, "light" | "dark"> = {
+    "Winter.css": "light",
+    "Spring.css": "light",
+    "Summer.css": "light",
+    "Fall.css": "dark",
+    "theme-bubblegum.css": "light",
+    "theme-kaleidoscope.css": "dark",
+  };
+
+  it.each(Object.entries(expected))("%s is detected %s", (name, type) => {
+    const dir = fileURLToPath(
+      new URL("../../../../docs/themes/", import.meta.url),
+    );
+    const css = fs.readFileSync(path.join(dir, name), "utf8");
+    expect(guessThemeType(css)).toBe(type);
+  });
+});
+
+describe("theme token contract", () => {
+  // Every shipped theme defines the seven tokens the quiet/tinted Mermaid
+  // schemes derive from (docs/CustomThemes.md) — without them the diagrams
+  // fall back to the built-in skin instead of the theme's palette.
+  const tokens = [
+    "--accent",
+    "--bg-primary",
+    "--bg-secondary",
+    "--bg-tertiary",
+    "--text-primary",
+    "--text-secondary",
+    "--border",
+  ];
+
+  const missing = (css: string): string[] =>
+    tokens.filter((t) => !new RegExp(`^\\s*${t}\\s*:`, "m").test(css));
+
+  const read = (relative: string): string =>
+    fs.readFileSync(fileURLToPath(new URL(relative, import.meta.url)), "utf8");
+
+  const exampleThemes = fs
+    .readdirSync(
+      fileURLToPath(new URL("../../../../docs/themes/", import.meta.url)),
+    )
+    .filter((name) => name.endsWith(".css"));
+
+  const builtinThemes = fs
+    .readdirSync(
+      fileURLToPath(new URL("../../styles/highlight/", import.meta.url)),
+    )
+    .filter((name) => name.endsWith(".css"));
+
+  it.each(exampleThemes)("docs/themes/%s defines all seven", (name) => {
+    expect(missing(read(`../../../../docs/themes/${name}`))).toEqual([]);
+  });
+
+  it.each(builtinThemes)("highlight/%s defines all seven", (name) => {
+    expect(missing(read(`../../styles/highlight/${name}`))).toEqual([]);
   });
 });

@@ -4,6 +4,11 @@ import { compile } from "vega-lite";
 import * as vega from "vega";
 import { expressionInterpreter } from "vega-interpreter";
 import { buildVegaConfig } from "../theme-config";
+import {
+  buildDiagramPalette,
+  FALLBACK_SEED_TOKENS,
+} from "$lib/utils/diagram-colors";
+import { relativeLuminance } from "$lib/utils/color";
 import { inlineOnlyLoader } from "../loader";
 import { renderVegaLiteSpec } from "../render-core";
 import { resolveVegaLiteOptions } from "../schema";
@@ -123,7 +128,12 @@ describe("vega-lite upgrade contract", () => {
   it("config.font is emitted as a font-family attribute", () => {
     // (Verified through buildVegaConfig's export stack via render in the
     // test above; here the config plumbing itself is pinned.)
-    const config = buildVegaConfig("light", { font: "ContractFont" }) as {
+    const config = buildVegaConfig({
+      palette: buildDiagramPalette(FALLBACK_SEED_TOKENS.light, false, "quiet"),
+      paintBackground: false,
+      categoryBand: "mark",
+      font: "ContractFont",
+    }) as {
       font: string;
       background: string;
       text: { color: string };
@@ -218,28 +228,117 @@ describe("theme contract (dark-export and pinned-theme bugs)", () => {
     expect(svg).not.toContain("rgb(30, 30, 30)"); // DOM tokens ignored
   });
 
-  it("exports use the fixed light look even when the editor is dark-themed", async () => {
+  it("exports keep the document's themes in the app theme's light form", async () => {
     const host = setDomTheme("dark", "rgb(212, 212, 212)");
+    host.style.setProperty("--text-primary", "rgb(212, 212, 212)");
     const { svg } = await renderVegaLiteSpec(
       LABEL_SPEC,
       resolveVegaLiteOptions({}),
       { variant: "export" },
     );
     host.remove();
-    expect(svg).toContain("#333333"); // fixed very-dark-gray fg
-    expect(svg).not.toContain("212, 212, 212"); // no DOM leak into exports
+    // A dark editor must never wash its ink onto paper: labels take the
+    // built-in light skin's ink (the theme's light form).
+    expect(svg).toContain("#2d2d2d");
+    expect(svg).not.toContain("212, 212, 212");
   });
 
-  it("viewer auto charts follow the DOM theme tokens", async () => {
+  it("neutral exports flatten every theme to the fixed light look", async () => {
     const host = setDomTheme("dark", "rgb(212, 212, 212)");
+    host.style.setProperty("--text-primary", "rgb(212, 212, 212)");
+    const { svg } = await renderVegaLiteSpec(
+      LABEL_SPEC,
+      {
+        ...resolveVegaLiteOptions({ theme: "ocean-dark" }),
+        documentThemes: false,
+      },
+      { variant: "export" },
+    );
+    host.remove();
+    // Even a pinned dark fixed theme flattens: "make this a neutral
+    // document" is absolute.
+    expect(svg).toContain("#333333"); // fixed very-dark-gray fg
+    expect(svg).not.toContain("212, 212, 212");
+    expect(svg).not.toContain("#121d2b"); // ocean-dark's page never paints
+  });
+
+  it("viewer charts follow the DOM theme tokens", async () => {
+    const host = setDomTheme("dark", "rgb(212, 212, 212)");
+    host.style.setProperty("--text-primary", "rgb(212, 212, 212)");
     const { svg } = await renderVegaLiteSpec(
       LABEL_SPEC,
       resolveVegaLiteOptions({}),
     );
     host.remove();
     expect(svg).toContain("rgb(212, 212, 212)");
-    // auto stays see-through: no painted background rect.
+    // Adaptive voices stay see-through: no painted background rect.
     expect(svg).not.toContain("#202124");
     expect(svg).not.toContain("#ffffff");
+  });
+});
+
+describe("range roles (scheme-object ramps)", () => {
+  it("short domains draw distinct steps across the ramp, not its palest slots", async () => {
+    // If `config.range.ordinal` (and ramp/heatmap/diverging) carried a bare
+    // color array, a 2-category ordinal scale would take the array's first
+    // two entries — the palest end of a monotone ramp. Passing the array as
+    // a scheme makes Vega interpolate it the way it treats built-in schemes,
+    // so short domains still get distinguishable steps.
+    const palette = buildDiagramPalette(
+      FALLBACK_SEED_TOKENS.light,
+      false,
+      "tinted",
+    );
+    const config = buildVegaConfig({
+      palette,
+      paintBackground: false,
+      categoryBand: "mark",
+      font: "TestFont",
+    });
+    const compiled = compile(
+      {
+        data: {
+          values: [
+            { c: "a", v: 1 },
+            { c: "b", v: 2 },
+          ],
+        },
+        mark: "bar",
+        encoding: {
+          x: { field: "c", type: "nominal" },
+          y: { field: "v", type: "quantitative" },
+          color: { field: "c", type: "ordinal" },
+        },
+        width: 60,
+        height: 60,
+      } as never,
+      { config } as never,
+    );
+    const view = new vega.View(
+      vega.parse(compiled.spec, undefined, { ast: true }),
+      {
+        expr: expressionInterpreter,
+        renderer: "none",
+        loader: inlineOnlyLoader,
+      } as never,
+    );
+    await view.runAsync();
+    const scale = view.scale("color") as (d: string) => string;
+    const first = relativeLuminance(scale("a"))!;
+    const second = relativeLuminance(scale("b"))!;
+    view.finalize();
+
+    // Two categories must stay clearly distinguishable. The bare-array form
+    // would hand a 2-value domain the ramp's first two slots, and a linear
+    // *contrast* ramp bunches those at the pale end — which is why the ramp
+    // roles carry scheme objects and the ramp is swept in lightness.
+    const ramp = palette.scales.ordinal;
+    const naiveGap = Math.abs(
+      relativeLuminance(ramp[0])! - relativeLuminance(ramp[1])!,
+    );
+    const gap = Math.abs(first - second);
+    expect(gap).toBeGreaterThan(Math.max(naiveGap, 0.1));
+    // Order follows the ramp: the later rank takes the stronger color.
+    expect(second).toBeLessThan(first);
   });
 });

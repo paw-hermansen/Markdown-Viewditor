@@ -481,6 +481,43 @@ must see live KaTeX to convert labels to SVG text + `<image>`. Any new
 Mermaid render path that feeds the viewer has to go through the pass.
 Regression: `__tests__/math-labels*.test.ts`, TEST-PLAN S2.3.
 
+## Mermaid Label Ink (diagram ink wins)
+
+Labels are `div > span.nodeLabel > p`; Mermaid's theme rules color the label
+wrapper (`#id span`, `#id .label`) and the `<p>`/`code`/`strong`/`em`/`a`
+leaves inside inherit. A custom theme rule targeting one of those leaves
+(`#viewer-content p { color: … }`) beats that inheritance and repaints the
+label in the APP's ink — the Fall/forest quirk: a forest-pinned diagram
+(light-green boxes, dark ink) showed Fall's light `--ember-ink` text.
+Built-in themes only set `color` on `#viewer-content` itself (inheritance,
+outranked by the diagram's rules), which is why the bug hid in custom
+themes.
+
+`pinLabelInkFloor()` (label-paint.ts, `postProcessSvg`, before
+`pinLabelMathPaint` — KaTeX glyph paths resolve `currentColor` against the
+floored ink) makes the diagram's ink win, in two pins:
+
+1. an inline `color: <diagram ink>` (`themeTextColorFromSvg`) on every
+   `<foreignObject>` — the inheritance floor for families whose label HTML
+   carries no color rule at all (the sequence-label case). Any rule
+   targeting any inner element still wins for its subtree — legitimately
+   colored labels (journey faces, state edge labels) stay faithful — and an
+   existing `color` on the foreignObject is diagram/author intent and is
+   kept.
+2. a `color: inherit` rule on the leaf elements (`p`, `code`, `strong`,
+   `em`, `a`, `i`, `b`, `sub`, `sup`) appended to the diagram's OWN
+   `<style>`, scoped by its root id. Id-scoped, it outranks custom-theme
+   element rules WITHOUT `!important` (which would also beat author inline
+   styles inside labels), and it travels with the SVG — viewer, pre-render
+   temp container, print clone and standalone exports alike.
+
+`span` is deliberately NOT floored — it is the diagram's own text-coloring
+channel. The precedence ladder inside labels: diagram rules (wrapper and
+spans) → the ink floor → inheritance → never the app/custom theme.
+
+Regression: `__tests__/label-paint.test.ts` (the unit pins plus a real
+Mermaid run of the forest-pinned flowchart from the report).
+
 ## Mermaid Label Math Paint (KaTeX glyph paths)
 
 Mermaid's theme CSS hard-codes the paint of KaTeX's SVG glyph paths inside
@@ -522,10 +559,11 @@ and follows custom theme colors Mermaid's theme variables don't know.
 ## Mermaid Label Math Ink (export captures)
 
 Captured label math must be inked in the **render variant's theme ink**,
-never the app viewer's text colour. The export variant renders every
-diagram in Mermaid's light `default` theme (printer-friendly regardless of
-the app theme), so all its `<text>` labels paint with the theme's
-`textColor` (`#333`) — but label _math_ is a bitmap captured from KaTeX
+never the app viewer's text colour. The export variant renders `app`-themed
+diagrams in Mermaid's light `default` theme (printer-friendly regardless of
+the app theme; explicitly pinned themes render in their own ink — see
+"Mermaid Theme Contract"), so all its `<text>` labels paint with the theme's
+`textColor` (`#333` in the neutral look) — but label _math_ is a bitmap captured from KaTeX
 HTML (`fo-labels.ts`), and the capture paints the label's computed `color`.
 That colour is wrong in two independent ways:
 
@@ -721,8 +759,8 @@ height: auto`), `false` keeps the scaled size and scrolls horizontally —
    strokes/labels on transparency, invisible on ODT's white, background-less
    page. ODT export resolves `theme=auto` to the `light` palette
    (`buildSmilesOptions` in `export/odt/media.ts`) — the same
-   neutral-document contract as Mermaid's export variant (its
-   `themeId: "export"` pins the default/light Mermaid theme), the hardcoded
+   neutral-document contract as Mermaid's export variant (its `app` mode
+   pins the default/light Mermaid theme — see "Mermaid Theme Contract"), the hardcoded
    light hljs palette in `odt/highlight.ts`, and math-render's forced `#000`
    raster text. Explicitly pinned themes are honored in every export (Mermaid
    honors frontmatter `config.theme` pins the same way). PDF/print and HTML
@@ -755,7 +793,10 @@ Upgrade checklist:
    stylesheet the pin targets.
 3. `npx vitest run` — the upgrade-contract suites are the tripwires, and the
    SMILES renderer contract tests pin the smiles-drawer drawing API and size
-   behavior.
+   behavior. The theme map tripwires (`theme.test.ts` "stock theme
+   registration", `theme-palette-integration.test.ts`) fail when an upgrade
+   renames/drops themes or grows the token surface the `app` palette derives
+   from — see "Mermaid Theme Contract".
 4. On Linux: `python3 testing/tools/zoom-sweep/mermaid-zoom-sweep.py`.
 5. Manual (the zoom bugs only reproduce on WebKit): S6 and S15 of the test
    plan — especially 15.7–15.10 and 15.19–15.26 — on Linux and macOS.
@@ -772,6 +813,104 @@ order and covers `$$…$$`, `\[…\]`, bare `\begin{}`, and ` ```math `
 fences. If you touch this, the monotonicity test in
 `__tests__/markdown-math.test.ts` must stay green.
 
+## Mermaid Theme Contract (base theme, stock themes, pins)
+
+`src/lib/extensions/mermaid/theme.ts` decides **which** Mermaid theme a
+diagram renders with and **which palette** feeds it; `renderer.ts` only turns
+the resolution (`MermaidThemeResolution`) into a `mermaid.initialize` config
+and a cache key. Precedence (later wins — Mermaid always applies a diagram's
+own config last, over whatever the site was initialized with):
+
+1. **A native pin in the diagram source**: `config.theme` in YAML frontmatter
+   or `theme` in an `%%{init: …}%%` directive (`detectNativeThemePin`; the
+   last pin in the source wins — stock names and the two app schemes are
+   all pin values). Stock pins initialize **clean** (`palette: "clean"` —
+   only the label `fontSize` pin): Mermaid re-derives the pinned theme over
+   `configFromInitialize.themeVariables`, and a parked app palette would
+   bleed into the re-derivation ("stock" would stop being stock — the whole
+   reason the clean mode exists). Scheme pins (`config.theme: quiet|tinted`)
+   need no such care: Mermaid only re-derives REGISTERED names, so the
+   palette survives — they render with that scheme exactly like the `theme`
+   option does, at native-pin precedence.
+2. **The `theme` fence/directive option** — `{theme=forest}` on the fence,
+   `<!-- mermaid: theme=forest -->` for the rest of the document (`!theme`
+   resets to the default), values in `MERMAID_THEME_OPTION_VALUES`. Stock
+   themes selected this way render unmodified (clean); the universal fixed
+   diagram themes (`paper`, `ocean`, `nord`, …) render with their pinned
+   seed; `quiet` (default) and `tinted` are the app-derived schemes below.
+3. **The universal fixed diagram themes** (`paper`, `ocean`, `nord`, … — see
+   [Diagram Color Contracts](diagram-colors.md)): `theme: "base"` +
+   `appThemeVariables(dark, scheme, lightProjection, seed)` with the theme's
+   own immutable seed, never the viewer's tokens. Self-contained: identical
+   in every app theme and every export.
+4. **The app-derived schemes**: `theme: "base"` + `appThemeVariables(dark,
+scheme)` — surfaces from the viewer's CSS tokens (`--bg-primary`,
+   `--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary`,
+   `--border`, the `--mermaid-main-bkg` override) so every app theme —
+   built-in and custom alike — gets diagrams that match it. The two schemes
+   are two voices for one theme (`AppScheme`, an alias of `DiagramScheme`):
+   - `quiet` (default) — gray boxes, series on the 12-step theme-tinted gray
+     ramp (the fill band's `1.15–2.5:1` and the mark band's mid-contrast
+     grays). Tufte's gray-first rule applied to diagrams.
+   - `tinted` — one muted accent-family box fill (forest-look) and the muted
+     categorical wheel for series (`deriveCategoryPalette`, shared with the
+     Vega-Lite charts — 28–45% saturation, the Wong/ColorBrewer band; fills
+     clear 3:1, label ink 4.5:1, alternating luminance bands for CVD).
+
+   Both palettes are complete: box fills/borders, the `cScale*`/`pie*`/
+   `git*`/`actor*`/`fillType*` slots, the `xyChart.plotColorPalette` and
+   `radar.graticuleColor` object tokens, and C4's config palette
+   (`appC4Variables` — the one family whose colors live in the diagram
+   config). `base`'s `updateColors()` derives the remaining token surface
+   from those seeds. Explicit `--diagram-category-1..8` colors on
+   `#viewer-content` (the deprecated `--vega-category-1..8` names still
+   work) steer the series slots in **both** voices and every library — the
+   gaps keep each band's derived colors. The `*Inv` slots carry
+   page-contrast ink variants (`inkVariant`), not Mermaid's `invert()`
+   derivation — see "Mermaid Theme Colors".
+
+Contracts riding on the resolution:
+
+- **The export document** (ODT/DOCX, and the typeset PDF's neutral style):
+  `resolveMermaidTheme`'s export branch takes the pipeline's
+  `documentThemes` flag (the ODT/DOCX dialog option "Keep the document's
+  diagram themes", persisted per format, default on — `options.documentThemes`
+  on the render call). On: stock pins render as pinned, fixed themes as
+  pinned, the schemes (and the implicit quiet) render in the theme's
+  **light form**
+  (`resolution.lightProjection` — `readViewerSeedTokens` reads only the
+  `--accent` hue live; surfaces/inks stay the built-in light skin and
+  `--mermaid-main-bkg` is dropped): the theme's color family travels to
+  paper, but fills never solve against a dark page — a dark theme exports
+  as its light form, never washed-out grays on white. The theme identity
+  rides the cache key (`scheme:…:print:<type>:<themeId>`) since the look
+  follows the theme. Off: the fully neutral artifact — every diagram,
+  pinned or not, renders Mermaid's light `default` (`key: "neutral"`,
+  `category: "fixed"` for sankey's fixed palette). The typeset PDF's
+  theme-capable style follows the app theme instead (variant `typst`).
+- **`resolution.dark`** is the _effective_ theme's look (`isDarkMermaidTheme`
+  for stock names, the app theme type for the schemes) and drives the dark-paint
+  repairs and the sankey blend fix — see "Mermaid Theme Colors" below. Stock
+  dark themes: `dark`, `neo-dark`, `redux-dark`, `redux-dark-color`.
+- **The dark shim** in `appThemeVariables` (`altSectionBkgColor`,
+  `excludeBkgColor`, `attributeBackgroundColor*`, `tertiaryColor`,
+  `darkMode: true`) covers the `base` derivations that are literal light
+  values even with `darkMode` — white table rows/sections on a dark page.
+  Extend it when `__tests__/theme-palette-integration.test.ts` fails (it
+  compares unresolved-paint-token counts against Mermaid's own dark theme,
+  family by family, on real output).
+- **Stock names** (`STOCK_MERMAID_THEMES`, schema `values`) are pinned
+  against Mermaid's theme registry by the "stock theme registration" test in
+  `__tests__/theme.test.ts` — the tripwire for a Mermaid upgrade renaming or
+  dropping themes.
+
+Regression: `__tests__/theme.test.ts` (resolution chain, pin detection, CSS
+token mapping), `__tests__/theme-palette-integration.test.ts` (real Mermaid),
+`__tests__/mermaid.test.ts` (option/directive wiring, clean-vs-palette init,
+cache keys, the export `documentThemes` axis), `__tests__/render-typst-variant.test.ts`
+(variant theme axes), `export/__tests__/odt-mermaid.test.ts` +
+`docx.test.ts` (the option groups and the option's ride to the renderer).
+
 ## Mermaid Theme Colors (C4 paint, dark scales, sankey blend)
 
 Three diagram families bypass `themeVariables`; their colors are pinned
@@ -783,24 +922,111 @@ by these contracts (all fixed 2026-12 from viewer bug reports):
   theme's `textColor`. `repairC4HardcodedPaint` (renderer.ts,
   `postProcessSvg`, C4 diagrams only) remaps the hard-coded paint to the
   theme ink so edges match their heads in both themes and all exports.
-- **Dark scale palettes** — pie/mindmap read `cScale0..11`,
-  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own _dark_ theme fills
-  unmapped tokens with near-black values (black mindmap boxes, dark
-  purple pie slices). Dark app themes feed those tokens from the app's
-  categorical palette (`--vega-category-1..8` — the same contract the
-  Vega-Lite charts use, so chart colors match across diagram types),
-  with contrasting label ink and `pieStrokeColor/Outer: none`,
-  `pieOpacity: 1`. Light themes keep Mermaid's defaults (unchanged on
-  purpose).
+- **Scale palettes** — pie/mindmap/git/timeline/kanban read `cScale0..11`,
+  `cScaleLabel*`, `git*`, `pie*`; Mermaid's own palettes fill unmapped
+  tokens with the theme's shape colors (black mindmap boxes, dark purple
+  pie slices on dark backgrounds). The `app` palette feeds those tokens
+  from the scheme's FILL palette in **both** light and dark
+  (`mermaidScaleVariables` in theme.ts), in spread order, with contrasting
+  label ink and `pieStrokeColor/Outer: none`, `pieOpacity: 1`. Stock themes
+  keep their own scale palettes (clean init). Dark additionally maps
+  `tertiaryColor` to the theme's visible dark surface (the dark shim in
+  `appThemeVariables`) — Mermaid derives it near-black there.
 - **Timeline axes and lines** — the timeline renderer hard-codes
   `stroke="black"` and `#666` strokes/fills (axes, dotted lines, event
   text) and derives `tertiaryColor` near-black in Mermaid's dark theme.
-  Dark themes run `repairTimelineHardcodedPaint` (postProcessSvg) and
-  map `tertiaryColor` to a visible dark surface; light themes keep
+  Effective-dark renders (`resolution.dark` — see the theme contract)
+  run `repairTimelineHardcodedPaint` (postProcessSvg) and
+  map `tertiaryColor` to a visible dark surface; light renders keep
   black (intended there).
+- **Sankey's renderer palette** — sankey is the one family whose colors
+  never come from `themeVariables`: the renderer paints nodes and link
+  gradients with d3's `schemeTableau10`. `remapSankeyPalette` (renderer.ts,
+  postProcessSvg, sankey diagrams only) swaps those ten scheme colors for
+  the scheme's FILL palette (`app` renders — the export variant from the
+  theme's light form) or the fixed neutral palette (a fully neutral
+  export, `documentThemes: false`) — stock themes keep the scheme (clean).
+  User-specified sankey node colors pass through untouched.
 - **Sankey links** — sankey ignores `themeVariables` entirely; its
   gradient links are drawn with `mix-blend-mode: multiply` at 0.5
   opacity, which crushes them into dark fields on dark backgrounds.
-  Dark themes set `themeCSS: .links .link { mix-blend-mode: normal
+  Effective-dark renders set `themeCSS: .links .link { mix-blend-mode: normal
 !important; }` (the renderer writes the blend inline, so `!important`
   is required).
+
+### The A/B tripwire and the known-literal allowlist
+
+`__tests__/theme-palette-integration.test.ts` renders every family under
+both schemes × both skins × two fully disjoint palettes (different accent
+hues AND surfaces — derivation chains quantize, near-identical phases
+collide in hex space) and fails on any paint value that does not respond to
+the palette unless it is listed in the test's `KNOWN_LITERALS`. That allowlist is this audit's "known upstream literals"
+column — new hard-coded upstream paint must be repaired or added to both.
+The documented set today:
+
+| Family                                                                                                            | Theme-following paint                                                                                                                | Known literals (unrepaired)                                                                                                            |
+| ----------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| flowchart, class, state, er, sequence, block, quadrant, requirement, cynefin, abnf, ebnf, peg, railroad, info, c4 | tokens (c4's `#444444` repaired)                                                                                                     | state: `#e0e0e0` alt-composite, `red` edge-label fallback (overridden by theme CSS), arrowhead `#333` fallback                         |
+| pie, mindmap, gitGraph                                                                                            | categorical wheel (`pie*`, `cScale*`, `git0..7`)                                                                                     | kanban/mindmap `#efefef` placeholder; gitGraph `lightgrey` commit chrome                                                               |
+| xychart                                                                                                           | `xyChart.plotColorPalette` ← wheel (complete-object token)                                                                           | —                                                                                                                                      |
+| radar                                                                                                             | `radar.graticuleColor` ← `--border` (complete-object token)                                                                          | —                                                                                                                                      |
+| journey                                                                                                           | `actor0..5` themeVariables + `fillType*` derivation                                                                                  | config-default actor/section attrs (dead — themed CSS overrides them; badges on actors past the sixth are the one gap), face `#FFF8DC` |
+| timeline                                                                                                          | `mainBkg`/`nodeBorder` sections (per-item palette look is gate-locked to the `redux-color` theme names — mermaid's `colorThemeGate`) | `black`/`#666` (repaired on dark), `#ffffff` flood color                                                                               |
+| sankey                                                                                                            | remap pass → wheel / fixed palette                                                                                                   | (scheme colors themselves are remapped in `app` renders)                                                                               |
+| ishikawa, packet                                                                                                  | block tokens (`leaf*`, `section*`, `block*`, byte colors)                                                                            | `#000000` accents                                                                                                                      |
+| venn                                                                                                              | `venn1..8` derivation                                                                                                                | `black`/`purple`/`#f4f4f4`                                                                                                             |
+| wardley                                                                                                           | —                                                                                                                                    | the fixed annotation look (33 literals — inherent to the diagram)                                                                      |
+| architecture                                                                                                      | `archEdge*` tokens                                                                                                                   | icon-tile accent `#087ebf`, `#777`-family strokes                                                                                      |
+| gantt                                                                                                             | task tokens                                                                                                                          | accents `#00B9FA`/`#F95002`, `#000`                                                                                                    |
+| usecase, swimlanes                                                                                                | not registered in Mermaid 12.0.0 (bundled only)                                                                                      | —                                                                                                                                      |
+
+### The polarity measurement (fill vs mark)
+
+The fill/mark split per family is **measured**, not asserted: the same
+suite parses every family's rendered SVG, flattens its CSS cascade
+(`materializeSvgPaint`), resolves class-rule and inline-style fills and
+gradient stops, estimates shape areas (exact for rect/circle/ellipse/
+polygon; shoelace for paths — a bbox counts a thin diagonal arrow as its
+full rectangle), and computes the area-weighted mean contrast of the
+theme-driven fills against the page. Geometry-only shapes (clipPath/mask/
+marker/defs content — treemap clips every leaf) are excluded, and so are
+the documented fixed literals (the A/B test owns those). Three classes,
+pinned per family and per scheme/skin:
+
+- **fill-dominant** (the areas carrying text: flowchart/class/state/er/
+  sequence/journey/mindmap/gitGraph/pie/timeline/c4/sankey/kanban/
+  quadrant/requirement/block/treemap/…): weighted mean ≤ 2.8 — the fill
+  band. This is the objective form of "light colors on light themes, dark
+  on dark".
+- **mark-dominant** (xychart): 2.8–6.5/9.5 — the middle band.
+- **line-art** (radar's translucent curves, architecture's stroked groups
+  and fixed icon tiles): whatever themed area they paint stays in the fill
+  band; they have no dominant slabs to invert.
+
+The measured bands mirror the derivation targets in `theme-config.ts`: the
+FILL palette solves per entry across `FILL_CONTRAST = [1.15, 2.5]` off the
+page (`tinted` alternates 1.25/2.3 inside the band, `quiet` ramps across the
+whole of it), the MARK palette alternates `CATEGORY_CONTRAST_TARGETS` (light
+skins 3.3/5.2, dark skins 6.5/9) so the solved lightness keeps label ink
+above 4.5:1, and both palettes are returned in **spread order**
+(`spreadSeries` — slot `i` draws raw entry `(i * SERIES_STRIDE) % 12`,
+stride 5, coprime with 12): two neighboring slices or bars never sit on
+adjacent palette entries. This is the only home for the color model's
+numbers; user docs describe the look, not the solve.
+
+The classification itself came from the measurement (architecture
+measured "no themed fills at all" — its groups are stroke-based — and
+moved to line-art; ishikawa measured "text-ink slabs" and got its
+`appThemeCss` box rules). The palette guidance behind `quiet`/`tinted`:
+Tufte (gray-first, high-contrast color reserved for the focal value), Bang
+Wong's CVD-safe qualitative palette and Cynthia Brewer's ColorBrewer sets
+(muted 28–45% saturation, luminance separation). The saturation band and
+the contrast/CVD solving are pinned by
+`__tests__/category-palette.test.ts`.
+
+Two merge-layer facts keep appearing above and are worth remembering:
+Mermaid's `config.calculate()` re-applies overrides _after_ deriving (a
+partial object token like `xyChart` would clobber every derived key — pass
+the complete object), and `assignWithDepth` **appends** arrays instead of
+replacing them (no array-valued config like `journey.actorColours` can
+ever be overridden through `initialize`).

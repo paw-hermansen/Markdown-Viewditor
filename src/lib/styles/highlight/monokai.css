@@ -103,6 +103,8 @@ support/type #66D9EF, parameter #FD971F, comment #75715E
 #viewer-content {
   background: #272822;
   color: #f8f8f2;
+  /* The app contract (docs/CustomThemes.md): these seven steer the
+     quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel. */
   --border: #3e3d32;
   --bg-tertiary: #2d2e27;
   --accent: #a6e22e;

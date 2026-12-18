@@ -22,10 +22,12 @@ import { settingsState, updateSetting } from "$lib/stores/settings.svelte";
 import {
   HTML_BUNDLE_OPTION_ID,
   HTML_OPTION_ID,
+  OPTION_DOCX_DIAGRAM_THEMES,
   OPTION_DOCX_INCLUDE_FRONTMATTER,
   OPTION_DOCX_RASTER_RESOLUTION,
   OPTION_DOCX_RASTERIZE_MATH,
   OPTION_DOCX_RASTERIZE_SVG,
+  OPTION_ODT_DIAGRAM_THEMES,
   OPTION_ODT_INCLUDE_FRONTMATTER,
   OPTION_RASTER_RESOLUTION,
   OPTION_RASTERIZE_MATH,
@@ -78,6 +80,7 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
     },
   },
   [OPTION_ODT_INCLUDE_FRONTMATTER]: booleanSetting("odtIncludeFrontmatter"),
+  [OPTION_ODT_DIAGRAM_THEMES]: booleanSetting("odtDiagramThemes"),
   [OPTION_DOCX_RASTERIZE_MATH]: booleanSetting("docxRasterizeMath"),
   [OPTION_DOCX_RASTERIZE_SVG]: booleanSetting("docxRasterizeSvg"),
   [OPTION_DOCX_RASTER_RESOLUTION]: {
@@ -91,6 +94,7 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
     },
   },
   [OPTION_DOCX_INCLUDE_FRONTMATTER]: booleanSetting("docxIncludeFrontmatter"),
+  [OPTION_DOCX_DIAGRAM_THEMES]: booleanSetting("docxDiagramThemes"),
   [HTML_OPTION_ID]: booleanSetting("htmlIncludeFrontmatter"),
   [HTML_BUNDLE_OPTION_ID]: booleanSetting("htmlBundleIncludeFrontmatter"),
   // Shared toggle setting, own option id (ids are unique per exporter).

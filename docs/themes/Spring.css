@@ -23,6 +23,17 @@
   --blossom-leaf: #5f9e6e;
   --blossom-honey: #c98a2d;
   --blossom-border: #eedbd7;
+
+  /* The app contract (docs/CustomThemes.md): these seven steer the
+     quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel.
+     Mapped from the blossom palette so diagrams follow this theme. */
+  --accent: var(--blossom-pink);
+  --bg-primary: var(--blossom-bg);
+  --bg-secondary: var(--blossom-panel);
+  --bg-tertiary: var(--blossom-code-bg);
+  --text-primary: var(--blossom-ink);
+  --text-secondary: var(--blossom-muted);
+  --border: var(--blossom-border);
 }
 
 /* ===== Code highlighting ===== */

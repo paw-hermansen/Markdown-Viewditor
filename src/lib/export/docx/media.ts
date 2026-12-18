@@ -21,6 +21,8 @@ import {
 } from "$lib/extensions/katex/renderer";
 import { rasterizeSvg } from "../svg-rasterize";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
+import { OPTION_DOCX_DIAGRAM_THEMES } from "../docx/options";
+
 import { SMILES_OPTIONS_SCHEMA } from "$lib/extensions/smiles/schema";
 import {
   narrowVegaLiteOptions,
@@ -492,7 +494,13 @@ export function buildMermaidOptions(
   ctx: DocxBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
-): { align: string; maxWidth: number; fitToWidth: boolean } {
+): {
+  align: string;
+  maxWidth: number;
+  fitToWidth: boolean;
+  theme: string;
+  documentThemes: boolean;
+} {
   const dirState = lookupDirectiveState(
     ctx.mermaidDirectiveStateMap,
     sourceLine,
@@ -513,6 +521,14 @@ export function buildMermaidOptions(
     maxWidth: typeof merged.maxWidth === "number" ? merged.maxWidth : 800,
     fitToWidth:
       typeof merged.fitToWidth === "boolean" ? merged.fitToWidth : true,
+    // The resolved theme option rides to the renderer, which decides the
+    // effective theme together with any native config.theme pin in the
+    // diagram source (theme.ts) — pinned themes are honored in exports.
+    theme: typeof merged.theme === "string" ? merged.theme : "quiet",
+    // The export dialog's "keep the document's diagram themes" choice
+    // (option-settings.ts remembers it): schemes export as the document
+    // resolves them or, off, in Mermaid's light default theme.
+    documentThemes: ctx.options[OPTION_DOCX_DIAGRAM_THEMES] !== false,
   };
 }
 
@@ -565,9 +581,11 @@ export function buildVegaLiteOptions(
     },
   );
   const opts = narrowVegaLiteOptions(merged);
-  // DOCX is a neutral document (the SMILES `theme=auto` contract above):
-  // resolve auto to light; an explicitly pinned theme is honored.
-  if (opts.theme === "auto") opts.theme = "light";
+  // The export dialog's "keep the document's diagram themes" choice
+  // (option-settings.ts remembers it), shared with Mermaid: on renders the
+  // adaptive voices (quiet/tinted) in the app theme's light form and fixed
+  // themes as pinned; off flattens every chart to the neutral light look.
+  opts.documentThemes = ctx.options[OPTION_DOCX_DIAGRAM_THEMES] !== false;
   return opts;
 }
 

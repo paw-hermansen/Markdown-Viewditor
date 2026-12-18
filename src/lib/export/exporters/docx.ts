@@ -28,6 +28,7 @@ import {
   OPTION_DOCX_RASTERIZE_SVG,
   OPTION_DOCX_RASTER_RESOLUTION,
   OPTION_DOCX_INCLUDE_FRONTMATTER,
+  OPTION_DOCX_DIAGRAM_THEMES,
   readOptions,
 } from "../docx/options";
 
@@ -89,6 +90,19 @@ export function docxOptionGroups(ctx: ExportContext): OptionGroup[] {
           id: OPTION_DOCX_RASTERIZE_SVG,
           label: "Rasterize as PNG images",
           hint: "On (default): PNG only. Off: SVG with a PNG fallback — sharper zoom in Word 2016+, older viewers show the PNG.",
+          kind: "toggle",
+          value: true,
+        },
+      ],
+    },
+    {
+      id: "diagram-themes",
+      label: "Diagram themes",
+      options: [
+        {
+          id: OPTION_DOCX_DIAGRAM_THEMES,
+          label: "Keep the document's diagram themes",
+          hint: "On (default): diagrams export as the document resolves them — pinned themes as pinned, the quiet/tinted schemes in the theme's light form. Off: fully neutral document — Mermaid diagrams render in Mermaid's light default theme, Vega-Lite charts in a neutral light palette.",
           kind: "toggle",
           value: true,
         },

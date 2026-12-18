@@ -227,6 +227,20 @@ The load-bearing ones:
   viewer lays the grid out exactly as measured.
 - **Shading is `w:val="clear"`** + `w:fill` — `solid` renders black in some
   viewers. List markers come from `numbering.xml`, never literal glyphs.
+- **Code runs name a font every viewer resolves** — `Code`/`CodeBlock` use
+  `Courier New` (`CODE_FONT` in `docx/styles.ts`), and `CodeBlock` pins its
+  line height (`w:line="240" w:lineRule="atLeast"` = 12pt for the 10pt code
+  font) instead of `auto`. An unresolvable font name is not a soft
+  fallback: LibreOffice substitutes an _arbitrary_ installed font
+  (observed: Lohit Telugu — its zero-advance `U+0060` merged a ``` fence
+  into one backtick, and its 1.83em metrics inflated the `auto` line
+  height to ~1.7×). Don't "fix" this with `fontTable` `w:altName` —
+  LibreOffice ignores it — and note only _metric-compatible_ fontconfig
+  aliases resolve (Calibri→Carlito, Courier New→Liberation Mono); generic
+  ones (Consolas→monospace) fall into the arbitrary substitute. Same
+  reason `auto` is banned on code paragraphs: line height must not depend
+  on which font the viewer ends up with. Regression: "styles code with a
+  cross-viewer font and pinned line spacing" in `docx.test.ts`.
 - **Inline drawings only** (`wp:inline`); images PNG/JPEG/GIF. SVG is
   PNG-only by default (`docx.rasterizeSvg`, the safe default); its opt-in
   vector mode embeds `asvg:svgBlip` **with a mandatory PNG fallback blip**

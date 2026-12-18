@@ -204,12 +204,20 @@ describe("docxExporter option groups", () => {
       tokens: [],
     }) ?? [];
 
-  it("declares the four option groups", () => {
+  it("declares the five option groups", () => {
     const labels = groups.map((g) => g.label);
     expect(labels).toContain("Frontmatter");
     expect(labels).toContain("Math formulas");
     expect(labels).toContain("SVG images, Mermaid diagrams, SMILES");
+    expect(labels).toContain("Diagram themes");
     expect(labels).toContain("Image resolution");
+  });
+
+  it("defaults the diagram-themes toggle to on (document themes kept)", () => {
+    const opt = groups.find((g) => g.label === "Diagram themes")?.options[0];
+    expect(opt?.value).toBe(true);
+    expect(opt?.hint).toMatch(/On \(default\)/);
+    expect(opt?.hint).toMatch(/light default theme/);
   });
 
   it("marks the recommended defaults on the rasterization checkboxes", () => {
@@ -382,10 +390,10 @@ describe("docxExporter content mapping", () => {
       Number(m[1]),
     );
     expect(widths.length).toBe(5);
-    // `explicitHydrogens` (17 chars) at the real Consolas advance
-    // (0.55em) of the 10pt Code style.
+    // `explicitHydrogens` (17 chars) at the real Courier New advance
+    // (0.6em) of the 10pt Code style.
     expect(widths[0]).toBeGreaterThanOrEqual(
-      ((17 * 0.55 * (10 * 96)) / 72) * 15,
+      ((17 * 0.6 * (10 * 96)) / 72) * 15,
     );
     // Explicit cell margins, so every viewer lays the grid out at the
     // widths `columnTwips` computed.
@@ -405,6 +413,33 @@ describe("docxExporter content mapping", () => {
     expect(count(xml, '<w:pStyle w:val="CodeBlock"/>')).toBe(3);
     expect(xml).toContain("  indented();");
     expect(xml).toContain('xml:space="preserve"');
+  });
+
+  it("styles code with a cross-viewer font and pinned line spacing", async () => {
+    // Regression: code styles named `Consolas`, which no LibreOffice
+    // installs have. Its substitute is an *arbitrary* font (observed:
+    // Lohit Telugu — zero-advance `U+0060` merged a ``` fence into one
+    // backtick, and 1.83em metrics inflated the `w:lineRule="auto"` code
+    // line height to ~1.7×). So code runs must name a font every viewer
+    // resolves (Courier New — real in Word/Google Docs, Liberation Mono
+    // via fontconfig's metric alias on Linux; `fontTable` `w:altName`
+    // hints are ignored by LibreOffice), and the code line height must
+    // be pinned in twips instead of following the resolved font.
+    const stylesXml = await getStylesXml("```js\nlet x = 1;\n```");
+    expect(stylesXml).not.toContain("Consolas");
+    // Both code styles: the CodeBlock paragraph style and the inline Code
+    // character style.
+    expect(
+      count(
+        stylesXml,
+        '<w:rFonts w:ascii="Courier New" w:hAnsi="Courier New"/>',
+      ),
+    ).toBe(2);
+    // 240 twips = 12pt for the 10pt code font; `atLeast` so a taller
+    // substitute font grows the line instead of clipping.
+    expect(stylesXml).toContain(
+      '<w:spacing w:after="0" w:line="240" w:lineRule="atLeast"/>',
+    );
   });
 
   it("colors syntax-highlighted runs from the printer-friendly palette", async () => {

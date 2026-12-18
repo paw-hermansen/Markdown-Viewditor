@@ -135,7 +135,9 @@ describe("SMILES and Vega-Lite fences", () => {
     expect(doc.main).toContain('alt: "Vega-Lite chart"');
     expect(mocks.renderVegaLiteSvgForTypst).toHaveBeenCalledWith(
       "{}\n",
-      expect.objectContaining({ theme: "auto" }),
+      // The adaptive voices follow the viewer theme in the theme-capable
+      // typeset PDF; `auto` is a deprecated alias for `quiet`.
+      expect.objectContaining({ theme: "quiet" }),
       null,
     );
     expect(doc.warnings).toContain("chart warning");

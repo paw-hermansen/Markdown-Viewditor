@@ -23,6 +23,17 @@
   --sun-teal: #0e9aa7;
   --sun-yellow: #ffb703;
   --sun-border: #f2ddb8;
+
+  /* The app contract (docs/CustomThemes.md): these seven steer the
+     quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel.
+     Mapped from the sun palette so diagrams follow this theme. */
+  --accent: var(--sun-orange);
+  --bg-primary: var(--sun-bg);
+  --bg-secondary: var(--sun-panel);
+  --bg-tertiary: var(--sun-code-bg);
+  --text-primary: var(--sun-ink);
+  --text-secondary: var(--sun-muted);
+  --border: var(--sun-border);
 }
 
 /* ===== Code highlighting ===== */

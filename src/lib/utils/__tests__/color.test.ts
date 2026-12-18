@@ -1,6 +1,9 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
 import {
+  contrastRatio,
+  hexToHsl,
+  hslToHex,
   isDarkColor,
   isTransparentColor,
   parseCssColor,
@@ -103,5 +106,40 @@ describe("isTransparentColor", () => {
     expect(isTransparentColor("rgba(0,0,0,0)")).toBe(true);
     expect(isTransparentColor("rgb(0, 0, 0)")).toBe(false);
     expect(isTransparentColor("#ffffff")).toBe(false);
+  });
+});
+
+describe("contrastRatio", () => {
+  it("matches the WCAG anchors (black/white 21:1, equal 1:1)", () => {
+    expect(contrastRatio("#000", "#fff")).toBeCloseTo(21, 1);
+    expect(contrastRatio("#fff", "#fff")).toBeCloseTo(1, 5);
+  });
+
+  it("is symmetric and null-propagating", () => {
+    expect(contrastRatio("#1a1a1a", "#e0e0e0")).toBeCloseTo(
+      contrastRatio("#e0e0e0", "#1a1a1a")!,
+      5,
+    );
+    expect(contrastRatio("nope", "#fff")).toBeNull();
+  });
+});
+
+describe("hexToHsl / hslToHex", () => {
+  it("round-trips hues", () => {
+    for (const css of ["#e94560", "#4c78a8", "#54a24b", "#123456", "#abcdef"]) {
+      const hsl = hexToHsl(css)!;
+      expect(hexToHsl(hslToHex(hsl.h, hsl.s, hsl.l))!.h).toBeCloseTo(hsl.h, 0);
+    }
+  });
+
+  it("normalizes hue wraparound and clamps channels", () => {
+    expect(hslToHex(360, 50, 50)).toBe(hslToHex(0, 50, 50));
+    expect(hslToHex(-30, 50, 50)).toBe(hslToHex(330, 50, 50));
+    expect(hslToHex(0, 150, 50)).toBe(hslToHex(0, 100, 50));
+    expect(hslToHex(0, 50, -10)).toBe(hslToHex(0, 50, 0));
+  });
+
+  it("returns null for unparseable input", () => {
+    expect(hexToHsl("not-a-color")).toBeNull();
   });
 });

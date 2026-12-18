@@ -35,10 +35,12 @@ const DEFAULT_SETTINGS: Settings = {
   pdfOutputStyle: "neutral-dark",
   pdfHeaderFooter: "pages",
   odtIncludeFrontmatter: true,
+  odtDiagramThemes: true,
   docxRasterizeMath: false,
   docxRasterizeSvg: true,
   docxRasterResolution: 2,
   docxIncludeFrontmatter: true,
+  docxDiagramThemes: true,
   zoomLevel: 1,
 };
 

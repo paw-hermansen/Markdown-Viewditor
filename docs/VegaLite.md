@@ -1183,15 +1183,33 @@ scroll container on paper.
 
 ## Theme Behavior
 
-- `theme=auto` (the default) follows the app's dark/light theme: axis,
-  legend and label colors are taken from the active theme, and the chart
-  background stays transparent so the document background shows through.
-- Custom themes can steer the chart palette with the CSS variables
-  `--vega-category-1` … `--vega-category-8` (see
-  [Custom Themes](CustomThemes.md)).
-- `theme=light` or `theme=dark` pins a **self-contained** look: fixed
-  colors plus the theme's own background (white for `light`, near-black
-  for `dark`), identical in every app theme and in exports.
+The `theme` option has two kinds of value, exactly like Mermaid's:
+**adaptive voices** that follow the app theme, and **fixed themes** that are
+self-contained.
+
+- `theme=quiet` (the default) and `theme=tinted` derive everything from the
+  active app theme: axis, legend and label colors from its text tokens, the
+  chart background transparent so the document background shows through, and
+  series and ramp colors from its `--accent` (see
+  [Custom Themes](CustomThemes.md#chart-series-colors)). `quiet` is
+  theme-tinted grays throughout — Tufte's "light gray vs dark gray when it
+  does the job" — and `tinted` adds muted accent-family hues. `theme=auto` is
+  accepted as a deprecated alias for `quiet`.
+- `theme=paper`, `charcoal`, `mono`, `mono-dark`, `pine`, `pine-dark`,
+  `ocean`, `ocean-dark`, `warm`, `warm-dark`, `nord-light`, `nord`,
+  `github-light` or `github-dark` pins a **self-contained** fixed theme: its
+  own palette plus its own background, identical in every app theme and in
+  every export. `theme=light` is an alias for `paper`, `theme=dark` for
+  `charcoal`.
+
+Series colors follow the palette band that fits the chart: pies and
+text-carrying cell grids get page-polarity fills so text on them stays
+readable, while bars, lines and points get middle-contrast marks.
+Sequential, ordinal and diverging encodings ride the same theme's ramps.
+Custom themes can steer the series slots explicitly with
+`--diagram-category-1` … `--diagram-category-8` or
+`--diagram-category-scheme` on `#viewer-content`; anything set in the
+chart's own `config` still wins per key.
 
 The same chart, pinned to each theme:
 

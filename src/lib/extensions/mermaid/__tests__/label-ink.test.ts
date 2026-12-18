@@ -49,6 +49,7 @@ vi.mock("../svg-css", () => ({
 }));
 vi.mock("../label-paint", () => ({
   pinLabelMathPaint: (svg: string) => svg,
+  pinLabelInkFloor: (svg: string) => svg,
 }));
 vi.mock("../math-labels", () => ({
   rasterizeMermaidLabelMath: async (svg: string) => svg,

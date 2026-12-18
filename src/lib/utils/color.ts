@@ -130,3 +130,67 @@ export function resolveViewerPageFill(
     "#ffffff"
   );
 }
+
+/**
+ * WCAG contrast ratio [1, 21] between two CSS colors, or null when either
+ * cannot be parsed. Used by the chart-palette derivation
+ * (vega-lite/theme-config) and diagram label ink (mermaid/theme) to keep
+ * fills and text within accessible contrast of their surroundings.
+ */
+export function contrastRatio(a: string, b: string): number | null {
+  const la = relativeLuminance(a);
+  const lb = relativeLuminance(b);
+  if (la === null || lb === null) return null;
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+export interface Hsl {
+  /** Hue in degrees [0, 360). */
+  h: number;
+  /** Saturation in percent [0, 100]. */
+  s: number;
+  /** Lightness in percent [0, 100]. */
+  l: number;
+}
+
+/** SRGB channels → HSL. `null` when the color cannot be parsed. */
+export function hexToHsl(css: string): Hsl | null {
+  const rgba = parseCssColor(css);
+  if (!rgba) return null;
+  const r = rgba.r / 255;
+  const g = rgba.g / 255;
+  const b = rgba.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  let h = 0;
+  let s = 0;
+  if (max !== min) {
+    const d = max - min;
+    s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+    h =
+      max === r
+        ? (g - b) / d + (g < b ? 6 : 0)
+        : max === g
+          ? (b - r) / d + 2
+          : (r - g) / d + 4;
+    h *= 60;
+  }
+  return { h: (h + 360) % 360, s: s * 100, l: l * 100 };
+}
+
+/** HSL → `#rrggbb` (channels clamped, hue wrapped). */
+export function hslToHex(h: number, s: number, l: number): string {
+  const hue = (((h % 360) + 360) % 360) / 30;
+  const sat = Math.min(Math.max(s, 0), 100) / 100;
+  const light = Math.min(Math.max(l, 0), 100) / 100;
+  const a = sat * Math.min(light, 1 - light);
+  const channel8 = (n: number): number => {
+    const k = (n + hue) % 12;
+    return Math.round(
+      255 * (light - a * Math.max(-1, Math.min(k - 3, Math.min(9 - k, 1)))),
+    );
+  };
+  const hex = (v: number): string => v.toString(16).padStart(2, "0");
+  return `#${hex(channel8(0))}${hex(channel8(8))}${hex(channel8(4))}`;
+}

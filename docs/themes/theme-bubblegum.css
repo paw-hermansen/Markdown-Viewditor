@@ -1,8 +1,22 @@
 /*!
   Theme: Bubblegum Diner
-  Description: 1950's milkshake bar & jukebox cafe palette — pastels, chrome, cherry red
+  Description: 1950's milkshake bar & jukebox cafe palette — pastels, chrome, cherry red (light theme)
   Author: opencode
 */
+
+/* ===== Design tokens ===== */
+/* The app contract (docs/CustomThemes.md): these seven steer the
+   quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel.
+   Picked from the palette used below so diagrams follow this theme. */
+#viewer-content {
+  --accent: #c2185b;
+  --bg-primary: #fff5f7;
+  --bg-secondary: #fce4ec;
+  --bg-tertiary: #e0f5f1;
+  --text-primary: #3b2f3a;
+  --text-secondary: #7a6b75;
+  --border: #f4a3b8;
+}
 pre code.hljs {
   display: block;
   overflow-x: auto;

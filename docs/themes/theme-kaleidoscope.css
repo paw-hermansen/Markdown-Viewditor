@@ -1,8 +1,22 @@
 /*!
   Theme: Kaleidoscope
-  Description: Maximum-distinctiveness test theme - every element has a unique color
+  Description: Maximum-distinctiveness test theme - every element has a unique color (dark theme)
   Author: opencode
 */
+
+/* ===== Design tokens ===== */
+/* The app contract (docs/CustomThemes.md): these seven steer the
+   quiet/tinted Mermaid schemes and the shared Vega-Lite series wheel.
+   Picked from the palette used below so diagrams follow this theme. */
+#viewer-content {
+  --accent: #00ffff;
+  --bg-primary: #1a0a2e;
+  --bg-secondary: #2d1050;
+  --bg-tertiary: #2d1050;
+  --text-primary: #f0e68c;
+  --text-secondary: #c0c0c0;
+  --border: #ff6600;
+}
 pre code.hljs {
   display: block;
   overflow-x: auto;

@@ -93,9 +93,11 @@ const DEFAULT_OPTS = {
   align: "center",
   scale: 1,
   fitToWidth: true,
-  // theme=auto resolves to light: ODT is a neutral document (white page,
-  // no theme background). Explicit pins are honored (the SMILES contract).
-  theme: "light",
+  // The adaptive voices resolve to `quiet` by default and export in the app
+  // theme's light form; `documentThemes` is the export dialog's "keep the
+  // document's diagram themes" choice (default on).
+  theme: "quiet",
+  documentThemes: true,
 };
 
 /** This suite exports plain markdown — no math plugins. */
@@ -199,11 +201,31 @@ describe("ODT Vega-Lite export", () => {
     expect(xml).toContain('svg:width="6.2500in"');
   });
 
-  it("renders theme=auto with the light look (neutral ODT page)", async () => {
+  it("keeps the document's diagram themes by default and resolves theme=auto to quiet", async () => {
     await exportBaseZip(`\`\`\`vega-lite\n${SPEC_SRC}\n\`\`\``);
     expect(mockRenderVegaLiteSvgForExport).toHaveBeenCalledWith(
       `${SPEC_SRC}\n`,
-      { ...DEFAULT_OPTS, theme: "light" },
+      DEFAULT_OPTS,
+      null,
+    );
+    // `auto` is a deprecated alias for `quiet` and must resolve the same way.
+    await exportBaseZip(`\`\`\`vega-lite {theme=auto}\n${SPEC_SRC}\n\`\`\``);
+    expect(mockRenderVegaLiteSvgForExport).toHaveBeenLastCalledWith(
+      `${SPEC_SRC}\n`,
+      DEFAULT_OPTS,
+      null,
+    );
+  });
+
+  it("passes the document-diagram-themes option through to the Vega-Lite render", async () => {
+    await exportBaseZip(`\`\`\`vega-lite\n${SPEC_SRC}\n\`\`\``, {
+      "odt.diagramThemes": false,
+    });
+    // Off = a fully neutral artifact: every chart flattens to the neutral
+    // light look, pinned themes included.
+    expect(mockRenderVegaLiteSvgForExport).toHaveBeenCalledWith(
+      `${SPEC_SRC}\n`,
+      expect.objectContaining({ documentThemes: false }),
       null,
     );
   });
@@ -212,7 +234,8 @@ describe("ODT Vega-Lite export", () => {
     await exportBaseZip(`\`\`\`vega-lite {theme=dark}\n${SPEC_SRC}\n\`\`\``);
     expect(mockRenderVegaLiteSvgForExport).toHaveBeenCalledWith(
       `${SPEC_SRC}\n`,
-      { ...DEFAULT_OPTS, theme: "dark" },
+      // `dark` is the alias for the `charcoal` fixed theme.
+      { ...DEFAULT_OPTS, theme: "charcoal" },
       null,
     );
   });

@@ -32,14 +32,29 @@ never taken — the Tauri CSP has no `unsafe-eval` and must stay that way.
 Pinned by the upgrade-contract Function tripwire. `vega.parse` takes
 `undefined` (not `null`) for the config argument (typings).
 
-## Theme token split (the dark-export / pinned-theme bugs)
+## Theme model (the dark-export / pinned-theme bugs)
 
-- Only the **viewer's `theme=auto`** mode reads live DOM tokens
-  (`#viewer-content` computed styles + `--vega-category-1..8`).
-- **Pinned themes (`theme=light|dark`) and all exports use `FIXED_TOKENS`**
-  and never the DOM; pinned themes additionally paint their own
-  background (`#ffffff` / `#202124`). Export `auto` resolves to the fixed
-  light look (neutral document), with `EXPORT_FONT_STACK`.
+The color model is shared with Mermaid and future diagram libraries — see
+[Diagram Color Contracts](diagram-colors.md) for the bands, the solve
+targets and the 14 fixed themes. This extension is the Vega adapter
+(`theme-config.ts`), and its contracts are:
+
+- The **adaptive voices** (`quiet`, `tinted`) read live DOM tokens
+  (`#viewer-content` computed styles + the `--diagram-category-*` hook).
+- **Universal fixed diagram themes** (`paper`, `charcoal`, `ocean`, …) are
+  self-contained: their own seed and their own painted background, identical
+  in every app theme and every export. `theme=light`/`dark` are aliases for
+  `paper`/`charcoal`; `auto` is a deprecated alias for `quiet`.
+- **Exports honor "Keep the document's diagram themes"**: on renders the
+  adaptive voices in the app theme's light form and fixed themes as pinned;
+  off flattens every chart to the neutral light look (fixed ink, the Tableau
+  category palette, transparent background). Export `neutral` output style
+  behaves like the option on.
+- `chooseCategoryBand` picks `categoryFill` for specs whose colored areas
+  carry text (`arc`, `rect`+`text` cell grids) and `categoryMark` otherwise.
+  All five `config.range` roles are filled; the four ramp roles carry scheme
+  objects so short domains draw steps across the ramp instead of its palest
+  slots.
 - The spec's own `config` overrides the generated base per-key
   (`spec.config` beats `opt.config`).
 - **Text marks need `config.text.color`**: vega's text marks have a
@@ -92,7 +107,9 @@ rejecting `load` is backstop only.
 Attribute-painted SVG (no `<style>` block — pinned), explicit root
 dimensions, no `<foreignObject>`, concrete export font. Frames use
 `computeVegaLiteFrameDims` (the mermaid model minus `maxWidth`).
-`theme=auto` → light in neutral documents; explicit pins honored.
+"Keep the document's diagram themes" decides the look exactly as it does
+for Mermaid (see [Diagram Color Contracts](diagram-colors.md)); explicit
+pins are honored everywhere.
 
 ## JSON error mapping (the WebKit line-1/column-1 bug)
 
@@ -112,13 +129,13 @@ V8 and cannot produce them natively).
 
 ## File map
 
-| File              | Role                                                                      |
-| ----------------- | ------------------------------------------------------------------------- |
-| `schema.ts`       | host options (`align`, `fitToWidth`, `theme`), standalone for exporters   |
-| `render-core.ts`  | spec → SVG seam: interpreter render, theme split, post-process chain      |
-| `renderer.ts`     | pre-render cache, JSON error mapping (structural prefix-scan), fence HTML |
-| `loader.ts`       | inline-only data backstop + image resolve/inline in `sanitize`            |
-| `theme-config.ts` | DOM tokens vs `FIXED_TOKENS`, `--vega-category-*` hook                    |
-| `image-hrefs.ts`  | local-path → `localimg://` resolution                                     |
-| `math-labels.ts`  | KaTeX label rasterization                                                 |
-| `styles.ts`       | two-mode width CSS (the SMILES scroll conventions)                        |
+| File              | Role                                                                                               |
+| ----------------- | -------------------------------------------------------------------------------------------------- |
+| `schema.ts`       | host options (`align`, `scale`, `fitToWidth`, `theme`), alias resolution, standalone for exporters |
+| `render-core.ts`  | spec → SVG seam: interpreter render, theme context, post-process chain                             |
+| `renderer.ts`     | pre-render cache, JSON error mapping (structural prefix-scan), fence HTML                          |
+| `loader.ts`       | inline-only data backstop + image resolve/inline in `sanitize`                                     |
+| `theme-config.ts` | the Vega adapter over `utils/diagram-colors`: theme context + `buildVegaConfig`                    |
+| `image-hrefs.ts`  | local-path → `localimg://` resolution                                                              |
+| `math-labels.ts`  | KaTeX label rasterization                                                                          |
+| `styles.ts`       | two-mode width CSS (the SMILES scroll conventions)                                                 |

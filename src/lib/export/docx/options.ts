@@ -13,12 +13,14 @@ export const OPTION_DOCX_RASTERIZE_MATH = "docx.rasterizeMath";
 export const OPTION_DOCX_RASTERIZE_SVG = "docx.rasterizeSvg";
 export const OPTION_DOCX_RASTER_RESOLUTION = "docx.rasterResolution";
 export const OPTION_DOCX_INCLUDE_FRONTMATTER = `docx.${OPTION_INCLUDE_FRONTMATTER}`;
+export const OPTION_DOCX_DIAGRAM_THEMES = "docx.diagramThemes";
 
 export interface ExportOptions {
   [OPTION_DOCX_RASTERIZE_MATH]?: boolean;
   [OPTION_DOCX_RASTERIZE_SVG]?: boolean;
   [OPTION_DOCX_RASTER_RESOLUTION]?: 1 | 2 | 3 | 4;
   [OPTION_DOCX_INCLUDE_FRONTMATTER]?: boolean;
+  [OPTION_DOCX_DIAGRAM_THEMES]?: boolean;
 }
 
 function asBool(v: unknown, fallback: boolean): boolean {
@@ -47,6 +49,10 @@ export function readOptions(
     ),
     [OPTION_DOCX_INCLUDE_FRONTMATTER]: asBool(
       opts?.[OPTION_DOCX_INCLUDE_FRONTMATTER],
+      true,
+    ),
+    [OPTION_DOCX_DIAGRAM_THEMES]: asBool(
+      opts?.[OPTION_DOCX_DIAGRAM_THEMES],
       true,
     ),
   };

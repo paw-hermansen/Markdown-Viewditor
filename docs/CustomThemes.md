@@ -35,12 +35,13 @@ keyword counts once:
 | light | `light`, `white`, `#fff`, `#fafafa`, `#f5f5f5`               |
 | dark  | `dark`, `#1e1e2e`, `#282c34`, `#272822`, `#0d1117`           |
 
-A tie resolves to dark. The scan is a plain substring test, so words like
-`highlighting` or `white-space` score as pale, and `#ffffff` scores as `#fff`.
-The reliable fix is to say it outright in your header comment — `A dark theme…`
-or `…a light theme…` — and to name your base color if it is one of the dark
-keywords. (Compare the header comments of [Fall.css](themes/Fall.css) and
-[Winter.css](themes/Winter.css).)
+A tie resolves to dark. Word keywords are plain substring tests, so words like
+`highlighting` or `white-space` still score as pale. Hex keywords match a whole
+color literal only: `#fff` scores `#fff` and `#ffffff`, but never the `#fff`
+inside `#fff5f7` or `#ffff00`. The reliable fix is to say it outright in your
+header comment — `A dark theme…` or `…a light theme…` — and to name your base
+color if it is one of the dark keywords. (Compare the header comments of
+[Fall.css](themes/Fall.css) and [Winter.css](themes/Winter.css).)
 
 ### Authoring workflow
 
@@ -184,6 +185,16 @@ instead of fighting it:
 | `--space-1` … `--space-6`            | Spacing scale                                                  |
 | `--shadow-sm` … `--shadow-xl`        | Shadow scale                                                   |
 
+Seven of these are also **yours to define**. `--accent`, `--bg-primary`,
+`--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary` and
+`--border` are the app's picture of your theme: set them on `#viewer-content`
+and everything the app derives from your theme follows — first and foremost
+the `quiet`/`tinted` Mermaid schemes and the Vega-Lite series colors (see
+[Mermaid Diagram Colors](#mermaid-diagram-colors)). They are ordinary custom
+properties, so you can map your own palette onto them, as the season themes
+do. Whatever you leave undefined falls back to the built-in skin of your
+theme's detected type.
+
 These tokens follow the chrome's dark/light mode, which follows your theme's
 detected type — `var(--accent)` resolves to a different color in a light theme
 than in a dark one. The `--accent-strong` pair is the exception: it is derived
@@ -200,7 +211,13 @@ Two variables are hooks rather than tokens:
 | Variable                  | What it is                                                                                                             |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
 | `--viewer-bg`             | The pane color behind the document. Derived automatically from the `#viewer-content` background — set the background, not this variable. |
-| `--mermaid-main-bkg`      | Mermaid node fill color (light themes only). See [Mermaid Diagrams](#mermaid-diagrams-cut-off-text).                    |
+| `--mermaid-main-bkg`      | Mermaid node fill color — the escape hatch when the derived fill (see [Mermaid Diagram Colors](#mermaid-diagram-colors)) does not fit. |
+
+The diagram series colors are steered through three more hooks, covered with
+the palettes they feed in [Chart series colors](#chart-series-colors):
+`--diagram-category-1` … `--diagram-category-8` (explicit series colors),
+`--diagram-category-scheme` (a named Vega scheme for Vega-Lite charts), and
+the deprecated `--vega-category-1` … `--vega-category-8` alias.
 
 ### Fonts
 
@@ -330,7 +347,11 @@ is a webview, so CSS animation is real animation. A few habits keep it classy:
 
 Exports do not all render CSS. HTML and the HTML Bundle embed your theme
 stylesheet, so they reproduce the app exactly. ODT and DOCX always use the
-neutral printer-friendly look regardless of the selected theme. The PDF is
+neutral printer-friendly look regardless of the selected theme — with one
+exception: diagrams follow the document's diagram themes (Mermaid diagrams
+and Vega-Lite charts, in the app theme's light form — its color family on a
+fixed light page) when the "Diagram themes" export option is on, which it
+is by default. The PDF is
 a **re-typeset through Typst** (a typesetting engine, not a browser): the
 exporter samples a fixed vocabulary of computed styles from the viewer and
 translates those into typesetting rules — everything outside the vocabulary
@@ -802,6 +823,139 @@ The season themes carry complete token palettes if you want a starting point,
 and [theme-kaleidoscope.css](themes/theme-kaleidoscope.css) shows every class in
 its own color.
 
+## Mermaid Diagram Colors
+
+Mermaid diagrams follow your theme automatically: node fills, text, lines and
+borders are derived from the theme tokens on `#viewer-content` — the same ones
+the rest of the document uses:
+
+| Mermaid paint                        | Derived from                                 |
+| ------------------------------------ | -------------------------------------------- |
+| Page background                      | `--bg-primary`                               |
+| Node / actor fills                   | `--mermaid-main-bkg` → `--bg-secondary`      |
+| Cluster and note fills, edge labels  | `--bg-tertiary`                              |
+| Text and labels                      | `--text-primary`                             |
+| Lines and arrowheads                 | `--text-secondary`                           |
+| Node and cluster borders             | `--border`                                   |
+| Pie / mindmap / git / chart series   | the scheme palette — see [Chart series colors](#chart-series-colors) |
+
+The derivation reads exactly seven tokens — `--accent`, `--bg-primary`,
+`--bg-secondary`, `--bg-tertiary`, `--text-primary`, `--text-secondary` and
+`--border` — plus the `--mermaid-main-bkg` hook (see [CSS Variables](#css-variables)).
+If your theme keeps its palette in private variables, like the season themes'
+`--frost-*`, map them onto the seven in the same token block — otherwise the
+diagrams derive from the built-in skin instead of your palette:
+
+```css
+#viewer-content {
+  --frost-bg: #f2f8fb;
+  --frost-panel: #e7f2f8;
+  --frost-code-bg: #e9f3f8;
+  --frost-ink: #27485f;
+  --frost-muted: #5a7b92;
+  --frost-accent: #2b7fbf;
+  --frost-border: #cfe4ef;
+
+  --accent: var(--frost-accent);
+  --bg-primary: var(--frost-bg);
+  --bg-secondary: var(--frost-panel);
+  --bg-tertiary: var(--frost-code-bg);
+  --text-primary: var(--frost-ink);
+  --text-secondary: var(--frost-muted);
+  --border: var(--frost-border);
+}
+```
+
+Anything a theme does not set falls back to the built-in skin colors, so a
+partial palette still renders coherently. Defining the seven also recolors the
+two derived details inside the document: the text-selection highlight
+(`--accent-strong` follows `--accent`, see [CSS Variables](#css-variables)) and
+the viewer scrollbar thumb (follows the text tokens).
+
+### Chart series colors
+
+Series and box colors come from one of two palettes derived from your
+theme's tokens, depending on the scheme the document picks (see
+[Mermaid.md](Mermaid.md#themes)). Both are built to two rules the
+color-guidance literature agrees on: large areas follow the **page's
+polarity** (light fills on light themes, dark fills on dark ones, sitting
+1.15–2.5:1 off the page) so text on them stays readable, and colors that
+share a role are drawn in a **spread order** so two neighboring pie slices
+never look the same.
+
+- **quiet** (default) — theme-tinted grays across that band. The
+  grays-first treatment is Tufte's rule applied to diagrams: "don't
+  separate two categories with red vs blue when light gray vs dark gray
+  does the job."
+- **tinted** — muted hue tints around your `--accent`, alternating
+  slightly for color-vision-deficiency separation. Saturation stays in the
+  28–45% band the chart-color guidance calls for (Wong's CVD-safe
+  qualitative palette, Cynthia Brewer's ColorBrewer sets).
+
+Data **marks** with no text on them — chart bars and lines — take
+middle-contrast colors of the same family (a line chart naturally looks
+lighter than a bar chart of the same color, because of the painted area).
+
+Both palettes share their hue wheel with the Vega-Lite charts' series
+colors, so a pie chart and a bar chart show the same category color family.
+Vega-Lite's sequential, ordinal and diverging encodings ride the same seed:
+`quiet` gives them theme-tinted gray ramps, `tinted` accent-anchored ones.
+
+The whole model derives from two of the seven tokens — `--accent` (the hue
+every derived color stays in family with) and `--bg-primary` (the page every
+contrast is solved against). A theme that sets only those two gets a
+coherent diagram palette; the rest fill surfaces and inks.
+
+To steer the series colors explicitly, declare the hooks on
+`#viewer-content`:
+
+```css
+#viewer-content {
+  /* Explicit series colors — win in both schemes, in every diagram
+     library. Slots you leave unset keep the derived palette. */
+  --diagram-category-1: #2b7fbf;
+  --diagram-category-2: #d95f02;
+
+  /* Or hand Vega-Lite a named Vega scheme instead (category10, tableau10,
+     set2, dark2, …). Ignored when any explicit slot above is set. */
+  --diagram-category-scheme: tableau10;
+}
+```
+
+These steer the series slots in **both** the `quiet` and the `tinted`
+scheme and in **every** diagram library — that is what makes them a
+document-level choice rather than a Mermaid one. You take responsibility
+for their contrast when you set them (the derived slots are solved against
+your page background; yours are used as written). The older
+`--vega-category-1` … `--vega-category-8` names still work as per-slot
+aliases.
+
+### Stock Mermaid themes
+
+Prefer one of Mermaid's own looks? Pin it. Pinned diagrams render the stock
+theme exactly as Mermaid ships it — the derived palette never bleeds in — and
+the pin is honored in every export (what each format does per theme:
+[Mermaid.md — Themes in exports](Mermaid.md#themes-in-exports)):
+
+````markdown
+<!-- mermaid: theme=forest --> everything below renders in Mermaid's forest theme
+
+<!-- mermaid: !theme --> back to the theme-derived palette
+
+```mermaid {theme=neo-dark}
+flowchart LR
+    A --> B
+```
+````
+
+The value is one of Mermaid's stock themes: `default`, `dark`, `forest`,
+`neutral`, `neo`, `neo-dark`, `redux`, `redux-dark`, `redux-color`,
+`redux-dark-color`. The comment directive applies to the rest of the document
+(until another `<!-- mermaid: … -->` changes it — `!theme` reverts to the
+default), the `{theme=…}` attribute pins a single diagram. Mermaid's own pins
+(`config.theme` in YAML frontmatter, `theme` in an `%%{init: …}%%` directive)
+work too and win over both.
+
 ## Mermaid Diagrams: Cut-Off Text
 
 Mermaid diagrams render their labels as HTML and **measure each label once** to
@@ -812,7 +966,11 @@ size across both steps, but it cannot pin your font family or line height.
 
 If a rule changes how text measures, the painted label is bigger than the
 reserved box and characters get cut off (typically the right edge of flowchart
-node labels). **Colors are safe; text metrics are not.**
+node labels). **Colors are safe; text metrics are not.** Label text always
+paints in the diagram's own ink — including pinned stock themes like
+`config.theme: forest` — so a `color` rule on `p`, `code`, `strong`, `em` or
+`a` cannot repaint labels (the label ink floor pins it; see the developer
+guides).
 
 | Rule                                                                                                                                 | Why it clips labels                                                                                                            |
 | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------ |
@@ -823,9 +981,8 @@ node labels). **Colors are safe; text metrics are not.**
 
 Affected diagram types are those with HTML labels: flowchart, class, state,
 sequence, journey, mindmap and block. HTML and PDF exports reuse the viewer
-styles, so the same rules carry over. Mermaid's node fill color can be
-customized safely with `--mermaid-main-bkg` on `#viewer-content` (light themes
-only).
+styles, so the same rules carry over. Diagram *colors* are safe to theme —
+see [Mermaid Diagram Colors](#mermaid-diagram-colors).
 
 ### Keeping Text Metrics Out of Diagrams
 

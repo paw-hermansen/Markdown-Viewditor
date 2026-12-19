@@ -4,6 +4,14 @@ mod migrate;
 mod protocol;
 mod state;
 
+// Pure cores re-exported for the headless export helper
+// (`examples/compile-typst.rs` — the compile/rasterize backend for
+// `testing/tools/review-runner`). The examples are external crate users,
+// so they can only reach these through the crate root; everything else in
+// `commands` stays behind the Tauri command wrappers.
+pub use commands::svg::rasterize_svg_sync;
+pub use commands::typst_export::compile_typst_to_bytes_at;
+
 use std::env;
 use tauri::Manager;
 

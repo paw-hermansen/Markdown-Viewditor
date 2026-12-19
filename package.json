@@ -18,7 +18,8 @@
     "tauri:windows:build": "tauri-windows-bundle build --runner npm",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:components": "vitest run --environment jsdom src/lib/components"
+    "test:components": "vitest run --environment jsdom src/lib/components",
+    "test:review": "node testing/tools/review-runner/run.mjs"
   },
   "devDependencies": {
     "@choochmeque/tauri-windows-bundle": "^0.1.29",

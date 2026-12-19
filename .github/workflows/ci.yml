@@ -178,3 +178,46 @@ jobs:
 
       - run: cargo test
         working-directory: src-tauri
+
+  review-gates:
+    name: Review Runner Gates (export matrix)
+    needs: refresh-docs
+    if: needs.refresh-docs.outputs.changed != 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Playwright browser + PDF tools
+        run: |
+          npx playwright install --with-deps chromium
+          sudo apt-get install -y poppler-utils
+          python3 -m pip install --quiet defusedxml || echo "::warning::defusedxml missing — DOCX schema gate will report"
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # The automated half of testing/TEST-PLAN.md — export matrix gates,
+      # structure/theme/layout checks. Contact sheets (LibreOffice) are a
+      # human-review artifact and are skipped here.
+      - name: Run review-runner gates
+        run: node testing/tools/review-runner/run.mjs --no-contact
+
+      - name: Upload review sheet + manifest
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-runner
+          path: |
+            testing/tools/review-runner/out/**/review.html
+            testing/tools/review-runner/out/**/manifest.json
+          if-no-files-found: ignore

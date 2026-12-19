@@ -20,6 +20,12 @@ npm run dev                    # or: npm run tauri dev
 # Build
 npm run build                  # or: npm run tauri build
 
+# Tests
+npm test                       # vitest (frontend suites)
+cargo test                     # src-tauri suites
+npm run test:review            # review runner: export matrix + walkthrough
+                               # gates + human review sheet (testing/tools/review-runner)
+
 # Lint & Typecheck
 npm run lint
 npm run check
@@ -41,6 +47,7 @@ which pin engine-internal workarounds with dedicated regression tests.
 | [Zoom, Theme & UI Behavior](.agents/guides/zoom-theme-ui.md) | App zoom (webview page zoom), theme background, theme/Mermaid cache keys, render busy overlay                                                                      |
 | [Export & Print](.agents/guides/export-print.md)             | Exporter registry, standalone HTML, raster-capture and DOCX contracts (the print stack's history note)                                                             |
 | [Typeset PDF (Typst)](.agents/guides/typst-export.md)        | Typst export engine contract: string-literal text, font resolution, math/diagram sizing, theme sampling, determinism, version pin                                  |
+| [Review Runner](testing/tools/review-runner/README.md)       | The automated half of the manual test plan: export-matrix runner, artifact gates, theme/structure/layout checks, human review sheet                                |
 | [Versioning & Releases](.agents/guides/release.md)           | Release pipeline (GitHub Actions), Microsoft Store / MSIX distribution                                                                                             |
 
 ## Resources

@@ -16,7 +16,7 @@ map.
 | Lint / types                  | `npm run lint`, `npm run check`, `cargo clippy -D warnings` | formatting, ESLint, svelte-check, Clippy                                                                                              |
 | Integration — export pipeline | review runner (`npm run test:review`)                       | real exporters + the real Rust Typst/raster cores; artifact gates, structure/theme/layout checks                                      |
 | Integration — Rust            | `cargo test`                                                | file I/O (encoding, read-only, backups), Typst compile (A4, fonts, determinism), SVG raster, warnings log                             |
-| Platform                      | deep suite + `platform-cargo.yml`                           | the cfg-gated Rust and per-OS fonts/raster paths on Windows, macOS, Linux ARM                                                         |
+| Platform                      | full test suite + `platform-cargo.yml`                      | the cfg-gated Rust and per-OS fonts/raster paths on Windows, macOS, Linux ARM                                                         |
 | Manual                        | TEST-PLAN.md                                                | aesthetics, native dialogs, per-viewer behavior                                                                                       |
 
 ## When and where
@@ -25,11 +25,11 @@ map.
 | ----------------- | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------- | ------------------------ |
 | Per PR            | every PR                                                                       | lint, check, vitest, cargo clippy+test, review runner (`--checks-only` + key exports) | Linux x64                |
 | Per PR — platform | PRs touching `src-tauri/**`                                                    | cargo clippy+test                                                                     | Windows x64, macOS arm64 |
-| Deep suite        | weekly (Mon 03:00 UTC), the release gate, or **manual dispatch on any branch** | everything below the per-PR tier                                                      | see below                |
-| Release gate      | `release/v*` PR (before any tag exists)                                        | the deep suite                                                                        | all                      |
+| Full suite        | weekly (Mon 03:00 UTC), the release gate, or **manual dispatch on any branch** | everything below the per-PR tier                                                      | see below                |
+| Release gate      | `release/v*` PR (before any tag exists)                                        | the full test suite                                                                   | all                      |
 | Manual            | per release per TEST-PLAN; full pass on the rotating platform                  | risk-scoped rows + always-core                                                        | see TEST-PLAN            |
 
-Deep suite jobs (`.github/workflows/deep-suite.yml`):
+Full test suite jobs (`.github/workflows/deep-suite.yml`):
 
 | Job              | What                                                             | Platforms                                                                                                             |
 | ---------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |
@@ -109,7 +109,7 @@ Row ids from TEST-PLAN.md are the contract map the runner's
 | Latest-warnings log & ⚠ indicator                                             | S7      | `warnings-log.test.ts`, `WarningsIndicator.test.ts`, `warning-dialog.test.ts`, `warnings.rs`                                                 |
 | Command palette & About dialog                                                | S8      | `CommandPalette.test.ts`, `AboutDialog.test.ts`                                                                                              |
 | Quit & persistence                                                            | S8      | `settings.test.ts`                                                                                                                           |
-| PDF fonts & bundle size                                                       | S9      | review-runner font gates, `typst_export.rs` (`embedded_fonts_are_registered`, `checkmark_fonts_cover_both_glyphs`), deep-suite `bundle-size` |
+| PDF fonts & bundle size                                                       | S9      | review-runner font gates, `typst_export.rs` (`embedded_fonts_are_registered`, `checkmark_fonts_cover_both_glyphs`), full-suite `bundle-size` |
 | Dependency dedupe                                                             | —       | `cargo-lock-dedup.test.ts`                                                                                                                   |
 
 ## Not covered by automation (deliberately)

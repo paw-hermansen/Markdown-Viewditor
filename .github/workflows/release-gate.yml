@@ -1,4 +1,4 @@
-# Release gate — the deep suite runs on the version-bump PR, before any
+# Release gate — the full test suite runs on the version-bump PR, before any
 # tag can be created. tag-release.yml only tags `release/v*` branches
 # after their PR merges, so a tag never points at unvalidated code and
 # failures are fixed on the release branch through the normal PR flow.
@@ -16,8 +16,8 @@ permissions:
   contents: read
 
 jobs:
-  deep-suite:
-    name: Deep suite (release gate)
+  full-suite:
+    name: Full Test Suite (release gate)
     if: |
       startsWith(github.event.pull_request.head.ref, 'release/v') &&
       github.event.pull_request.head.repo.full_name == github.repository

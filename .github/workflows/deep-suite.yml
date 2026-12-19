@@ -1,4 +1,6 @@
-# Deep suite — every test that does NOT run on every PR.
+name: Full Test Suite
+
+# Full test suite — every test that does NOT run on every PR.
 #
 # Triggers:
 #   - schedule:        weekly (Monday 03:00 UTC)
@@ -24,8 +26,6 @@
 #
 # The per-PR tier (lint, check, vitest, cargo, Chromium review gates) is
 # ci.yml.
-
-name: Deep Suite (not per-PR)
 
 on:
   schedule:

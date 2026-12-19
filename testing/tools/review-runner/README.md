@@ -24,17 +24,31 @@ node testing/tools/review-runner/run.mjs --list          # matrix ids
 node testing/tools/review-runner/run.mjs --only 7.4,7.12 # id / TEST-PLAN row filter
 node testing/tools/review-runner/run.mjs --checks-only   # no exports (fast)
 node testing/tools/review-runner/run.mjs --browsers chromium,webkit  # second-engine pass
+node testing/tools/review-runner/run.mjs --update-baseline  # accept these artifacts as the S0 baseline
 ```
 
 Output lands in `testing/tools/review-runner/out/<run-id>/<engine>/`:
 
 - `<entry-id>/<file>.<ext>` — the export artifacts (what the app writes)
 - `<entry-id>/pages/*.png` — rendered pages for human review
-- `renders/*.png` — walkthrough screenshots (TEST-PLAN 1.7 / 2.2 / 2.6)
+- `renders/*.png` — walkthrough screenshots (TEST-PLAN S0)
 
-plus `review.html` and `manifest.json` at the run root. Exit code 1 when
-any gate fails. The run is ~30 exports + ~40 checks on this machine in a
-few minutes; use `--only` to narrow.
+plus `review.html`, `manifest.json` and `manual-plan.md` at the run root.
+Exit code 1 when any gate fails. The run is ~30 exports + ~40 checks on
+this machine in a few minutes; use `--only` to narrow.
+
+## Baseline & the manual checklist
+
+- **`baseline.json`** (committed) holds a normalized digest per matrix
+  entry — timestamps and render-counter noise are excluded, so a digest
+  change means real content changed. Entries whose digest moved are
+  marked **changed** in `review.html`; the S0 review focuses on those
+  plus a sample. `--update-baseline` accepts a run as the new baseline
+  (do this from a reviewed run at release time).
+- **`manual-plan.md`** (emitted with every run) is the release checklist:
+  the round-robin full-pass platform (Linux → Windows → macOS over
+  release tags), the always-core rows, the risk-scoped TEST-PLAN rows for
+  code changed since the last release tag, and the changed artifacts.
 
 ## Engines (the second-engine pass)
 
@@ -63,9 +77,12 @@ old-WebKit quirks or wry's `set_zoom_level` behavior — those stay with
 `zoom-sweep` (real WebKitGTK) and TEST-PLAN's 5.5. The pass narrows, not
 replaces, the real-webview glance.
 
-CI: the per-PR job runs Chromium gates only; `--browsers chromium,webkit`
-runs in the manually-startable **Deep Suite** workflow
-(`.github/workflows/deep-suite.yml`), which also gates releases.
+CI: the per-PR job runs Chromium gates only (`ci.yml`); the full tier —
+cross-OS review runs, dual engine, platform cargo, coverage, audits —
+runs in the **Deep Suite** workflow
+(`.github/workflows/deep-suite.yml`): weekly, on demand (dispatch it with
+a branch selected to test a PR), and as the release gate on `release/v*`
+PRs (`release-gate.yml`).
 
 ## What is asserted vs what stays human
 

@@ -23,16 +23,8 @@ permissions:
   contents: write
 
 jobs:
-  # Gate: the whole non-PR tier (dual-engine review runner, zoom sweep,
-  # bundle size, degraded-font PDF export) must pass before anything is
-  # built or published. Same workflow can be started by hand.
-  deep-suite:
-    name: Deep suite (not per-PR)
-    uses: ./.github/workflows/deep-suite.yml
-
   release:
     name: Build & Release (${{ matrix.platform }})
-    needs: deep-suite
     runs-on: ${{ matrix.runner }}
     environment: release
     strategy:

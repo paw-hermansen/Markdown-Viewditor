@@ -127,9 +127,17 @@ const tauriShim: TauriInternals = {
     }
   },
   convertFileSrc(filePath, protocol = "asset") {
-    // Same shape as Tauri's convertFileSrc on Unix — matches the
-    // `localimg://localhost/<encoded>` prefix in export/image-src.ts.
-    return `${protocol}://localhost/${encodeURIComponent(filePath)}`;
+    // The same shapes Tauri's convertFileSrc produces per platform; the
+    // export pipeline's image-src.ts accepts all four prefixes
+    // (`localimg://localhost/<enc>`, `http://<scheme>.localhost/<enc>`).
+    // The harness emits the *host* platform's shape so a Windows run
+    // exercises the Windows URL path end to end.
+    const encoded = encodeURIComponent(filePath);
+    const isWindows =
+      typeof navigator !== "undefined" && /windows/i.test(navigator.userAgent);
+    return isWindows
+      ? `http://${protocol}.localhost/${encoded}`
+      : `${protocol}://localhost/${encoded}`;
   },
 };
 

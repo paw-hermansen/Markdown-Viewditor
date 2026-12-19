@@ -12,23 +12,26 @@ The `release` environment restricts who can trigger version bumps.
 
 ### Release Pipeline
 
-The release process spans three workflows:
+The release process spans these workflows:
 
 1. **version-bump.yml** — Runs `scripts/version-bump.sh --files-only` to update version files, creates a `release/v{version}` branch, commits, and opens a PR to `main`.
-2. **tag-release.yml** — Triggered when a `release/v*` PR is merged to `main`. Creates and pushes a lightweight `v{version}` tag.
-3. **release.yml** — Triggered by the tag push. Builds platform binaries (Linux, Windows, macOS) and creates a GitHub Release.
-4. **release-msix.yml** — Triggered by the same tag push. Builds a multi-arch (x64 + arm64) MSIX bundle for Microsoft Store distribution.
+2. **release-gate.yml** — Runs the deep suite on that PR. The branch protection rule on `main` must require this check for `release/v*` PRs, so failures are fixed on the release branch before merge and a tag never points at unvalidated code.
+3. **tag-release.yml** — Triggered when the `release/v*` PR is merged to `main`. Creates and pushes a lightweight `v{version}` tag.
+4. **release.yml** — Triggered by the tag push. Builds platform binaries (Linux, Windows, macOS) and creates a GitHub Release.
+5. **release-msix.yml** — Triggered by the same tag push. Builds a multi-arch (x64 + arm64) MSIX bundle for Microsoft Store distribution.
 
 ### Release gates
 
-`release.yml` runs the **deep suite**
-([`deep-suite.yml`](../../.github/workflows/deep-suite.yml)) before it
-builds anything — the tier that does not run on every PR: the dual-engine
-review runner with contact sheets, the Mermaid zoom sweep, the
-bundle-size gate, and the PDF export on a degraded (DejaVu-less) font
-set. Start the same tier by hand from **Actions → Deep Suite → Run
-workflow**; the per-PR tier (lint, check, vitest, cargo, Chromium review
-gates) lives in `ci.yml`.
+The deep suite ([`deep-suite.yml`](../../.github/workflows/deep-suite.yml))
+is the tier that does not run on every PR: the review runner across all
+shipped OS/arch with contact sheets and PDF font gates, the Mermaid zoom
+sweep, the bundle-size gate below, the degraded (DejaVu-less) font
+export, platform cargo tests, coverage, audits and the raster-bench
+trend. Run it by hand from **Actions → Deep Suite → Run workflow** — pick
+a branch to run it against a PR's code (e.g. after a major library
+update). It also runs weekly. The per-PR tier (lint, check, vitest,
+cargo, Chromium review gates) lives in `ci.yml`; see
+[test-automation.md](test-automation.md) for the full map.
 
 Bundle size budget (amd64 deb): 18 MB
 

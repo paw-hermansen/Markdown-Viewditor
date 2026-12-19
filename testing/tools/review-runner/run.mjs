@@ -16,10 +16,12 @@
  *   node testing/tools/review-runner/run.mjs --checks-only   # no exports
  *   node testing/tools/review-runner/run.mjs --no-contact    # skip LibreOffice/pdftoppm
  *   node testing/tools/review-runner/run.mjs --browsers chromium,webkit
+ *   node testing/tools/review-runner/run.mjs --update-baseline  # accept the current artifacts as baseline
  *
  * Output: testing/tools/review-runner/out/<run-id>/<engine>/ — artifacts,
- * page images — plus manifest.json and review.html at the run root. Exit
- * code 1 when any gate fails.
+ * page images — plus manifest.json, review.html and manual-plan.md (the
+ * risk-scoped manual checklist) at the run root. Exit code 1 when any
+ * gate fails.
  *
  * Engines: `chromium` (default — the review artifacts) and `webkit`
  * (Playwright's Safari-family engine; a second-engine divergence pass, not
@@ -44,6 +46,8 @@ import { fileURLToPath } from "node:url";
 import { createServer } from "vite";
 import { spawnSync } from "node:child_process";
 
+import crypto from "node:crypto";
+
 import {
   FIXTURES,
   EXPORTS,
@@ -53,6 +57,7 @@ import {
   THEMES,
 } from "./matrix.mjs";
 import { gateArtifact, compareEntries } from "./gates.mjs";
+import { buildManualPlan } from "./manual-plan.mjs";
 import {
   structureChecks,
   themeChecks,
@@ -64,6 +69,7 @@ const scriptDir = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.resolve(scriptDir, "../../..");
 const harnessConfig = path.join(repoRoot, "scripts/docs-export/vite.config.ts");
 const defaultOut = path.join(scriptDir, "out");
+const baselinePath = path.join(scriptDir, "baseline.json");
 
 /** PIN_CLOCK — pinned compile clock for byte-comparable PDFs. */
 const PIN_CLOCK = 1765000000;
@@ -124,6 +130,10 @@ const STUB_PNG = Buffer.from(
 /** Wall-clock timestamps embedded in package metadata (docProps/core.xml). */
 const ISO_DATE = /\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?/g;
 
+/** Natural-language dates (PDF header/footer dates change per run). */
+const NATURAL_DATE =
+  /(?:\d{4}-\d{2}-\d{2})|(?:\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4})|(?:\d{1,2} [A-Z][a-z]+ 20\d{2})|(?:[A-Z][a-z]+ \d{1,2}, 20\d{2})/g;
+
 /**
  * Mermaid stamps its rendered SVG ids with an incrementing per-page
  * render counter: `mmd-export-44`, `mmd-exp-45-node-8`,
@@ -183,6 +193,67 @@ function readFixture(key) {
   return fs.readFileSync(path.join(repoRoot, FIXTURES[key]), "utf8");
 }
 
+/**
+ * A stable content digest for the baseline diff (S0's "what changed").
+ * Machine- and run-dependent noise is normalized away: wall-clock
+ * timestamps, the Mermaid render-counter ids and content hashes, element
+ * order, and fractional geometry (sub-pixel measurement jitter between
+ * renders). Content and structure changes still move the digest; a
+ * pure-geometry drift shows on the rendered pages instead, which is where
+ * a human looks anyway.
+ */
+async function artifactDigest(file) {
+  const hash = crypto.createHash("sha256");
+  const normalize = (t) =>
+    t
+      .replace(ISO_DATE, "<date>")
+      .replace(MERMAID_ID, "<mmd-id>")
+      .replace(NATURAL_DATE, "<date>")
+      .replace(/\b\d+-[0-9a-f]{5,}\b/g, "<hash>")
+      .replace(/-?\d+\.\d+/g, "<n>")
+      .split("\n")
+      .sort()
+      .join("\n");
+  const ext = path.extname(file).toLowerCase();
+  if ([".odt", ".docx", ".zip"].includes(ext)) {
+    const { default: JSZip } = await import("jszip");
+    const zip = await JSZip.loadAsync(fs.readFileSync(file));
+    for (const name of Object.keys(zip.files).sort()) {
+      if (zip.files[name].dir) continue;
+      hash.update(name);
+      const bytes = await zip.files[name].async("nodebuffer");
+      if (bytes.includes(0)) {
+        hash.update(bytes);
+      } else {
+        hash.update(normalize(bytes.toString("utf8")));
+      }
+    }
+  } else if (ext === ".pdf") {
+    const pages = /Pages:\s+(\d+)/.exec(
+      execFile("pdfinfo", [file]) ?? "",
+    )?.[1];
+    const body = execFile("pdftotext", [file, "-"]) ?? "";
+    if (pages === undefined && body === "") {
+      hash.update(fs.readFileSync(file)); // no poppler — raw bytes
+    } else {
+      hash.update(`pages:${pages}`);
+      hash.update(normalize(body));
+    }
+  } else {
+    hash.update(normalize(fs.readFileSync(file).toString("utf8")));
+  }
+  return `sha256:${hash.digest("hex")}`;
+}
+
+function execFile(cmd, args) {
+  try {
+    return spawnSync(cmd, args, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 })
+      .stdout;
+  } catch {
+    return null;
+  }
+}
+
 function themePayload(themeId) {
   const theme = THEMES[themeId];
   if (!theme) throw new Error(`unknown theme: ${themeId}`);
@@ -205,6 +276,11 @@ function recordGate(record, result) {
 function fmtGate(g) {
   return `${g.pass ? "ok  " : "FAIL"}  ${g.name}${g.detail ? ` — ${g.detail}` : ""}`;
 }
+
+/** Committed baseline for the S0 delta review (see `--update-baseline`). */
+const baseline = fs.existsSync(baselinePath)
+  ? JSON.parse(fs.readFileSync(baselinePath, "utf8"))
+  : { entries: {} };
 
 /* ──────────────────────────── compile CLI ─────────────────────────────── */
 
@@ -297,6 +373,9 @@ function buildReviewHtml(manifest) {
     Gates are mechanical; everything shown here is what still wants a human eye.
     Pass criterion for the images: <em>reads top to bottom and every example
     looks as the fixture itself says</em> (TEST-PLAN.md S0).
+    The <a href="manual-plan.md">manual checklist</a> scopes this release's
+    manual pass; entries marked <strong>changed</strong> differ from the
+    committed baseline — review those plus a sample of the rest.
     ${engineNames.length > 1 ? "Chromium artifacts are the review copy; other engines are divergence reference." : ""}</p>`);
 
   if (manifest.crossEngine) {
@@ -323,7 +402,7 @@ function buildReviewHtml(manifest) {
       sections.push(`
       <details open>
         <summary><strong>${esc(e.id)}</strong> · ${esc(e.plan)} · ${esc(e.exporter)} · ${esc(e.theme)} ·
-          ${e.gates.filter((g) => g.pass).length}/${e.gates.length} gates</summary>
+          ${e.gates.filter((g) => g.pass).length}/${e.gates.length} gates${e.changed ? " · <strong>changed</strong>" : ""}</summary>
         <p class="meta">artifact: <a href="${esc(path.join(engine, e.relFile))}">${esc(e.relFile)}</a> ·
           options: <code>${esc(JSON.stringify(e.options))}</code>
           ${e.warnings?.length ? ` · warnings: ${esc(e.warnings.join("; "))}` : ""}</p>
@@ -470,6 +549,10 @@ async function runEnginePass({
           metrics: record.metrics,
         });
         recordGate(record, await gateArtifact(savePath, entry));
+        // S0 delta review: what changed since the committed baseline.
+        record.digest = await artifactDigest(savePath);
+        record.changed =
+          (baseline.entries?.[entry.id]?.digest ?? null) !== record.digest;
       } else {
         record.gates.push(gate("artifact written", false, savePath));
       }
@@ -700,6 +783,28 @@ async function main() {
   }
 
   await server.close();
+
+  // S0 delta review + the risk-scoped manual checklist.
+  const referencePass = manifest.engines[engines[0]];
+  const changedEntries = referencePass.entries
+    .filter((e) => e.changed)
+    .map((e) => e.id);
+  fs.writeFileSync(
+    path.join(outRoot, "manual-plan.md"),
+    buildManualPlan({ changedEntries }),
+  );
+  if (flag("--update-baseline")) {
+    // Merge — a subset run accepts its entries without dropping the rest.
+    const entries = { ...(baseline.entries ?? {}) };
+    for (const e of referencePass.entries) {
+      if (e.digest) entries[e.id] = { digest: e.digest, file: e.relFile };
+    }
+    fs.writeFileSync(baselinePath, `${JSON.stringify({ entries }, null, 2)}\n`);
+    console.log(`baseline updated: ${path.relative(repoRoot, baselinePath)}`);
+  }
+  if (changedEntries.length > 0) {
+    console.log(`changed since baseline: ${changedEntries.join(", ")}`);
+  }
 
   manifest.failures = failures;
   fs.writeFileSync(

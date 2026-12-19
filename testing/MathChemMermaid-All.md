@@ -551,9 +551,9 @@ sankey-beta
 
 ```mermaid
 gitGraph
-    commit
+    commit id: "alpha"
     branch dev
-    commit
+    commit id: "beta"
 ```
 
 ### Block Diagram

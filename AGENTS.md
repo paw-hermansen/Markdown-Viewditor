@@ -48,6 +48,7 @@ which pin engine-internal workarounds with dedicated regression tests.
 | [Export & Print](.agents/guides/export-print.md)             | Exporter registry, standalone HTML, raster-capture and DOCX contracts (the print stack's history note)                                                             |
 | [Typeset PDF (Typst)](.agents/guides/typst-export.md)        | Typst export engine contract: string-literal text, font resolution, math/diagram sizing, theme sampling, determinism, version pin                                  |
 | [Review Runner](testing/tools/review-runner/README.md)       | The automated half of the manual test plan: export-matrix runner, artifact gates, theme/structure/layout checks, human review sheet                                |
+| [Test Automation](.agents/guides/test-automation.md)         | Test types, cadence and platforms, coverage map, deep-suite jobs, baseline/manual-plan mechanics, what stays manual                                                |
 | [Versioning & Releases](.agents/guides/release.md)           | Release pipeline (GitHub Actions), Microsoft Store / MSIX distribution                                                                                             |
 
 ## Resources

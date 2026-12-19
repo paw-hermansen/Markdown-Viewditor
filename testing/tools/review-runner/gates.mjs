@@ -81,6 +81,37 @@ function tryExec(cmd, args) {
   }
 }
 
+/** Python is `python3` on Unix and `python` on Windows runners. */
+function tryPython(args) {
+  return tryExec("python3", args) ?? tryExec("python", args);
+}
+
+/**
+ * Which font paints which text: text runs grouped by font family, from
+ * pdftohtml's XML output (poppler). `pdffonts` alone cannot tell the code
+ * font from the family that renders ☐/☑ — both are mono-looking fonts
+ * serving different roles, and the 9.1 contract is about roles.
+ */
+function pdfFontRuns(file) {
+  const xml = tryExec("pdftohtml", ["-xml", "-i", "-hidden", "-q", "-stdout", file]);
+  if (xml === null) return null;
+  const families = new Map(
+    [...xml.matchAll(/<fontspec id="(\d+)"[^>]*family="([^"]+)"/g)].map((m) => [
+      m[1],
+      m[2],
+    ]),
+  );
+  const runs = new Map();
+  for (const m of xml.matchAll(/<text[^>]*font="(\d+)"[^>]*>([^<]*)<\/text>/g)) {
+    const family = families.get(m[1]);
+    const text = m[2].trim();
+    if (!family || !text) continue;
+    if (!runs.has(family)) runs.set(family, []);
+    runs.get(family).push(text);
+  }
+  return runs;
+}
+
 /* ───────────────────────────── HTML ──────────────────────────────────── */
 
 export function gateHtml(file, entry) {
@@ -197,12 +228,12 @@ export async function gateDocx(file, entry) {
   );
   if (!fs.existsSync(validate)) {
     gates.push(gate("DOCX schema gate (8.13)", false, "validate.py missing"));
-  } else if (tryExec("python3", ["-c", "import defusedxml"]) === null) {
+  } else if (tryPython(["-c", "import defusedxml"]) === null) {
     gates.push(
       gate("DOCX schema gate (8.13)", false, "python3/defusedxml unavailable — install to enable"),
     );
   } else {
-    const out = tryExec("python3", [validate, file]);
+    const out = tryPython([validate, file]);
     gates.push(
       gate(
         "DOCX schema gate (8.13)",
@@ -293,6 +324,50 @@ export function gatePdf(file, entry) {
   const text = tryExec("pdftotext", [file, "-"]) ?? "";
   metrics.textChars = text.trim().length;
   gates.push(gate("selectable text (7.12)", metrics.textChars > 200, `${metrics.textChars} chars`));
+
+  // Font book (9.1) — judged by *attribution* (which font paints which
+  // text), not by presence: intentional symbol glyphs fall back to
+  // symbol/emoji families by design (☐/☑ checkmarks, custom-theme markers
+  // like Winter's ❄). The regressions are the opposite cases: a
+  // symbol/emoji font painting letters or digits (the wide-space family),
+  // and code text painted by more than one monospace family.
+  const runs = pdfFontRuns(file);
+  if (runs === null) {
+    gates.push(gate("PDF font book (9.1)", false, "pdftohtml unavailable (poppler missing)"));
+  } else {
+    metrics.fonts = runs.size;
+    const symbolPainting = [];
+    const codeFamilies = new Set();
+    for (const [family, texts] of runs) {
+      const letters = texts.filter((t) => /[A-Za-z0-9]/.test(t));
+      const short = (t) => JSON.stringify(t.slice(0, 20));
+      if (/emoji|symbola|opensymbol/i.test(family) && letters.length > 0) {
+        symbolPainting.push(`${family} painted ${letters.slice(0, 3).map(short).join(" ")}`);
+      }
+      if (/mono|courier|consolas|menlo|monaco/i.test(family) && letters.length > 0) {
+        codeFamilies.add(
+          family
+            .replace(/^[A-Z]{6}\+/, "")
+            .replace(/[-, ]*(bold|italic|regular|light|oblique|semibold|medium|book).*$/i, "")
+            .trim(),
+        );
+      }
+    }
+    gates.push(
+      gate(
+        "no emoji/symbol font paints text (9.1)",
+        symbolPainting.length === 0,
+        symbolPainting.join("; ") || `${runs.size} fonts`,
+      ),
+    );
+    gates.push(
+      gate(
+        "code paints in one monospace family (9.1)",
+        codeFamilies.size <= 1,
+        [...codeFamilies].join(", ") || "no mono-named family identified",
+      ),
+    );
+  }
 
   const hf = entry.options?.["typst-pdf.headerFooter"];
   const footers = /\b\d+\s*\/\s*\d+\b/.test(text);

@@ -1,0 +1,42 @@
+# Platform cargo — the cfg-gated Rust (file/path semantics, the SVG
+# rasterization branches, the print stack) only compiles and runs on its
+# own OS. Linux x64 is covered per-PR by ci.yml; this workflow runs the
+# Windows and macOS toolchains when Rust code changes, so platform breaks
+# surface before merge. Unconditional runs happen weekly and at release
+# (deep-suite.yml → cargo-platform).
+
+name: Platform Cargo (PR)
+
+on:
+  pull_request:
+    paths:
+      - "src-tauri/**"
+      - ".github/workflows/platform-cargo.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  cargo:
+    name: cargo test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+        working-directory: src-tauri
+
+      - run: cargo test
+        working-directory: src-tauri

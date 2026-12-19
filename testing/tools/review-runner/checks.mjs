@@ -716,3 +716,125 @@ export async function layoutChecks(ctx) {
   await ctx.screenshot(html, "renders/layout-geometry");
   return { gates, notes: [`grids: ${JSON.stringify(grids)}`] };
 }
+
+/* ────────────────────── cross-engine comparison ───────────────────────── */
+
+/**
+ * Recorded engine differences — the calibration list. Keys are
+ * `<engine>|<scope> :: <gate>` for gates and
+ * `<engine>|probe|<label>.<field>` for structural probe counts. A listed
+ * key is reported as an informational delta instead of failing the
+ * agreement gate. Only add entries after triaging a divergence as a
+ * genuine engine behavior difference — never to silence a real bug, and
+ * never silently: the reason text is part of the entry.
+ */
+export const ENGINE_KNOWN = {
+  // Filled by calibration (first dual-engine run). Example:
+  // "webkit|structure :: mathchem @ atom-one-light: broken images = 0":
+  //   "WebKit resolves naturalWidth differently for sizeless SVG <img> …",
+};
+
+function flattenGates(pass) {
+  const map = new Map();
+  for (const e of pass.entries) {
+    for (const g of e.gates) map.set(`${e.id} :: ${g.name}`, g);
+  }
+  for (const c of pass.comparisons ?? []) {
+    map.set(`comparison :: ${c.name}`, c);
+  }
+  for (const f of pass.checks) {
+    for (const g of f.gates) map.set(`${f.id} :: ${g.name}`, g);
+  }
+  return map;
+}
+
+/** Structural probe counts from the structure family's notes (label: {json}). */
+function flattenProbes(pass) {
+  const map = new Map();
+  const structure = pass.checks.find((f) => f.id === "structure");
+  for (const note of structure?.notes ?? []) {
+    const sep = note.indexOf(": ");
+    if (sep < 0) continue;
+    const label = note.slice(0, sep);
+    try {
+      const probe = JSON.parse(note.slice(sep + 2));
+      for (const [key, value] of Object.entries(probe)) {
+        if (typeof value === "number") map.set(`${label}.${key}`, value);
+      }
+    } catch {
+      // not a probe note
+    }
+  }
+  return map;
+}
+
+/**
+ * Compare two engine passes. The hard contract (the second-engine pass's
+ * whole point): every check shared by both engines must reach the same
+ * verdict, and structural probe counts must be equal. Divergences listed
+ * in {@link ENGINE_KNOWN} become informational deltas; anything else fails.
+ *
+ * `perEngine` maps engine name → a pass (`entries`, `checks`,
+ * `comparisons`, `renders`). The first key is the reference engine.
+ */
+export function crossEngineCompare(perEngine) {
+  const engines = Object.keys(perEngine);
+  const base = engines[0];
+  const gates = [];
+  const deltas = [];
+  const record = (key, values, reason) => {
+    deltas.push({ key, values, reason });
+  };
+
+  for (const other of engines.slice(1)) {
+    const baseGates = flattenGates(perEngine[base]);
+    const otherGates = flattenGates(perEngine[other]);
+    const baseProbes = flattenProbes(perEngine[base]);
+    const otherProbes = flattenProbes(perEngine[other]);
+
+    const divergent = [];
+    for (const [key, g] of baseGates) {
+      const o = otherGates.get(key);
+      // Keys absent on one side are scope differences (the WebKit pass runs
+      // a subset of the matrix) — nothing to agree about.
+      if (!o || o.pass === g.pass) continue;
+      const values = `${base}: ${g.pass ? "pass" : "FAIL"} / ${other}: ${o.pass ? "pass" : "FAIL"}`;
+      const known = ENGINE_KNOWN[`${other}|${key}`];
+      if (known === undefined) {
+        divergent.push(key);
+        record(`${other}|${key}`, values, "unrecorded — triage as real bug or add to ENGINE_KNOWN");
+      } else {
+        record(`${other}|${key}`, values, known);
+      }
+    }
+    gates.push(
+      gate(
+        `${base} vs ${other}: shared checks agree`,
+        divergent.length === 0,
+        divergent.length ? divergent.slice(0, 5).join("; ") : `${baseGates.size - [...baseGates.keys()].filter((k) => !otherGates.has(k)).length} shared`,
+      ),
+    );
+
+    const probeDivergent = [];
+    for (const [key, value] of baseProbes) {
+      const otherValue = otherProbes.get(key);
+      if (otherValue === undefined || otherValue === value) continue;
+      const values = `${base}: ${value} / ${other}: ${otherValue}`;
+      const known = ENGINE_KNOWN[`${other}|probe|${key}`];
+      if (known === undefined) {
+        probeDivergent.push(`${key} (${values})`);
+        record(`${other}|probe|${key}`, values, "unrecorded — triage as real bug or add to ENGINE_KNOWN");
+      } else {
+        record(`${other}|probe|${key}`, values, known);
+      }
+    }
+    gates.push(
+      gate(
+        `${base} vs ${other}: structural counts equal`,
+        probeDivergent.length === 0,
+        probeDivergent.length ? probeDivergent.slice(0, 5).join("; ") : `${baseProbes.size} probe values`,
+      ),
+    );
+  }
+  return { gates, deltas };
+}

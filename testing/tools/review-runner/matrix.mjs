@@ -94,6 +94,7 @@ export const EXPORTS = [
   // ── ODT (TEST-PLAN 7.4–7.6) ─────────────────────────────────────────
   {
     id: "7.4-odt-mathchem-default",
+    webkit: true,
     plan: "7.4",
     fixture: "mathchem",
     exporter: "odt",
@@ -111,6 +112,7 @@ export const EXPORTS = [
   },
   {
     id: "7.4c-odt-vega-dark",
+    webkit: true,
     plan: "7.4c",
     fixture: "vega",
     exporter: "odt",
@@ -119,6 +121,7 @@ export const EXPORTS = [
   },
   {
     id: "7.4d-odt-mathchem-raster-dark",
+    webkit: true,
     plan: "7.4d",
     fixture: "mathchem",
     exporter: "odt",
@@ -181,6 +184,7 @@ export const EXPORTS = [
   // ── DOCX (TEST-PLAN 7.9–7.11) ───────────────────────────────────────
   {
     id: "7.9-docx-mathchem-default",
+    webkit: true,
     plan: "7.9",
     fixture: "mathchem",
     exporter: "docx",
@@ -190,6 +194,7 @@ export const EXPORTS = [
   },
   {
     id: "7.10-docx-mathchem-raster-3x",
+    webkit: true,
     plan: "7.10",
     fixture: "mathchem",
     exporter: "docx",
@@ -235,6 +240,7 @@ export const EXPORTS = [
   // ── PDF (TEST-PLAN 7.12–7.14) ───────────────────────────────────────
   {
     id: "7.12-pdf-mathchem-theme-light",
+    webkit: true,
     plan: "7.12",
     fixture: "mathchem",
     exporter: "typst-pdf",
@@ -347,6 +353,7 @@ export const EXPORTS = [
   },
   {
     id: "7.16-pdf-layout",
+    webkit: true,
     plan: "7.16",
     fixture: "layout",
     exporter: "typst-pdf",

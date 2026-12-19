@@ -86,6 +86,13 @@ human job is only "does it look right": compare against the viewer where
 the entry's pages make that possible, otherwise against the fixture's own
 description.*
 
+*The chromium artifacts are the review copy. The deep suite
+(Actions → Deep Suite — it also gates releases) additionally runs the
+checks and the measurement-sensitive exports under Playwright's WebKit and
+fails on any cross-engine disagreement, so a WebKit divergence arrives as
+a failed gate rather than something to eyeball — this narrows, but does
+not replace, the real-webview glances in S1/S2/S5.*
+
 | Review item                     | Look for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Former rows |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
 | Walkthrough renders             | `renders/*.png` read top to bottom and every example looks as the file itself says: headings through H6, footnotes at the bottom, 6-level lists, both tables, 7 highlighted code blocks, raw HTML, frontmatter/skill card; all math delimiter styles and chemistry; every Mermaid family (mindmap connectors visible, gantt text readable); every Vega-Lite chart; layout grids. The intentional error blocks and the one broken-image placeholder are the only oddities.                                                                 | 1.7, 2.2–2.4, 2.6, 2b.1 |

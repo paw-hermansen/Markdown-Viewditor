@@ -19,6 +19,25 @@ The release process spans three workflows:
 3. **release.yml** — Triggered by the tag push. Builds platform binaries (Linux, Windows, macOS) and creates a GitHub Release.
 4. **release-msix.yml** — Triggered by the same tag push. Builds a multi-arch (x64 + arm64) MSIX bundle for Microsoft Store distribution.
 
+### Release gates
+
+`release.yml` runs the **deep suite**
+([`deep-suite.yml`](../../.github/workflows/deep-suite.yml)) before it
+builds anything — the tier that does not run on every PR: the dual-engine
+review runner with contact sheets, the Mermaid zoom sweep, the
+bundle-size gate, and the PDF export on a degraded (DejaVu-less) font
+set. Start the same tier by hand from **Actions → Deep Suite → Run
+workflow**; the per-PR tier (lint, check, vitest, cargo, Chromium review
+gates) lives in `ci.yml`.
+
+Bundle size budget (amd64 deb): 18 MB
+
+The `bundle-size` job parses that line and fails when the `.deb` exceeds
+it. It sits above the current ~15.6 MB artifact and far below the ~10 MB
+that embedding the Typst font set would add — the regression the budget
+exists to catch. Windows and macOS bundle sizes are still a manual S9.3
+check.
+
 ### Microsoft Store Distribution
 
 The MSIX bundle is built using [`@choochmeque/tauri-windows-bundle`](https://github.com/Choochmeque/tauri-windows-bundle).

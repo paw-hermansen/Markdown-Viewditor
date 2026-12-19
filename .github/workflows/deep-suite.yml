@@ -1,0 +1,201 @@
+# Deep suite — everything that does NOT run on every PR.
+#
+# One click (workflow_dispatch) runs the whole non-PR tier:
+#
+#   - review-dual-engine  the review runner: full export matrix + contact
+#                         sheets under Chromium, checks + measurement-
+#                         sensitive exports under Playwright's WebKit, with
+#                         the hard cross-engine agreement gate
+#   - zoom-sweep          real-WebKitGTK Mermaid zoom geometry sweep
+#   - bundle-size         release deb build + the bundle-size budget from
+#                         .agents/guides/release.md
+#   - font-degraded       PDF export on a minimal system without DejaVu
+#                         fonts (TEST-PLAN S9.2)
+#
+# The release workflow calls this as its gate (release.yml: `deep-suite`
+# job + `needs:` on the build matrix) — a release only builds when the
+# whole tier is green. The per-PR tier stays in ci.yml (lint, check,
+# vitest, cargo, Chromium review gates).
+
+name: Deep Suite (not per-PR)
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+jobs:
+  review-dual-engine:
+    name: Review runner (chromium + webkit, contact sheets)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Playwright browsers
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Fix WebKit bundle libs (rootless fallback)
+        run: bash testing/tools/review-runner/setup-webkit-libs.sh
+
+      - name: Install contact-sheet tools
+        run: |
+          sudo apt-get update || echo "::warning::apt update failed; continuing"
+          sudo apt-get install -y --no-install-recommends libreoffice-writer poppler-utils python3-defusedxml
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Run review runner (both engines)
+        run: node testing/tools/review-runner/run.mjs --browsers chromium,webkit
+
+      - name: Upload review sheet
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-runner
+          path: testing/tools/review-runner/out/
+          if-no-files-found: ignore
+
+  zoom-sweep:
+    name: Mermaid zoom sweep (real WebKitGTK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install WebKitGTK + xvfb
+        run: |
+          sudo apt-get update || echo "::warning::apt update failed; continuing"
+          sudo apt-get install -y gir1.2-webkit2-4.1 python3-gi xvfb
+
+      - name: Run zoom sweep
+        run: xvfb-run -a python3 testing/tools/zoom-sweep/mermaid-zoom-sweep.py | tee zoom-sweep.txt
+
+      - name: Upload sweep report + screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: zoom-sweep
+          path: |
+            zoom-sweep.txt
+            /tmp/mermaid-zoom-sweep/
+          if-no-files-found: ignore
+
+  bundle-size:
+    name: Bundle size gate (deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update || echo "::warning::apt update failed; continuing with cached package lists"
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf fonts-noto-core
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      # The updater signs every bundle; without a private key the build
+      # stops after bundling. An ephemeral key keeps the size check
+      # honest (the signature adds no meaningful weight).
+      - name: Generate ephemeral updater key
+        run: |
+          npm run tauri signer generate -- -w /tmp/tauri-ephemeral.key --password "" --ci
+          echo "TAURI_SIGNING_PRIVATE_KEY=$(cat /tmp/tauri-ephemeral.key)" >> "$GITHUB_ENV"
+          echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
+
+      - name: Build deb bundle
+        run: npm run tauri build -- --bundles deb
+
+      - name: Assert bundle size budget
+        run: |
+          budget=$(grep -oP 'Bundle size budget \(amd64 deb\): \K[0-9]+' .agents/guides/release.md)
+          if [ -z "$budget" ]; then
+            echo "no budget line in .agents/guides/release.md" >&2
+            exit 1
+          fi
+          for deb in src-tauri/target/release/bundle/deb/*.deb; do
+            size=$(du -m "$deb" | cut -f1)
+            echo "$(basename "$deb"): ${size} MB (budget ${budget} MB)"
+            if [ "$size" -gt "$budget" ]; then
+              echo "bundle exceeds the size budget" >&2
+              exit 1
+            fi
+          done
+
+  font-degraded:
+    name: PDF export without DejaVu fonts (S9.2)
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    steps:
+      - name: Install toolchain (no DejaVu fonts)
+        run: |
+          apt-get update || echo "::warning::apt update failed; continuing"
+          apt-get install -y --no-install-recommends \
+            curl ca-certificates build-essential pkg-config libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf \
+            poppler-utils fonts-noto-core git
+          # The degraded-font contract is DejaVu *absent*: text must fall
+          # back to another system face, never fail and never lead with a
+          # symbol font (TEST-PLAN 9.2).
+          apt-get remove -y fonts-dejavu-core fonts-dejavu-extra || true
+          if fc-list | grep -qi dejavu; then
+            echo "DejaVu present — the degraded-font contract cannot be tested" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: npm ci
+
+      - name: Install Playwright chromium
+        run: npx playwright install --with-deps chromium
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Export PDF on the degraded font set
+        run: |
+          node testing/tools/review-runner/run.mjs \
+            --only 7.12-pdf-mathchem-theme-light --skip-checks --no-contact
+
+      - name: Assert no emoji/symbol font leads the text
+        run: |
+          pdf=$(ls testing/tools/review-runner/out/*/chromium/7.12-pdf-mathchem-theme-light/*.pdf | head -1)
+          echo "--- pdffonts:"; pdffonts "$pdf" || true
+          if pdffonts "$pdf" | grep -iE "emoji|symbola|opensymbol"; then
+            echo "a symbol font made it into the PDF's font list" >&2
+            exit 1
+          fi

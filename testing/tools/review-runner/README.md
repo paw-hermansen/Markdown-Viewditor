@@ -16,23 +16,56 @@ via LibreOffice, PDFs via poppler) and writes one `review.html` per run.
 ```bash
 npm install
 npx playwright install chromium     # one-time browser install
+npx playwright install webkit       # for the second-engine pass
+bash testing/tools/review-runner/setup-webkit-libs.sh   # webkit only; rootless fix for missing libs
 
 npm run test:review                 # full matrix + checks + review sheet
 node testing/tools/review-runner/run.mjs --list          # matrix ids
 node testing/tools/review-runner/run.mjs --only 7.4,7.12 # id / TEST-PLAN row filter
 node testing/tools/review-runner/run.mjs --checks-only   # no exports (fast)
+node testing/tools/review-runner/run.mjs --browsers chromium,webkit  # second-engine pass
 ```
 
-Output lands in `testing/tools/review-runner/out/<run-id>/`:
+Output lands in `testing/tools/review-runner/out/<run-id>/<engine>/`:
 
 - `<entry-id>/<file>.<ext>` — the export artifacts (what the app writes)
 - `<entry-id>/pages/*.png` — rendered pages for human review
 - `renders/*.png` — walkthrough screenshots (TEST-PLAN 1.7 / 2.2 / 2.6)
-- `review.html` — the review sheet: gate tables + every page image
-- `manifest.json` — everything, machine-readable
 
-Exit code 1 when any gate fails. The run is ~30 exports + ~40 checks on
-this machine in a few minutes; use `--only` to narrow.
+plus `review.html` and `manifest.json` at the run root. Exit code 1 when
+any gate fails. The run is ~30 exports + ~40 checks on this machine in a
+few minutes; use `--only` to narrow.
+
+## Engines (the second-engine pass)
+
+The shipped webviews are **not Chromium on every platform**: Windows uses
+WebView2 (Chromium), Linux WebKitGTK, macOS WKWebView (Safari's engine).
+A Blink-only check can pass while the app's WebKit renders wrong — the
+regression class `testing/tools/zoom-sweep` exists for. `--browsers` runs
+the checks (and, under webkit, the matrix entries flagged `webkit: true`
+in `matrix.mjs` — the measurement-sensitive ones) a second time under
+**Playwright's WebKit**:
+
+- **Hard cross-engine gate** (`checks.mjs` → `crossEngineCompare`): every
+  check shared by both engines must reach the same verdict, and the
+  structural probe counts must be equal. Divergences listed in
+  `ENGINE_KNOWN` (with a reason — the calibration list) are reported as
+  informational deltas; anything unrecorded fails.
+- **No byte-comparison across engines** — font rasterization legitimately
+  differs. The zoom-leak byte-compare runs *within* each engine.
+- Chromium artifacts are the human review copy (contact sheets are
+  produced once, for the first engine); webkit artifacts are divergence
+  reference.
+
+**Honest limits:** Playwright's WebKit is the Safari engine *family*, not
+the app's WebKitGTK/WKWebView builds. It will not reproduce macOS-12
+old-WebKit quirks or wry's `set_zoom_level` behavior — those stay with
+`zoom-sweep` (real WebKitGTK) and TEST-PLAN's 5.5. The pass narrows, not
+replaces, the real-webview glance.
+
+CI: the per-PR job runs Chromium gates only; `--browsers chromium,webkit`
+runs in the manually-startable **Deep Suite** workflow
+(`.github/workflows/deep-suite.yml`), which also gates releases.
 
 ## What is asserted vs what stays human
 

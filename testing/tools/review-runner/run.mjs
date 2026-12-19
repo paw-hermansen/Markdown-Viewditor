@@ -15,16 +15,27 @@
  *   node testing/tools/review-runner/run.mjs --only 7.4,7.12 # id/plan filter
  *   node testing/tools/review-runner/run.mjs --checks-only   # no exports
  *   node testing/tools/review-runner/run.mjs --no-contact    # skip LibreOffice/pdftoppm
+ *   node testing/tools/review-runner/run.mjs --browsers chromium,webkit
  *
- * Output: testing/tools/review-runner/out/<run-id>/ — artifacts, page
- * images, manifest.json, review.html. Exit code 1 when any gate fails.
+ * Output: testing/tools/review-runner/out/<run-id>/<engine>/ — artifacts,
+ * page images — plus manifest.json and review.html at the run root. Exit
+ * code 1 when any gate fails.
+ *
+ * Engines: `chromium` (default — the review artifacts) and `webkit`
+ * (Playwright's Safari-family engine; a second-engine divergence pass, not
+ * the app's real WebKitGTK/WKWebView — see README "engines"). The WebKit
+ * pass runs the check families plus the matrix entries flagged
+ * `webkit: true`, and a hard cross-engine gate asserts the two engines
+ * agree on every check they share.
  *
  * Requirements: `npm install`, Playwright's chromium
- * (`npx playwright install chromium`), a Rust toolchain (the PDF/raster
- * backend is `src-tauri/examples/compile-typst`, built automatically).
- * Optional: LibreOffice (`soffice`) to open ODT/DOCX contact sheets the
- * same way a human would, poppler (`pdftoppm`) for PDF page images, and
- * `python3` for the DOCX schema gate (8.13).
+ * (`npx playwright install chromium`; webkit likewise for the second
+ * pass — `testing/tools/review-runner/setup-webkit-libs.sh` fixes
+ * rootless installs where system libs are missing), a Rust toolchain (the
+ * PDF/raster backend is `src-tauri/examples/compile-typst`, built
+ * automatically). Optional: LibreOffice (`soffice`) to open ODT/DOCX
+ * contact sheets the same way a human would, poppler (`pdftoppm`) for PDF
+ * page images, and `python3` for the DOCX schema gate (8.13).
  */
 
 import fs from "node:fs";
@@ -46,6 +57,7 @@ import {
   structureChecks,
   themeChecks,
   layoutChecks,
+  crossEngineCompare,
 } from "./checks.mjs";
 
 const scriptDir = path.dirname(fileURLToPath(import.meta.url));
@@ -69,7 +81,22 @@ const only = opt("--only", "")
   .split(",")
   .map((s) => s.trim())
   .filter(Boolean);
-const outRoot = path.resolve(opt("--out", path.join(defaultOut, new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19))));
+const engines = opt("--browsers", "chromium")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+for (const engine of engines) {
+  if (engine !== "chromium" && engine !== "webkit") {
+    console.error(`unknown browser engine: ${engine} (use chromium, webkit)`);
+    process.exit(2);
+  }
+}
+const outRoot = path.resolve(
+  opt(
+    "--out",
+    path.join(defaultOut, new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)),
+  ),
+);
 
 const matches = (entry) =>
   only.length === 0 ||
@@ -81,7 +108,7 @@ const matches = (entry) =>
 
 if (flag("--list")) {
   for (const e of [...EXPORTS, ...RENDERS]) {
-    console.log(`${e.id}\t(${e.plan})`);
+    console.log(`${e.id}\t(${e.plan})${e.webkit ? "\twebkit" : ""}`);
   }
   process.exit(0);
 }
@@ -258,52 +285,78 @@ function buildReviewHtml(manifest) {
         .join("")}
     </tbody></table>`;
 
+  const engineNames = Object.keys(manifest.engines);
   const sections = [];
+  const totalExports = engineNames.reduce(
+    (n, e) => n + manifest.engines[e].entries.length,
+    0,
+  );
   sections.push(`<h1>Markdown Viewditor — review sheet</h1>
-    <p>Run ${esc(manifest.runId)} · ${manifest.entries.length} exports ·
-    ${manifest.renders.length} walkthrough renders · generated ${esc(manifest.generated)}.
+    <p>Run ${esc(manifest.runId)} · engines: ${esc(engineNames.join(", "))} ·
+    ${totalExports} exports · generated ${esc(manifest.generated)}.
     Gates are mechanical; everything shown here is what still wants a human eye.
     Pass criterion for the images: <em>reads top to bottom and every example
-    looks as the fixture itself says</em> (TEST-PLAN.md S1.7/S2.2/S2.6).</p>`);
+    looks as the fixture itself says</em> (TEST-PLAN.md S0).
+    ${engineNames.length > 1 ? "Chromium artifacts are the review copy; other engines are divergence reference." : ""}</p>`);
 
-  sections.push("<h2>Export matrix (S7)</h2>");
-  for (const e of manifest.entries) {
-    sections.push(`
+  if (manifest.crossEngine) {
+    const x = manifest.crossEngine;
+    sections.push(`<h2>Cross-engine agreement</h2>
+      <p class="meta">${x.gates.filter((g) => g.pass).length}/${x.gates.length} agreement gates ·
+      ${x.deltas.length} recorded engine difference(s)</p>
+      ${gateTable(x.gates)}
+      ${
+        x.deltas.length
+          ? `<pre class="notes">${esc(
+              x.deltas.map((d) => `${d.key}: ${d.values} — ${d.reason}`).join("\n"),
+            )}</pre>`
+          : ""
+      }`);
+  }
+
+  for (const engine of engineNames) {
+    const pass = manifest.engines[engine];
+    const label = engineNames.length > 1 ? ` (${engine})` : "";
+
+    sections.push(`<h2>Export matrix${label}</h2>`);
+    for (const e of pass.entries) {
+      sections.push(`
       <details open>
         <summary><strong>${esc(e.id)}</strong> · ${esc(e.plan)} · ${esc(e.exporter)} · ${esc(e.theme)} ·
           ${e.gates.filter((g) => g.pass).length}/${e.gates.length} gates</summary>
-        <p class="meta">artifact: <a href="${esc(e.relFile)}">${esc(e.relFile)}</a> ·
+        <p class="meta">artifact: <a href="${esc(path.join(engine, e.relFile))}">${esc(e.relFile)}</a> ·
           options: <code>${esc(JSON.stringify(e.options))}</code>
           ${e.warnings?.length ? ` · warnings: ${esc(e.warnings.join("; "))}` : ""}</p>
         ${gateTable(e.gates)}
         <div class="pages">
           ${(e.pages ?? [])
-            .map((p) => `<figure><img src="${esc(path.join(path.dirname(e.relFile), p))}" loading="lazy"><figcaption>${esc(p)}</figcaption></figure>`)
+            .map((p) => `<figure><img src="${esc(path.join(engine, path.dirname(e.relFile), p))}" loading="lazy"><figcaption>${esc(p)}</figcaption></figure>`)
             .join("")}
         </div>
         ${e.pages?.length === 0 && e.pageNote ? `<p class="note">${esc(e.pageNote)}</p>` : ""}
       </details>`);
-  }
+    }
 
-  sections.push("<h2>Walkthrough renders (S1/S2/S2b)</h2>");
-  for (const r of manifest.renders) {
-    sections.push(`
+    sections.push(`<h2>Walkthrough renders${label}</h2>`);
+    for (const r of pass.renders) {
+      sections.push(`
       <details open>
         <summary><strong>${esc(r.id)}</strong> · ${esc(r.plan)} · ${esc(r.fixture)} @ ${esc(r.theme)} ·
           ${r.gates.filter((g) => g.pass).length}/${r.gates.length} gates</summary>
         ${gateTable(r.gates)}
-        <figure><img src="${esc(r.relImage)}" loading="lazy"></figure>
+        <figure><img src="${esc(path.join(engine, r.relImage))}" loading="lazy"></figure>
       </details>`);
-  }
+    }
 
-  sections.push("<h2>Theme, color & layout contracts (S2/S2b)</h2>");
-  for (const c of manifest.checks) {
-    sections.push(`
+    sections.push(`<h2>Theme, color & layout contracts${label}</h2>`);
+    for (const c of pass.checks) {
+      sections.push(`
       <details>
         <summary><strong>${esc(c.id)}</strong> · ${c.gates.filter((g) => g.pass).length}/${c.gates.length} gates</summary>
         ${gateTable(c.gates)}
         <pre class="notes">${esc(c.notes.join("\n"))}</pre>
       </details>`);
+    }
   }
 
   return `<!DOCTYPE html>
@@ -329,46 +382,20 @@ ${sections.join("\n")}
 </body></html>`;
 }
 
-/* ──────────────────────────── main ────────────────────────────────────── */
+/* ──────────────────────────── one engine pass ─────────────────────────── */
 
-async function main() {
-  const runId = path.basename(outRoot);
-  fs.mkdirSync(outRoot, { recursive: true });
-  process.env.MDV_COMPILE_BIN = buildCompileCli();
-  process.env.MDV_REVIEW_OUT = outRoot;
-
-  console.log(`[out] ${outRoot}`);
-  const server = await createServer({ configFile: harnessConfig });
-  await server.listen();
-  const baseUrl = server.resolvedUrls?.local[0];
-  if (!baseUrl) {
-    console.error("Could not determine the harness dev-server URL.");
-    await server.close();
-    process.exit(1);
-  }
-
-  let chromium;
-  try {
-    ({ chromium } = await import("playwright"));
-  } catch {
-    console.error("Playwright (chromium) is not available — npm install && npx playwright install chromium");
-    await server.close();
-    process.exit(1);
-  }
-  const browser = await chromium.launch();
-
-  const manifest = {
-    runId,
-    generated: new Date().toISOString(),
-    entries: [],
-    renders: [],
-    checks: [],
-    comparisons: [],
-    cancelled: [],
-  };
+async function runEnginePass({
+  engine,
+  browserType,
+  baseUrl,
+  engineRoot,
+  contactSheets,
+}) {
   const results = new Map(); // entry id → { file, bytes, metrics }
+  const pass = { entries: [], renders: [], checks: [], comparisons: [] };
   let failures = 0;
 
+  const browser = await browserType.launch();
   const harnessPage = async () => {
     const page = await browser.newPage();
     // External images are fulfilled with fixed bytes: TEST-PLAN 1.9's
@@ -390,7 +417,12 @@ async function main() {
   };
 
   /* ── export matrix ─────────────────────────────────────────────────── */
-  for (const entry of flag("--checks-only") ? [] : EXPORTS.filter(matches)) {
+  const exportEntries = flag("--checks-only")
+    ? []
+    : EXPORTS.filter(matches).filter(
+        (entry) => engine === "chromium" || entry.webkit,
+      );
+  for (const entry of exportEntries) {
     const record = {
       id: entry.id,
       plan: entry.plan,
@@ -405,12 +437,12 @@ async function main() {
       pages: [],
       pageNote: "",
     };
-    const entryDir = path.join(outRoot, entry.id);
+    const entryDir = path.join(engineRoot, entry.id);
     fs.mkdirSync(entryDir, { recursive: true });
     const ext = EXPORTER_EXT[entry.exporter];
     const base = path.basename(FIXTURES[entry.fixture]).replace(/\.md$/, "");
     const savePath = path.join(entryDir, `${base}.${ext}`);
-    record.relFile = path.relative(outRoot, savePath);
+    record.relFile = path.relative(engineRoot, savePath);
 
     const page = await harnessPage();
     try {
@@ -457,16 +489,14 @@ async function main() {
       }
 
       // Cancel path (7.1/7.12): a cancelled save dialog writes nothing.
-      const cancelPath = path.join(entryDir, `cancel.${ext}`);
       const cancelResult = await page.evaluate((p) => window.exportDoc(p), {
         ...payload,
         savePath: null,
       });
-      manifest.cancelled.push(entry.id);
       record.gates.push(
         gate(
           "cancelled export writes nothing (7.1)",
-          !fs.existsSync(cancelPath) && !cancelResult.savedPath,
+          !cancelResult.savedPath,
           "",
         ),
       );
@@ -476,26 +506,32 @@ async function main() {
       await page.close();
     }
 
-    const { pages, note } = convertToPdfPages(savePath, entryDir);
-    record.pages = pages;
-    record.pageNote = note;
-    manifest.entries.push(record);
+    if (contactSheets) {
+      const { pages, note } = convertToPdfPages(savePath, entryDir);
+      record.pages = pages;
+      record.pageNote = note;
+    } else {
+      record.pageNote = "contact sheets produced for the chromium pass";
+    }
+    pass.entries.push(record);
     const fails = record.gates.filter((g) => !g.pass).length;
     failures += fails;
     console.log(
-      `[${fails ? "fail" : "ok"}] ${entry.id} — ${record.gates.length - fails}/${record.gates.length} gates`,
+      `[${fails ? "fail" : "ok"}] ${engine} ${entry.id} — ${record.gates.length - fails}/${record.gates.length} gates`,
     );
     for (const g of record.gates.filter((g) => !g.pass)) console.log(`      ${fmtGate(g)}`);
   }
 
-  /* ── comparative gates ─────────────────────────────────────────────── */
-  if (!flag("--checks-only")) {
-    for (const cmp of COMPARISONS.filter((c) => matches({ id: c.id, plan: c.plan }))) {
-      const g = compareEntries(cmp, results);
-      manifest.comparisons.push({ id: cmp.id, plan: cmp.plan, ...g });
-      if (!g.pass) failures++;
-      console.log(fmtGate(g));
-    }
+  /* ── comparative gates (both members must have run in this engine) ── */
+  const ranIds = new Set([...results.keys()]);
+  for (const cmp of COMPARISONS.filter((c) => matches({ id: c.id, plan: c.plan }))) {
+    if (!ranIds.has(cmp.a) || !ranIds.has(cmp.b)) continue;
+    const g = compareEntries(cmp, results);
+    pass.comparisons.push({ id: cmp.id, plan: cmp.plan, ...g });
+    if (!g.pass) failures++;
+    console.log(
+      `[${g.pass ? "ok  " : "FAIL"}] ${engine} comparison ${g.name}${g.detail ? ` — ${g.detail}` : ""}`,
+    );
   }
 
   /* ── walkthrough renders + deterministic checks ────────────────────── */
@@ -526,7 +562,7 @@ async function main() {
       return probePage.evaluate(fn, arg);
     },
     screenshot: async (html, name) => {
-      const file = path.join(outRoot, `${name}.png`);
+      const file = path.join(engineRoot, `${name}.png`);
       fs.mkdirSync(path.dirname(file), { recursive: true });
       await probePage.setContent(html, { waitUntil: "load" });
       await probePage.evaluate(() => document.fonts.ready);
@@ -550,21 +586,21 @@ async function main() {
     ]) {
       try {
         const result = await family[1](ctx);
-        manifest.checks.push({ id: family[0], ...result });
+        pass.checks.push({ id: family[0], ...result });
         const fails = result.gates.filter((g) => !g.pass).length;
         failures += fails;
         console.log(
-          `[${fails ? "fail" : "ok"}] checks: ${family[0]} — ${result.gates.length - fails}/${result.gates.length} gates`,
+          `[${fails ? "fail" : "ok"}] ${engine} checks: ${family[0]} — ${result.gates.length - fails}/${result.gates.length} gates`,
         );
         for (const g of result.gates.filter((g) => !g.pass)) console.log(`      ${fmtGate(g)}`);
       } catch (e) {
         failures++;
-        manifest.checks.push({
+        pass.checks.push({
           id: family[0],
           gates: [gate("check family ran", false, String(e))],
           notes: [],
         });
-        console.log(`[fail] checks: ${family[0]} — ${e}`);
+        console.log(`[fail] ${engine} checks: ${family[0]} — ${e}`);
       }
     }
 
@@ -572,7 +608,7 @@ async function main() {
     for (const r of RENDERS.filter(matches)) {
       const { html } = await ctx.render(r.fixture, r.theme);
       const file = await ctx.screenshot(html, `renders/${r.fixture}-${r.theme}`);
-      const rel = path.relative(outRoot, file);
+      const rel = path.relative(engineRoot, file);
       const record = {
         id: r.id,
         plan: r.plan,
@@ -581,7 +617,7 @@ async function main() {
         relImage: rel,
         gates: [],
       };
-      const structure = manifest.checks.find((c) => c.id === "structure");
+      const structure = pass.checks.find((c) => c.id === "structure");
       record.gates.push(
         gate(
           `structure checks for ${r.fixture}`,
@@ -591,13 +627,78 @@ async function main() {
           "see structure family",
         ),
       );
-      manifest.renders.push(record);
+      pass.renders.push(record);
     }
   }
 
   await probePage.close();
   await renderPage.close();
   await browser.close();
+  return { pass, failures };
+}
+
+/* ──────────────────────────── main ────────────────────────────────────── */
+
+async function main() {
+  const runId = path.basename(outRoot);
+  fs.mkdirSync(outRoot, { recursive: true });
+  process.env.MDV_COMPILE_BIN = buildCompileCli();
+  process.env.MDV_REVIEW_OUT = outRoot;
+
+  console.log(`[out] ${outRoot}`);
+  const server = await createServer({ configFile: harnessConfig });
+  await server.listen();
+  const baseUrl = server.resolvedUrls?.local[0];
+  if (!baseUrl) {
+    console.error("Could not determine the harness dev-server URL.");
+    await server.close();
+    process.exit(1);
+  }
+
+  let playwright;
+  try {
+    playwright = await import("playwright");
+  } catch {
+    console.error("Playwright is not available — npm install && npx playwright install chromium");
+    await server.close();
+    process.exit(1);
+  }
+
+  const manifest = {
+    runId,
+    generated: new Date().toISOString(),
+    engines: {},
+  };
+  let failures = 0;
+
+  for (const [index, engine] of engines.entries()) {
+    const engineRoot = path.join(outRoot, engine);
+    fs.mkdirSync(engineRoot, { recursive: true });
+    const { pass, failures: engineFailures } = await runEnginePass({
+      engine,
+      browserType: playwright[engine],
+      baseUrl,
+      engineRoot,
+      // Contact sheets are the human review copy — produced once, for the
+      // first engine (chromium by default).
+      contactSheets: index === 0,
+    });
+    manifest.engines[engine] = pass;
+    failures += engineFailures;
+  }
+
+  if (Object.keys(manifest.engines).length > 1) {
+    const cross = crossEngineCompare(manifest.engines);
+    manifest.crossEngine = cross;
+    const crossFails = cross.gates.filter((g) => !g.pass).length;
+    failures += crossFails;
+    console.log(
+      `[${crossFails ? "fail" : "ok"}] cross-engine — ${cross.gates.length - crossFails}/${cross.gates.length} agreement gates, ${cross.deltas.length} recorded difference(s)`,
+    );
+    for (const g of cross.gates.filter((g) => !g.pass)) console.log(`      ${fmtGate(g)}`);
+    for (const d of cross.deltas) console.log(`      note ${d.key}: ${d.values} — ${d.reason}`);
+  }
+
   await server.close();
 
   manifest.failures = failures;
@@ -607,8 +708,12 @@ async function main() {
   );
   fs.writeFileSync(path.join(outRoot, "review.html"), buildReviewHtml(manifest));
 
+  const totalExports = Object.values(manifest.engines).reduce(
+    (n, p) => n + p.entries.length,
+    0,
+  );
   console.log(
-    `\n${manifest.entries.length} export(s), ${manifest.renders.length} render(s), ${failures} failing gate(s)`,
+    `\n${totalExports} export(s) across ${engines.length} engine(s), ${failures} failing gate(s)`,
   );
   console.log(`review sheet: ${path.join(outRoot, "review.html")}`);
   if (failures > 0) process.exit(1);

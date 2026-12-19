@@ -93,13 +93,16 @@ jobs:
       - name: Commit changes if needed
         id: commit
         if: steps.gate.outputs.skip != 'true'
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
           if git diff --quiet -- docs; then
             echo "Docs HTML is up to date."
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ "${{ github.event.pull_request.head.repo.full_name }}" != "${{ github.repository }}" ]; then
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
             echo "::error::Docs HTML is stale. Run 'npm run docs:build' and commit the result."
             exit 1
           fi
@@ -110,7 +113,6 @@ jobs:
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add docs
           git commit -m "chore(docs): regenerate HTML exports"
-          BRANCH="${{ github.event.pull_request.head.ref }}"
           if ! git push origin "HEAD:$BRANCH"; then
             # Rejected when the branch moved while we were building - the
             # newer run regenerates from the newer state.

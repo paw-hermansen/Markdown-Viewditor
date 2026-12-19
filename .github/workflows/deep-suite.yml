@@ -71,7 +71,11 @@ jobs:
 
       - name: Install Playwright browsers
         shell: bash
-        run: npx playwright install --with-deps ${{ join(split(matrix.browsers, ','), ' ') }}
+        # The comma list becomes space-separated here: GitHub's expression
+        # language has no split/replace functions.
+        run: |
+          browsers="${{ matrix.browsers }}"
+          npx playwright install --with-deps ${browsers//,/ }
 
       - name: Fix WebKit bundle libs (Linux)
         if: runner.os == 'Linux' && contains(matrix.browsers, 'webkit')

@@ -2,7 +2,7 @@
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [ChemLab Example](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/ChemLab-Example.html)
-> — or open `ChemLab-Example.md` in Markdown Viewditor.
+> — or open `ChemLab-Example.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 ## Title

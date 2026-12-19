@@ -502,6 +502,19 @@ function buildCodeSegment(
     ? (starts[token.map[1]] ?? source.length)
     : source.length;
   state.cursor = segStart;
+  // A fence's content starts on the line after its opening fence: anchor
+  // the scan there, never at the delimiter line. Content that begins with
+  // backticks (an example fence showing a nested "```math" fence) would
+  // otherwise match the delimiter itself, truncate the run at the first
+  // mismatch and leave the block's real text unmapped. Indented code
+  // blocks start at their first line and resync past the indent inside
+  // `scanRun` as before.
+  if (token.type === "fence" && token.map) {
+    const contentStart = starts[token.map[0] + 1];
+    if (contentStart !== undefined) {
+      state.cursor = Math.max(segStart, Math.min(contentStart, limit));
+    }
+  }
   const chars = scanRun(token.content, source, state, true, limit);
   if (chars.length === 0) return null;
   const segEnd = Math.max(
@@ -516,7 +529,9 @@ function buildCodeSegment(
 /** Fence languages the extensions render as generated (non-text) content. */
 function defaultIsGeneratedFence(lang: string): boolean {
   return listExtensions().some(
-    (ext) => ext.renderFence && ext.triggerLanguages?.includes(lang),
+    (ext) =>
+      ext.generatedFences?.includes(lang) ||
+      (ext.renderFence && ext.triggerLanguages?.includes(lang)),
   );
 }
 

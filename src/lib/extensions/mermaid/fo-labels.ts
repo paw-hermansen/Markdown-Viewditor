@@ -497,6 +497,8 @@ async function buildMedia(
       dataUri: string;
       widthPx?: number;
       heightPx?: number;
+      offsetX?: number;
+      offsetY?: number;
     } | null = null;
     try {
       raster = await rasterizeHtml(item.el as HTMLElement);
@@ -506,10 +508,12 @@ async function buildMedia(
     if (raster && rect && rect.width > 0 && rect.height > 0) {
       // Size from the raster's own geometry when it reports one: a bitmap
       // displayed at a different box shows up stretched (see
-      // captureElementToPng's capture-region contract).
+      // captureElementToPng's capture-region contract). The capture window
+      // is grown past the formula's box to include ink overflow, so the
+      // offsets map the bitmap back onto the measured box.
       const user = toUserRect({
-        x: rect.x,
-        y: rect.y,
+        x: rect.x + (raster.offsetX ?? 0),
+        y: rect.y + (raster.offsetY ?? 0),
         width: raster.widthPx ?? rect.width,
         height: raster.heightPx ?? rect.height,
       });

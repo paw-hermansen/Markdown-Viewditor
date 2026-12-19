@@ -2,7 +2,7 @@
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Custom Themes](https://paw-hermansen.github.io/Markdown-Viewditor/CustomThemes.html)
-> — or open `CustomThemes.md` in Markdown Viewditor.
+> — or open `CustomThemes.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # Custom Themes
@@ -302,6 +302,24 @@ them (`border-radius: 50%` for circular avatars). HTML exports share the
 viewer's styles exactly; the typeset PDF samples the radius too (rounded
 corners survive into PDF — shadows do not, see
 [Theme fidelity in exports](#theme-fidelity-in-exports)).
+
+One trap: math inside Mermaid diagrams is rasterized to `<img>` (see
+[Mermaid.md](Mermaid.md)), and those formula images sit inside
+`#viewer-content` too — so the rule above paints rounded, shadowed blocks
+around every formula in a diagram. Reset image decoration inside diagrams:
+
+```css
+#viewer-content .mermaid-block img {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+```
+
+Keep the `border` reset even if your theme never sets one on `img`: a border
+is the one decoration that changes metrics, growing the formula image past
+the label box Mermaid measured (see
+[Mermaid Diagrams: Cut-Off Text](#mermaid-diagrams-cut-off-text)).
 
 Textures come from layered gradients — a paper grain is two repeating lines:
 
@@ -1013,7 +1031,21 @@ font the app measures with):
 ```
 
 Apply the same reset to any other text-metric rule your theme sets on label
-elements. This keeps ordinary font and line-height theming safe; rules that
+elements. Image decoration is the paint-side twin of this trap: label math is
+rasterized to `<img>`, so `border-radius`, `box-shadow` or `border` on `img`
+paints decorated blocks around formulas inside diagrams — and `border` also
+grows the image past the measured label box. Reset it the same way (see
+[Surfaces](#surfaces)):
+
+```css
+#viewer-content .mermaid-block img {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+```
+
+This keeps ordinary font and line-height theming safe; rules that
 deliberately target diagram internals (e.g. `#viewer-content svg text`,
 `.mermaid-block svg foreignObject > div`) can still break diagram layout —
 there is no way to fully prevent that.

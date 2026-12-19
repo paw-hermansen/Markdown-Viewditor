@@ -41,6 +41,8 @@ function makeHandlers() {
     handleReplace: vi.fn(),
     handleFindNext: vi.fn(),
     handleFindPrev: vi.fn(),
+    handleFindClose: vi.fn(),
+    isFindOpen: vi.fn(() => true),
     handleUndo: vi.fn(),
     handleRedo: vi.fn(),
     handleFormat: vi.fn(),
@@ -200,6 +202,39 @@ describe("keyboard matrix", () => {
     press({ code: "F3", shiftKey: true });
     expect(h.handleFindPrev).toHaveBeenCalledTimes(1);
     expect(h.handleFindNext).toHaveBeenCalledTimes(1);
+  });
+
+  it("edit.find-close fires on a bare Escape while find is open", () => {
+    const h = setup();
+    press({ key: "Escape" });
+    expect(h.handleFindClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("edit.find-close is gated on the find session and takes no modifiers", () => {
+    const h = setup();
+    h.isFindOpen.mockReturnValue(false);
+    press({ key: "Escape" });
+    expect(h.handleFindClose).not.toHaveBeenCalled();
+    h.isFindOpen.mockReturnValue(true);
+    press({ key: "Escape", shiftKey: true });
+    press({ key: "Escape", altKey: true });
+    press({ key: "Escape", ctrlKey: true });
+    press({ key: "Escape", metaKey: true });
+    expect(h.handleFindClose).not.toHaveBeenCalled();
+    press({ key: "Escape" });
+    expect(h.handleFindClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("edit.find-close never steals an Escape another handler claimed", () => {
+    const h = setup();
+    // What focusTrap / popup / CodeMirror do when they own the key.
+    const claimed = new KeyboardEvent("keydown", {
+      key: "Escape",
+      cancelable: true,
+    });
+    claimed.preventDefault();
+    handleGlobalKeydown(claimed, {});
+    expect(h.handleFindClose).not.toHaveBeenCalled();
   });
 
   it("macOS uses its own find chords (F3 and Cmd+H are system keys)", () => {

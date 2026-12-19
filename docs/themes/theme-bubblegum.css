@@ -332,3 +332,12 @@ code.hljs {
 #viewer-content .mermaid-block p {
   line-height: 1.5;
 }
+/* Label math is rasterized to <img> inside diagrams (docs/Mermaid.md) —
+   document image decoration must not paint on formulas. The border reset
+   matters most: a border grows the image past the label box Mermaid
+   measured. */
+#viewer-content .mermaid-block img {
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}

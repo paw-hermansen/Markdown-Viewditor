@@ -27,13 +27,16 @@
  * (`captureElementToPng`), which paints from computed styles — not the
  * engine's paint — and is therefore immune to the bug.
  *
- * The replacement is sized from the formula's **layout box** (`offsetWidth`
- * / `offsetHeight` are pure layout units: no page zoom, no SVG display
+ * The replacement's **slot** is the formula's layout box (`offsetWidth` /
+ * `offsetHeight` are pure layout units: no page zoom, no SVG display
  * scaling), with the fractional `getBoundingClientRect()` size used when
  * the two agree (every modern engine; see the hybrid in {@link measureBox}).
- * The `<img>` therefore occupies exactly the box the live formula did, so
- * Mermaid's baked label geometry — measured before this pass runs — stays
- * correct.
+ * The bitmap itself is the capture window — that box grown by the capture's
+ * overflow buffer, because KaTeX ink paints outside the CSS box (raised
+ * superscripts, deep descenders) and an element-bounds capture slices it
+ * off — mapped back with margins ({@link buildFormulaImage}), so the
+ * `<img>` occupies exactly the box the live formula did and Mermaid's baked
+ * label geometry — measured before this pass runs — stays correct.
  *
  * This runs on the *viewer* pipeline only (and on all platforms: rasterized
  * math is pixel-identical everywhere, and export/print consumers embed the
@@ -126,6 +129,8 @@ async function rasterizeLabelMathInner(
             dataUri: string;
             widthPx: number;
             heightPx: number;
+            offsetX?: number;
+            offsetY?: number;
           } | null = null;
           try {
             raster = await rasterize(el as HTMLElement);
@@ -134,16 +139,14 @@ async function rasterizeLabelMathInner(
           }
           if (!raster) continue; // keep the live formula
 
-          // Size the image from the raster's own geometry (which the capture
-          // pins to its measured box), never from a separate measurement: a
-          // bitmap displayed at a different size shows up stretched —
-          // oversized, overlapping characters.
-          const img = buildFormulaImage(
-            el,
-            raster.dataUri,
-            raster.widthPx,
-            raster.heightPx,
-          );
+          // Size the image from the raster's own geometry and map it back
+          // to the formula's box with margins: the capture window is grown
+          // past the box to include ink overflow (superscripts, descenders),
+          // and a bitmap displayed at a different size shows up stretched —
+          // oversized, overlapping characters. The negative margins keep
+          // the occupied slot exactly the measured box, so Mermaid's baked
+          // label geometry is untouched.
+          const img = buildFormulaImage(el, raster, box);
           el.replaceWith(img);
           changed = true;
         }
@@ -175,25 +178,39 @@ function outermostFormulaElements(fo: Element): Element[] {
 }
 
 /**
- * The `<img>` that stands in for a formula. Sized to the formula's layout
- * box so Mermaid's baked label geometry is untouched. Block display for
- * block-level formulas — in Mermaid labels the formula is a flex item of
- * the per-line wrapper Mermaid builds around `$$…$$` output — and
- * inline-block otherwise, so a formula mid-sentence stays on its line.
+ * The `<img>` that stands in for a formula. The bitmap carries the capture
+ * window — the formula's box grown past the CSS box so ink overflow
+ * (raised superscripts, deep descenders) is not sliced off — and the margin
+ * maps it back to the box the live formula occupied, so Mermaid's baked
+ * label geometry is untouched. Block display for block-level formulas — in
+ * Mermaid labels the formula is a flex item of the per-line wrapper Mermaid
+ * builds around `$$…$$` output — and inline-block otherwise, so a formula
+ * mid-sentence stays on its line.
  */
 function buildFormulaImage(
   original: Element,
-  dataUri: string,
-  widthPx: number,
-  heightPx: number,
+  raster: {
+    dataUri: string;
+    widthPx: number;
+    heightPx: number;
+    offsetX?: number;
+    offsetY?: number;
+  },
+  box: { widthPx: number; heightPx: number },
 ): HTMLImageElement {
   const img = document.createElement("img");
-  img.setAttribute("src", dataUri);
+  img.setAttribute("src", raster.dataUri);
   img.setAttribute("alt", formulaAltText(original));
   const display = blockLike(original) ? "block" : "inline-block";
+  const left = raster.offsetX ?? 0;
+  const top = raster.offsetY ?? 0;
+  const right = box.widthPx - left - raster.widthPx;
+  const bottom = box.heightPx - top - raster.heightPx;
   img.setAttribute(
     "style",
-    `display:${display};width:${round3(widthPx)}px;height:${round3(heightPx)}px;vertical-align:top`,
+    `display:${display};width:${round3(raster.widthPx)}px;height:${round3(raster.heightPx)}px;` +
+      `margin:${round3(top)}px ${round3(right)}px ${round3(bottom)}px ${round3(left)}px;` +
+      `vertical-align:top`,
   );
   return img;
 }

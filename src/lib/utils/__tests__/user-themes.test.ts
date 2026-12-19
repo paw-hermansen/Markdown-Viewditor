@@ -247,3 +247,69 @@ describe("theme token contract", () => {
     expect(missing(read(`../../styles/highlight/${name}`))).toEqual([]);
   });
 });
+
+describe("example themes keep image decoration off diagram label math", () => {
+  // Mermaid label math is rasterized to <img> inside `.mermaid-block`
+  // (src/lib/extensions/mermaid/math-labels.ts), so decoration a theme puts on
+  // document images lands on every formula in a diagram — and a `border` grows
+  // the formula image past the label box Mermaid measured. A theme that
+  // decorates `img` must reset that decoration inside diagrams
+  // (docs/CustomThemes.md, "Mermaid Diagrams: Cut-Off Text").
+  const decorations = ["border", "border-radius", "box-shadow"] as const;
+  type Decoration = (typeof decorations)[number];
+
+  const resetValues: Record<Decoration, string[]> = {
+    border: ["0", "none"],
+    "border-radius": ["0"],
+    "box-shadow": ["none"],
+  };
+
+  const rulesOf = (css: string): Array<{ selector: string; body: string }> =>
+    [
+      ...css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(/([^{}]+)\{([^{}]*)\}/g),
+    ].map(([, selector, body]) => ({ selector: selector.trim(), body }));
+
+  const targetsImg = (selector: string): boolean =>
+    selector.split(",").some((part) => /(^|[\s>+~])img\b/.test(part.trim()));
+
+  const declaredValue = (body: string, prop: string): string | undefined =>
+    new RegExp(`\\b${prop}\\s*:\\s*([^;}]*)`, "i").exec(body)?.[1].trim();
+
+  const themeDir = fileURLToPath(
+    new URL("../../../../docs/themes/", import.meta.url),
+  );
+
+  it.each(fs.readdirSync(themeDir).filter((name) => name.endsWith(".css")))(
+    "docs/themes/%s resets image decoration inside diagrams",
+    (name) => {
+      const rules = rulesOf(fs.readFileSync(path.join(themeDir, name), "utf8"));
+
+      const decorated = new Set<Decoration>();
+      for (const { selector, body } of rules) {
+        const inDiagram = selector.includes(".mermaid-block");
+        if (!targetsImg(selector) || inDiagram) continue;
+        for (const prop of decorations) {
+          const value = declaredValue(body, prop);
+          if (value !== undefined && !resetValues[prop].includes(value))
+            decorated.add(prop);
+        }
+      }
+
+      const diagramReset = rules
+        .filter(
+          ({ selector }) =>
+            targetsImg(selector) && selector.includes(".mermaid-block"),
+        )
+        .map(({ body }) => body)
+        .join("\n");
+
+      for (const prop of decorated) {
+        const value = declaredValue(diagramReset, prop);
+        expect(
+          value !== undefined && resetValues[prop].includes(value),
+          `${name}: image decoration "${prop}" needs a reset under .mermaid-block`,
+        ).toBe(true);
+      }
+    },
+  );
+});

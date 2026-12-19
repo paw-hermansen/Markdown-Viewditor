@@ -109,6 +109,7 @@ import {
 import { buildPageCommands } from "$lib/commands/page-commands";
 import { redo, undo } from "@codemirror/commands";
 import {
+  closeFind,
   findNext,
   findPrev,
   findState,
@@ -1538,6 +1539,8 @@ import type { FindMatch } from "$lib/utils/find-matches";
           findState.open ? toggleReplace() : handleFind(true),
         handleFindNext: () => findNext(),
         handleFindPrev: () => findPrev(),
+        handleFindClose: () => closeFind(),
+        isFindOpen: () => findState.open,
         handleUndo: () => runHistory("undo"),
         handleRedo: () => runHistory("redo"),
         handleFormat,
@@ -1591,8 +1594,16 @@ import type { FindMatch } from "$lib/utils/find-matches";
     });
     registerFindExecutor({
       highlight: (matches, activeIndex) => {
-        editorComponent?.setFindHighlight(matches, activeIndex);
-        repaintViewerFind();
+        // Painting must never take find navigation down with it: both
+        // revealActive() and publishSearch() call reveal() after this
+        // returns, so a paint failure degrades to un-highlighted matches,
+        // not to a dead reveal.
+        try {
+          editorComponent?.setFindHighlight(matches, activeIndex);
+          repaintViewerFind();
+        } catch (error) {
+          console.error("Find highlight failed:", error);
+        }
       },
       reveal: (match) => revealMatch(match),
       applyEdits: (edits) => editorComponent?.applyFindEdits(edits),

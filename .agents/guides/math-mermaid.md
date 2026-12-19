@@ -350,7 +350,9 @@ standalone SVG **measured from that layout**:
   materialized; KaTeX label output (the export config sets
   `forceLegacyMathML`, so Mermaid emits KaTeX _HTML_, not bare MathML) is
   captured via `captureElementToPng` (math-render.ts) and embedded as
-  `<image>` at its measured box; failure degrades the formula to plain text.
+  `<image>` at its measured box — mapped back from the capture window with
+  the raster's `offsetX`/`offsetY` (see "Mermaid Label Math"); failure
+  degrades the formula to plain text.
   The `<image>` carries both `href` and a namespaced `xlink:href`, and the
   conversion output is normalized by `ensureXlinkNamespace`: the conversion
   serializes through `innerHTML`, which never emits namespace declarations,
@@ -472,6 +474,16 @@ contracts pin the rendering:
   self-scaled SVG — `width="100%"` + viewBox — makes `getBoundingClientRect`
   report display-scaled sizes for label content), and sizes each `<img>`
   from the capture's own geometry.
+- **The capture window is grown past the formula's CSS box.** KaTeX ink
+  paints outside the layout box (raised superscripts, deep descenders — the
+  box can under-report descenders by 4–10px, see `BUFFER_PX` in
+  math-render.ts), and an element-bounds capture slices that ink off
+  ("$$x^2$$" lost the top of its superscript along the box's top-right
+  edge). `captureElementToPng` captures the box plus
+  `CAPTURE_OVERFLOW_BUFFER_PX` on every side and returns
+  `offsetX`/`offsetY`; `math-labels.ts` maps the bitmap back with margins
+  so the `<img>`'s slot is still exactly the formula's box, and
+  `fo-labels.ts` shifts the `<image>` by the same offsets.
 
 KaTeX sets `font-size: 1.21em`, so formulas sit ~20% taller than the label
 text — the same ratio as math in prose (app.css), by KaTeX design.

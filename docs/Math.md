@@ -2,7 +2,7 @@
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Math Formulas](https://paw-hermansen.github.io/Markdown-Viewditor/Math.html)
-> — or open `Math.md` in Markdown Viewditor.
+> — or open `Math.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # Math Formulas
@@ -118,12 +118,12 @@ Fenced math blocks also support per-block attributes in curly braces:
 
 ````
 ```math {leqno fontsize=1.5}
-E = mc^2
+E = mc^2 \tag{3a}
 ```
 ````
 
 ```math {leqno fontsize=1.5}
-E = mc^2
+E = mc^2 \tag{3a}
 ```
 
 See [Math Attributes](#math-attributes) below.

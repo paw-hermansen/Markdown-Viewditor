@@ -8,7 +8,7 @@ date: 2026-08-28
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
 > this page rendered in your browser: [Aspirin Summary](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/demo-screendump.html)
-> — or open `demo-screendump.md` in Markdown Viewditor.
+> — or open `demo-screendump.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
 # Aspirin: Synthesis & Kinetics {#aspirin}

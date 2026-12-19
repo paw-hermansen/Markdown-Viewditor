@@ -62,6 +62,25 @@ describe("createPopupController", () => {
     expect(onDismiss).toHaveBeenCalledWith("escape");
   });
 
+  it("claims the Escape key so layered UI does not also dismiss", async () => {
+    // Global handlers (the find bar's close command) skip events another
+    // handler already prevented — dismissing a popup must not take the find
+    // session with it.
+    const onDismiss = vi.fn();
+    const ctl = createPopupController(
+      () => popup,
+      () => anchor,
+      {
+        onDismiss,
+      },
+    );
+    ctl.open();
+    const e = new KeyboardEvent("keydown", { key: "Escape", cancelable: true });
+    document.dispatchEvent(e);
+    expect(onDismiss).toHaveBeenCalledWith("escape");
+    expect(e.defaultPrevented).toBe(true);
+  });
+
   it("removes listeners on close", async () => {
     const onDismiss = vi.fn();
     const ctl = createPopupController(

@@ -1,127 +1,127 @@
 {
   "entries": {
     "7.2-html-rendering-light": {
-      "digest": "sha256:4dffae728be5e9555332b5d101628206aa4ad18c5ac5443eaeb61e2d3f82066a",
+      "digest": "sha256:f0bfea573ea53dac4d41386e655e387a27c55f723da85a764b958eb1e86eb82d",
       "file": "7.2-html-rendering-light/Rendering-All.html"
     },
     "7.2-html-rendering-dark": {
-      "digest": "sha256:c41a806c865483c31dacdda2b2d421c6356e472d2e8f7c9cca16044e3d2ab317",
+      "digest": "sha256:5a564b44574be2ed4dd9a37248fdbd2c1f0350074368ae4dd40f2fdb43d06c85",
       "file": "7.2-html-rendering-dark/Rendering-All.html"
     },
     "7.3-bundle-rendering": {
-      "digest": "sha256:992fe747e55de7b44e1f8c1f84849879a5400718dbe71eb29b70d9189fe59cec",
+      "digest": "sha256:371eeef248a21abb9f7c5e5997ee001211b89ee7b29ecb761ad4248f95c8bd79",
       "file": "7.3-bundle-rendering/Rendering-All.zip"
     },
     "7.4-odt-mathchem-default": {
-      "digest": "sha256:b701fc18da777267539d09a84c48d9fffc02e0d8dc007f0260004c48b90dad12",
+      "digest": "sha256:9f6d8c7d3f68d6fd4c550cf567c1f2a8760f0625f218a424bdb1ed3400de636c",
       "file": "7.4-odt-mathchem-default/MathChemMermaid-All.odt"
     },
     "7.4b-odt-rendering": {
-      "digest": "sha256:1244be65085e369ee32b6c7b9651c746d71b248b5e9e6a16f014ab5233218256",
+      "digest": "sha256:4e6f843008c8e9f656a31cb1124727e1f108bfd9344c1266a93c313e1ee86030",
       "file": "7.4b-odt-rendering/Rendering-All.odt"
     },
     "7.4c-odt-vega-dark": {
-      "digest": "sha256:a55863c717ea2f921be63eee286c9e1c70f9aa5a1a5a908cba3f757292f4e1c0",
+      "digest": "sha256:605a6a66d7b5df241f428dee06f9125184f5eec3473f534d55d057c6fb461960",
       "file": "7.4c-odt-vega-dark/VegaLite-All.odt"
     },
     "7.4d-odt-mathchem-raster-dark": {
-      "digest": "sha256:866e36109d475ac2b23ab500ed48f91c80a0c34c9ea08efacdb0300ec6c058ef",
+      "digest": "sha256:46acaeb3330c801d3c201948589b1f0b84daaa1067be72b54c94c2d9ca701274",
       "file": "7.4d-odt-mathchem-raster-dark/MathChemMermaid-All.odt"
     },
     "7.4e-odt-mathchem-diagram-themes-on": {
-      "digest": "sha256:b69ad72d7eccae788aa5b6204974ff320182c277db4049f99dadbb70c94f2bae",
+      "digest": "sha256:83689705852bd402c44688db50cc5052edeafd1e6aff44330e90a3b4ebaf8a95",
       "file": "7.4e-odt-mathchem-diagram-themes-on/MathChemMermaid-All.odt"
     },
     "7.4e-odt-mathchem-diagram-themes-off": {
-      "digest": "sha256:ba32bc4caf030e8784a0d9d6c3e8c96265092e0129bc3bba3e2dd64ae6428afb",
+      "digest": "sha256:b862c5f7211cc1abaa00caa9578d77cc86fb98bd5a0b55d20aa354a9166c7ff8",
       "file": "7.4e-odt-mathchem-diagram-themes-off/MathChemMermaid-All.odt"
     },
     "7.5-odt-mathchem-raster-1x": {
-      "digest": "sha256:0702e48c31b9d96e8ab9cae7f650c2033c41927f3a5dd073e72a947269c23561",
+      "digest": "sha256:e934d0014b4cf8d1b3fb04e55a61aa9f0f5b6442687410abca1990614da03af0",
       "file": "7.5-odt-mathchem-raster-1x/MathChemMermaid-All.odt"
     },
     "7.5-odt-mathchem-raster-2x": {
-      "digest": "sha256:f5a9f6e999aad3e528b4b830f1fc9409102e2c8878bdf172d6b952c00c50c0bf",
+      "digest": "sha256:f7ccdf807de87922676ca4f8935cb08da801acc5137a6d6b10d2a2de3a9cbde9",
       "file": "7.5-odt-mathchem-raster-2x/MathChemMermaid-All.odt"
     },
     "7.6-odt-rendering-no-frontmatter": {
-      "digest": "sha256:268f00b604793500242c99f995e1c34b60ac235c2496a6fe8a4934af009161c0",
+      "digest": "sha256:6daabcb7cc5b199314495dc20035e03cb3e5652c86e1c47edd3ad5ffaa8580cf",
       "file": "7.6-odt-rendering-no-frontmatter/Rendering-All.odt"
     },
     "7.9-docx-mathchem-default": {
-      "digest": "sha256:b7ac65cdffbfb1230c3d32811c4b816db1eb5c6a5c629f3b18bde49fa06c7f95",
+      "digest": "sha256:408f0080180c0104451428cc7058093486f53e411e51d8a511e7ea0cfae725ff",
       "file": "7.9-docx-mathchem-default/MathChemMermaid-All.docx"
     },
     "7.10-docx-mathchem-raster-3x": {
-      "digest": "sha256:963edcd68fac68dd83906cd1cc2526a0b4d73ffa6ea445a96126a9816b2ce788",
+      "digest": "sha256:4f09816bf923a8fa7ec80b28b1d993cd6ef7d73c5bb759ed9462400d70a3ceca",
       "file": "7.10-docx-mathchem-raster-3x/MathChemMermaid-All.docx"
     },
     "7.10b-docx-mathchem-vector": {
-      "digest": "sha256:0c48f3258cc911953deb58dde731f993dbe9cd593e32c6dc99fde02fa19ec97d",
+      "digest": "sha256:57ecf299a5174b17ab5d897cd26f332285a204fd3dfd0677685701817a156b47",
       "file": "7.10b-docx-mathchem-vector/MathChemMermaid-All.docx"
     },
     "7.11-docx-rendering": {
-      "digest": "sha256:ecf502be386c656264fbd69015215ba8a6d1f39c4b6b4964be04ea856ea9b409",
+      "digest": "sha256:b592478ff1b7af58045a05dcbe339f9ae7ac338bc4d4ff6ca17e467381c082bf",
       "file": "7.11-docx-rendering/Rendering-All.docx"
     },
     "7.11b-docx-vega-dark": {
-      "digest": "sha256:5174c0a032de2905eebbd06f4baabc8554717ea58f55f34479c002bab8de801d",
+      "digest": "sha256:a37083aa95a14d82c683b47f8a3321b1fc7196acf3825ebb92f59d98429a65db",
       "file": "7.11b-docx-vega-dark/VegaLite-All.docx"
     },
     "7.12e-docx-smiles": {
-      "digest": "sha256:31f317a8b13b09d80e2593ea1a094aced560cc9fb122551330c1e55948f7bf3b",
+      "digest": "sha256:e71db58ac04615d2123afae47a5a75e16beb11faf38d21d7e305dcd255db4b56",
       "file": "7.12e-docx-smiles/Smiles.docx"
     },
     "7.12-pdf-mathchem-theme-light": {
-      "digest": "sha256:32b213cb46ac43667adae79860f5bc9aae0364a5e52ef325429d2c193faa0733",
+      "digest": "sha256:db4935f14d868d80d3ae49cb3ad2ca7715ef484d689a93cf24f89fbf9f81954c",
       "file": "7.12-pdf-mathchem-theme-light/MathChemMermaid-All.pdf"
     },
     "7.12b-pdf-mathchem-theme-dark": {
-      "digest": "sha256:32b213cb46ac43667adae79860f5bc9aae0364a5e52ef325429d2c193faa0733",
+      "digest": "sha256:db4935f14d868d80d3ae49cb3ad2ca7715ef484d689a93cf24f89fbf9f81954c",
       "file": "7.12b-pdf-mathchem-theme-dark/MathChemMermaid-All.pdf"
     },
     "7.12b-pdf-mathchem-printer-friendly": {
-      "digest": "sha256:32b213cb46ac43667adae79860f5bc9aae0364a5e52ef325429d2c193faa0733",
+      "digest": "sha256:db4935f14d868d80d3ae49cb3ad2ca7715ef484d689a93cf24f89fbf9f81954c",
       "file": "7.12b-pdf-mathchem-printer-friendly/MathChemMermaid-All.pdf"
     },
     "7.12c-pdf-rendering-no-frontmatter": {
-      "digest": "sha256:54d66b62d06d8b701ee7e3ba0325b0ab67ecc00a04a88cabb984b6b0b290e147",
+      "digest": "sha256:0b96ddcbc49ebc1ea4429783f7f22ed57c49a6527cc1a067db29001fc6c61dff",
       "file": "7.12c-pdf-rendering-no-frontmatter/Rendering-All.pdf"
     },
     "7.12d-pdf-rendering": {
-      "digest": "sha256:262cdc6884b0e3b543b6594479e6e025d153b0bfedb720c9dea871b9d0214c49",
+      "digest": "sha256:3159aa19d1b8436098c1b3fa3489cdd09fe0d918c4f2294ef6039a1eb684eec9",
       "file": "7.12d-pdf-rendering/Rendering-All.pdf"
     },
     "7.12e-pdf-smiles": {
-      "digest": "sha256:520179fa46dd422949857e9250f0ba12ab3376ee855f441d20cda27398d05c3c",
+      "digest": "sha256:075b8ade1c5287071a9e3926a8f807244ae99a5968bbd28e0bd92dd272f31afd",
       "file": "7.12e-pdf-smiles/Smiles.pdf"
     },
     "7.12f-pdf-rendering-winter": {
-      "digest": "sha256:4b95b1a6a29d1b259ede97b74948a704ff36a5ca5db30f716323447f501fd063",
+      "digest": "sha256:66158082142c50a138afae923217c6613435788a910bcd10e503494ebfa6bbe0",
       "file": "7.12f-pdf-rendering-winter/Rendering-All.pdf"
     },
     "7.14-pdf-header-none": {
-      "digest": "sha256:c92f6b8006eb003a0ef09e676612a0f0a9edc0e0e6f50a2433e5dc1887d47a5c",
+      "digest": "sha256:90724bb09bb9281eb084696513d2b18e6cfe185c225151203c50e0df5fa0f34f",
       "file": "7.14-pdf-header-none/Rendering-All.pdf"
     },
     "7.14-pdf-header-full": {
-      "digest": "sha256:05c3b7712bf34ea02be28465bca0f8983eddc4bc29e0854137a092e791d47ff0",
+      "digest": "sha256:97d186b5ee4c8663a1cc26c576a569c44b5c83ecbc4a7e43a0429350ab73854f",
       "file": "7.14-pdf-header-full/Rendering-All.pdf"
     },
     "7.16-html-layout": {
-      "digest": "sha256:a2d651dce602ca638aac8830e26a4dc075904ce936d19f95d52d3ac3b602b055",
+      "digest": "sha256:87117ce91516fc11828f72190f771b06a20bb7e8cf25673c0b42ca0917ee915e",
       "file": "7.16-html-layout/Layout.html"
     },
     "7.16-odt-layout": {
-      "digest": "sha256:05e380c9538157c78677deb833a4debeb988ee49ae99c3300cd564b241f1f225",
+      "digest": "sha256:65795d864cdd15110c20ab9cc059554e322ca8bd18a677379aa7870b21e6812c",
       "file": "7.16-odt-layout/Layout.odt"
     },
     "7.16-docx-layout": {
-      "digest": "sha256:a47fa4020438dda8b8f1f511f1261b4b42fac927962c12317ff3b43bb869c383",
+      "digest": "sha256:a90fe6a3fe8b911abdf5ccc8d3d72093ad0d84c57c5c312eba245cb235c394b0",
       "file": "7.16-docx-layout/Layout.docx"
     },
     "7.16-pdf-layout": {
-      "digest": "sha256:3dde996bdc15cf7b828b5dd975f6feaa00278d1de5eb72c53c434de5e08410ec",
+      "digest": "sha256:51ba58e65f0fda25cf47e3fa79a817e777b0d8d9de34a1b3c8d27fe9a060ac04",
       "file": "7.16-pdf-layout/Layout.pdf"
     }
   }

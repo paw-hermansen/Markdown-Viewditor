@@ -195,12 +195,14 @@ function readFixture(key) {
 
 /**
  * A stable content digest for the baseline diff (S0's "what changed").
- * Machine- and run-dependent noise is normalized away: wall-clock
- * timestamps, the Mermaid render-counter ids and content hashes, element
- * order, and fractional geometry (sub-pixel measurement jitter between
- * renders). Content and structure changes still move the digest; a
- * pure-geometry drift shows on the rendered pages instead, which is where
- * a human looks anyway.
+ * Comparable across machines and runs: wall-clock timestamps, Mermaid's
+ * render-counter ids and content hashes, element order, whitespace
+ * (line wrapping), and every number inside markup tags (sub-pixel and
+ * font-metric geometry — integers differ across machines too) are
+ * normalized away. Text content and structure still move the digest;
+ * binary media contribute name + size bucket (rasterization differs per
+ * machine). A pure-geometry drift shows on the rendered pages instead —
+ * which is where a human looks anyway.
  */
 async function artifactDigest(file) {
   const hash = crypto.createHash("sha256");
@@ -209,11 +211,10 @@ async function artifactDigest(file) {
       .replace(ISO_DATE, "<date>")
       .replace(MERMAID_ID, "<mmd-id>")
       .replace(NATURAL_DATE, "<date>")
+      .replace(/<!--[\s\S]*?-->/g, "")
+      .replace(/<[^>]*>/g, (tag) => tag.replace(/\d+/g, "#"))
       .replace(/\b\d+-[0-9a-f]{5,}\b/g, "<hash>")
-      .replace(/-?\d+\.\d+/g, "<n>")
-      .split("\n")
-      .sort()
-      .join("\n");
+      .replace(/\s+/g, "");
   const ext = path.extname(file).toLowerCase();
   if ([".odt", ".docx", ".zip"].includes(ext)) {
     const { default: JSZip } = await import("jszip");
@@ -223,7 +224,9 @@ async function artifactDigest(file) {
       hash.update(name);
       const bytes = await zip.files[name].async("nodebuffer");
       if (bytes.includes(0)) {
-        hash.update(bytes);
+        // Binary media: rasterization differs per machine — name and a
+        // size bucket are the machine-independent signal.
+        hash.update(`${Math.round(bytes.length / 1024)}`);
       } else {
         hash.update(normalize(bytes.toString("utf8")));
       }

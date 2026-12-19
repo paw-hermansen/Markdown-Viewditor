@@ -61,6 +61,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Full history + tags: the manual-plan's risk scoping diffs
+          # against the last release tag.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
@@ -240,6 +244,10 @@ jobs:
           fi
 
       - uses: actions/checkout@v7
+        with:
+          # Full history + tags: the manual-plan's risk scoping diffs
+          # against the last release tag.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:

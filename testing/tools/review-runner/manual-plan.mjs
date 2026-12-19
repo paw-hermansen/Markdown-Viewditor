@@ -111,7 +111,10 @@ export const RISK_AREAS = [
 export function rotationPlatform() {
   const platforms = ["Linux", "Windows", "macOS"];
   try {
-    const out = execFileSync("git", ["tag", "--list", "v*"], { encoding: "utf8" });
+    const out = execFileSync("git", ["tag", "--list", "v*"], {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
     const count = out.split("\n").filter((t) => t.trim()).length;
     return { platform: platforms[count % 3], index: (count % 3) + 1 };
   } catch {
@@ -124,13 +127,16 @@ export function changedSinceLastTag() {
   try {
     const tag = execFileSync("git", ["describe", "--tags", "--abbrev=0"], {
       encoding: "utf8",
-      stderr: "ignore",
+      stdio: ["ignore", "pipe", "ignore"],
     }).trim();
     const out = execFileSync("git", ["diff", "--name-only", `${tag}..HEAD`], {
       encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
     });
     return { tag, files: out.split("\n").filter(Boolean) };
   } catch {
+    // Shallow or tagless checkouts (e.g. actions/checkout defaults) —
+    // report the scope as unknown rather than pretending "nothing changed".
     return { tag: null, files: [] };
   }
 }
@@ -167,14 +173,20 @@ export function buildManualPlan({ changedEntries }) {
     for (const id of changedEntries) lines.push(`- \`${id}\``);
   }
   lines.push("");
-  lines.push(`## Risk-scoped (changed since ${tag ?? "the beginning"})`);
+  lines.push("## Risk-scoped (changed code)");
   lines.push("");
-  if (risky.length === 0) {
-    lines.push("No risk areas changed — nothing risk-scoped to run.");
+  if (tag === null) {
+    lines.push(
+      "Scope unknown — this checkout has no release tag (fetch tags and history for the real list).",
+    );
+  } else if (risky.length === 0) {
+    lines.push(`No risk areas changed since ${tag} — nothing risk-scoped to run.`);
   } else {
     for (const area of risky) {
       lines.push(`- **${area.id}** — ${area.rows.join(", ")}`);
     }
+    lines.push("");
+    lines.push(`_(since ${tag})_`);
   }
   lines.push("");
   lines.push("## Full pass (rotation platform only)");

@@ -222,10 +222,7 @@ export async function gateDocx(file, entry) {
 
   // No repair prompt starts with schema validity (8.13 gate). Skipped
   // (never silently passed) when the validator cannot run at all.
-  const validate = path.join(
-    repoRoot,
-    ".agents/skills/docx/scripts/office/validate.py",
-  );
+  const validate = path.join(repoRoot, "testing/tools/docx-validate/validate.py");
   if (!fs.existsSync(validate)) {
     gates.push(gate("DOCX schema gate (8.13)", false, "validate.py missing"));
   } else if (tryPython(["-c", "import defusedxml"]) === null) {

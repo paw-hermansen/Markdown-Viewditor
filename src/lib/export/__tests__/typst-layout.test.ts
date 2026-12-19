@@ -165,6 +165,33 @@ describe("Typst layout export (plan §7.2)", () => {
     expect(main).toContain("#text(size: 18.00pt)[");
   });
 
+  it("rasterizes display math in natural-width cells at the page upper bound (never 0)", async () => {
+    // A natural (`auto`) track makes the cell's width share unknowable up
+    // front — §7.2: the page width is the safe upper bound. A zero width
+    // used to reach renderMathToPng and crash the PDF export of
+    // docs/Layout.md ("invalid layout width 0" — the review runner's
+    // 7.16-pdf-layout gate).
+    const math = (tex: string) => lines("```math", tex, "```");
+    await render(
+      lines(
+        '::: {cols=3 col2="width=auto"}',
+        "a",
+        "|||",
+        math("x"),
+        "|||",
+        "c",
+        ":::",
+      ),
+    );
+    const pageContent = 718.1;
+    const calls = renderMathToPng.mock.calls.map((c) => c[0]) as Array<{
+      layoutWidthPx?: number;
+    }>;
+    expect(calls).toHaveLength(1);
+    expect(calls[0].layoutWidthPx).toBeCloseTo(pageContent, 0);
+    expect(calls[0].layoutWidthPx).toBeGreaterThan(0);
+  });
+
   it("falls back to the cell align for math, below fence attrs", async () => {
     const main = await render(
       lines('::: {cols=1 col1="align=right"}', "```math", "x", "```", ":::"),

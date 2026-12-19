@@ -1378,8 +1378,20 @@ mod tests {
         assert_ne!(sans, "sans-serif");
 
         // Unknown concrete families are dropped; known ones kept in order.
-        let mixed = resolve_family_list("\"NoSuchFont Xyz\", DejaVu Sans Mono", book);
-        assert_eq!(mixed, "DejaVu Sans Mono");
+        // The known family is taken from this machine's book: the contract
+        // is the rule (drop unknown, keep known), not any particular family
+        // — DejaVu Sans Mono, which older revisions of this test hardcoded,
+        // does not exist on Windows/macOS runners and resolved to the
+        // injected best-text family there.
+        let known = font_runtime()
+            .book
+            .families()
+            .map(|(family, _)| family)
+            .find(|family| is_text_family(book, family))
+            .expect("the font book must carry some text family")
+            .to_string();
+        let mixed = resolve_family_list(&format!("\"NoSuchFont Xyz\", \"{known}\""), book);
+        assert_eq!(mixed, known);
 
         // The user's exact label list resolves to a usable sans chain.
         let c4 = resolve_family_list("\"Open Sans\", sans-serif", book);

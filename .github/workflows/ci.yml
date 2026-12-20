@@ -232,13 +232,3 @@ jobs:
           name: review-runner
           path: testing/tools/review-runner/out/
           if-no-files-found: ignore
-
-      - name: Upload review sheet + manifest
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: review-runner
-          path: |
-            testing/tools/review-runner/out/**/review.html
-            testing/tools/review-runner/out/**/manifest.json
-          if-no-files-found: ignore

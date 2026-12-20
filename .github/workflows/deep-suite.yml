@@ -91,7 +91,7 @@ jobs:
         shell: bash
         run: |
           sudo apt-get update || echo "::warning::apt update failed; continuing"
-          sudo apt-get install -y --no-install-recommends poppler-utils python3-defusedxml
+          sudo apt-get install -y --no-install-recommends poppler-utils python3-lxml python3-defusedxml
           if [ "${{ matrix.contact }}" = "true" ]; then
             sudo apt-get install -y --no-install-recommends libreoffice-writer
           fi
@@ -108,7 +108,7 @@ jobs:
 
       - name: Install DOCX schema validator deps
         shell: bash
-        run: python3 -m pip install --quiet defusedxml 2>/dev/null || python -m pip install --quiet defusedxml || echo "::warning::defusedxml missing — schema gate reports"
+        run: python3 -m pip install --quiet defusedxml lxml 2>/dev/null || python -m pip install --quiet defusedxml lxml || echo "::warning::python deps missing — schema gate reports"
 
       - name: Install Tauri system dependencies (Linux)
         if: runner.os == 'Linux'

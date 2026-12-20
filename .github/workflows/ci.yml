@@ -203,8 +203,8 @@ jobs:
       - name: Install Playwright browser + PDF tools
         run: |
           npx playwright install --with-deps chromium
-          sudo apt-get install -y poppler-utils
-          python3 -m pip install --quiet defusedxml || echo "::warning::defusedxml missing — DOCX schema gate will report"
+          sudo apt-get install -y poppler-utils python3-lxml python3-defusedxml
+          python3 -m pip install --quiet defusedxml lxml || echo "::warning::python deps missing — DOCX schema gate will report"
 
       - name: Install Tauri system dependencies
         run: |
@@ -224,6 +224,14 @@ jobs:
       # human-review artifact and are skipped here.
       - name: Run review-runner gates
         run: node testing/tools/review-runner/run.mjs --no-contact
+
+      - name: Upload review sheet + artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: review-runner
+          path: testing/tools/review-runner/out/
+          if-no-files-found: ignore
 
       - name: Upload review sheet + manifest
         if: always()

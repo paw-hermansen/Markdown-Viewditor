@@ -13,7 +13,7 @@
  * (A4 page size, selectable text).
  */
 
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import JSZip from "jszip";
@@ -81,9 +81,20 @@ function tryExec(cmd, args) {
   }
 }
 
-/** Python is `python3` on Unix and `python` on Windows runners. */
-function tryPython(args) {
-  return tryExec("python3", args) ?? tryExec("python", args);
+/** Like tryExec but reports why a tool died (stdout+stderr, exit status). */
+function pythonOutput(args) {
+  for (const cmd of ["python3", "python"]) {
+    const res = spawnSync(cmd, args, {
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    if (res.error && res.error.code === "ENOENT") continue;
+    return {
+      ok: res.status === 0,
+      text: `${res.stdout ?? ""}${res.stderr ?? ""}`.trim(),
+    };
+  }
+  return { ok: false, text: "no python interpreter found" };
 }
 
 /**
@@ -225,19 +236,26 @@ export async function gateDocx(file, entry) {
   const validate = path.join(repoRoot, "testing/tools/docx-validate/validate.py");
   if (!fs.existsSync(validate)) {
     gates.push(gate("DOCX schema gate (8.13)", false, "validate.py missing"));
-  } else if (tryPython(["-c", "import defusedxml"]) === null) {
-    gates.push(
-      gate("DOCX schema gate (8.13)", false, "python3/defusedxml unavailable — install to enable"),
-    );
   } else {
-    const out = tryPython([validate, file]);
-    gates.push(
-      gate(
-        "DOCX schema gate (8.13)",
-        out !== null && out.includes("All validations PASSED"),
-        (out ?? "validator failed").trim().split("\n").slice(-2).join(" "),
-      ),
-    );
+    const deps = pythonOutput(["-c", "import defusedxml, lxml"]);
+    if (!deps.ok) {
+      gates.push(
+        gate(
+          "DOCX schema gate (8.13)",
+          false,
+          `python deps missing (defusedxml + lxml) — ${deps.text.split("\n")[0]}`,
+        ),
+      );
+    } else {
+      const run = pythonOutput([validate, file]);
+      gates.push(
+        gate(
+          "DOCX schema gate (8.13)",
+          run.ok && run.text.includes("All validations PASSED"),
+          run.text.split("\n").slice(-2).join(" ") || `exited ${run.ok ? 0 : "non-zero"}`,
+        ),
+      );
+    }
   }
 
   // Real lists come from numbering.xml, never literal bullets (7.9).

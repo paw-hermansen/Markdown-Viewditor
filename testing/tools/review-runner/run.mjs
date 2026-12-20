@@ -195,14 +195,16 @@ function readFixture(key) {
 
 /**
  * A stable content digest for the baseline diff (S0's "what changed").
- * Comparable across machines and runs: wall-clock timestamps, Mermaid's
- * render-counter ids and content hashes, element order, whitespace
- * (line wrapping), and every number inside markup tags (sub-pixel and
- * font-metric geometry — integers differ across machines too) are
- * normalized away. Text content and structure still move the digest;
- * binary media contribute name + size bucket (rasterization differs per
- * machine). A pure-geometry drift shows on the rendered pages instead —
- * which is where a human looks anyway.
+ * Comparable across machines and runs. Normalized away: wall-clock
+ * timestamps, Mermaid render-counter ids and content hashes, element
+ * order, whitespace (line wrapping), every number inside markup tags
+ * (geometry — integers differ per font metrics too) and baked font names
+ * (the SVG text style pass writes the machine's resolved family).
+ * Binary media contribute their names only — rasterization differs per
+ * machine — and PDF text is compared as a sorted word multiset, since
+ * extraction depends on the machine's fonts. What still moves the
+ * digest: text content and structure. Pure geometry drift shows on the
+ * rendered pages instead, which is where a human looks anyway.
  */
 async function artifactDigest(file) {
   const hash = crypto.createHash("sha256");
@@ -212,9 +214,18 @@ async function artifactDigest(file) {
       .replace(MERMAID_ID, "<mmd-id>")
       .replace(NATURAL_DATE, "<date>")
       .replace(/<!--[\s\S]*?-->/g, "")
-      .replace(/<[^>]*>/g, (tag) => tag.replace(/\d+/g, "#"))
+      .replace(/<[^>]*>/g, (tag) =>
+        tag
+          .replace(/\d+/g, "#")
+          .replace(/font-family\s*[:=]\s*("[^"]*"|'[^']*'|[^;'">\s]+)/gi, "font-family=#"),
+      )
       .replace(/\b\d+-[0-9a-f]{5,}\b/g, "<hash>")
       .replace(/\s+/g, "");
+  const words = (t) =>
+    t
+      .replace(/[ﬁﬂﬀﬃﬄ]/g, (c) => ({ "ﬁ": "fi", "ﬂ": "fl", "ﬀ": "ff", "ﬃ": "ffi", "ﬄ": "ffl" })[c])
+      .toLowerCase()
+      .match(/[a-z]+/g) ?? [];
   const ext = path.extname(file).toLowerCase();
   if ([".odt", ".docx", ".zip"].includes(ext)) {
     const { default: JSZip } = await import("jszip");
@@ -224,23 +235,18 @@ async function artifactDigest(file) {
       hash.update(name);
       const bytes = await zip.files[name].async("nodebuffer");
       if (bytes.includes(0)) {
-        // Binary media: rasterization differs per machine — name and a
-        // size bucket are the machine-independent signal.
-        hash.update(`${Math.round(bytes.length / 1024)}`);
-      } else {
-        hash.update(normalize(bytes.toString("utf8")));
+        // Media: rasterization (and thus the bytes) differs per machine —
+        // the file name is the machine-independent signal.
+        continue;
       }
+      hash.update(normalize(bytes.toString("utf8")));
     }
   } else if (ext === ".pdf") {
-    const pages = /Pages:\s+(\d+)/.exec(
-      execFile("pdfinfo", [file]) ?? "",
-    )?.[1];
     const body = execFile("pdftotext", [file, "-"]) ?? "";
-    if (pages === undefined && body === "") {
+    if (body === "") {
       hash.update(fs.readFileSync(file)); // no poppler — raw bytes
     } else {
-      hash.update(`pages:${pages}`);
-      hash.update(normalize(body));
+      hash.update(words(body).sort().join(" "));
     }
   } else {
     hash.update(normalize(fs.readFileSync(file).toString("utf8")));

@@ -83,6 +83,7 @@ jobs:
           # images have shipped a Microsoft repo returning 403 on Ubuntu
           # 26.04). The GitHub runners already carry the browser shared
           # libraries, so fall back to a plain browser install.
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
           npx playwright install --with-deps chromium \
             || npx playwright install chromium
 
@@ -202,7 +203,9 @@ jobs:
 
       - name: Install Playwright browser + PDF tools
         run: |
-          npx playwright install --with-deps chromium
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          npx playwright install --with-deps chromium \
+            || npx playwright install chromium
           sudo apt-get install -y poppler-utils python3-lxml python3-defusedxml
           python3 -m pip install --quiet defusedxml lxml || echo "::warning::python deps missing — DOCX schema gate will report"
 

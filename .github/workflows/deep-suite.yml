@@ -78,8 +78,10 @@ jobs:
         # The comma list becomes space-separated here: GitHub's expression
         # language has no split/replace functions.
         run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
           browsers="${{ matrix.browsers }}"
-          npx playwright install --with-deps ${browsers//,/ }
+          npx playwright install --with-deps ${browsers//,/ } \
+            || npx playwright install ${browsers//,/ }
 
       - name: Fix WebKit bundle libs (Linux)
         if: runner.os == 'Linux' && contains(matrix.browsers, 'webkit')
@@ -256,7 +258,10 @@ jobs:
       - run: npm ci
 
       - name: Install Playwright chromium
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          npx playwright install --with-deps chromium \
+            || npx playwright install chromium
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -389,7 +394,10 @@ jobs:
       - run: npm ci
 
       - name: Install Playwright chromium
-        run: npx playwright install --with-deps chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          npx playwright install --with-deps chromium \
+            || npx playwright install chromium
 
       - name: Start dev server
         run: |

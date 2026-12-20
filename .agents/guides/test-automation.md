@@ -29,7 +29,7 @@ map.
 | Release gate      | `release/v*` PR (before any tag exists)                                        | the full test suite                                                                   | all                      |
 | Manual            | per release per TEST-PLAN; full pass on the rotating platform                  | risk-scoped rows + always-core                                                        | see TEST-PLAN            |
 
-Full test suite jobs (`.github/workflows/deep-suite.yml`):
+Full test suite jobs (`.github/workflows/full-test-suite.yml`):
 
 | Job              | What                                                             | Platforms                                                                                                             |
 | ---------------- | ---------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------- |

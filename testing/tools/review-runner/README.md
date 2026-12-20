@@ -82,7 +82,7 @@ replaces, the real-webview glance.
 CI: the per-PR job runs Chromium gates only (`ci.yml`); the full tier —
 cross-OS review runs, dual engine, platform cargo, coverage, audits —
 runs in the **Full Test Suite** workflow
-(`.github/workflows/deep-suite.yml`): weekly, on demand (dispatch it with
+(`.github/workflows/full-test-suite.yml`): weekly, on demand (dispatch it with
 a branch selected to test a PR), and as the release gate on `release/v*`
 PRs (`release-gate.yml`).
 

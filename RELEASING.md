@@ -15,7 +15,7 @@ flowchart TD
     E --> F["🧑‍💻 Manual test pass (TEST-PLAN)<br/>npm run test:review → out/latest.html<br/>+ manual-plan.md<br/>S0 delta + always-core + risk rows<br/>+ full pass on the rotation platform"]
     F --> G["🧑‍💻 Approve: merge the release PR<br/>(the only approval — the merge creates the tag)"]
     G --> H["Tag Release → pushes tag vX.Y.Z"]
-    H --> I["Release"]
+    H --> I["Release Build"]
     H --> K["Release MSIX"]
     H --> L["Release Snap"]
     I --> J["Product: the GitHub Release —<br/>deb (amd64 + arm64), Windows installers,<br/>macOS universal DMG, updater signing,<br/>changelog body"]
@@ -32,7 +32,7 @@ flowchart TD
 | **CI** (on the PR)           | green checks (tests, Review Runner Gates)                                                                 | merge                                                   |
 | **Release Gate** (on the PR) | the Full Test Suite: `review-runner-*` artifacts per OS, zoom-sweep report, coverage, perf                | required for merge; artifacts feed the manual test pass |
 | **Tag Release**              | tag `vX.Y.Z`                                                                                              | input for the three build workflows below               |
-| **Release**                  | the GitHub Release: `.deb` (amd64 + arm64), Windows installers, macOS universal DMG, signed updater files | what users download                                     |
+| **Release Build**            | the GitHub Release: `.deb` (amd64 + arm64), Windows installers, macOS universal DMG, signed updater files | what users download                                     |
 | **Release MSIX**             | `.msixbundle` artifact (x64 + arm64)                                                                      | Partner Center upload                                   |
 | **Release Snap**             | Snap packages (amd64 + arm64)                                                                             | Snap Store                                              |
 
@@ -65,9 +65,9 @@ flowchart TD
    protection requires the Release Gate, so a tag never points at
    unvalidated code.
 6. **Watch the fan-out** (Tag Release pushes `vX.Y.Z`, then calls three
-   build workflows): **Release** publishes the GitHub Release, **Release
-   MSIX** uploads the `.msixbundle` artifact, **Release Snap** builds the
-   Snaps.
+   build workflows): **Release Build** publishes the GitHub Release,
+   **Release MSIX** uploads the `.msixbundle` artifact, **Release Snap**
+   builds the Snaps.
 7. **Upload the MSIX artifact to Partner Center** (Microsoft re-signs
    it) and submit for the Store.
 8. **Spot-check** the published installers open and install. The detailed

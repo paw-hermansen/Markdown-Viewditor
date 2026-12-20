@@ -4,7 +4,7 @@
 # a tag by the release chain (tag-release.yml) or by hand for an existing
 # tag (workflow_dispatch).
 
-name: Release
+name: Release Build
 
 on:
   workflow_dispatch:

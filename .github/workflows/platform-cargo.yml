@@ -3,7 +3,7 @@
 # own OS. Linux x64 is covered per-PR by ci.yml; this workflow runs the
 # Windows and macOS toolchains when Rust code changes, so platform breaks
 # surface before merge. Unconditional runs happen weekly and at release
-# (deep-suite.yml → cargo-platform).
+# (full-test-suite.yml → cargo-platform).
 
 name: Platform Cargo (PR)
 

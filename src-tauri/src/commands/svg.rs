@@ -168,8 +168,15 @@ pub async fn rasterize_svg(
 }
 
 /// The synchronous rasterization core; `rasterize_svg` delegates here and
-/// the tests call it directly.
-fn rasterize_svg_sync(svg: &str, width: u32, height: u32, scale: u32) -> Result<Vec<u8>, AppError> {
+/// the tests call it directly. `pub` (and re-exported from the crate root)
+/// for the headless export helper (`examples/compile-typst.rs`, driven by
+/// `testing/tools/review-runner`) which rasterizes without a Tauri runtime.
+pub fn rasterize_svg_sync(
+    svg: &str,
+    width: u32,
+    height: u32,
+    scale: u32,
+) -> Result<Vec<u8>, AppError> {
     #[cfg(not(target_os = "linux"))]
     {
         let _ = (svg, width, height, scale);

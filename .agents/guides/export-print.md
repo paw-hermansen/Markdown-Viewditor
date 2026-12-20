@@ -270,7 +270,7 @@ The load-bearing ones:
 
 **Schema QA gate (not in `npm run test`):** validate exported fixtures with
 the bundled ISO/IEC 29500-4 schemas before release (TEST-PLAN S7 note):
-`python3 .agents/skills/docx/scripts/office/validate.py file.docx` — zero
+`python3 testing/tools/docx-validate/validate.py file.docx` — zero
 errors. (This gate caught a valueless `w:auto` attribute in the frontmatter
 table during development.)
 

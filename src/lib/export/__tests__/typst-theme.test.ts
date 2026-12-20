@@ -368,6 +368,20 @@ describe("buildPreamble", () => {
     );
   });
 
+  it("pins inline raw to the sampled code font stack", () => {
+    // `#raw` (inline code) would otherwise keep Typst's built-in raw font,
+    // so one document carried two mono families — inline code in one, code
+    // blocks and error blocks in another (the review runner's 9.1 gate).
+    const sample: ThemeSample = {
+      ...DEFAULT_THEME,
+      codeFont: '"Liberation Mono", "DejaVu Sans Mono", monospace',
+    };
+    const preamble = buildPreamble(sample);
+    expect(preamble).toContain(
+      '#show raw: set text(font: ("Liberation Mono", "DejaVu Sans Mono"))',
+    );
+  });
+
   it("emits heading, code, quote, link and hr rules", () => {
     const sample: ThemeSample = {
       ...DEFAULT_THEME,

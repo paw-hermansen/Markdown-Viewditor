@@ -1,3 +1,8 @@
+# Tag Release — when a release/v* PR merges into main, creates and pushes
+# the vX.Y.Z tag and fans out to the three build workflows (release.yml,
+# release-msix.yml, release-snap.yml) with that tag. Product: the release
+# tag; merging the release PR is the only approval in the chain.
+
 name: Tag Release
 
 on:
@@ -23,8 +28,9 @@ jobs:
 
       - name: Extract version from branch name
         id: version
+        env:
+          BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
-          BRANCH="${{ github.event.pull_request.head.ref }}"
           VERSION="${BRANCH#release/v}"
           echo "tag=v${VERSION}" >> "$GITHUB_OUTPUT"
 

@@ -1,0 +1,366 @@
+name: Full Test Suite
+
+# Full test suite — every test that does NOT run on every PR.
+#
+# Triggers:
+#   - schedule:        weekly (Monday 03:00 UTC)
+#   - workflow_call:   the release gate (release-gate.yml runs it on the
+#                      version-bump PR, before any tag exists)
+#   - workflow_dispatch: run everything by hand — pick the PR's branch in
+#                      the branch selector to test a PR that needs more
+#                      than the per-PR tier (e.g. after a major library
+#                      update)
+#
+# Jobs:
+#   review           review runner across shipped OS/arch — full export
+#                     matrix + contact sheets (Linux), checks +
+#                     measurement-sensitive exports everywhere, PDF font
+#                     gates, dual-engine on Linux and macOS
+#   zoom-sweep       Mermaid zoom geometry sweep on real WebKitGTK (Linux)
+#   bundle-size      release deb build + the size budget (release.md)
+#   font-degraded    PDF export on a DejaVu-less system (TEST-PLAN 9.2)
+#   cargo-platform   clippy + tests where the cfg-gated Rust runs
+#   coverage         vitest + cargo coverage reports (report only)
+#   audit            npm/cargo vulnerability scan (informational)
+#   perf             raster-bench trend (informational)
+#
+# The per-PR tier (lint, check, vitest, cargo, Chromium review gates) is
+# ci.yml.
+
+on:
+  schedule:
+    - cron: "0 3 * * 1"
+  workflow_call:
+  workflow_dispatch:
+
+# A dispatch (or a newer push to a release PR) cancels the stale run for
+# the same ref instead of overlapping it.
+concurrency:
+  group: full-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  review:
+    name: Review runner (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux x64: both engines, contact sheets, the full tier.
+          - os: ubuntu-latest
+            browsers: chromium,webkit
+            contact: true
+          # Shipped arches (linux-arm64 deb, MSIX arm64) — key exports.
+          - os: ubuntu-24.04-arm
+            browsers: chromium
+            contact: false
+          - os: windows-latest
+            browsers: chromium
+            contact: false
+          - os: windows-11-arm
+            browsers: chromium
+            contact: false
+          # macOS: WebKit first — the engine family the app ships there.
+          - os: macos-latest
+            browsers: webkit,chromium
+            contact: false
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Full history + tags: the manual-plan's risk scoping diffs
+          # against the last release tag.
+          fetch-depth: 0
+
+      - uses: ./.github/actions/setup-frontend
+
+      - name: Install Playwright browsers
+        shell: bash
+        # The comma list becomes space-separated here: GitHub's expression
+        # language has no split/replace functions.
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          browsers="${{ matrix.browsers }}"
+          npx playwright install --with-deps ${browsers//,/ } \
+            || npx playwright install ${browsers//,/ }
+
+      - name: Fix WebKit bundle libs (Linux)
+        if: runner.os == 'Linux' && contains(matrix.browsers, 'webkit')
+        shell: bash
+        run: bash testing/tools/review-runner/setup-webkit-libs.sh
+
+      - name: Install PDF/Office tools (Linux)
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          sudo apt-get update || echo "::warning::apt update failed; continuing"
+          sudo apt-get install -y --no-install-recommends poppler-utils python3-lxml python3-defusedxml
+          if [ "${{ matrix.contact }}" = "true" ]; then
+            sudo apt-get install -y --no-install-recommends libreoffice-writer
+          fi
+
+      - name: Install PDF tools (macOS)
+        if: runner.os == 'macOS'
+        shell: bash
+        run: brew install poppler || echo "::warning::poppler missing — PDF font gates degrade"
+
+      - name: Install PDF tools (Windows)
+        if: runner.os == 'Windows'
+        shell: bash
+        run: choco install poppler -y || echo "::warning::poppler missing — PDF font gates degrade"
+
+      - name: Install DOCX schema validator deps
+        shell: bash
+        run: python3 -m pip install --quiet defusedxml lxml 2>/dev/null || python -m pip install --quiet defusedxml lxml || echo "::warning::python deps missing — schema gate reports"
+
+      # The review runner builds src-tauri/examples/compile-typst —
+      # the same GTK/webkit stack the app links.
+      - uses: ./.github/actions/setup-tauri-rust
+
+      - name: Run review runner
+        shell: bash
+        run: |
+          extra=""
+          if [ "${{ matrix.contact }}" != "true" ]; then extra="--no-contact"; fi
+          node testing/tools/review-runner/run.mjs --browsers ${{ matrix.browsers }} $extra
+
+      - name: Upload review sheet + artifacts
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: review-runner-${{ matrix.os }}
+          path: testing/tools/review-runner/out/
+          if-no-files-found: ignore
+
+  zoom-sweep:
+    name: Mermaid zoom sweep (real WebKitGTK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-frontend
+
+      - name: Install WebKitGTK + xvfb
+        run: |
+          sudo apt-get update || echo "::warning::apt update failed; continuing"
+          sudo apt-get install -y gir1.2-webkit2-4.1 python3-gi xvfb
+
+      - name: Run zoom sweep
+        run: xvfb-run -a python3 testing/tools/zoom-sweep/mermaid-zoom-sweep.py | tee zoom-sweep.txt
+
+      - name: Upload sweep report + screenshots
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: zoom-sweep
+          path: |
+            zoom-sweep.txt
+            /tmp/mermaid-zoom-sweep/
+          if-no-files-found: ignore
+
+  bundle-size:
+    name: Bundle size gate (deb)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-frontend
+
+      - uses: ./.github/actions/setup-tauri-rust
+
+      # The updater signs every bundle; without a private key the build
+      # stops after bundling. An ephemeral key keeps the size check
+      # honest (the signature adds no meaningful weight).
+      - name: Generate ephemeral updater key
+        run: |
+          npm run tauri signer generate -- -w /tmp/tauri-ephemeral.key --password "" --ci
+          echo "TAURI_SIGNING_PRIVATE_KEY=$(cat /tmp/tauri-ephemeral.key)" >> "$GITHUB_ENV"
+          echo "TAURI_SIGNING_PRIVATE_KEY_PASSWORD=" >> "$GITHUB_ENV"
+
+      - name: Build deb bundle
+        run: npm run tauri build -- --bundles deb
+
+      - name: Assert bundle size budget
+        run: |
+          budget=$(grep -oP 'Bundle size budget \(amd64 deb\): \K[0-9]+' .agents/guides/release.md)
+          if [ -z "$budget" ]; then
+            echo "no budget line in .agents/guides/release.md" >&2
+            exit 1
+          fi
+          for deb in src-tauri/target/release/bundle/deb/*.deb; do
+            size=$(du -m "$deb" | cut -f1)
+            echo "$(basename "$deb"): ${size} MB (budget ${budget} MB)"
+            if [ "$size" -gt "$budget" ]; then
+              echo "bundle exceeds the size budget" >&2
+              exit 1
+            fi
+          done
+
+  font-degraded:
+    name: PDF export without DejaVu fonts (9.2)
+    runs-on: ubuntu-latest
+    container: ubuntu:24.04
+    steps:
+      - name: Install toolchain (no DejaVu fonts)
+        run: |
+          apt-get update || echo "::warning::apt update failed; continuing"
+          apt-get install -y --no-install-recommends \
+            curl ca-certificates build-essential pkg-config libssl-dev \
+            libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf \
+            poppler-utils fonts-noto-core git
+          # The degraded-font contract is DejaVu *absent*: text must fall
+          # back to another system face, never fail and never lead with a
+          # symbol font.
+          apt-get remove -y fonts-dejavu-core fonts-dejavu-extra || true
+          if fc-list | grep -qi dejavu; then
+            echo "DejaVu present — the degraded-font contract cannot be tested" >&2
+            exit 1
+          fi
+
+      - uses: actions/checkout@v7
+        with:
+          # Full history + tags: the manual-plan's risk scoping diffs
+          # against the last release tag.
+          fetch-depth: 0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - run: npm ci
+
+      - name: Install Playwright chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          npx playwright install --with-deps chromium \
+            || npx playwright install chromium
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+
+      - name: Export PDF on the degraded font set
+        run: |
+          node testing/tools/review-runner/run.mjs \
+            --only 7.12-pdf-mathchem-theme-light --skip-checks --no-contact
+          # The entry's gates carry the 9.1 font contract (no emoji/symbol
+          # font painting text, one mono family for code) — on this font
+          # set the export must still complete with warnings only.
+
+  cargo-platform:
+    name: cargo test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-24.04-arm, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-tauri-rust
+        with:
+          components: clippy
+
+      - run: cargo clippy --all-targets --all-features -- -D warnings
+        working-directory: src-tauri
+
+      - run: cargo test
+        working-directory: src-tauri
+
+  coverage:
+    name: Coverage report (report only)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-frontend
+
+      - name: vitest coverage
+        run: npx vitest run --coverage
+
+      # cargo llvm-cov builds the crate — the same GTK/webkit stack
+      # the app links.
+      - uses: ./.github/actions/setup-tauri-rust
+        with:
+          components: llvm-tools
+
+      - name: cargo coverage
+        run: cargo install cargo-llvm-cov --locked --quiet && cargo llvm-cov --summary-only | tee cargo-coverage.txt
+        working-directory: src-tauri
+
+      - name: Upload coverage reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: coverage
+          path: |
+            coverage/
+            src-tauri/cargo-coverage.txt
+            src-tauri/target/llvm-cov-target/llvm-cov-report/
+          if-no-files-found: ignore
+
+  audit:
+    name: Dependency audit (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-frontend
+
+      - name: npm audit
+        run: npm audit --audit-level=high
+
+      # The scan does not build the app: only cargo-audit's own
+      # pkg-config/libssl dependencies matter (installed in the step below).
+      - uses: ./.github/actions/setup-tauri-rust
+        with:
+          system-deps: "false"
+
+      - name: cargo audit
+        run: |
+          sudo apt-get update || echo "::warning::apt update failed; continuing"
+          sudo apt-get install -y pkg-config libssl-dev
+          cargo install cargo-audit --locked --quiet && cargo audit
+        working-directory: src-tauri
+
+  perf:
+    name: Raster-bench trend (informational)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: ./.github/actions/setup-frontend
+
+      - name: Install Playwright chromium
+        run: |
+          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          npx playwright install --with-deps chromium \
+            || npx playwright install chromium
+
+      - name: Start dev server
+        run: |
+          npm run dev &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:5173/ >/dev/null && exit 0
+            sleep 2
+          done
+          echo "dev server did not come up" >&2
+          exit 1
+
+      - name: Run raster bench
+        run: node testing/tools/raster-bench/raster-bench-chrome.mjs --out raster-bench.json
+
+      - name: Upload perf trend
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: raster-bench
+          path: raster-bench.json
+          if-no-files-found: ignore

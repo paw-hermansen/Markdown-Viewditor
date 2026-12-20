@@ -18,7 +18,8 @@
     "tauri:windows:build": "tauri-windows-bundle build --runner npm",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:components": "vitest run --environment jsdom src/lib/components"
+    "test:components": "vitest run --environment jsdom src/lib/components",
+    "test:review": "node testing/tools/review-runner/run.mjs"
   },
   "devDependencies": {
     "@choochmeque/tauri-windows-bundle": "^0.1.29",
@@ -33,6 +34,7 @@
     "@types/markdown-it": "^14.2.0",
     "@types/markdown-it-anchor": "^4.0.4",
     "@types/node": "^26.6.3",
+    "@vitest/coverage-v8": "^3.2.7",
     "axe-core": "^4.13.0",
     "eslint": "^9.0.0",
     "eslint-config-prettier": "^9.0.0",

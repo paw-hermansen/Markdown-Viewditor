@@ -6,6 +6,13 @@ custom theme [theme-kaleidoscope.css](../docs/themes/theme-kaleidoscope.css) is 
 Git seems not to be able to save file properties so for the tests
 with a read-only markdown file you will have to make one yourself.
 
+Before the manual pass, run the **review runner**
+(`npm run test:review`, [tools/review-runner/](tools/review-runner/)): it
+exports every format × option combination headlessly, gates the
+artifacts, and produces a `review.html` contact sheet + walkthrough
+screenshots — most of the Test Plan's export and rendering rows become a
+flip-through of that sheet instead of dialog driving.
+
 For end-user documentation and guides, see the [docs](../docs/) folder.
 
 ## Custom Themes

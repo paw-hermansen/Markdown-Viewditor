@@ -1,0 +1,16 @@
+name: Setup frontend
+description: >-
+  Node.js 24 with the npm cache and a clean dependency install — the shared
+  front half of every node-based job.
+
+runs:
+  using: composite
+  steps:
+    - uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+
+    - name: Install frontend dependencies
+      shell: bash
+      run: npm ci

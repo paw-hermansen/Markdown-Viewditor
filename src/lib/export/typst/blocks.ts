@@ -428,6 +428,8 @@ function collectLayoutCells(body: Token[]): LayoutCellTokens[] {
  * (the tracks fill the page column in grid mode). Natural (`auto`) tracks
  * make the share unknowable up front — the page width is the safe upper
  * bound (plan §7.2: pass the cell width as the dimension helpers' width).
+ * Never return 0: a zero width reaches `renderMathToPng` and crashes the
+ * export ("invalid layout width 0").
  */
 function layoutCellWidthPx(
   grid: ResolvedLayoutGrid,
@@ -440,9 +442,15 @@ function layoutCellWidthPx(
   if (total <= 0) return TYPST_PAGE_CONTENT_WIDTH_PX;
   const spanned = grid.columns
     .slice(cell.colIndex, cell.colIndex + cell.span)
-    .map((column) => column.weight)
-    .filter((w): w is number => typeof w === "number");
-  const spannedSum = spanned.reduce((sum, w) => sum + w, 0);
+    .map((column) => column.weight);
+  const spannedNumbers = spanned.filter(
+    (w): w is number => typeof w === "number",
+  );
+  if (spannedNumbers.length !== spanned.length) {
+    return TYPST_PAGE_CONTENT_WIDTH_PX;
+  }
+  const spannedSum = spannedNumbers.reduce((sum, w) => sum + w, 0);
+  if (spannedSum <= 0) return TYPST_PAGE_CONTENT_WIDTH_PX;
   return (TYPST_PAGE_CONTENT_WIDTH_PX * spannedSum) / total;
 }
 

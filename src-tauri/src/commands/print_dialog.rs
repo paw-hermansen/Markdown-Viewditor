@@ -328,7 +328,6 @@ mod platform {
     };
     use objc2_foundation::{NSObjectProtocol, NSSize, NSString, NSURL};
     use objc2_pdf_kit::{PDFDisplayBox, PDFDocument, PDFPrintScalingMode};
-    use tauri::Manager;
 
     use super::{delete_preview, OUTCOME_CANCELLED, OUTCOME_PRINTED};
     use crate::error::AppError;

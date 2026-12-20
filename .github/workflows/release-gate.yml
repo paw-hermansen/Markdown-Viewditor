@@ -1,0 +1,24 @@
+# Release gate — the full test suite runs on the version-bump PR, before any
+# tag can be created. tag-release.yml only tags `release/v*` branches
+# after their PR merges, so a tag never points at unvalidated code and
+# failures are fixed on the release branch through the normal PR flow.
+#
+# Branch protection on `main` must require this check for `release/v*`
+# PRs (see .agents/guides/release.md).
+
+name: Release Gate
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  full-suite:
+    name: Full Test Suite (release gate)
+    if: |
+      startsWith(github.event.pull_request.head.ref, 'release/v') &&
+      github.event.pull_request.head.repo.full_name == github.repository
+    uses: ./.github/workflows/full-test-suite.yml

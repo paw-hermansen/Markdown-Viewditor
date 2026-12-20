@@ -1,3 +1,9 @@
+# Version Bump — the entry point of the release chain. A manual dispatch
+# runs scripts/version-bump.sh for the chosen bump type, pushes the
+# release/vX.Y.Z branch (version files + CHANGELOG entry) and opens its PR
+# to main. Product: that branch and PR — the review unit everything else
+# validates.
+
 name: Version Bump
 
 on:

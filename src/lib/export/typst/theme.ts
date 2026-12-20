@@ -901,6 +901,14 @@ export function buildPreamble(
   }
 
   const inlineColor = fill(sample.codeInlineColor);
+  // Inline code renders as `#raw`, which would otherwise pick Typst's
+  // built-in raw font (DejaVu Sans Mono) instead of the viewer's
+  // `--font-mono`. The viewer shows inline and block code in the same
+  // stack — pin raw to the sampled code stack so one document never
+  // carries two mono families (TEST-PLAN 9.1, the review runner's font
+  // gate).
+  const codeFont = fontList(sample.codeFont);
+  if (codeFont) rules.push(`#show raw: set text(font: ${codeFont})`);
   if (inlineColor)
     rules.push(`#show raw.where(block: false): set text(fill: ${inlineColor})`);
   const inlineFill = fill(sample.codeInlineFill);

@@ -50,6 +50,7 @@ which pin engine-internal workarounds with dedicated regression tests.
 | [Review Runner](testing/tools/review-runner/README.md)       | The automated half of the manual test plan: export-matrix runner, artifact gates, theme/structure/layout checks, human review sheet                                |
 | [Test Automation](.agents/guides/test-automation.md)         | Test types, cadence and platforms, coverage map, deep-suite jobs, baseline/manual-plan mechanics, what stays manual                                                |
 | [Versioning & Releases](.agents/guides/release.md)           | Release pipeline (GitHub Actions), Microsoft Store / MSIX distribution                                                                                             |
+| [Releasing](RELEASING.md)                                    | Release at a glance: the workflow chain, what each produces, the release-gate checks, and the manual test pass                                                     |
 
 ## Resources
 

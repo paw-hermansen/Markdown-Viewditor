@@ -1,5 +1,9 @@
 # Versioning & Releases
 
+For the step-by-step release flow — what each workflow produces and where
+a human approves — see [`RELEASING.md`](../../RELEASING.md). This guide
+holds the reference details.
+
 ## Versioning
 
 Releases are fully automated via GitHub Actions:

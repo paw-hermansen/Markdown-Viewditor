@@ -1,3 +1,8 @@
+# Release Snap — builds the amd64/arm64 snaps and, when the release chain
+# passes `tag`, publishes both to the Snap Store's stable channel. A manual
+# dispatch builds and uploads the snap artifacts only: store publication is
+# reachable only through tag-release.yml, which passes the tag.
+
 name: Release Snap
 
 on:
@@ -48,6 +53,9 @@ jobs:
 
   publish:
     name: Publish to Snap Store
+    # Dispatch = build + artifact only; store publication happens only
+    # from the release chain (tag-release.yml passes `tag`).
+    if: inputs.tag != ''
     needs: build
     runs-on: ubuntu-latest
     environment: release

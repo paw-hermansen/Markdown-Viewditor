@@ -77,7 +77,10 @@ flowchart TD
 
 - **A gate fails on the release PR:** fix it on the release branch and
   push — the checks re-run and the PR re-validates. Nothing is tagged
-  until it merges.
+  until it merges. To verify a fix before pushing again, run the Full
+  Test Suite by hand against the release branch: **Actions → Full Test
+  Suite → Run workflow**, pick the branch in "Use workflow from" (or
+  `gh workflow run "Full Test Suite" --ref release/vX.Y.Z`).
 - **The PR already merged but the build fails:** the tag exists; fix
   forward with a new `Version Bump` (patch). Never re-tag.
 - **A manual test fails:** fix on the release branch like a gate failure;

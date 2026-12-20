@@ -32,8 +32,11 @@ shipped OS/arch with contact sheets and PDF font gates, the Mermaid zoom
 sweep, the bundle-size gate below, the degraded (DejaVu-less) font
 export, platform cargo tests, coverage, audits and the raster-bench
 trend. Run it by hand from **Actions → Full Test Suite → Run workflow** — pick
-a branch to run it against a PR's code (e.g. after a major library
-update). It also runs weekly. The per-PR tier (lint, check, vitest,
+a branch in the "Use workflow from" dropdown to run it against a PR's
+code (e.g. after a major library update), or `gh workflow run "Full Test
+Suite" --ref <branch>`. The entry appears there once `deep-suite.yml` is
+on `main`; until then GitHub registers no manual run for it. It also
+runs weekly. The per-PR tier (lint, check, vitest,
 cargo, Chromium review gates) lives in `ci.yml`; see
 [test-automation.md](test-automation.md) for the full map.
 

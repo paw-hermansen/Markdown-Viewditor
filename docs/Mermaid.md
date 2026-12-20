@@ -5,6 +5,9 @@
 > — or open `Mermaid.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
+<!-- mermaid: theme=tinted -->
+
+
 # Mermaid Diagrams
 
 Markdown Viewditor renders diagrams via [Mermaid](https://mermaid.ai). Diagrams work in all view modes and export to every format (HTML, PDF, ODT, DOCX). Mermaid is loaded lazily — it only activates when your document contains a `mermaid` code block.

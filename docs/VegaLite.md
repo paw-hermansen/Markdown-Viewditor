@@ -5,6 +5,9 @@
 > — or open `VegaLite.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
+<!-- vega-lite: theme=tinted -->
+
+
 # Vega-Lite Charts
 
 Markdown Viewditor renders charts from raw

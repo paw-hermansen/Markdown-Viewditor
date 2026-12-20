@@ -67,15 +67,8 @@ jobs:
             echo "skip=false" >> "$GITHUB_OUTPUT"
           fi
 
-      - uses: actions/setup-node@v7
+      - uses: ./.github/actions/setup-frontend
         if: steps.gate.outputs.skip != 'true'
-        with:
-          node-version: 24
-          cache: npm
-
-      - name: Install frontend dependencies
-        if: steps.gate.outputs.skip != 'true'
-        run: npm ci
 
       - name: Cache Playwright browsers
         if: steps.gate.outputs.skip != 'true'
@@ -148,12 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
+      - uses: ./.github/actions/setup-frontend
 
       - run: npm run check
 
@@ -169,21 +157,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Tauri system dependencies
-        run: |
-          # Tolerate a broken third-party apt source on the runner image
-          # (the Microsoft repo has 403'd on Ubuntu 26.04); the install
-          # then proceeds from the image's cached package lists.
-          sudo apt-get update || echo "::warning::apt update failed; continuing with cached package lists"
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf fonts-noto-core
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-tauri-rust
         with:
           components: clippy
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
       - run: cargo clippy --all-targets --all-features -- -D warnings
         working-directory: src-tauri
@@ -203,12 +179,7 @@ jobs:
           # against the last release tag.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
+      - uses: ./.github/actions/setup-frontend
 
       - name: Install Playwright browser + PDF tools
         run: |
@@ -218,18 +189,9 @@ jobs:
           sudo apt-get install -y poppler-utils python3-lxml python3-defusedxml
           python3 -m pip install --quiet defusedxml lxml || echo "::warning::python deps missing — DOCX schema gate will report"
 
-      - name: Install Tauri system dependencies
-        run: |
-          # The review runner builds src-tauri/examples/compile-typst —
-          # the same GTK/webkit stack the app links.
-          sudo apt-get update || echo "::warning::apt update failed; continuing with cached package lists"
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf fonts-noto-core
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
+      # The review runner builds src-tauri/examples/compile-typst —
+      # the same GTK/webkit stack the app links.
+      - uses: ./.github/actions/setup-tauri-rust
 
       # The automated half of testing/TEST-PLAN.md — export matrix gates,
       # structure/theme/layout checks. Contact sheets (LibreOffice) are a

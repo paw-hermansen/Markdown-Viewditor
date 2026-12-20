@@ -27,13 +27,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-tauri-rust
         with:
           components: clippy
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
       - run: cargo clippy --all-targets --all-features -- -D warnings
         working-directory: src-tauri

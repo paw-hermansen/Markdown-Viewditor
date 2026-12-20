@@ -75,12 +75,7 @@ jobs:
           # against the last release tag.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
+      - uses: ./.github/actions/setup-frontend
 
       - name: Install Playwright browsers
         shell: bash
@@ -121,19 +116,9 @@ jobs:
         shell: bash
         run: python3 -m pip install --quiet defusedxml lxml 2>/dev/null || python -m pip install --quiet defusedxml lxml || echo "::warning::python deps missing — schema gate reports"
 
-      - name: Install Tauri system dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          # The review runner builds src-tauri/examples/compile-typst —
-          # the same GTK/webkit stack the app links.
-          sudo apt-get update || echo "::warning::apt update failed; continuing with cached package lists"
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf fonts-noto-core
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
+      # The review runner builds src-tauri/examples/compile-typst —
+      # the same GTK/webkit stack the app links.
+      - uses: ./.github/actions/setup-tauri-rust
 
       - name: Run review runner
         shell: bash
@@ -156,12 +141,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
+      - uses: ./.github/actions/setup-frontend
 
       - name: Install WebKitGTK + xvfb
         run: |
@@ -187,23 +167,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
+      - uses: ./.github/actions/setup-frontend
 
-      - run: npm ci
-
-      - name: Install Tauri system dependencies
-        run: |
-          sudo apt-get update || echo "::warning::apt update failed; continuing with cached package lists"
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf fonts-noto-core
-
-      - uses: dtolnay/rust-toolchain@stable
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
+      - uses: ./.github/actions/setup-tauri-rust
 
       # The updater signs every bundle; without a private key the build
       # stops after bundling. An ephemeral key keeps the size check
@@ -296,19 +262,9 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Install Tauri system dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update || echo "::warning::apt update failed; continuing"
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf fonts-noto-core
-
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: ./.github/actions/setup-tauri-rust
         with:
           components: clippy
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
       - run: cargo clippy --all-targets --all-features -- -D warnings
         working-directory: src-tauri
@@ -322,30 +278,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
+      - uses: ./.github/actions/setup-frontend
 
       - name: vitest coverage
         run: npx vitest run --coverage
 
-      - name: Install Tauri system dependencies
-        run: |
-          # cargo llvm-cov builds the crate — the same GTK/webkit stack
-          # the app links.
-          sudo apt-get update || echo "::warning::apt update failed; continuing with cached package lists"
-          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libappindicator3-dev librsvg2-dev patchelf fonts-noto-core
-
-      - uses: dtolnay/rust-toolchain@stable
+      # cargo llvm-cov builds the crate — the same GTK/webkit stack
+      # the app links.
+      - uses: ./.github/actions/setup-tauri-rust
         with:
           components: llvm-tools
-
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: src-tauri
 
       - name: cargo coverage
         run: cargo install cargo-llvm-cov --locked --quiet && cargo llvm-cov --summary-only | tee cargo-coverage.txt
@@ -369,17 +311,16 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
+      - uses: ./.github/actions/setup-frontend
 
       - name: npm audit
         run: npm audit --audit-level=high
 
-      - uses: dtolnay/rust-toolchain@stable
+      # The scan does not build the app: only cargo-audit's own
+      # pkg-config/libssl dependencies matter (installed in the step below).
+      - uses: ./.github/actions/setup-tauri-rust
+        with:
+          system-deps: "false"
 
       - name: cargo audit
         run: |
@@ -395,12 +336,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v7
-        with:
-          node-version: 24
-          cache: npm
-
-      - run: npm ci
+      - uses: ./.github/actions/setup-frontend
 
       - name: Install Playwright chromium
         run: |

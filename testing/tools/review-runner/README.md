@@ -34,8 +34,10 @@ Output lands in `testing/tools/review-runner/out/<run-id>/<engine>/`:
 - `renders/*.png` — walkthrough screenshots (TEST-PLAN S0)
 
 plus `review.html`, `manifest.json` and `manual-plan.md` at the run root.
-Exit code 1 when any gate fails. The run is ~30 exports + ~40 checks on
-this machine in a few minutes; use `--only` to narrow.
+`out/latest.html` always points at the newest run's review sheet — the
+stable path the TEST-PLAN quotes. Exit code 1 when any gate fails. The
+run is ~30 exports + ~40 checks on this machine in a few minutes; use
+`--only` to narrow.
 
 ## Baseline & the manual checklist
 

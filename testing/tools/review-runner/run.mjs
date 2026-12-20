@@ -822,6 +822,23 @@ async function main() {
   );
   fs.writeFileSync(path.join(outRoot, "review.html"), buildReviewHtml(manifest));
 
+  // Pointer to the newest run's sheet — the stable path the TEST-PLAN
+  // quotes. A plain redirect (not a symlink) so it works on Windows and
+  // survives artifact downloads as long as the out/ tree moves together.
+  const runDirName = path.basename(outRoot);
+  const escAttr = (s) =>
+    String(s).replace(/[&<>"]/g, (c) =>
+      ({ "&": "\x26amp;", "<": "\x26lt;", ">": "\x26gt;", '"': "\x26quot;" })[c],
+    );
+  fs.writeFileSync(
+    path.join(path.dirname(outRoot), "latest.html"),
+    `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8">` +
+      `<meta http-equiv="refresh" content="0; url=${escAttr(`${runDirName}/review.html`)}">` +
+      `<title>Latest review sheet</title></head><body>` +
+      `<a href="${escAttr(`${runDirName}/review.html`)}">Review sheet — ${escAttr(runDirName)}</a>` +
+      `</body></html>\n`,
+  );
+
   const totalExports = Object.values(manifest.engines).reduce(
     (n, p) => n + p.entries.length,
     0,
@@ -830,6 +847,7 @@ async function main() {
     `\n${totalExports} export(s) across ${engines.length} engine(s), ${failures} failing gate(s)`,
   );
   console.log(`review sheet: ${path.join(outRoot, "review.html")}`);
+  console.log(`(always: ${path.join(path.dirname(outRoot), "latest.html")})`);
   if (failures > 0) process.exit(1);
 }
 

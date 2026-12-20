@@ -10,7 +10,10 @@ this file lists only the manual steps and what to look for.
 1. Run the review runner per platform: `npm run test:review`. It writes
    `testing/tools/review-runner/out/<run-id>/` — `review.html` (gate
    tables + rendered pages), `manual-plan.md` (this release's checklist),
-   and the export artifacts.
+   and the export artifacts. **The review sheet of the newest run is
+   always at `testing/tools/review-runner/out/latest.html`** — open that
+   (the runner also prints the exact path as its last output line). CI
+   runs ship the same tree as the workflow's `review-runner-*` artifact.
 2. Work through `manual-plan.md`: it names the **full-pass platform** for
    this release (round-robin Linux → Windows → macOS), the always-core
    rows, and the risk-scoped rows whose code changed since the last
@@ -30,8 +33,11 @@ this file lists only the manual steps and what to look for.
 
 ## S0 — Review-sheet pass (10 min)
 
-*Open `review.html`. Entries marked **changed** differ from the previous
-release — review those plus two unchanged ones.*
+*Open the newest run's review sheet:
+[`testing/tools/review-runner/out/latest.html`](tools/review-runner/out/latest.html)
+(the runner prints the exact path as its last output line). Entries
+marked **changed** differ from the previous release — review those plus
+two unchanged ones. Export artifacts are linked from each entry.*
 
 | Review item                     | Look for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
@@ -144,10 +150,11 @@ view mode you want to keep before S8.*
 
 ## S7 — Export & print residue (8 min)
 
-*The export files come from `testing/tools/review-runner/out/<run-id>/`.
-This scenario covers the dialogs, the print flow and how the artifacts
-behave in real viewers. Needs a browser and LibreOffice; a printer is
-optional.*
+*The export files come from the same run as the review sheet (each entry
+links its artifacts) — `testing/tools/review-runner/out/<run-id>/`, with
+the newest run at `out/latest.html`. This scenario covers the dialogs,
+the print flow and how the artifacts behave in real viewers. Needs a
+browser and LibreOffice; a printer is optional.*
 
 | #     | Do                                                                                                                                                             | Look for                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |

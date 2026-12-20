@@ -1,3 +1,9 @@
+# Release Build — compiles the app for every shipped platform (Linux
+# amd64/arm64, Windows, macOS universal) and publishes the GitHub Release:
+# installers, signed updater files and the .deb artifacts. Triggered with
+# a tag by the release chain (tag-release.yml) or by hand for an existing
+# tag (workflow_dispatch).
+
 name: Release
 
 on:
@@ -78,11 +84,6 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
-      - name: Resolve tag name
-        id: tag
-        shell: bash
-        run: echo "name=${{ inputs.tag }}" >> "$GITHUB_OUTPUT"
-
       - uses: tauri-apps/tauri-action@v0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -91,8 +92,8 @@ jobs:
           APPIMAGE_EXTRACT_AND_RUN: "1"
           NO_STRIP: "true"
         with:
-          tagName: ${{ steps.tag.outputs.name }}
-          releaseName: "MarkdownViewditor ${{ steps.tag.outputs.name }}"
+          tagName: ${{ inputs.tag }}
+          releaseName: "MarkdownViewditor ${{ inputs.tag }}"
           releaseBody: "See [CHANGELOG.md](https://github.com/paw-hermansen/Markdown-Viewditor/blob/main/CHANGELOG.md) for release notes."
           releaseDraft: false
           prerelease: false

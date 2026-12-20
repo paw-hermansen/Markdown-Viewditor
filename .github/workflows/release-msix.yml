@@ -1,3 +1,9 @@
+# Release MSIX — builds the multi-arch (x64 + arm64) MSIX bundle for the
+# Microsoft Store. Triggered with a tag by the release chain
+# (tag-release.yml) or by hand; the bundle is an artifact for the manual
+# Partner Center upload (Microsoft re-signs it). Product: the
+# `.msixbundle` artifact.
+
 name: Release MSIX
 
 on:

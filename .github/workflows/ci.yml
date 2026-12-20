@@ -1,3 +1,9 @@
+# CI — the per-PR tier, on every PR to main: refresh the generated docs
+# HTML (the GitHub Pages source), then run the frontend checks/tests, the
+# backend lint/tests and the review-runner export gates on the final head
+# commit. Products: green merge checks and the `review-runner` artifact.
+# The tests that do not run per PR live in the Full Test Suite workflow.
+
 name: CI
 
 on:
@@ -7,6 +13,9 @@ on:
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   # Runs first: rebuilds docs/*.html (the GitHub Pages source) with the
@@ -230,7 +239,7 @@ jobs:
 
       - name: Upload review sheet + artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: review-runner
           path: testing/tools/review-runner/out/

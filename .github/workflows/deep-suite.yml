@@ -33,6 +33,15 @@ on:
   workflow_call:
   workflow_dispatch:
 
+# A dispatch (or a newer push to a release PR) cancels the stale run for
+# the same ref instead of overlapping it.
+concurrency:
+  group: full-suite-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   review:
     name: Review runner (${{ matrix.os }})
@@ -135,7 +144,7 @@ jobs:
 
       - name: Upload review sheet + artifacts
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: review-runner-${{ matrix.os }}
           path: testing/tools/review-runner/out/
@@ -164,7 +173,7 @@ jobs:
 
       - name: Upload sweep report + screenshots
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: zoom-sweep
           path: |
@@ -344,7 +353,7 @@ jobs:
 
       - name: Upload coverage reports
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: coverage
           path: |
@@ -414,7 +423,7 @@ jobs:
 
       - name: Upload perf trend
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v5
         with:
           name: raster-bench
           path: raster-bench.json

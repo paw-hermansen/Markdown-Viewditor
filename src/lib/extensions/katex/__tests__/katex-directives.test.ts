@@ -76,6 +76,23 @@ describe("KaTeX directive rendering", () => {
     expect(r.html).not.toContain('class="katex-block" data-align="right"');
   });
 
+  it("renders an attributed ```math fence as math even with unusable attrs", async () => {
+    // The bare ```math info is all the default @vscode renderer matches —
+    // anything else on the fence must take the options path or the fence
+    // degrades to a code block.
+    const r = await renderMarkdown("```math {nope=1}\nx^2\n```");
+    expect(r.html).toContain("katex");
+    expect(r.html).not.toContain("language-math");
+  });
+
+  it("renders a reset-only ```math fence as math with defaults", async () => {
+    const src =
+      "<!-- math: fontsize=2.0 -->\n\n```math { !fontsize }\nx^2\n```";
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain("katex");
+    expect(r.html).not.toContain("--katex-font-scale");
+  });
+
   it("keeps fence attrs above the cell align fallback for ```math fences", async () => {
     const src =
       '::: {cols=1 col1="align=right"}\n\n```math {align=left}\nx^2\n```\n\n:::';
@@ -252,13 +269,16 @@ describe("KaTeX directive rendering", () => {
     expect(r.html).not.toContain("fleqn");
   });
 
-  it("resets align with !align", async () => {
+  it("resets align with !align (reset-only state renders the default path)", async () => {
     const src =
       "<!-- math: align=right -->\n\n$$\na\n$$\n\n<!-- math: !align -->\n\n$$\nb\n$$";
     const r = await renderMarkdown(src);
     const rights = r.html.match(/data-align="right"/g) || [];
     expect(rights.length).toBe(1);
-    expect(r.html).toContain('data-align="center"');
+    // The reset block carries no custom settings again: it renders through
+    // the plain default renderer (bare `class="katex-block"`, no data-align).
+    expect(r.html).toContain('class="katex-block"');
+    expect(r.html.match(/data-align=/g) ?? []).toHaveLength(1);
   });
 
   it("align=right keeps leqno tag placement", async () => {

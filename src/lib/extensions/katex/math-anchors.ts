@@ -3,6 +3,7 @@ import katex from "katex";
 import { memoizedKatex } from "./katex-cache";
 import { mergeOptions } from "../directive-merge";
 import { getDirectiveState } from "../directives";
+import { RESET } from "../fence-options";
 import { resolveFenceTokenLayers } from "../fence-resolve";
 import { cellAlignFallback } from "../cell-fallback";
 import { KATEX_OPTIONS_SCHEMA, resolveMathAlign } from "./renderer";
@@ -17,14 +18,14 @@ import { injectDataLine } from "$lib/utils/data-line";
  * renderer are already in place.
  */
 /**
- * Check if directive state contains any non-default values.
- * Returns false when all values match the schema defaults (meaning no
- * meaningful directives are active).
+ * Check if directive state contains any non-default values. A `!key` reset
+ * (RESET) is "the user reset this key" — not a custom setting — so a
+ * reset-only state renders as the plain default path.
  */
 function hasNonDefaultDirectives(state: Record<string, unknown>): boolean {
   for (const [key, value] of Object.entries(state)) {
     const def = KATEX_OPTIONS_SCHEMA[key];
-    if (def && value !== def.default) return true;
+    if (def && value !== RESET && value !== def.default) return true;
   }
   return false;
 }
@@ -104,7 +105,6 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
         const fenceOpts = resolution.fenceOpts;
 
         const hasDirectives = hasNonDefaultDirectives(directiveState);
-        const hasFenceOpts = Object.keys(fenceOpts).length > 0;
         const hasCellAlignFallback =
           cellAlignFallback(
             KATEX_OPTIONS_SCHEMA,
@@ -113,8 +113,12 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
             resolution.cellFallback,
             ["fleqn"],
           ) !== null;
+        // Anything but the bare ```math info takes the options path: the
+        // default @vscode renderer matches only the exact "math" info
+        // string, so an attributed fence would fall through to a code block.
+        const bareMath = token.info.trim().toLowerCase() === "math";
 
-        if (hasDirectives || hasFenceOpts || hasCellAlignFallback) {
+        if (hasDirectives || hasCellAlignFallback || !bareMath) {
           const html = renderMathBlockWithOptions(
             token.content,
             true,

@@ -3,7 +3,7 @@ import {
   getExtensionSchema,
   getExtensionSchemaForLanguage,
 } from "$lib/extensions/registry";
-import { extractBraceAttrs } from "$lib/extensions/fence-options";
+import { extractBraceAttrs, RESET } from "$lib/extensions/fence-options";
 
 /**
  * Markdown syntax levels: named presets over a feature set, plus a custom mode
@@ -380,7 +380,8 @@ registerFeatureDetectors(
             const schema = getExtensionSchema(namespace);
             if (!schema) continue;
             const hasCustom = Object.entries(state).some(
-              ([key, value]) => schema[key] && value !== schema[key].default,
+              ([key, value]) =>
+                schema[key] && value !== RESET && value !== schema[key].default,
             );
             if (hasCustom) {
               const token = tokens[tokenIdx];

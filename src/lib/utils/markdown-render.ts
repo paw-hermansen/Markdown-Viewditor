@@ -3,6 +3,7 @@ import { load as yamlLoad } from "js-yaml";
 import type { Frontmatter, RenderResult } from "$lib/types";
 import { analyzeTokens, type UsedFeature } from "$lib/utils/markdown-levels";
 import {
+  detectExtensions,
   loadExtensionsForContent,
   preRenderExtensionsForContent,
 } from "$lib/extensions/registry";
@@ -63,8 +64,10 @@ export async function renderMarkdown(
   try {
     const parser = await initMarkdownIt();
 
-    // Lazy-load extension plugins for this content.
-    await loadExtensionsForContent(content, parser);
+    // Lazy-load extension plugins for this content. One detection scan per
+    // render feeds both this and the pre-render pass below.
+    const detected = detectExtensions(content);
+    await loadExtensionsForContent(content, parser, detected);
 
     const env: {
       frontmatter?: string;
@@ -83,7 +86,7 @@ export async function renderMarkdown(
       tokens = filterExportSkipped(tokens, env);
     }
     normalizeFootnoteLineMaps(tokens, content);
-    await preRenderExtensionsForContent(content, { tokens, env });
+    await preRenderExtensionsForContent(content, { tokens, env }, detected);
     const html = parser.renderer.render(tokens, parser.options, env);
 
     let frontmatter: Frontmatter | null = null;

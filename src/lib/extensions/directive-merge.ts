@@ -1,5 +1,5 @@
 import type { FenceOptionSchema } from "./types";
-import { RESET } from "./fence-options";
+import { coerceValue, RESET } from "./fence-options";
 
 /**
  * Merge schema defaults, directive options, and fence attributes into a
@@ -55,30 +55,14 @@ function coerceAndValidate(
   value: unknown,
   def: FenceOptionSchema[string],
 ): unknown {
-  switch (def.type) {
-    case "boolean": {
-      if (typeof value === "boolean") return value;
-      if (value === "true" || value === "1") return true;
-      if (value === "false" || value === "0") return false;
-      return def.default;
-    }
-    case "number": {
-      const num = typeof value === "number" ? value : parseFloat(String(value));
-      if (!Number.isFinite(num)) return def.default;
-      let clamped = num;
-      if (def.min !== undefined && clamped < def.min) clamped = def.min;
-      if (def.max !== undefined && clamped > def.max) clamped = def.max;
-      return clamped;
-    }
-    case "string": {
-      const str = String(value);
-      if (def.values && !def.values.includes(str)) {
-        console.warn(`merge-options: invalid value "${str}" for "${key}"`);
-        return def.default;
-      }
-      return str;
-    }
-    default:
-      return value;
+  const { value: coerced, fault } = coerceValue(
+    value as string | number | boolean,
+    def,
+  );
+  if (fault === "invalid-value") {
+    console.warn(
+      `merge-options: invalid value "${String(value)}" for "${key}"`,
+    );
   }
+  return coerced;
 }

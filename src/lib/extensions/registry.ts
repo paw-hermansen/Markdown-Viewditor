@@ -45,8 +45,8 @@ export function detectExtensions(content: string): MarkdownExtension[] {
 export async function loadExtensionsForContent(
   content: string,
   md: MarkdownIt,
+  detected: MarkdownExtension[] = detectExtensions(content),
 ): Promise<boolean> {
-  const detected = detectExtensions(content);
   let anyLoaded = false;
 
   for (const ext of detected) {
@@ -64,8 +64,9 @@ export async function loadExtensionsForContent(
 export async function preRenderExtensionsForContent(
   content: string,
   context: MarkdownPreRenderContext,
+  detected: MarkdownExtension[] = detectExtensions(content),
 ): Promise<void> {
-  for (const ext of detectExtensions(content)) {
+  for (const ext of detected) {
     if (ext.preRenderBlocks) {
       await ext.preRenderBlocks(content, context);
     }

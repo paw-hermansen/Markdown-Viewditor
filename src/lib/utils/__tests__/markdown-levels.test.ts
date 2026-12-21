@@ -394,6 +394,11 @@ describe("markdown-levels detection", () => {
     expect(used.find((u) => u.id === "extension-settings")).toBeUndefined();
   });
 
+  it("does NOT detect a non-boolean !key reset as a setting", async () => {
+    const used = await analyzeContent("<!-- math: !fontsize -->\n\n$$x^2$$");
+    expect(used.find((u) => u.id === "extension-settings")).toBeUndefined();
+  });
+
   it("does NOT detect math without settings", async () => {
     const used = await analyzeContent("$$x^2$$");
     expect(used.find((u) => u.id === "extension-settings")).toBeUndefined();

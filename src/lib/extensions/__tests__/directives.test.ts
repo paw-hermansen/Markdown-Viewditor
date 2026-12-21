@@ -9,6 +9,7 @@ import {
   getDirectiveState,
 } from "../directives";
 import { registerExtensionSchema, resetExtensions } from "../registry";
+import { RESET } from "../fence-options";
 import type { FenceOptionSchema } from "../types";
 
 const schema: FenceOptionSchema = {
@@ -53,12 +54,14 @@ describe("extractDirectives", () => {
     expect(result.leqno).toBe(false);
   });
 
-  it("handles !key reset for non-boolean (→ removed)", () => {
+  it("handles !key reset for non-boolean (→ RESET)", () => {
+    // The one reset representation: RESET in the state layer, resolved to
+    // the schema default inside the merges.
     const result = extractDirectives(
       "<!-- math: fontsize=2.0 -->\n<!-- math: !fontsize -->\n\n$x^2$",
       "math",
     );
-    expect(result.fontsize).toBeUndefined();
+    expect(result.fontsize).toBe(RESET);
   });
 
   it("handles numeric values", () => {
@@ -146,7 +149,22 @@ describe("extractMathDirectiveStateMap", () => {
     const entries = extractMathDirectiveStateMap(src);
     expect(entries).toHaveLength(2);
     expect(entries[0][1].fontsize).toBe(2.0);
-    expect(entries[1][1].fontsize).toBeUndefined(); // reset = removed
+    expect(entries[1][1].fontsize).toBe(RESET); // reset = the RESET sentinel
+  });
+
+  it("removes only the matched line, not an earlier line with the same text", () => {
+    // The old substring replace mangled the decoy and left the directive's
+    // newline behind.
+    const decoy = '<p title="<!-- math: leqno -->">decoy</p>';
+    const src = [decoy, "<!-- math: leqno -->", "$x$"].join("\n");
+    const tokens = new MarkdownIt({ html: true })
+      .use(directivePlugin)
+      .parse(src, {});
+    const html = tokens.map((t) => t.content).join("");
+    expect(html).toContain(decoy);
+    // The directive line itself is gone; only the decoy's quoted copy
+    // remains.
+    expect(html.split("<!-- math: leqno -->").length - 1).toBe(1);
   });
 
   it("ignores directives inside fenced code blocks", () => {
@@ -224,10 +242,12 @@ describe("extractDirectiveStateMap (namespace-parameterized)", () => {
     expect(entries[0][1].maxWidth).toBe(2000);
   });
 
-  it("drops string values outside the schema enum", () => {
+  it("falls back to the schema default for string values outside the enum", () => {
+    // Same as the viewer's directive stream: an unusable value resolves to
+    // the default (the warning says so), so both pipelines agree.
     const src = "<!-- mermaid: theme=neon -->";
     const entries = extractDirectiveStateMap(src, "mermaid");
-    expect(entries[0][1].theme).toBeUndefined();
+    expect(entries[0][1].theme).toBe(mermaidSchema.theme.default);
   });
 
   it("returns empty for an unregistered namespace", () => {

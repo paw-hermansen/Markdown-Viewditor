@@ -1,11 +1,6 @@
 import { escapeHtml } from "$lib/utils/escape";
-import {
-  extractBraceAttrs,
-  parseAttrString,
-  validateExplicitFenceOptions,
-} from "../fence-options";
-import { getDirectiveState } from "../directives";
-import { mergeOptions } from "../directive-merge";
+
+import { resolveFenceTokenOptions } from "../fence-resolve";
 import type { FenceOptionSchema } from "../types";
 import {
   narrowVegaLiteOptions,
@@ -72,24 +67,6 @@ function isVegaLiteFence(token: VegaLiteFenceToken): boolean {
   if (token.type !== "fence") return false;
   const language = (token.info ?? "").trim().split(/\s+/)[0]?.toLowerCase();
   return language === "vega-lite" || language === "vegalite";
-}
-
-/**
- * Resolve a fence token's host options exactly like the synchronous fence
- * renderer does (brace attrs + positional directive state + schema merge),
- * so pre-rendering and renderFence agree on the cache key inputs.
- */
-function resolveFenceOptions(
-  token: VegaLiteFenceToken,
-  env: Record<string, unknown>,
-  idx: number,
-  schema: FenceOptionSchema,
-): Record<string, unknown> {
-  const rawAttrs = extractBraceAttrs((token.info ?? "").trim());
-  const parsed = rawAttrs ? parseAttrString(rawAttrs) : {};
-  const fenceOptions = validateExplicitFenceOptions(parsed, schema);
-  const directiveOptions = getDirectiveState(env, "vega-lite", idx);
-  return mergeOptions(schema, directiveOptions, fenceOptions);
 }
 
 /** Parse fence JSON; map parse-error positions to content line/column. */
@@ -284,7 +261,10 @@ async function preRenderPass(
 
     const content = token.content ?? "";
     const options = narrowVegaLiteOptions(
-      resolveFenceOptions(token, env, idx, schema),
+      // The shared resolution path (fence-resolve.ts) — the same one the
+      // fence renderer uses, so pre-render and renderFence agree on the
+      // cache key inputs (cell fallbacks included).
+      resolveFenceTokenOptions(token, env, idx, "vega-lite", schema),
     );
     const key = cacheKey(content, appTheme, options);
     if (svgCache.has(key)) continue;

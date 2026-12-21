@@ -24,6 +24,53 @@ The release process spans these workflows:
 4. **release.yml** — Triggered by the tag push. Builds platform binaries (Linux, Windows, macOS) and creates a GitHub Release.
 5. **release-msix.yml** — Triggered by the same tag push. Builds a multi-arch (x64 + arm64) MSIX bundle for Microsoft Store distribution.
 
+### Branch protection on `main`
+
+`main` requires these status checks to pass before merging:
+
+- **Refresh docs HTML** — regenerates and, when needed, commits the docs
+  HTML (`ci.yml`).
+- **Checks & Tests (Frontend)** — `npm run check`, `npm run lint`,
+  `npm test`.
+- **Lint & Tests (Backend)** — `cargo clippy` (all targets and features,
+  warnings denied) and `cargo test`.
+- **Review Runner Gates (export matrix)** — the per-PR Chromium review
+  runner (`ci.yml`): the export matrix catches render/export regressions
+  before merge.
+- **Full Test Suite (release gate)** — the whole full suite, on
+  `release/v*` PRs only.
+
+The full suite is in the required list _because_ of how `release-gate.yml`
+is written: the workflow triggers on every PR to `main`, but its job
+carries `if: startsWith(github.event.pull_request.head.ref, 'release/v')`.
+On ordinary PRs the job reports _skipped_, and GitHub counts a skipped
+job as passed for required checks — the requirement costs those PRs
+nothing. On `release/v*` PRs the job runs the real suite and must pass
+before the release branch merges. Since `tag-release.yml` only tags
+merged `release/v*` branches, that merge requirement _is_ the release
+gate. Dropping the check would let an unvalidated release branch merge
+and get tagged.
+
+Two rules keep required checks from blocking unrelated PRs:
+
+1. **Never add workflow-level `paths:`/`branches:` filters to `ci.yml` or
+   `release-gate.yml`.** A required check that never reports blocks the
+   PR forever. The safe pattern — used by both workflows — is: the
+   workflow always triggers on PRs to `main` and a job-level `if`
+   decides. A skipped job passes the gate; a missing check does not.
+2. **Never require checks that do not report on every PR.** The
+   Platform Cargo (PR) jobs (`cargo test (windows-latest)`, …) trigger
+   only on `src-tauri/**` changes, so requiring them would hang every
+   frontend-only PR; cross-platform Rust is covered by the full suite's
+   `cargo-platform` job instead. The full suite's own jobs (review
+   runner per OS, zoom-sweep, bundle-size, font-degraded,
+   cargo-platform, coverage, audit, perf) run weekly, by hand, or on
+   release PRs only. `coverage`, `audit` and `perf` are informational by
+   design and must never gate.
+
+An infrastructure outage (e.g. macOS runner capacity) can then only ever
+block a `release/v*` PR — re-run the failed jobs when capacity frees up.
+
 ### Release gates
 
 The full test suite ([`full-test-suite.yml`](../../.github/workflows/full-test-suite.yml))

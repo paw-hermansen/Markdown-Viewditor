@@ -1,7 +1,7 @@
 import type Token from "markdown-it/lib/token.mjs";
 import { escapeXml } from "$lib/utils/escape";
 import { S, listStyleName, type ListKind } from "./odf-styles";
-import { findClosing } from "../token-walker";
+import { findClosing } from "../token-utils";
 import { escWithSpaces } from "./utils";
 import { hljsToSpans, renderHighlightedLine } from "./highlight";
 import {

@@ -5,11 +5,7 @@ import {
   LAYOUT_COLUMN_SCHEMA,
   LAYOUT_CONTAINER_SCHEMA,
 } from "../schema";
-import {
-  effectiveScale,
-  parseColumnSpecs,
-  resolveLayoutGrid,
-} from "../resolve";
+import { resolveLayoutGrid } from "../resolve";
 
 /** Cells with no attributes, `n` of them. */
 function bareCells(n: number): Array<string | null> {
@@ -379,33 +375,6 @@ describe("resolveLayoutGrid — 3-tier inheritance & resets", () => {
     expect(grid.gap).toBe(20);
     expect(grid.valign).toBe("center");
     expect(grid.border).toBe(true);
-  });
-});
-
-describe("parseColumnSpecs", () => {
-  it("returns one merged config per column index", () => {
-    const specs = parseColumnSpecs(
-      { col1: "width=30" },
-      { col1: "align=right" },
-      3,
-    );
-    expect(specs).toHaveLength(3);
-    expect(specs[0]).toMatchObject({ width: "30", align: "right" });
-    expect(specs[1]).toEqual({});
-    expect(specs[2]).toEqual({});
-  });
-
-  it("clears the column config when the container resets it", () => {
-    const specs = parseColumnSpecs({ col1: "width=30" }, { col1: RESET }, 1);
-    expect(specs[0]).toEqual({});
-  });
-});
-
-describe("effectiveScale", () => {
-  it("multiplies the cell scale with a fence's own scale", () => {
-    expect(effectiveScale(1.5, 2)).toBe(3);
-    expect(effectiveScale(0.5)).toBe(0.5);
-    expect(effectiveScale(1)).toBe(1);
   });
 });
 

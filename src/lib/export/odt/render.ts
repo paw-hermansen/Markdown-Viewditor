@@ -5,7 +5,7 @@ import type { ResolvedImage } from "./images";
 import type { AutomaticStyle, MathObject } from "./odf-styles";
 import { createBuildContext } from "./context";
 import { renderTokens } from "./blocks";
-import { findClosing } from "../token-walker";
+import { findClosing } from "../token-utils";
 
 interface BuildResult {
   bodyXml: string;

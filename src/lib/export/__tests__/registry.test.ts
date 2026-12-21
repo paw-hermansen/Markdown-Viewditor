@@ -18,15 +18,18 @@ import {
   runExporter,
   ensureExporters,
 } from "../registry.svelte";
+import type { Exporter } from "../types";
 import { invoke } from "@tauri-apps/api/core";
 import { save } from "@tauri-apps/plugin-dialog";
 
 describe("exporter registry", () => {
   it("register/list/unregister an exporter", () => {
-    const fake = {
+    const fake: Exporter = {
       id: "test-fake",
       label: "Fake",
-      extension: "fake",
+      dialogTitle: "Export Fake",
+      themeKind: "viewer",
+      filter: { name: "Fake", extensions: ["fake"] },
       export: vi.fn(async () => ({ warnings: [] })),
     };
     registerExporter(fake);
@@ -37,6 +40,17 @@ describe("exporter registry", () => {
     expect(got!.label).toBe("Fake");
     unregisterExporter("test-fake");
     expect(getExporter("test-fake")).toBeUndefined();
+  });
+
+  it("every registered exporter declares dialog metadata and a save filter", async () => {
+    await ensureExporters();
+    const registered = listExporters();
+    expect(registered.length).toBeGreaterThan(0);
+    for (const exporter of registered) {
+      expect(exporter.dialogTitle, exporter.id).toBeTruthy();
+      expect(["viewer", "neutral"], exporter.id).toContain(exporter.themeKind);
+      expect(exporter.filter.extensions.length, exporter.id).toBeGreaterThan(0);
+    }
   });
 
   it("runExporter throws for an unknown id", async () => {

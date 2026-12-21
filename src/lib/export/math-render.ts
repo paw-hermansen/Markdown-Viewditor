@@ -12,9 +12,6 @@ import {
   type MathAlign,
 } from "$lib/extensions/katex/renderer";
 
-// Re-export the directive extractor for use by the export pipeline.
-export { extractMathDirectives } from "$lib/extensions/directives";
-
 /**
  * Fix MathML structural violations in KaTeX's MathML output so that
  * LibreOffice's strict parser can handle the formulas. Browsers and

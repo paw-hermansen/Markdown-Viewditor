@@ -10,9 +10,9 @@ import { RESET } from "./fence-options";
  *  - `align`: the cell's alignment is the fallback *below* fence attrs and
  *    directive state — a fence that set `align` (either layer) keeps it.
  *  - `scale`: the cell's content scale multiplies the fence's display size
- *    (effectiveScale = cellScale × fenceScale) through the extension's size
- *    option — `scale`, or `maxWidth` for Mermaid-style hosts — clamped to
- *    that option's schema range (mirroring what the schema merge would do).
+ *    (cell scale × fence scale) through the extension's size option — `scale`,
+ *    or `maxWidth` for Mermaid-style hosts — clamped to that option's schema
+ *    range (mirroring what the schema merge would do).
  *  - `overflow` → `fitToWidth`: the cell's overflow mode is the fallback
  *    for the fences' `fitToWidth` (plan §6.3): `scroll` keeps wide content
  *    at size (the diagram's own scroll wrapper scrolls), `fit` shrinks it

@@ -8,16 +8,16 @@
  */
 import JSZip from "jszip";
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 
 import type {
   Exporter,
   ExportResult,
   ExportContext,
   OptionGroup,
+  SaveFilter,
 } from "../types";
 import { fileState } from "$lib/stores/file.svelte";
-import { defaultSavePath } from "$lib/utils/path";
+import { promptExportSavePath, writeExportFile } from "../save";
 import { isSkill, formatValue, deriveTitle } from "../frontmatter-card";
 import type { Frontmatter } from "$lib/types";
 import type { InvokeImpl } from "../assets";
@@ -277,39 +277,27 @@ async function exportDocx(ctx: ExportContext): Promise<ExportResult> {
   const uint8 = new Uint8Array(buffer);
 
   // Suggested name: the document name with .docx, saved next to the source.
-  const savePath = await save({
-    defaultPath: defaultSavePath({
-      dirSource: fileState.currentFile,
-      nameSource: ctx.fileName,
-      extension: "docx",
-    }),
-    filters: [{ name: "DOCX", extensions: ["docx"] }],
-  });
+  const savePath = await promptExportSavePath(ctx.fileName, DOCX_FILTER);
   if (!savePath) {
     return { warnings: [] };
   }
 
-  await invoke("write_file_binary", {
-    path: savePath,
-    content: Array.from(uint8),
-  });
+  await writeExportFile(savePath, uint8);
 
   return { savedPath: savePath, warnings };
 }
 
 /* ─────────────────────── exporter registration ───────────────────────── */
 
+const DOCX_FILTER: SaveFilter = { name: "DOCX", extensions: ["docx"] };
+
 export const docxExporter: Exporter = {
   id: "docx",
   label: "Export as DOCX",
   description: "Word document",
-  extension: "docx",
-  /**
-   * DOCX always renders in a neutral theme (like ODT). The confirmation
-   * dialog still appears — not for the theme warning, but to surface the
-   * per-export options (math/SVG rasterization, image resolution).
-   */
-  themeCapable: true,
+  dialogTitle: "Export DOCX",
+  themeKind: "neutral",
+  filter: DOCX_FILTER,
   optionGroups: docxOptionGroups,
   async export(ctx) {
     return exportDocx(ctx);

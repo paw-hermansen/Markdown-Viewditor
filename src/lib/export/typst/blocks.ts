@@ -12,7 +12,7 @@
  * single newline (no parbreak) or tight lists come out loosely spaced.
  */
 import type Token from "markdown-it/lib/token.mjs";
-import { findClosing } from "../token-walker";
+import { findClosing } from "../token-utils";
 import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import {

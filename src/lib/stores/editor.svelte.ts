@@ -42,11 +42,3 @@ export function getSavedContent(): string {
 export function hasUnsavedChanges(): boolean {
   return editorState.content !== savedContent;
 }
-
-export function resetEditor() {
-  editorState.content = "";
-  editorState.cursorLine = 1;
-  editorState.cursorCol = 1;
-  editorState.wordCount = 0;
-  savedContent = "";
-}

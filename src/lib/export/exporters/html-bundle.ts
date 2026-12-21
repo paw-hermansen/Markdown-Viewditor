@@ -16,16 +16,15 @@
 
 import JSZip from "jszip";
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 import type {
   Exporter,
   ExportResult,
   ExportContext,
   OptionGroup,
+  SaveFilter,
 } from "../types";
 import type { Frontmatter } from "$lib/types";
-import { fileState } from "$lib/stores/file.svelte";
-import { defaultSavePath } from "$lib/utils/path";
+import { promptExportSavePath, writeExportFile } from "../save";
 import { getThemeType } from "$lib/stores/viewer.svelte";
 import { escapeHtml } from "$lib/utils/escape";
 import { base64ToBytes } from "$lib/utils/base64";
@@ -358,6 +357,8 @@ ${cardHtml}${titledHtml}
 
 /* ─────────────────────── export entry point ───────────────────────────── */
 
+const BUNDLE_FILTER: SaveFilter = { name: "ZIP Archive", extensions: ["zip"] };
+
 export async function exportHtmlBundle(
   markdown: string,
   html: string,
@@ -369,14 +370,7 @@ export async function exportHtmlBundle(
   const warnings: string[] = [];
 
   // Suggested name: the document name with .zip, saved next to the source.
-  const savePath = await save({
-    defaultPath: defaultSavePath({
-      dirSource: fileState.currentFile,
-      nameSource: fileName,
-      extension: "zip",
-    }),
-    filters: [{ name: "ZIP Archive", extensions: ["zip"] }],
-  });
+  const savePath = await promptExportSavePath(fileName, BUNDLE_FILTER);
   if (!savePath) {
     return { warnings: [] };
   }
@@ -406,10 +400,7 @@ export async function exportHtmlBundle(
   const buffer = await zip.generateAsync({ type: "arraybuffer" });
   const uint8 = new Uint8Array(buffer);
 
-  await invoke("write_file_binary", {
-    path: savePath,
-    content: Array.from(uint8),
-  });
+  await writeExportFile(savePath, uint8);
 
   return { savedPath: savePath, warnings };
 }
@@ -420,8 +411,9 @@ export const htmlBundleExporter: Exporter = {
   id: "html-bundle",
   label: "Export as HTML Bundle",
   description: "HTML with images folder",
-  extension: "zip",
-  themeCapable: true,
+  dialogTitle: "Export HTML Bundle",
+  themeKind: "viewer",
+  filter: BUNDLE_FILTER,
   optionGroups: htmlBundleOptionGroups,
   async export(ctx) {
     return exportHtmlBundle(

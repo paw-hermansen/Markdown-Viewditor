@@ -9,7 +9,7 @@ vi.mock("$lib/stores/editor.svelte", () => ({
 }));
 
 vi.mock("$lib/stores/settings.svelte", () => ({
-  settingsState: { splitRatio: 50, recentFiles: [], lastOpenedFile: null },
+  settingsState: { splitRatio: 50, lastOpenedFile: null },
   updateLastOpenedFile: vi.fn(),
 }));
 

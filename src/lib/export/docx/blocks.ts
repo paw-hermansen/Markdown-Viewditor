@@ -4,7 +4,7 @@
  * the compatibility rules from EXPORT-PLAN 8.3.
  */
 import type Token from "markdown-it/lib/token.mjs";
-import { findClosing } from "../token-walker";
+import { findClosing } from "../token-utils";
 import { sniffSvgDimensions } from "../images";
 import { hljsToSpans } from "../highlight";
 import {

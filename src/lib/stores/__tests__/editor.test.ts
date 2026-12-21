@@ -6,12 +6,13 @@ import {
   updateWordCount,
   markSaved,
   hasUnsavedChanges,
-  resetEditor,
 } from "../editor.svelte";
 
 describe("editor store", () => {
   beforeEach(() => {
-    resetEditor();
+    // Test-local reset: the store's resetEditor was removed as dead code.
+    updateContent("");
+    markSaved();
   });
 
   describe("updateWordCount", () => {
@@ -122,30 +123,6 @@ describe("editor store", () => {
       markSaved();
       updateContent("changed");
       updateContent("original");
-      expect(hasUnsavedChanges()).toBe(false);
-    });
-  });
-
-  describe("resetEditor", () => {
-    it("should reset all state to defaults", () => {
-      updateContent("some content");
-      updateCursorPosition(5, 10);
-      markSaved();
-      updateContent("changed");
-
-      resetEditor();
-
-      expect(editorState.content).toBe("");
-      expect(editorState.cursorLine).toBe(1);
-      expect(editorState.cursorCol).toBe(1);
-      expect(editorState.wordCount).toBe(0);
-      expect(hasUnsavedChanges()).toBe(false);
-    });
-
-    it("should reset saved content baseline", () => {
-      updateContent("content");
-      markSaved();
-      resetEditor();
       expect(hasUnsavedChanges()).toBe(false);
     });
   });

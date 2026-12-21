@@ -378,28 +378,15 @@ function errorBlock(content: string, align: string, message: string): string {
 }
 
 /**
- * Render fence content for export/print pipelines (ODT/DOCX call this).
- * Not cached — exports render fresh so the neutral document theme, export
- * font, and current image bytes apply regardless of the viewer cache.
- * The chart's `scale` (fence × layout-cell) is applied here — a
- * viewBox-fitted vector resize of the root SVG — since the render cache
- * deliberately excludes display-size options.
+ * Export/print variants (`renderVegaLiteSvgForExport` for ODT/DOCX,
+ * `renderVegaLiteSvgForTypst` for the typeset PDF). Not cached — exports
+ * render fresh so the neutral document theme, export font, and current image
+ * bytes apply regardless of the viewer cache. The chart's `scale` (fence ×
+ * layout-cell) is applied here — a viewBox-fitted vector resize of the root
+ * SVG — since the render cache deliberately excludes display-size options.
+ *
+ * Export variant: neutral light look + concrete font stack (plan §7/§10).
  */
-export async function renderVegaLiteSvg(
-  content: string,
-  options: VegaLiteRenderOptions,
-  baseFile: string | null = null,
-): Promise<VegaSvgResult> {
-  return withScale(
-    await renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
-      variant: "viewer",
-      baseFile,
-    }),
-    options,
-  );
-}
-
-/** Export variant: neutral light look + concrete font stack (plan §7/§10). */
 export async function renderVegaLiteSvgForExport(
   content: string,
   options: VegaLiteRenderOptions,

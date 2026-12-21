@@ -27,7 +27,7 @@ import vscodeKatex from "@vscode/markdown-it-katex";
 import mark from "markdown-it-mark";
 import { vi } from "vitest";
 import type Token from "markdown-it/lib/token.mjs";
-import mathBracketsPlugin from "$lib/utils/math-brackets";
+import mathBracketsPlugin from "$lib/extensions/katex/math-brackets";
 import { directivePlugin } from "$lib/extensions/directives";
 import { registerExportDirectiveSchema } from "$lib/extensions/export-directive";
 import { layoutPlugin } from "$lib/extensions/layout/plugin";

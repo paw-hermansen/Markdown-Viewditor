@@ -2,7 +2,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import MarkdownIt from "markdown-it";
 import katex from "katex";
 import vscodeKatex from "@vscode/markdown-it-katex";
-import mathBracketsPlugin from "$lib/utils/math-brackets";
+import mathBracketsPlugin from "$lib/extensions/katex/math-brackets";
 import { generateTypst } from "../typst/generate";
 import { clearMathCache, mathTargetFontSizePx } from "../typst/math";
 import { registerExtensionSchema } from "$lib/extensions/registry";

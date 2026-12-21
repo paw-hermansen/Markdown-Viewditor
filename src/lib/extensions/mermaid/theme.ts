@@ -209,10 +209,6 @@ export function isAppScheme(name: unknown): name is AppScheme {
   return isDiagramScheme(name);
 }
 
-export function isMermaidThemeOption(name: string): name is MermaidThemeOption {
-  return (MERMAID_THEME_OPTION_VALUES as readonly string[]).includes(name);
-}
-
 /**
  * Resolve the theme a diagram renders with — see the module docstring for the
  * precedence chain. `themeOption` is the resolved `theme` fence/directive

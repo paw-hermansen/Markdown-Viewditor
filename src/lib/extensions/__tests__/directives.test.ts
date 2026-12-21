@@ -1,9 +1,8 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import MarkdownIt from "markdown-it";
 import {
-  extractMathDirectives,
-  extractDirectiveStateMap,
   extractDirectives,
+  extractDirectiveStateMap,
   extractMathDirectiveStateMap,
   lookupDirectiveState,
   directivePlugin,
@@ -28,70 +27,77 @@ const mermaidSchema: FenceOptionSchema = {
   fitToWidth: { type: "boolean", default: true },
 };
 
-describe("extractMathDirectives", () => {
+describe("extractDirectives", () => {
   beforeEach(() => {
     resetExtensions();
     registerExtensionSchema("math", schema);
   });
 
   it("returns only explicitly-set values, not schema defaults", () => {
-    const result = extractMathDirectives("<!-- math: leqno -->\n\n$x^2$");
+    const result = extractDirectives("<!-- math: leqno -->\n\n$x^2$", "math");
     expect(result.leqno).toBe(true);
     expect(result.fontsize).toBeUndefined();
     expect(result.fleqn).toBeUndefined();
   });
 
   it("returns empty for no directives", () => {
-    const result = extractMathDirectives("$x^2$\n\n$$y^2$$");
+    const result = extractDirectives("$x^2$\n\n$$y^2$$", "math");
     expect(result).toEqual({});
   });
 
   it("handles !key reset for boolean (→ false)", () => {
-    const result = extractMathDirectives(
+    const result = extractDirectives(
       "<!-- math: leqno -->\n<!-- math: !leqno -->\n\n$x^2$",
+      "math",
     );
     expect(result.leqno).toBe(false);
   });
 
   it("handles !key reset for non-boolean (→ removed)", () => {
-    const result = extractMathDirectives(
+    const result = extractDirectives(
       "<!-- math: fontsize=2.0 -->\n<!-- math: !fontsize -->\n\n$x^2$",
+      "math",
     );
     expect(result.fontsize).toBeUndefined();
   });
 
   it("handles numeric values", () => {
-    const result = extractMathDirectives(
+    const result = extractDirectives(
       "<!-- math: fontsize=1.5 -->\n\n$x^2$",
+      "math",
     );
     expect(result.fontsize).toBe(1.5);
   });
 
   it("handles multiple values on one line", () => {
-    const result = extractMathDirectives(
+    const result = extractDirectives(
       "<!-- math: leqno fontsize=2.0 -->\n\n$x^2$",
+      "math",
     );
     expect(result.leqno).toBe(true);
     expect(result.fontsize).toBe(2.0);
   });
 
   it("ignores directives inside fenced code blocks (backtick)", () => {
-    const result = extractMathDirectives(
+    const result = extractDirectives(
       "```markdown\n<!-- math: fontsize=4 -->\n```\n\n$x^2$",
+      "math",
     );
     expect(result.fontsize).toBeUndefined();
   });
 
   it("ignores directives inside fenced code blocks (tilde)", () => {
-    const result = extractMathDirectives(
+    const result = extractDirectives(
       "~~~markdown\n<!-- math: fontsize=4 -->\n~~~\n\n$x^2$",
+      "math",
     );
     expect(result.fontsize).toBeUndefined();
   });
 
   it("processes directives outside fenced code blocks", () => {
-    const result = extractMathDirectives(
+    const result = extractDirectives(
       "<!-- math: leqno -->\n\n```markdown\ncode\n```\n\n$x^2$",
+      "math",
     );
     expect(result.leqno).toBe(true);
   });

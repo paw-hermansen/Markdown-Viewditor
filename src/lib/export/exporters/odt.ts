@@ -10,16 +10,16 @@
 
 import JSZip from "jszip";
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 
 import type {
   Exporter,
   ExportResult,
   ExportContext,
   OptionGroup,
+  SaveFilter,
 } from "../types";
 import { fileState } from "$lib/stores/file.svelte";
-import { defaultSavePath } from "$lib/utils/path";
+import { promptExportSavePath, writeExportFile } from "../save";
 import { isSkill, formatValue, deriveTitle } from "../frontmatter-card";
 import type { Frontmatter } from "$lib/types";
 
@@ -297,39 +297,27 @@ ${mathObj.mathml}`;
   const uint8 = new Uint8Array(buffer);
 
   // Suggested name: the document name with .odt, saved next to the source.
-  const savePath = await save({
-    defaultPath: defaultSavePath({
-      dirSource: fileState.currentFile,
-      nameSource: ctx.fileName,
-      extension: "odt",
-    }),
-    filters: [{ name: "ODT", extensions: ["odt"] }],
-  });
+  const savePath = await promptExportSavePath(ctx.fileName, ODT_FILTER);
   if (!savePath) {
     return { warnings: [] };
   }
 
-  await invoke("write_file_binary", {
-    path: savePath,
-    content: Array.from(uint8),
-  });
+  await writeExportFile(savePath, uint8);
 
   return { savedPath: savePath, warnings };
 }
 
 /* ─────────────────────── exporter registration ───────────────────────── */
 
+const ODT_FILTER: SaveFilter = { name: "ODT", extensions: ["odt"] };
+
 export const odtExporter: Exporter = {
   id: "odt",
   label: "Export as ODT",
   description: "OpenDocument format",
-  extension: "odt",
-  /**
-   * ODT always renders in a neutral theme. The confirmation dialog still
-   * appears for this exporter — not for the theme warning, but to surface
-   * the per-export options (math/SVG rasterization, image resolution).
-   */
-  themeCapable: true,
+  dialogTitle: "Export ODT",
+  themeKind: "neutral",
+  filter: ODT_FILTER,
   optionGroups: odtOptionGroups,
   async export(ctx) {
     return exportOdt(ctx);

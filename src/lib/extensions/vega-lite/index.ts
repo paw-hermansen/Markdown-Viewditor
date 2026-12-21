@@ -62,10 +62,6 @@ export const vegaLiteExtension: MarkdownExtension = {
     // matches the keys the pass filled — the mermaid THEME_SNAPSHOT contract.
     return renderer.renderVegaLiteFence(content, resolveOptions(options), env);
   },
-
-  featureDetectors() {
-    return [];
-  },
 };
 
 export { VEGA_LITE_OPTIONS_SCHEMA };

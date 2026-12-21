@@ -1385,11 +1385,4 @@ describe("mermaid extension", () => {
       );
     });
   });
-
-  describe("feature detector", () => {
-    it("registers mermaid detector", () => {
-      // The detector is registered via side-effect import.
-      expect(mermaidExtension.featureDetectors?.()).toBeDefined();
-    });
-  });
 });

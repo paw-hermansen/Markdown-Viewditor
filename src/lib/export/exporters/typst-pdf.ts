@@ -9,9 +9,8 @@
  * (PDF bytes never cross IPC).
  */
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 import { fileState } from "$lib/stores/file.svelte";
-import { defaultSavePath } from "$lib/utils/path";
+import { promptExportSavePath } from "../save";
 import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
 import type { InvokeImpl } from "../assets";
 import { deriveTitle, formatValue } from "../frontmatter-card";
@@ -33,6 +32,7 @@ import type {
   Exporter,
   ExportResult,
   OptionGroup,
+  SaveFilter,
 } from "../types";
 import { initMarkdownIt } from "$lib/utils/markdown-it-setup";
 import { generateTypst } from "../typst/generate";
@@ -147,18 +147,15 @@ export async function compileTypstPdfToPath(
   return { savedPath: savePath, warnings };
 }
 
+const PDF_FILTER: SaveFilter = { name: "PDF", extensions: ["pdf"] };
+
 export async function exportTypstPdf(
   ctx: ExportContext,
 ): Promise<ExportResult> {
   // Suggested name: the document name with .pdf, saved next to the source.
-  const savePath = await save({
-    defaultPath: defaultSavePath({
-      dirSource: fileState.currentFile,
-      nameSource: ctx.fileName,
-      extension: "pdf",
-    }),
-    filters: [{ name: "PDF", extensions: ["pdf"] }],
-  });
+  // The dialog comes before the compile: Rust writes the PDF to savePath,
+  // so nothing is built when the user cancels.
+  const savePath = await promptExportSavePath(ctx.fileName, PDF_FILTER);
   if (!savePath) return { warnings: [] };
   return compileTypstPdfToPath(ctx, savePath);
 }
@@ -223,8 +220,12 @@ export const typstPdfExporter: Exporter = {
   // Not "vector": KaTeX math is embedded as PNG images (diagrams are
   // vector SVG unless the raster fallback valve triggers).
   description: "PDF document",
-  extension: "pdf",
-  themeCapable: true,
+  dialogTitle: "Export PDF",
+  themeKind: "viewer",
+  // The PDF carries the viewer's background as its page background — the
+  // dialog warns when that means dark ink on a dark page.
+  darkBackgroundAware: true,
+  filter: PDF_FILTER,
   optionGroups: typstPdfOptionGroups,
   async export(ctx) {
     return exportTypstPdf(ctx);

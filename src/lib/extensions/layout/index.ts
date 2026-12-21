@@ -30,23 +30,11 @@ export const layoutExtension: MarkdownExtension = {
   async loadStyles() {
     injectLayoutStyles();
   },
-
-  featureDetectors() {
-    return [];
-  },
 };
 
-export {
-  LAYOUT_CONTAINER_SCHEMA,
-  LAYOUT_COLUMN_SCHEMA,
-  LAYOUT_CELL_SCHEMA,
-} from "./schema";
-export { resolveLayoutGrid, parseColumnSpecs, effectiveScale } from "./resolve";
-export type {
-  LayoutOpenMeta,
-  LayoutCellMeta,
-  LayoutFenceFallbackMeta,
-} from "./plugin";
+export { LAYOUT_CONTAINER_SCHEMA } from "./schema";
+export { resolveLayoutGrid } from "./resolve";
+export type { LayoutOpenMeta, LayoutCellMeta } from "./plugin";
 export type {
   ResolvedLayoutGrid,
   ResolvedLayoutCell,

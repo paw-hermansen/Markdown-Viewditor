@@ -76,7 +76,6 @@ export interface Settings {
   openTabs: PersistedTab[];
   /** Index into `openTabs` of the active tab. */
   activeTab: number;
-  recentFiles: string[];
   markdownLevel: MarkdownLevel;
   enabledFeatures: string[];
   exportConfirmDismissed: boolean;

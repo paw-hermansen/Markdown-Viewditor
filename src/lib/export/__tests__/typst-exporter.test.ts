@@ -162,7 +162,9 @@ describe("exportTypstPdf", () => {
     const ids = typstPdfExporter.optionGroups?.(ctxFor("x")) ?? [];
     expect(ids[0].options[0].id).toBe(TYPST_PDF_OPTION_ID);
     expect(typstPdfExporter.id).toBe("typst-pdf");
-    expect(typstPdfExporter.themeCapable).toBe(true);
+    expect(typstPdfExporter.dialogTitle).toBe("Export PDF");
+    expect(typstPdfExporter.themeKind).toBe("viewer");
+    expect(typstPdfExporter.darkBackgroundAware).toBe(true);
   });
 });
 

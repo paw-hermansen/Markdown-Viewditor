@@ -98,12 +98,13 @@ describe("odtExporter", () => {
 
   it("has correct metadata", () => {
     expect(odtExporter.id).toBe("odt");
-    expect(odtExporter.extension).toBe("odt");
-    // ODT now goes through the confirmation dialog to surface its
-    // per-export options (themeCapable = true even though it ignores the
-    // viewer's theme).
-    expect(odtExporter.themeCapable).toBe(true);
     expect(odtExporter.label).toBe("Export as ODT");
+    // ODT renders in a neutral document theme whatever the viewer shows;
+    // the confirmation dialog states that and surfaces the per-export
+    // options (math/SVG rasterization, image resolution).
+    expect(odtExporter.dialogTitle).toBe("Export ODT");
+    expect(odtExporter.themeKind).toBe("neutral");
+    expect(odtExporter.filter.extensions).toEqual(["odt"]);
   });
 
   it("declares the five option groups", () => {

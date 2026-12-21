@@ -17,7 +17,7 @@ const { mockLoadSettings, mockSettingsState, mockSetZoom } = vi.hoisted(() => ({
     editorLineNumbers: true,
     editorWordWrap: false,
     lastOpenedFile: null,
-    recentFiles: [] as string[],
+
     zoomLevel: 1,
   },
   mockSetZoom: vi.fn().mockResolvedValue(undefined),

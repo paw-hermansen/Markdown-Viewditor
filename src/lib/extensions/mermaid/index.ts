@@ -57,10 +57,6 @@ export const mermaidExtension: MarkdownExtension = {
       renderer.themeSnapshotFromEnv(env),
     );
   },
-
-  featureDetectors() {
-    return [];
-  },
 };
 
 export { MERMAID_OPTIONS_SCHEMA };

@@ -14,7 +14,7 @@
  */
 import type { PdfHeaderFooterMode } from "$lib/types";
 
-export const PDF_HEADER_FOOTER_VALUES = ["none", "pages", "full"] as const;
+const PDF_HEADER_FOOTER_VALUES = ["none", "pages", "full"] as const;
 
 export const DEFAULT_PDF_HEADER_FOOTER: PdfHeaderFooterMode = "pages";
 

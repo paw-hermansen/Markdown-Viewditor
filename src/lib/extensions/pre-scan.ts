@@ -16,6 +16,9 @@ export const MERMAID_PATTERNS = [
   /^ {0,3}(?:`{3,}|~{3,})[ \t]*mermaid(?=$|[ \t{])[^\r\n]*$/im,
 ];
 
+// Reserved for the future ABC notation extension (see
+// .opencode/plans/extension-system.md) — intentionally kept although no
+// extension consumes it yet.
 export const ABC_PATTERNS = [/```abc\b/];
 
 export const SMILES_PATTERNS = [

@@ -1231,8 +1231,6 @@ import type { FindMatch } from "$lib/utils/find-matches";
     const exporter = getExporter(id);
     if (!exporter) return;
 
-    const titleMap: Record<string, string> = { html: 'Export HTML', 'html-bundle': 'Export HTML Bundle', odt: 'Export ODT', docx: 'Export DOCX', 'typst-pdf': 'Export PDF' };
-
     // Render markdown early so frontmatter is available for option groups.
     const { html, frontmatter, tokens } = await renderMarkdown(
       editorState.content,
@@ -1252,9 +1250,10 @@ import type { FindMatch } from "$lib/utils/find-matches";
         tokens,
       }) ?? [];
     const hasOptions = optionGroups.length > 0;
-    const shouldShowDialog =
-      !settingsState.exportConfirmDismissed &&
-      (exporter.themeCapable || hasOptions);
+    // The dialog is the export's one review step — theme note, options, and
+    // the dark-ink warning live in it — so it shows unless the user dismissed
+    // it for good.
+    const shouldShowDialog = !settingsState.exportConfirmDismissed;
 
     let resolvedOptions: Record<string, unknown> | undefined;
 
@@ -1275,10 +1274,9 @@ import type { FindMatch } from "$lib/utils/find-matches";
           currentOptions[opt.id] = OPTION_SETTING[opt.id]?.get() ?? opt.value;
         }
       }
-      const isNeutral = id === 'odt' || id === 'docx';
       const result = await showExportConfirmDialog({
-        title: titleMap[id] ?? 'Export',
-        themeKind: isNeutral ? 'neutral' : 'viewer',
+        title: exporter.dialogTitle,
+        themeKind: exporter.themeKind,
         themeLabel: getThemeLabel(viewerState.theme),
         actionLabel: "Export",
         exportOnly: true,
@@ -1286,10 +1284,9 @@ import type { FindMatch } from "$lib/utils/find-matches";
         currentOptions,
         // Same dark-background ink check as the Print dialog (the PDF is
         // usually printed — the ink risk is identical).
-        darkBackground:
-          id === "typst-pdf"
-            ? isDarkColor(resolveViewerPageFill(viewerContent))
-            : false,
+        darkBackground: exporter.darkBackgroundAware
+          ? isDarkColor(resolveViewerPageFill(viewerContent))
+          : false,
       });
       if (!result.confirmed) return;
       // Persist the chosen option values so future exports reflect the
@@ -1317,17 +1314,13 @@ import type { FindMatch } from "$lib/utils/find-matches";
         }),
       );
       if (result.warnings.length > 0) {
-        reportWarnings(
-          titleMap[id] ?? "Export",
-          result.warnings,
-          result.savedPath,
-        );
+        reportWarnings(exporter.dialogTitle, result.warnings, result.savedPath);
       } else if (result.savedPath) {
         toast.info("Exported", result.savedPath);
       }
     } catch (e) {
       console.error("Export failed:", e);
-      reportFailure(titleMap[id] ?? "Export", e);
+      reportFailure(exporter.dialogTitle, e);
       toast.error("Export failed", String(e));
     } finally {
       stopExporting();

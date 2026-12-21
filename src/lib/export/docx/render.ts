@@ -11,7 +11,7 @@ import type { FootnoteDef, RelEntry } from "./context";
 import type { NumEntry } from "./styles";
 import { createBuildContext } from "./context";
 import { renderFootnoteBody, renderTokens } from "./blocks";
-import { findClosing } from "../token-walker";
+import { findClosing } from "../token-utils";
 
 export interface BuildResult {
   bodyXml: string;

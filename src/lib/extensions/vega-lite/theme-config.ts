@@ -78,7 +78,7 @@ export {
  * derived paints (grid lines, view stroke). Unparseable values pass through
  * unchanged — safer than dropping the paint entirely.
  */
-export function withAlpha(color: string, alpha: number): string {
+function withAlpha(color: string, alpha: number): string {
   const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(color.trim());
   if (hex) {
     const digits =
@@ -102,8 +102,7 @@ export function withAlpha(color: string, alpha: number): string {
 }
 
 /** Concrete font stack for neutral documents (ODT/DOCX export). */
-export const EXPORT_FONT_STACK =
-  "Liberation Sans, Arial, Helvetica, sans-serif";
+const EXPORT_FONT_STACK = "Liberation Sans, Arial, Helvetica, sans-serif";
 
 const FALLBACK_FONT_STACK = "Helvetica, Arial, sans-serif";
 
@@ -131,7 +130,7 @@ export function getVegaAppTheme(): VegaAppThemeInfo {
  * typeset PDF. Exports pin {@link EXPORT_FONT_STACK} instead — a standalone
  * SVG cannot resolve `font-family: inherit`.
  */
-export function readViewerFont(): string {
+function readViewerFont(): string {
   if (
     typeof document === "undefined" ||
     typeof getComputedStyle !== "function"

@@ -1,7 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
   parseAttrString,
-  validateFenceOptions,
   validateExplicitFenceOptions,
   extractBraceAttrs,
   RESET,
@@ -58,59 +57,6 @@ describe("parseAttrString", () => {
   });
 });
 
-describe("validateFenceOptions", () => {
-  const schema: FenceOptionSchema = {
-    leqno: { type: "boolean", default: false },
-    fleqn: { type: "boolean", default: false },
-    fontsize: { type: "number", default: 1.0, min: 0.3, max: 5.0 },
-    theme: {
-      type: "string",
-      default: "light",
-      values: ["light", "dark"],
-    },
-  };
-
-  it("applies defaults for missing keys", () => {
-    const r = validateFenceOptions({}, schema);
-    expect(r.leqno).toBe(false);
-    expect(r.fontsize).toBe(1.0);
-    expect(r.theme).toBe("light");
-  });
-
-  it("validates and coerces provided values", () => {
-    const r = validateFenceOptions(
-      { leqno: true, fontsize: "2.5", theme: "dark" },
-      schema,
-    );
-    expect(r.leqno).toBe(true);
-    expect(r.fontsize).toBe(2.5);
-    expect(r.theme).toBe("dark");
-  });
-
-  it("clamps numbers to min/max", () => {
-    const r = validateFenceOptions({ fontsize: 10 }, schema);
-    expect(r.fontsize).toBe(5.0);
-
-    const r2 = validateFenceOptions({ fontsize: 0.1 }, schema);
-    expect(r2.fontsize).toBe(0.3);
-  });
-
-  it("rejects invalid string values", () => {
-    const r = validateFenceOptions({ theme: "invalid" }, schema);
-    expect(r.theme).toBe("light"); // falls back to default
-  });
-
-  it("converts false on non-boolean keys to RESET", () => {
-    const r = validateFenceOptions({ fontsize: false }, schema);
-    expect(r.fontsize).toBe(RESET);
-  });
-
-  it("handles false on boolean keys as false", () => {
-    const r = validateFenceOptions({ leqno: false }, schema);
-    expect(r.leqno).toBe(false);
-  });
-});
-
 describe("extractBraceAttrs", () => {
   it("extracts attrs from brace-delimited info string", () => {
     expect(extractBraceAttrs("math {leqno fontsize=1.5}")).toBe(
@@ -159,6 +105,16 @@ describe("validateExplicitFenceOptions", () => {
   it("coerces string number to number", () => {
     const r = validateExplicitFenceOptions({ fontsize: "2.5" }, schema);
     expect(r.fontsize).toBe(2.5);
+  });
+
+  it("validates and coerces provided values", () => {
+    const r = validateExplicitFenceOptions(
+      { leqno: true, fontsize: "2.5", theme: "dark" },
+      schema,
+    );
+    expect(r.leqno).toBe(true);
+    expect(r.fontsize).toBe(2.5);
+    expect(r.theme).toBe("dark");
   });
 
   it("clamps number to min/max", () => {

@@ -22,7 +22,6 @@ import {
   settingsState,
   updateViewMode,
   updateTheme,
-  updateRecentFiles,
   updateLastOpenedFile,
   updateSplitRatio,
   updateSetting,
@@ -51,7 +50,6 @@ describe("settings store", () => {
     settingsState.viewerTheme = "github-dark";
     settingsState.splitRatio = 0.5;
     settingsState.lastOpenedFile = null;
-    settingsState.recentFiles = [];
     settingsState.markdownLevel = "advanced";
     settingsState.enabledFeatures = presetFor("advanced");
     settingsState.exportConfirmDismissed = false;
@@ -83,20 +81,6 @@ describe("settings store", () => {
     it("should update viewerTheme in state", () => {
       updateTheme("monokai");
       expect(settingsState.viewerTheme).toBe("monokai");
-    });
-  });
-
-  describe("updateRecentFiles", () => {
-    it("should update recentFiles in state", () => {
-      const files = ["/a.md", "/b.md"];
-      updateRecentFiles(files);
-      expect(settingsState.recentFiles).toEqual(files);
-    });
-
-    it("should create a copy of the files array", () => {
-      const files = ["/a.md"];
-      updateRecentFiles(files);
-      expect(settingsState.recentFiles).not.toBe(files);
     });
   });
 
@@ -623,17 +607,18 @@ describe("settings store", () => {
       expect(Object.keys(written.windowSessions as object)).toEqual([]);
     });
 
-    it("merges recent files added in another window instead of losing them", async () => {
+    it("drops the stale recent-files key when writing past it", async () => {
+      // The recent-files pipeline is gone; a key left by an older version
+      // must not survive the next write.
       mockStore.get.mockResolvedValue({ recentFiles: ["/z.md"] });
       await loadSettings();
-      updateRecentFiles(["/a.md"]);
       await flushSettings();
 
       const written = mockStore.set.mock.calls.at(-1)![1] as Record<
         string,
         unknown
       >;
-      expect(written.recentFiles).toEqual(["/a.md", "/z.md"]);
+      expect(written.recentFiles).toBeUndefined();
     });
 
     it("drops the window's session when the window closes for good", async () => {

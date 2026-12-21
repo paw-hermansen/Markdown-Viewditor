@@ -214,15 +214,6 @@ function formatFr(weight: number): string {
 const FR_EPSILON = 1e-4;
 
 /**
- * Per-cell effective scale: the resolved cell scale times a fence's own
- * scale (e.g. SMILES `scale=`). Display-size multipliers multiply — the
- * nearest tier wins for *inheriting* the cell scale (plan §3.3).
- */
-export function effectiveScale(cellScale: number, fenceScale = 1): number {
-  return cellScale * fenceScale;
-}
-
-/**
  * Key-by-key merge of `col1..col12` attribute strings from the directive
  * layer and the `:::` layer (plan §3.2): directive values form the base,
  * container values override per key, `!key` inside a `colN` string reverts
@@ -231,7 +222,7 @@ export function effectiveScale(cellScale: number, fenceScale = 1): number {
  *
  * Returns one entry per column index `1..colCount`.
  */
-export function parseColumnSpecs(
+function parseColumnSpecs(
   directiveOpts: Record<string, unknown>,
   containerOpts: Record<string, unknown>,
   colCount: number,

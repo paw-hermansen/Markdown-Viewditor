@@ -111,20 +111,6 @@ fn is_writable(p: &Path, metadata: &fs::Metadata) -> bool {
     true
 }
 
-/// Returns `true` if the file at `path` is writable by the current process.
-/// On Unix this also probes by opening with write intent, catching ACL/owner
-/// restrictions that `readonly()` misses.
-#[tauri::command]
-pub async fn is_file_writable(path: String) -> Result<bool, AppError> {
-    let p = Path::new(&path);
-    let metadata = match fs::metadata(p) {
-        Ok(m) => m,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(AppError::Io(e)),
-    };
-    Ok(is_writable(p, &metadata))
-}
-
 /// `EXDEV` on Unix, `ERROR_NOT_SAME_DEVICE` on Windows.
 ///
 /// `rename(2)` refuses to move a file across devices, so the atomic write
@@ -234,7 +220,7 @@ pub async fn get_file_info(path: String) -> Result<FileInfoMeta, AppError> {
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0);
-            // The same probe is_file_writable uses: permissions().readonly()
+            // The same write probe `write_atomic` uses: permissions().readonly()
             // misses Unix ACL and ownership restrictions.
             let readonly = !is_writable(Path::new(&path), &metadata);
             Ok(FileInfoMeta {
@@ -671,43 +657,6 @@ mod tests {
         assert!(dir_entry.is_dir);
     }
 
-    // --- is_file_writable ---
-
-    #[tokio::test]
-    async fn is_file_writable_true_for_normal_file() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("w.md");
-        std::fs::write(&file_path, "x").unwrap();
-
-        let writable = is_file_writable(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-        assert!(writable);
-    }
-
-    #[tokio::test]
-    async fn is_file_writable_false_for_readonly_file() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("ro.md");
-        std::fs::write(&file_path, "x").unwrap();
-        let mut perms = std::fs::metadata(&file_path).unwrap().permissions();
-        perms.set_readonly(true);
-        std::fs::set_permissions(&file_path, perms).unwrap();
-
-        let writable = is_file_writable(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-        assert!(!writable);
-    }
-
-    #[tokio::test]
-    async fn is_file_writable_false_for_missing_file() {
-        let writable = is_file_writable("/nonexistent/file.md".to_string())
-            .await
-            .unwrap();
-        assert!(!writable);
-    }
-
     // --- get_file_info ---
 
     #[tokio::test]
@@ -765,7 +714,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn get_file_info_readonly_matches_is_file_writable() {
+    async fn get_file_info_readonly_matches_the_write_probe() {
         // The two must agree or the toolbar read-only indicator and the save
         // path disagree (the ownership/ACL case permissions().readonly()
         // misses is what is_writable's write probe exists for).
@@ -773,24 +722,22 @@ mod tests {
         let file_path = dir.path().join("parity.md");
         std::fs::write(&file_path, "content").unwrap();
 
+        let probe = || {
+            let p = Path::new(&file_path);
+            is_writable(p, &fs::metadata(p).unwrap())
+        };
         let info = get_file_info(file_path.to_string_lossy().to_string())
             .await
             .unwrap();
-        let writable = is_file_writable(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-        assert_eq!(info.readonly, !writable);
+        assert_eq!(info.readonly, !probe());
 
-        let mut perms = std::fs::metadata(&file_path).unwrap().permissions();
+        let mut perms = fs::metadata(&file_path).unwrap().permissions();
         perms.set_readonly(true);
-        std::fs::set_permissions(&file_path, perms).unwrap();
+        fs::set_permissions(&file_path, perms).unwrap();
         let info = get_file_info(file_path.to_string_lossy().to_string())
             .await
             .unwrap();
-        let writable = is_file_writable(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-        assert_eq!(info.readonly, !writable);
+        assert_eq!(info.readonly, !probe());
     }
 
     // --- cross-device rename fallback ---

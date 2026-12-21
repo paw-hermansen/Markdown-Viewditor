@@ -203,13 +203,6 @@ async function rasterizeSvgViaWebView(
   }
 }
 
-/**
- * Build the option-group entry the ODT exporter exposes for SVG
- * rasterization, so the dialog can show its hint consistently.
- */
-export const SVG_RASTER_HINT =
-  "Render all SVGs (inline, <img>, ![…](*.svg)) as PNG images instead of vector SVG.";
-
 /* ──────────────────── helpers ────────────────────────────────────────── */
 
 function injectSvgDimensions(

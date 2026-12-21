@@ -51,7 +51,6 @@
   let isOpen = $state(false);
   let rootRef: HTMLDivElement | undefined = $state(undefined);
   let dropdownRef: HTMLDivElement | undefined = $state(undefined);
-  let dropdownStyle = $state('');
 
   let current = $derived(value !== undefined ? choices.find((c) => c.value === value) ?? choices[0] : undefined);
   let label = $derived(fixedLabel ?? (current ? (formatLabel ? formatLabel(current) : current.label) : ''));
@@ -137,7 +136,6 @@
     popupController.open();
     return () => {
       popupController.close();
-      dropdownStyle = '';
     };
   });
 
@@ -181,7 +179,7 @@
   {/if}
 
   {#if isOpen}
-    <div bind:this={dropdownRef} style={dropdownStyle} class="dropdown" class:align-left={align === 'left'} class:align-right={align === 'right'} role="menu" tabindex="0" onkeydown={handleMenuKeydown}>
+    <div bind:this={dropdownRef} class="dropdown" class:align-left={align === 'left'} class:align-right={align === 'right'} role="menu" tabindex="0" onkeydown={handleMenuKeydown}>
       {#if header}
         <div class="dropdown-header">{header}</div>
       {/if}

@@ -16,7 +16,7 @@ use std::env;
 use tauri::Manager;
 
 use commands::file::{
-    canonicalize_paths, get_file_info, is_file_writable,
+    canonicalize_paths, get_file_info,
     list_files, opened_urls, read_file, read_file_as_base64, write_file, write_file_binary,
 };
 use commands::print_dialog::print_pdf;
@@ -256,7 +256,6 @@ pub fn run() {
             write_file_binary,
             list_files,
             get_file_info,
-            is_file_writable,
             opened_urls,
             canonicalize_paths,
             report_tabs,

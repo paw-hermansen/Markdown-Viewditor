@@ -77,8 +77,4 @@ export const katexExtension: MarkdownExtension = {
     }
     wrapMathAnchorRenderers(md);
   },
-
-  featureDetectors() {
-    return [];
-  },
 };

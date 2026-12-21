@@ -1,5 +1,3 @@
-import type { FeatureDetector } from "$lib/utils/markdown-levels";
-
 /**
  * A lazy-loadable markdown-it extension. Extensions are detected in document
  * content, then their plugin + styles are loaded on first use and cached.
@@ -98,12 +96,6 @@ export interface MarkdownExtension {
    * Only called for extensions detected in the document.
    */
   getExportAssets?(tokens: MdToken[]): ExportAsset[];
-
-  /**
-   * Feature detectors for the markdown-levels system.
-   * Registered automatically when the extension loads.
-   */
-  featureDetectors?(): FeatureDetector[];
 }
 
 export interface MarkdownPreRenderContext {

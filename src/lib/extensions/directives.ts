@@ -265,12 +265,6 @@ export function extractDirectives(
   return result;
 }
 
-export function extractMathDirectives(
-  content: string,
-): Record<string, unknown> {
-  return extractDirectives(content, "math");
-}
-
 /**
  * Build a line-based directive state map from markdown content.
  * Returns sorted entries of [lineNumber, state] where state contains

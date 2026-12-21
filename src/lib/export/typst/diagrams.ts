@@ -30,15 +30,7 @@
  * (svg-rasterize.ts) instead — NOT `captureElementToPng`, whose
  * data-URI-Image SVG path WebKitGTK refuses to decode.
  */
-import {
-  extractBraceAttrs,
-  parseAttrString,
-  validateExplicitFenceOptions,
-} from "$lib/extensions/fence-options";
-import { mergeOptions } from "$lib/extensions/directive-merge";
-import { applyCellFallbacks } from "$lib/extensions/cell-fallback";
-import type { FenceOptionSchema } from "$lib/extensions/types";
-import { lookupDirectiveState } from "$lib/extensions/directives";
+
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
 import {
   renderMermaidSvgForExport,
@@ -48,11 +40,11 @@ import { SMILES_OPTIONS_SCHEMA } from "$lib/extensions/smiles/schema";
 import {
   ensureSmilesLoaded,
   renderSmilesSvg,
-  resolveSmilesOptions,
+  type SmilesRenderOptions,
 } from "$lib/extensions/smiles/renderer";
 import {
-  narrowVegaLiteOptions,
   VEGA_LITE_OPTIONS_SCHEMA,
+  type VegaLiteRenderOptions,
 } from "$lib/extensions/vega-lite/schema";
 import {
   ensureVegaLoaded,
@@ -67,7 +59,14 @@ import {
   fitFrameToPage,
   type FrameDims,
 } from "../dimensions";
-import { sniffSvgDimensions } from "../images";
+import { renderDiagramFence as runDiagramFence } from "../diagram-fence";
+import {
+  buildMermaidOptions,
+  buildSmilesOptions,
+  buildVegaLiteOptions,
+  type FenceOptionSource,
+  type MermaidExportOptions,
+} from "../resolve-options";
 import type { TypstBuildContext } from "./context";
 import { renderErrorBlock } from "./error";
 import { normalizeSvgForUsvg } from "./svg-normalize";
@@ -88,38 +87,17 @@ export function isDiagramLanguage(language: string): boolean {
   );
 }
 
-export function fenceAttrs(
-  language: string,
-  schema: FenceOptionSchema,
-): Record<string, unknown> {
-  const rawAttrs = extractBraceAttrs(language);
-  if (!rawAttrs) return {};
-  return validateExplicitFenceOptions(parseAttrString(rawAttrs), schema);
-}
-
-function mergedOptions(
+/** The namespace's directive map plus the cell's fallbacks (§6.3). */
+function sourceOf(
   ctx: TypstBuildContext,
-  schema: FenceOptionSchema,
-  stateMap: Array<[number, Record<string, unknown>]>,
-  sourceLine: number,
-  language: string,
-): Record<string, unknown> {
-  const dirState = lookupDirectiveState(stateMap, sourceLine);
-  const fenceOpts = fenceAttrs(language, schema);
-  // Cell fallbacks (§6.3/§6.4) sit below fence attrs and directive state:
-  // the cell scale multiplies the display-size option (scale / maxWidth)
-  // and the cell overflow mode feeds the fitToWidth fallback.
-  return applyCellFallbacks(
-    schema,
-    mergeOptions(schema, dirState, fenceOpts),
-    fenceOpts,
-    dirState,
-    {
-      align: ctx.cellAlign ?? null,
-      scale: ctx.cellScale ?? null,
-      overflow: ctx.cellOverflow ?? null,
-    },
-  );
+  directiveStateMap: Array<[number, Record<string, unknown>]>,
+): FenceOptionSource {
+  return {
+    directiveStateMap,
+    cellAlign: ctx.cellAlign,
+    cellScale: ctx.cellScale,
+    cellOverflow: ctx.cellOverflow,
+  };
 }
 
 /** Why this SVG must be rasterized instead of embedded as vector, if ever. */
@@ -188,9 +166,11 @@ async function embedSvgDiagram(
 }
 
 /**
- * Render one fence to diagram markup. Returns null when the language is
- * not a diagram language, or when rendering failed (warnings recorded) —
- * the caller then falls back to the fence's source code, like ODT.
+ * Render one fence to diagram markup via the shared diagram-fence pipeline
+ * (export/diagram-fence.ts): options → SVG → sniffed dims → page-fitted
+ * frame → `#align(…, block(…))`. Returns null when the language is not a
+ * diagram language. Render failures render the viewer's styled error block
+ * (plan §5.5) with a warning.
  */
 export async function renderDiagramFence(
   language: string,
@@ -201,177 +181,171 @@ export async function renderDiagramFence(
   const lang = language.trim().toLowerCase().split(/\s+/)[0];
 
   if (lang === "mermaid") {
-    const label = `mermaid(token@${sourceLine})`;
-    const merged = mergedOptions(
-      ctx,
-      MERMAID_OPTIONS_SCHEMA,
-      ctx.mermaidDirectiveStateMap,
+    return runDiagramFence<MermaidExportOptions, FrameDims>({
+      family: "Mermaid",
+      label: `mermaid(token@${sourceLine})`,
+      content,
+      fenceInfo: language,
+      schema: MERMAID_OPTIONS_SCHEMA,
       sourceLine,
-      language,
-    );
-    const opts = {
-      align: typeof merged.align === "string" ? merged.align : "center",
-      maxWidth: typeof merged.maxWidth === "number" ? merged.maxWidth : 800,
-      fitToWidth:
-        typeof merged.fitToWidth === "boolean" ? merged.fitToWidth : true,
-      // The resolved theme option rides to the renderer, which decides the
-      // effective theme together with any native config.theme pin in the
-      // diagram source (theme.ts) — pinned themes are honored in exports.
-      theme: typeof merged.theme === "string" ? merged.theme : "quiet",
-    };
-    try {
-      // Neutral output uses the export variant (Mermaid's light "default"
-      // theme — the neutral ODT/DOCX look); otherwise the theme-aware
-      // typeset variant (dark themes get dark diagrams on the dark page).
-      const svgXml = ctx.neutralStyle
-        ? await renderMermaidSvgForExport(content, opts)
-        : await renderMermaidSvgForTypst(content, opts);
-      const dims = sniffSvgDimensions(
-        new TextEncoder().encode(svgXml),
-        label,
-        ctx.warnings,
-      ) ?? { width: 0, height: 0 };
-      const frame = computeMermaidFrameDims(
-        ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
-        dims.width,
-        dims.height,
-        opts,
-      );
-      return await embedSvgDiagram(
-        ctx,
-        svgXml,
-        dims,
-        frame,
-        opts.align,
-        "mermaid diagram",
-      );
-    } catch (err) {
-      ctx.warnings.push(
-        `Mermaid rendering failed (${err instanceof Error ? err.message : String(err)}); rendered as an error block.`,
-      );
-      return renderErrorBlock(
-        content,
-        "Mermaid rendering failed",
-        ctx.codeFont,
-      );
-    }
+      warnings: ctx.warnings,
+      failureNote: "rendered as an error block",
+      onFailure: () =>
+        renderErrorBlock(content, "Mermaid rendering failed", ctx.codeFont),
+      hooks: {
+        resolveOptions: (line, fenceOpts) =>
+          buildMermaidOptions(
+            sourceOf(ctx, ctx.mermaidDirectiveStateMap),
+            line,
+            fenceOpts,
+            true,
+          ),
+        render: (src, opts) =>
+          // Neutral output uses the export variant (Mermaid's light
+          // "default" theme — the neutral ODT/DOCX look); otherwise the
+          // theme-aware typeset variant (dark themes get dark diagrams on
+          // the dark page).
+          ctx.neutralStyle
+            ? renderMermaidSvgForExport(src, opts)
+            : renderMermaidSvgForTypst(src, opts),
+        frame: (dims, opts) =>
+          computeMermaidFrameDims(
+            ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
+            dims.width,
+            dims.height,
+            opts,
+          ),
+        embed: (svgXml, frame, dims, opts) =>
+          embedSvgDiagram(
+            ctx,
+            svgXml,
+            dims,
+            frame,
+            opts.align,
+            "mermaid diagram",
+          ),
+      },
+    });
   }
 
   if (lang === "smiles" || lang === "smi") {
-    const label = `smiles(token@${sourceLine})`;
-    const merged = mergedOptions(
-      ctx,
-      SMILES_OPTIONS_SCHEMA,
-      ctx.smilesDirectiveStateMap,
+    return runDiagramFence<SmilesRenderOptions, FrameDims>({
+      family: "SMILES",
+      label: `smiles(token@${sourceLine})`,
+      content,
+      fenceInfo: language,
+      schema: SMILES_OPTIONS_SCHEMA,
       sourceLine,
-      language,
-    );
-    // theme=auto resolves to the active viewer theme — deliberately NOT
-    // forced to light like the neutral ODT/DOCX exports (plan §5.5) —
-    // except in neutral output, where auto pins to light exactly as the
-    // neutral contract does (odt/media.ts): an explicitly pinned theme is
-    // the writer's deliberate choice and is honored.
-    const opts = resolveSmilesOptions(merged);
-    if (ctx.neutralStyle && opts.theme === "auto") opts.theme = "light";
-    try {
-      await ensureSmilesLoaded();
-      const svgXml = renderSmilesSvg(content, opts);
-      const dims = sniffSvgDimensions(
-        new TextEncoder().encode(svgXml),
-        label,
-        ctx.warnings,
-      ) ?? { width: 0, height: 0 };
-      // SMILES sizes include the `scale` multiplier — clamp to the content
-      // column (the cell's width inside layout, plan §7.2) like the viewer
-      // (fitFrameToPage), no viewer-to-page rescale.
-      const frame = fitFrameToPage(
-        ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
-        dims.width,
-        dims.height,
-      );
-      return await embedSvgDiagram(
-        ctx,
-        svgXml,
-        dims,
-        frame,
-        opts.align,
-        "SMILES structure",
-      );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      ctx.warnings.push(
-        `SMILES rendering failed (${message}); rendered as an error block.`,
-      );
-      return renderErrorBlock(
-        content,
-        `SMILES rendering failed: ${message}`,
-        ctx.codeFont,
-      );
-    }
+      warnings: ctx.warnings,
+      failureNote: "rendered as an error block",
+      onFailure: (message) =>
+        renderErrorBlock(
+          content,
+          `SMILES rendering failed: ${message}`,
+          ctx.codeFont,
+        ),
+      hooks: {
+        // theme=auto resolves to the active viewer theme — deliberately NOT
+        // forced to light like the neutral ODT/DOCX exports (plan §5.5) —
+        // except in neutral output, which pins auto→light like they do.
+        resolveOptions: (line, fenceOpts) =>
+          buildSmilesOptions(
+            sourceOf(ctx, ctx.smilesDirectiveStateMap),
+            line,
+            fenceOpts,
+            { autoTheme: ctx.neutralStyle ? "light" : "keep" },
+          ),
+        render: async (src, opts) => {
+          await ensureSmilesLoaded();
+          return renderSmilesSvg(src, opts);
+        },
+        // SMILES sizes include the `scale` multiplier — clamp to the content
+        // column (the cell's width inside layout, plan §7.2) like the viewer
+        // (fitFrameToPage), no viewer-to-page rescale.
+        frame: (dims) =>
+          fitFrameToPage(
+            ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
+            dims.width,
+            dims.height,
+          ),
+        embed: (svgXml, frame, dims, opts) =>
+          embedSvgDiagram(
+            ctx,
+            svgXml,
+            dims,
+            frame,
+            opts.align,
+            "SMILES structure",
+          ),
+      },
+    });
   }
 
   if (lang === "vega-lite" || lang === "vegalite") {
-    const label = `vega-lite(token@${sourceLine})`;
-    const merged = mergedOptions(
-      ctx,
-      VEGA_LITE_OPTIONS_SCHEMA,
-      ctx.vegaLiteDirectiveStateMap,
+    return runDiagramFence<VegaLiteRenderOptions, FrameDims>({
+      family: "Vega-Lite",
+      label: `vega-lite(token@${sourceLine})`,
+      content,
+      fenceInfo: language,
+      schema: VEGA_LITE_OPTIONS_SCHEMA,
       sourceLine,
-      language,
-    );
-    const opts = narrowVegaLiteOptions(merged);
-    // Neutral output renders through the export variant: the adaptive
-    // voices in the app theme's light form, fixed themes as pinned (the
-    // ODT/DOCX "keep the document's diagram themes" default). The "Theme"
-    // output style keeps the viewer's theme resolution instead — dark
-    // themes get dark charts on the dark page (plan §5.5).
-    opts.documentThemes = true;
-    try {
-      await ensureVegaLoaded();
-      const rendered = ctx.neutralStyle
-        ? await renderVegaLiteSvgForExport(content, opts, ctx.filePath)
-        : await renderVegaLiteSvgForTypst(content, opts, ctx.filePath);
-      ctx.warnings.push(...rendered.warnings);
-      const invoke =
-        ctx.invokeImpl ??
-        (async () => {
-          throw new Error("no IPC available for local image reads");
-        });
-      const inlined = await inlineSvgImageHrefs(rendered.svg, invoke);
-      ctx.warnings.push(...inlined.warnings);
-      // The chart's scale (fence × cell) is already applied by
-      // `renderVegaLiteSvgForTypst` — a viewBox-fitted vector resize — so
-      // the sniffed dims here are the scaled logical dims (§7.5).
-      const dims = sniffSvgDimensions(
-        new TextEncoder().encode(inlined.svg),
-        label,
-        ctx.warnings,
-      ) ?? { width: 0, height: 0 };
-      const frame = computeVegaLiteFrameDims(
-        ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
-        dims.width,
-        dims.height,
-        opts,
-      );
-      return await embedSvgDiagram(
-        ctx,
-        inlined.svg,
-        dims,
-        frame,
-        opts.align,
-        "Vega-Lite chart",
-      );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      ctx.warnings.push(
-        `Vega-Lite rendering failed (${message}); rendered as an error block.`,
-      );
-      return renderErrorBlock(
-        content,
-        `Vega-Lite rendering failed: ${message}`,
-        ctx.codeFont,
-      );
-    }
+      warnings: ctx.warnings,
+      failureNote: "rendered as an error block",
+      onFailure: (message) =>
+        renderErrorBlock(
+          content,
+          `Vega-Lite rendering failed: ${message}`,
+          ctx.codeFont,
+        ),
+      hooks: {
+        // Neutral output renders through the export variant: the adaptive
+        // voices in the app theme's light form, fixed themes as pinned (the
+        // ODT/DOCX "keep the document's diagram themes" default). The
+        // "Theme" output style keeps the viewer's theme resolution instead —
+        // dark themes get dark charts on the dark page (plan §5.5).
+        resolveOptions: (line, fenceOpts) =>
+          buildVegaLiteOptions(
+            sourceOf(ctx, ctx.vegaLiteDirectiveStateMap),
+            line,
+            fenceOpts,
+            true,
+          ),
+        render: async (src, opts) => {
+          await ensureVegaLoaded();
+          const rendered = ctx.neutralStyle
+            ? await renderVegaLiteSvgForExport(src, opts, ctx.filePath)
+            : await renderVegaLiteSvgForTypst(src, opts, ctx.filePath);
+          ctx.warnings.push(...rendered.warnings);
+          const invoke =
+            ctx.invokeImpl ??
+            (async () => {
+              throw new Error("no IPC available for local image reads");
+            });
+          const inlined = await inlineSvgImageHrefs(rendered.svg, invoke);
+          ctx.warnings.push(...inlined.warnings);
+          return inlined.svg;
+        },
+        // The chart's scale (fence × cell) is already applied by
+        // `renderVegaLiteSvgForTypst` — a viewBox-fitted vector resize — so
+        // the sniffed dims here are the scaled logical dims (§7.5).
+        frame: (dims, opts) =>
+          computeVegaLiteFrameDims(
+            ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
+            dims.width,
+            dims.height,
+            opts,
+          ),
+        embed: (svgXml, frame, dims, opts) =>
+          embedSvgDiagram(
+            ctx,
+            svgXml,
+            dims,
+            frame,
+            opts.align,
+            "Vega-Lite chart",
+          ),
+      },
+    });
   }
 
   return null;

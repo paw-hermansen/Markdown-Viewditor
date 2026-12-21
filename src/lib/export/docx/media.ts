@@ -11,28 +11,20 @@ import {
   renderMathToPng,
   type MathmlRenderOptions,
 } from "../math-render";
-import { lookupDirectiveState } from "$lib/extensions/directives";
-import { mergeOptions } from "$lib/extensions/directive-merge";
-import { applyCellFallbacks, isExplicit } from "$lib/extensions/cell-fallback";
-import { baseStyleHalfPoints, layoutVariantStyle, S } from "./styles";
 import {
-  KATEX_OPTIONS_SCHEMA,
-  resolveMathAlign,
-} from "$lib/extensions/katex/renderer";
+  buildMathRenderOpts as sharedMathOpts,
+  buildMermaidOptions as sharedMermaidOpts,
+  buildSmilesOptions as sharedSmilesOpts,
+  buildVegaLiteOptions as sharedVegaOpts,
+  type FenceOptionSource,
+  type MermaidExportOptions,
+} from "../resolve-options";
+import { baseStyleHalfPoints, layoutVariantStyle, S } from "./styles";
 import { rasterizeSvg } from "../svg-rasterize";
-import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
 import { OPTION_DOCX_DIAGRAM_THEMES } from "../docx/options";
 
-import { SMILES_OPTIONS_SCHEMA } from "$lib/extensions/smiles/schema";
-import {
-  narrowVegaLiteOptions,
-  VEGA_LITE_OPTIONS_SCHEMA,
-  type VegaLiteRenderOptions,
-} from "$lib/extensions/vega-lite/schema";
-import {
-  resolveSmilesOptions,
-  type SmilesRenderOptions,
-} from "$lib/extensions/smiles/renderer";
+import type { VegaLiteRenderOptions } from "$lib/extensions/vega-lite/schema";
+import type { SmilesRenderOptions } from "$lib/extensions/smiles/renderer";
 import { materializeSvgPaint } from "$lib/extensions/mermaid/svg-paint";
 import { base64ToBytes } from "$lib/utils/base64";
 import type { DocxBuildContext } from "./context";
@@ -356,28 +348,29 @@ export function layoutVariantStyleId(
   return id;
 }
 
+/** The namespace's directive map plus the cell's fallbacks (§6.3). */
+function sourceOf(
+  ctx: DocxBuildContext,
+  directiveStateMap: FenceOptionSource["directiveStateMap"],
+): FenceOptionSource {
+  return {
+    directiveStateMap,
+    cellAlign: ctx.cellAlign,
+    cellScale: ctx.cellScale,
+    cellOverflow: ctx.cellOverflow,
+  };
+}
+
 export function buildMathRenderOpts(
   ctx: DocxBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
 ): MathmlRenderOptions {
-  const dirState = lookupDirectiveState(ctx.directiveStateMap, sourceLine);
-  const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
-  const opts: MathmlRenderOptions = {};
-  opts.align = resolveMathAlign(merged);
-  // Cell align fallback (§6.3): below fence attrs and directive state
-  // (fleqn counts as explicit — it is the alias of align=left).
-  const alignExplicit =
-    isExplicit(fenceOpts, "align") ||
-    isExplicit(fenceOpts, "fleqn") ||
-    isExplicit(dirState, "align") ||
-    isExplicit(dirState, "fleqn");
-  if (!alignExplicit && ctx.cellAlign) opts.align = ctx.cellAlign;
-  if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
-  if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
-  if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0)
-    opts.fontsize = merged.fontsize as number;
-  return opts;
+  return sharedMathOpts(
+    sourceOf(ctx, ctx.directiveStateMap),
+    sourceLine,
+    fenceOpts,
+  );
 }
 
 function texFallbackXml(tex: string, display: boolean): string {
@@ -494,42 +487,15 @@ export function buildMermaidOptions(
   ctx: DocxBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
-): {
-  align: string;
-  maxWidth: number;
-  fitToWidth: boolean;
-  theme: string;
-  documentThemes: boolean;
-} {
-  const dirState = lookupDirectiveState(
-    ctx.mermaidDirectiveStateMap,
+): MermaidExportOptions {
+  return sharedMermaidOpts(
+    sourceOf(ctx, ctx.mermaidDirectiveStateMap),
     sourceLine,
-  );
-  const merged = applyCellFallbacks(
-    MERMAID_OPTIONS_SCHEMA,
-    mergeOptions(MERMAID_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
-    dirState,
-    {
-      align: ctx.cellAlign ?? null,
-      scale: ctx.cellScale ?? null,
-      overflow: ctx.cellOverflow ?? null,
-    },
-  );
-  return {
-    align: typeof merged.align === "string" ? merged.align : "center",
-    maxWidth: typeof merged.maxWidth === "number" ? merged.maxWidth : 800,
-    fitToWidth:
-      typeof merged.fitToWidth === "boolean" ? merged.fitToWidth : true,
-    // The resolved theme option rides to the renderer, which decides the
-    // effective theme together with any native config.theme pin in the
-    // diagram source (theme.ts) — pinned themes are honored in exports.
-    theme: typeof merged.theme === "string" ? merged.theme : "quiet",
     // The export dialog's "keep the document's diagram themes" choice
-    // (option-settings.ts remembers it): schemes export as the document
-    // resolves them or, off, in Mermaid's light default theme.
-    documentThemes: ctx.options[OPTION_DOCX_DIAGRAM_THEMES] !== false,
-  };
+    // (option-settings.ts remembers it).
+    ctx.options[OPTION_DOCX_DIAGRAM_THEMES] !== false,
+  );
 }
 
 export function buildSmilesOptions(
@@ -537,27 +503,16 @@ export function buildSmilesOptions(
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
 ): SmilesRenderOptions {
-  const dirState = lookupDirectiveState(
-    ctx.smilesDirectiveStateMap,
+  // A neutral document (white page, black text — the same contract as the
+  // hardcoded light hljs palette in highlight.ts and the forced #000 ink in
+  // math-render.ts) pins `theme=auto` to light; an explicitly pinned theme
+  // is the writer's deliberate choice and is honored.
+  return sharedSmilesOpts(
+    sourceOf(ctx, ctx.smilesDirectiveStateMap),
     sourceLine,
-  );
-  const merged = applyCellFallbacks(
-    SMILES_OPTIONS_SCHEMA,
-    mergeOptions(SMILES_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
-    dirState,
-    {
-      align: ctx.cellAlign ?? null,
-      scale: ctx.cellScale ?? null,
-      overflow: ctx.cellOverflow ?? null,
-    },
+    { autoTheme: "light" },
   );
-  const opts = resolveSmilesOptions(merged);
-  // DOCX is a neutral document — white page, black text (same contract as
-  // ODT's forced-light SMILES theme). Dark palettes paint white strokes and
-  // labels on transparency, which would be invisible there.
-  if (opts.theme === "auto") opts.theme = "light";
-  return opts;
 }
 
 export function buildVegaLiteOptions(
@@ -565,28 +520,12 @@ export function buildVegaLiteOptions(
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
 ): VegaLiteRenderOptions {
-  const dirState = lookupDirectiveState(
-    ctx.vegaLiteDirectiveStateMap,
+  return sharedVegaOpts(
+    sourceOf(ctx, ctx.vegaLiteDirectiveStateMap),
     sourceLine,
-  );
-  const merged = applyCellFallbacks(
-    VEGA_LITE_OPTIONS_SCHEMA,
-    mergeOptions(VEGA_LITE_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
-    dirState,
-    {
-      align: ctx.cellAlign ?? null,
-      scale: ctx.cellScale ?? null,
-      overflow: ctx.cellOverflow ?? null,
-    },
+    ctx.options[OPTION_DOCX_DIAGRAM_THEMES] !== false,
   );
-  const opts = narrowVegaLiteOptions(merged);
-  // The export dialog's "keep the document's diagram themes" choice
-  // (option-settings.ts remembers it), shared with Mermaid: on renders the
-  // adaptive voices (quiet/tinted) in the app theme's light form and fixed
-  // themes as pinned; off flattens every chart to the neutral light look.
-  opts.documentThemes = ctx.options[OPTION_DOCX_DIAGRAM_THEMES] !== false;
-  return opts;
 }
 
 /* ───────────────────────────── images ─────────────────────────────────── */

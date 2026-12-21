@@ -23,15 +23,10 @@
  * - Repeated formulas cost one capture: a small LRU keyed by the formula
  *   and every option that affects the bitmap.
  */
-import { mergeOptions } from "$lib/extensions/directive-merge";
-import { lookupDirectiveState } from "$lib/extensions/directives";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
-import {
-  resolveMathAlign,
-  type MathAlign,
-} from "$lib/extensions/katex/renderer";
+import { type MathAlign } from "$lib/extensions/katex/renderer";
 import type Token from "markdown-it/lib/token.mjs";
-import { isExplicit } from "../../extensions/cell-fallback";
+import { buildMathRenderOpts as sharedMathOpts } from "../resolve-options";
 import { fitFrameToPage, inlineMathShiftPx } from "../dimensions";
 import {
   clearMathRasterCache,
@@ -40,7 +35,7 @@ import {
 } from "../math-render";
 import type { MathEmbedded } from "./context";
 import type { TypstBuildContext } from "./context";
-import { fenceAttrs } from "./diagrams";
+import { fenceAttrs } from "../diagram-fence";
 import { stringLiteral } from "./esc";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
 
@@ -48,37 +43,26 @@ import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
 export const MATH_RASTER_RESOLUTION = 2;
 
 /**
- * Resolve the math render options for one formula — the same merge the
- * ODT exporter's `buildMathRenderOpts` does: HTML-comment directive state
- * at the formula's source line, overridden by explicit fence attributes
- * (` ```math {fontsize=2.0 leqno} `).
+ * Resolve the math render options for one formula — the shared merge every
+ * engine uses (export/resolve-options.ts): HTML-comment directive state at
+ * the formula's source line, overridden by explicit fence attributes
+ * (` ```math {fontsize=2.0 leqno} `), with the layout cell's align below.
  */
 export function resolveMathOptions(
   ctx: TypstBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
 ): MathRenderOptions {
-  const dirState = lookupDirectiveState(ctx.mathDirectiveStateMap, sourceLine);
-  const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
-  const opts: MathRenderOptions = {};
-  opts.align = resolveMathAlign(merged);
-  // Cell align fallback (§6.3): the enclosing layout cell's align fills in
-  // below fence attrs and directive state (fleqn counts as explicit — it
-  // is the alias of align=left).
-  const alignExplicit =
-    isExplicit(fenceOpts, "align") ||
-    isExplicit(fenceOpts, "fleqn") ||
-    isExplicit(dirState, "align") ||
-    isExplicit(dirState, "fleqn");
-  if (!alignExplicit && ctx.cellAlign) {
-    opts.align = ctx.cellAlign;
-  }
-  if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
-  if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
-  if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0) {
-    opts.fontsize = merged.fontsize;
-  }
-  return opts;
+  return sharedMathOpts(
+    {
+      directiveStateMap: ctx.mathDirectiveStateMap,
+      cellAlign: ctx.cellAlign,
+      cellScale: ctx.cellScale,
+      cellOverflow: ctx.cellOverflow,
+    },
+    sourceLine,
+    fenceOpts,
+  );
 }
 
 /** Directive/fence math options (KaTeX render options — plan §5.4). */

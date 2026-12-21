@@ -6,12 +6,8 @@
 import type Token from "markdown-it/lib/token.mjs";
 import { findClosing } from "../token-utils";
 import { sniffSvgDimensions } from "../images";
+import { fenceAttrs, renderDiagramFence, roundedFrame } from "../diagram-fence";
 import { hljsToSpans } from "../highlight";
-import {
-  extractBraceAttrs,
-  parseAttrString,
-  validateExplicitFenceOptions,
-} from "$lib/extensions/fence-options";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
 import { renderMermaidSvgForExport } from "$lib/extensions/mermaid/renderer";
@@ -576,6 +572,15 @@ function collectLayoutCellRanges(body: Token[]): Token[][] {
  * remainder lands in the last column); natural (`cols=auto`) grids shrink
  * to their content width.
  */
+/** Word paragraph alignment for a diagram frame (the `align` option). */
+function jcOf(align: string): string {
+  return align === "left"
+    ? '<w:jc w:val="left"/>'
+    : align === "right"
+      ? '<w:jc w:val="right"/>'
+      : '<w:jc w:val="center"/>';
+}
+
 function layoutColumnTwips(
   grid: ResolvedLayoutGrid,
   widthsPx: number[],
@@ -931,14 +936,7 @@ export async function renderTokens(
         const fenceLang = language.split(/\s+/)[0].toLowerCase();
         // Fenced math blocks route to math rendering (ODT parity).
         if (fenceLang === "math") {
-          let fenceOpts: Record<string, unknown> = {};
-          const rawAttrs = extractBraceAttrs(language);
-          if (rawAttrs) {
-            fenceOpts = validateExplicitFenceOptions(
-              parseAttrString(rawAttrs),
-              KATEX_OPTIONS_SCHEMA,
-            );
-          }
+          const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);
           parts.push(
             await renderMath(
               ctx,
@@ -950,189 +948,158 @@ export async function renderTokens(
           i++;
           break;
         }
+        // Diagrams embed as a drawing in an aligned paragraph (dual-embed
+        // vector SVG with PNG fallback via embedSvgGraphic). The pipeline
+        // itself — attrs → options → SVG → sniffed dims → frame — is shared
+        // with the other engines (../diagram-fence.ts). On render failure we
+        // fall through and keep the source as a preformatted code block.
         if (fenceLang === "mermaid") {
-          const label = `mermaid(token@${i})`;
-          let mermaidFenceOpts: Record<string, unknown> = {};
-          const mermaidRawAttrs = extractBraceAttrs(language);
-          if (mermaidRawAttrs) {
-            mermaidFenceOpts = validateExplicitFenceOptions(
-              parseAttrString(mermaidRawAttrs),
-              MERMAID_OPTIONS_SCHEMA,
-            );
-          }
-          const mermaidOpts = buildMermaidOptions(
-            ctx,
-            token.map?.[0] ?? 0,
-            mermaidFenceOpts,
-          );
-          try {
-            const svgXml = await renderMermaidSvgForExport(
-              token.content,
-              mermaidOpts,
-            );
-            const dims = sniffSvgDimensions(
-              new TextEncoder().encode(svgXml),
-              label,
-              ctx.warnings,
-            ) ?? { width: 0, height: 0 };
-            const { frameWidthPx, frameHeightPx } = computeMermaidFrameDims(
-              dims.width,
-              dims.height,
-              mermaidOpts,
-              ctx.cellContentWidthPx ?? undefined,
-            );
-            const frameDims = {
-              width: Math.round(frameWidthPx),
-              height: Math.round(frameHeightPx),
-            };
-            const drawing = await embedSvgGraphic(
-              ctx,
-              svgXml,
-              frameDims,
-              label,
-              "Mermaid diagram",
-            );
-            const jc =
-              mermaidOpts.align === "left"
-                ? '<w:jc w:val="left"/>'
-                : mermaidOpts.align === "right"
-                  ? '<w:jc w:val="right"/>'
-                  : '<w:jc w:val="center"/>';
-            parts.push(paragraphXml("", jc, drawing));
+          const rendered = await renderDiagramFence({
+            family: "Mermaid",
+            label: `mermaid(token@${i})`,
+            content: token.content,
+            fenceInfo: language,
+            schema: MERMAID_OPTIONS_SCHEMA,
+            sourceLine: token.map?.[0] ?? 0,
+            warnings: ctx.warnings,
+            failureNote: "exported as source code",
+            onFailure: () => null,
+            hooks: {
+              resolveOptions: (line, fenceOpts) =>
+                buildMermaidOptions(ctx, line, fenceOpts),
+              render: (content, opts) =>
+                renderMermaidSvgForExport(content, opts),
+              frame: (dims, opts) =>
+                roundedFrame(
+                  computeMermaidFrameDims(
+                    dims.width,
+                    dims.height,
+                    opts,
+                    ctx.cellContentWidthPx ?? undefined,
+                  ),
+                ),
+              embed: async (svgXml, frameDims, _dims, opts, label) => {
+                const drawing = await embedSvgGraphic(
+                  ctx,
+                  svgXml,
+                  frameDims,
+                  label,
+                  "Mermaid diagram",
+                );
+                return paragraphXml("", jcOf(opts.align), drawing);
+              },
+            },
+          });
+          if (rendered !== null) {
+            parts.push(rendered);
             i++;
             break;
-          } catch (err) {
-            ctx.warnings.push(
-              `Mermaid rendering failed (${err instanceof Error ? err.message : String(err)}); exported as source code.`,
-            );
           }
         }
         if (fenceLang === "smiles" || fenceLang === "smi") {
-          const label = `smiles(token@${i})`;
-          let smilesFenceOpts: Record<string, unknown> = {};
-          const smilesRawAttrs = extractBraceAttrs(language);
-          if (smilesRawAttrs) {
-            smilesFenceOpts = validateExplicitFenceOptions(
-              parseAttrString(smilesRawAttrs),
-              SMILES_OPTIONS_SCHEMA,
-            );
-          }
-          const smilesOpts = buildSmilesOptions(
-            ctx,
-            token.map?.[0] ?? 0,
-            smilesFenceOpts,
-          );
-          try {
-            await ensureSmilesLoaded();
-            const svgXml = renderSmilesSvg(token.content, smilesOpts);
-            const dims = sniffSvgDimensions(
-              new TextEncoder().encode(svgXml),
-              label,
-              ctx.warnings,
-            ) ?? { width: 0, height: 0 };
-            const { frameWidthPx, frameHeightPx } = fitDrawingToPage(
-              dims.width,
-              dims.height,
-              ctx.cellContentWidthPx ?? undefined,
-            );
-            const frameDims = {
-              width: Math.round(frameWidthPx),
-              height: Math.round(frameHeightPx),
-            };
-            const drawing = await embedSvgGraphic(
-              ctx,
-              svgXml,
-              frameDims,
-              label,
-              "Molecule",
-            );
-            const jc =
-              smilesOpts.align === "left"
-                ? '<w:jc w:val="left"/>'
-                : smilesOpts.align === "right"
-                  ? '<w:jc w:val="right"/>'
-                  : '<w:jc w:val="center"/>';
-            parts.push(paragraphXml("", jc, drawing));
+          const rendered = await renderDiagramFence({
+            family: "SMILES",
+            label: `smiles(token@${i})`,
+            content: token.content,
+            fenceInfo: language,
+            schema: SMILES_OPTIONS_SCHEMA,
+            sourceLine: token.map?.[0] ?? 0,
+            warnings: ctx.warnings,
+            failureNote: "exported as source code",
+            onFailure: () => null,
+            hooks: {
+              resolveOptions: (line, fenceOpts) =>
+                buildSmilesOptions(ctx, line, fenceOpts),
+              render: async (content, opts) => {
+                await ensureSmilesLoaded();
+                return renderSmilesSvg(content, opts);
+              },
+              frame: (dims) =>
+                roundedFrame(
+                  fitDrawingToPage(
+                    dims.width,
+                    dims.height,
+                    ctx.cellContentWidthPx ?? undefined,
+                  ),
+                ),
+              embed: async (svgXml, frameDims, _dims, opts, label) => {
+                const drawing = await embedSvgGraphic(
+                  ctx,
+                  svgXml,
+                  frameDims,
+                  label,
+                  "Molecule",
+                );
+                return paragraphXml("", jcOf(opts.align), drawing);
+              },
+            },
+          });
+          if (rendered !== null) {
+            parts.push(rendered);
             i++;
             break;
-          } catch (err) {
-            ctx.warnings.push(
-              `SMILES rendering failed (${err instanceof Error ? err.message : String(err)}); exported as source code.`,
-            );
           }
         }
-        // Vega-Lite charts embed like Mermaid diagrams and SMILES structures
-        // (dual-embed vector SVG with PNG fallback via embedSvgGraphic). The
-        // export render resolves `theme=auto` to the neutral light look, and
-        // localimg image hrefs are inlined to data: URIs so the vector blip
-        // stands alone outside the webview. On render failure we fall through
-        // and keep the source as a preformatted code block.
+        // Vega-Lite charts embed like Mermaid diagrams and SMILES structures.
+        // The export render resolves `theme=auto` to the neutral light look,
+        // and localimg image hrefs are inlined to data: URIs so the vector
+        // blip stands alone outside the webview.
         if (fenceLang === "vega-lite" || fenceLang === "vegalite") {
-          const label = `vega-lite(token@${i})`;
-          let vegaLiteFenceOpts: Record<string, unknown> = {};
-          const vegaLiteRawAttrs = extractBraceAttrs(language);
-          if (vegaLiteRawAttrs) {
-            vegaLiteFenceOpts = validateExplicitFenceOptions(
-              parseAttrString(vegaLiteRawAttrs),
-              VEGA_LITE_OPTIONS_SCHEMA,
-            );
-          }
-          const vegaLiteOpts = buildVegaLiteOptions(
-            ctx,
-            token.map?.[0] ?? 0,
-            vegaLiteFenceOpts,
-          );
-          try {
-            // Lazy-load the vega chunks outside the render so a load
-            // failure propagates to the fallthrough below.
-            await ensureVegaLoaded();
-            const rendered = await renderVegaLiteSvgForExport(
-              token.content,
-              vegaLiteOpts,
-              ctx.filePath,
-            );
-            ctx.warnings.push(...rendered.warnings);
-            const inlined = await inlineSvgImageHrefs(
-              rendered.svg,
-              ctx.invokeImpl,
-            );
-            const svgXml = inlined.svg;
-            ctx.warnings.push(...inlined.warnings);
-            const dims = sniffSvgDimensions(
-              new TextEncoder().encode(svgXml),
-              label,
-              ctx.warnings,
-            ) ?? { width: 0, height: 0 };
-            const { frameWidthPx, frameHeightPx } = computeVegaLiteFrameDims(
-              dims.width,
-              dims.height,
-              vegaLiteOpts,
-              ctx.cellContentWidthPx ?? undefined,
-            );
-            const frameDims = {
-              width: Math.round(frameWidthPx),
-              height: Math.round(frameHeightPx),
-            };
-            const drawing = await embedSvgGraphic(
-              ctx,
-              svgXml,
-              frameDims,
-              label,
-              "Vega-Lite chart",
-            );
-            const jc =
-              vegaLiteOpts.align === "left"
-                ? '<w:jc w:val="left"/>'
-                : vegaLiteOpts.align === "right"
-                  ? '<w:jc w:val="right"/>'
-                  : '<w:jc w:val="center"/>';
-            parts.push(paragraphXml("", jc, drawing));
+          const rendered = await renderDiagramFence({
+            family: "Vega-Lite",
+            label: `vega-lite(token@${i})`,
+            content: token.content,
+            fenceInfo: language,
+            schema: VEGA_LITE_OPTIONS_SCHEMA,
+            sourceLine: token.map?.[0] ?? 0,
+            warnings: ctx.warnings,
+            failureNote: "exported as source code",
+            onFailure: () => null,
+            hooks: {
+              resolveOptions: (line, fenceOpts) =>
+                buildVegaLiteOptions(ctx, line, fenceOpts),
+              render: async (content, opts) => {
+                // Lazy-load the vega chunks outside the render so a load
+                // failure propagates to the fallthrough below.
+                await ensureVegaLoaded();
+                const rendered = await renderVegaLiteSvgForExport(
+                  content,
+                  opts,
+                  ctx.filePath,
+                );
+                ctx.warnings.push(...rendered.warnings);
+                const inlined = await inlineSvgImageHrefs(
+                  rendered.svg,
+                  ctx.invokeImpl,
+                );
+                ctx.warnings.push(...inlined.warnings);
+                return inlined.svg;
+              },
+              frame: (dims, opts) =>
+                roundedFrame(
+                  computeVegaLiteFrameDims(
+                    dims.width,
+                    dims.height,
+                    opts,
+                    ctx.cellContentWidthPx ?? undefined,
+                  ),
+                ),
+              embed: async (svgXml, frameDims, _dims, opts, label) => {
+                const drawing = await embedSvgGraphic(
+                  ctx,
+                  svgXml,
+                  frameDims,
+                  label,
+                  "Vega-Lite chart",
+                );
+                return paragraphXml("", jcOf(opts.align), drawing);
+              },
+            },
+          });
+          if (rendered !== null) {
+            parts.push(rendered);
             i++;
             break;
-          } catch (err) {
-            ctx.warnings.push(
-              `Vega-Lite rendering failed (${err instanceof Error ? err.message : String(err)}); exported as source code.`,
-            );
           }
         }
         // Syntax-highlighted code, one paragraph per line (never a `\n`

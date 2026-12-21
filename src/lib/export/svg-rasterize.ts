@@ -31,12 +31,29 @@ export const MAX_RASTER_AXIS_PX = 4096;
  * No capture-environment fingerprint is needed here (unlike the math
  * cache): both raster paths work at explicit target sizes and SVG-as-image
  * rendering is isolated from the app (zoom, theme and devicePixelRatio
- * cannot affect the output), and resvg is fully deterministic — the same
- * inputs give the same bytes for the life of the session.
+ * cannot affect the output). The Linux resvg path is fully deterministic.
+ * The WebView capture path is NOT bit-stable across captures (WKWebView
+ * antialiases a fresh capture marginally differently), so the key also
+ * canonicalizes the volatile Mermaid render ids ({@link VOLATILE_MMD_ID}):
+ * a re-render of the same diagram then hits the cache and returns the
+ * exact bytes already captured — re-exports of one document are
+ * byte-reproducible on every engine. Without it, re-renders of identical
+ * diagrams re-captured on the WebView path produced drifting PNG bytes
+ * (the review runner's zoom-leak gate, TEST-PLAN 7.2, caught exactly this).
  */
 const svgRasterCache = new Map<string, Uint8Array>();
 
 export const SVG_RASTER_CACHE_LIMIT = 64;
+
+/**
+ * Volatile per-render Mermaid counters (`mmd-exp-NN`, `mmd-export-NN`):
+ * every render mints fresh ones, so two renders of the same diagram differ
+ * only in these ids. They are referenced only internally (`id` /
+ * `url(#…)`, self-consistent within each SVG) and cannot occur inside the
+ * embedded base64 bitmaps (`-` is not a base64 glyph), so collapsing them
+ * for the cache key cannot merge two diagrams that render differently.
+ */
+const VOLATILE_MMD_ID = /mmd-(?:exp-\d+|export-\d+)/g;
 
 /** Drop the SVG raster cache (tests). */
 export function clearSvgRasterCache(): void {
@@ -57,7 +74,7 @@ function svgRasterKey(
       hash = Math.imul(hash, 0x01000193);
     }
   };
-  feed(svgXml);
+  feed(svgXml.replace(VOLATILE_MMD_ID, "mmd-id"));
   feed("|");
   feed(String(widthPx));
   feed("|");

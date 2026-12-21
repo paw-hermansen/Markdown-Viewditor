@@ -1,5 +1,5 @@
 import { Store } from "@tauri-apps/plugin-store";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { currentWindowLabel } from "$lib/utils/window-label";
 import type { Settings, ViewMode, WindowSession } from "$lib/types";
 import { onDetectorsChanged, presetFor } from "$lib/utils/markdown-levels";
 
@@ -47,16 +47,6 @@ export const settingsState = $state<Settings>({ ...DEFAULT_SETTINGS });
 
 let store: Store | null = null;
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
-
-/** This window's label: "main", or "doc-N" for a moved/copied tab window. */
-function currentWindowLabel(): string {
-  try {
-    return getCurrentWindow().label || "main";
-  } catch {
-    // Outside Tauri (unit tests, plain-browser dev): behave like "main".
-    return "main";
-  }
-}
 
 let windowLabel = "main";
 /** Set when this window's session was dropped (closed while others live). */

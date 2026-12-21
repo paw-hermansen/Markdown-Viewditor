@@ -235,7 +235,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
     ></button>
   </main>
 
-  <StatusBar {viewMode} />
+  <StatusBar />
   <Tooltip />
 </div>
 

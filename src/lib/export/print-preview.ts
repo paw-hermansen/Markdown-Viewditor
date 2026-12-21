@@ -26,6 +26,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { cacheDir } from "@tauri-apps/api/path";
 import type { ExportContext, ExportResult } from "./types";
 import { compileTypstPdfToPath } from "./exporters/typst-pdf";
+import { PRINT_OPTION_IDS } from "./pdf-options";
 
 /**
  * Mirrored by `sweep_print_preview` on the Rust side (dir + name prefix).
@@ -43,7 +44,7 @@ export async function preparePrintPreview(
 ): Promise<ExportResult> {
   const cache = await cacheDir();
   const savePath = `${cache}/${PREVIEW_SUBDIR}/${PREVIEW_PREFIX}-${Date.now()}.pdf`;
-  return compileTypstPdfToPath(ctx, savePath);
+  return compileTypstPdfToPath(ctx, savePath, PRINT_OPTION_IDS);
 }
 
 /** What happened when the print dialog was handed the preview. */

@@ -4,8 +4,9 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import StatusBar from "../StatusBar.svelte";
 import { checkA11y } from "$lib/utils/__tests__/a11y-helper";
 
-const { mockEditorState, mockSettingsState, mockLevelState } = vi.hoisted(
-  () => ({
+const { mockEditorState, mockSettingsState, mockLevelState, mockTabs } =
+  vi.hoisted(() => ({
+    mockTabs: { viewMode: "split" as string },
     mockEditorState: {
       content: "test content",
       cursorLine: 5,
@@ -32,11 +33,14 @@ const { mockEditorState, mockSettingsState, mockLevelState } = vi.hoisted(
         lines: number[];
       }>,
     },
-  }),
-);
+  }));
 
 vi.mock("$lib/stores/editor.svelte", () => ({
   editorState: mockEditorState,
+}));
+
+vi.mock("$lib/stores/tabs.svelte", () => ({
+  activeViewMode: () => mockTabs.viewMode,
 }));
 
 vi.mock("$lib/stores/settings.svelte", () => ({
@@ -173,17 +177,20 @@ describe("StatusBar", () => {
   });
 
   it("displays cursor position", () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     expect(screen.getByText("Line 5, Col 12")).toBeInTheDocument();
   });
 
   it("displays word count", () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     expect(screen.getByText("42 words")).toBeInTheDocument();
   });
 
   it("shows cursor position in editor mode", () => {
-    render(StatusBar, { props: { viewMode: "editor" } });
+    mockTabs.viewMode = "editor";
+    render(StatusBar);
     expect(screen.getByText("Line 5, Col 12")).toBeInTheDocument();
   });
 
@@ -191,19 +198,22 @@ describe("StatusBar", () => {
   // not `settingsState.viewMode`, which drifts from the real mode on tab
   // switches and used to hide the cursor readout while the editor was visible.
   it("hides cursor position but keeps word count in viewer mode", () => {
-    render(StatusBar, { props: { viewMode: "viewer" } });
+    mockTabs.viewMode = "viewer";
+    render(StatusBar);
     expect(screen.queryByText("Line 5, Col 12")).not.toBeInTheDocument();
     expect(screen.getByText("42 words")).toBeInTheDocument();
   });
 
   it("displays Markdown and UTF-8 indicators", () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     expect(screen.getByText("Markdown")).toBeInTheDocument();
     expect(screen.getByText("UTF-8")).toBeInTheDocument();
   });
 
   it("renders a level dropdown button showing the current level label", () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     const btn = screen.getByLabelText(
       "Markdown compatibility level",
     ) as HTMLButtonElement;
@@ -214,7 +224,8 @@ describe("StatusBar", () => {
 
   it("opens the level popover and selecting a preset calls updateSetting", async () => {
     const { updateSetting } = await import("$lib/stores/settings.svelte");
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     const levelBtn = screen.getByLabelText("Markdown compatibility level");
     await fireEvent.click(levelBtn);
     const basicBtn = screen.getByRole("button", { name: "Basic" });
@@ -225,7 +236,8 @@ describe("StatusBar", () => {
 
   it("shows the feature checklist in the popover and toggling flips to custom", async () => {
     const { updateSetting } = await import("$lib/stores/settings.svelte");
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     const levelBtn = screen.getByLabelText("Markdown compatibility level");
     await fireEvent.click(levelBtn);
     const checkboxes = screen.getAllByRole("checkbox");
@@ -245,7 +257,8 @@ describe("StatusBar", () => {
   });
 
   it("sorts the checklist by required preset group, then label", async () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     await fireEvent.click(
       screen.getByLabelText("Markdown compatibility level"),
     );
@@ -266,7 +279,8 @@ describe("StatusBar", () => {
   });
 
   it("marks the level popover scrollable and fades while more list lies below", async () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     await fireEvent.click(
       screen.getByLabelText("Markdown compatibility level"),
     );
@@ -300,7 +314,8 @@ describe("StatusBar", () => {
   });
 
   it("adds no scroll cue when the list fits", async () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     await fireEvent.click(
       screen.getByLabelText("Markdown compatibility level"),
     );
@@ -312,7 +327,8 @@ describe("StatusBar", () => {
   });
 
   it("hides the violation badge when there are no violations", () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     const badge = screen.queryByLabelText(/markdown feature violations/);
     expect(badge).not.toBeNull();
     expect(badge!.className).toContain("hidden");
@@ -327,7 +343,8 @@ describe("StatusBar", () => {
         lines: [3],
       },
     ];
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     const badge = screen.getByLabelText(
       "1 markdown feature violations",
     ) as HTMLButtonElement;
@@ -364,7 +381,8 @@ describe("StatusBar", () => {
         lines: [2],
       },
     ];
-    const { container } = render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    const { container } = render(StatusBar);
     await fireEvent.click(
       screen.getByLabelText("4 markdown feature violations"),
     );
@@ -382,12 +400,14 @@ describe("StatusBar", () => {
   });
 
   it("has no accessibility violations", async () => {
-    const { container } = render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    const { container } = render(StatusBar);
     await checkA11y(container);
   });
 
   it("closes the level popover on outside click", async () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     const levelBtn = screen.getByLabelText("Markdown compatibility level");
     await fireEvent.click(levelBtn);
     expect(document.querySelector(".level-popover")).toBeInTheDocument();
@@ -396,7 +416,8 @@ describe("StatusBar", () => {
   });
 
   it("closes the level popover on Escape", async () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     const levelBtn = screen.getByLabelText("Markdown compatibility level");
     await fireEvent.click(levelBtn);
     const pop = document.querySelector(".level-popover") as HTMLElement;
@@ -405,7 +426,8 @@ describe("StatusBar", () => {
   });
 
   it("opening one popover closes the others (mutual exclusion)", async () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     await fireEvent.click(
       screen.getByLabelText("Markdown compatibility level"),
     );
@@ -416,7 +438,8 @@ describe("StatusBar", () => {
   });
 
   it("glues the open popover to the trigger's right edge (no slide on relabel)", async () => {
-    render(StatusBar, { props: { viewMode: "split" } });
+    mockTabs.viewMode = "split";
+    render(StatusBar);
     const levelBtn = screen.getByLabelText("Markdown compatibility level");
     // jsdom has no layout: stand in for the right-packed status bar row.
     // The trigger's right edge sits at x=400; the popover is 220 wide.

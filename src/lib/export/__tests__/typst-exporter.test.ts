@@ -33,7 +33,12 @@ vi.mock("$lib/styles/highlight/printer-friendly.css?raw", () => ({
   default: "#viewer-content { background: #ffffff; color: #1f2328; }",
 }));
 
-import { exportTypstPdf, typstPdfExporter } from "../exporters/typst-pdf";
+import {
+  compileTypstPdfToPath,
+  exportTypstPdf,
+  typstPdfExporter,
+} from "../exporters/typst-pdf";
+import { PRINT_OPTION_IDS } from "../pdf-options";
 import { fileState } from "$lib/stores/file.svelte";
 import { OPTION_SETTING } from "../option-settings";
 import {
@@ -305,10 +310,11 @@ describe("Print dialog option ids", () => {
     return invokeArgs(mocks.invoke.mock.calls.length - 1).main;
   }
 
-  it("accepts the Print dialog's ids for all three options", async () => {
-    // The Print dialog's choices are persisted under their own ids —
-    // same value semantics, the compile takes either.
-    await exportTypstPdf(
+  it("reads the option ids its caller names (Print's ids)", async () => {
+    // The Print dialog's choices persist under their own ids — the compile
+    // reads the namespace its caller names (print-preview.ts passes
+    // PRINT_OPTION_IDS), never an alias of the exporter's.
+    await compileTypstPdfToPath(
       ctxFor("body", {
         options: {
           [PRINT_FRONTMATTER_OPTION_ID]: false,
@@ -316,6 +322,8 @@ describe("Print dialog option ids", () => {
           [PRINT_STYLE_OPTION_ID]: "theme",
         },
       }),
+      "/tmp/out.pdf",
+      PRINT_OPTION_IDS,
     );
     const main = lastMain();
     expect(main).not.toContain("radius: 6pt"); // frontmatter card off

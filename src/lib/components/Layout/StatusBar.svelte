@@ -17,20 +17,12 @@
     type MarkdownLevel,
     type UsedFeature
   } from '$lib/utils/markdown-levels';
-  import type { ViewMode } from '$lib/types';
+  import { activeViewMode } from '$lib/stores/tabs.svelte';
 
-  interface Props {
-    /**
-     * The ACTIVE tab's view mode (the same source of truth the page uses to
-     * decide whether the editor pane is mounted). Deliberately a prop, not
-     * `settingsState.viewMode`: the persisted setting is only updated on a
-     * manual mode change, so on a tab switch it drifts from the real mode and
-     * would hide/show the cursor readout regardless of the visible editor.
-     */
-    viewMode: ViewMode;
-  }
-
-  let { viewMode }: Props = $props();
+  // The active tab's mode (stores/tabs.svelte.ts) — the same source of truth
+  // the page uses to decide whether the editor pane is mounted. The
+  // persisted `settingsState.viewMode` is only the default for new tabs.
+  let viewMode = $derived(activeViewMode());
 
   let showEditorInfo = $derived(viewMode === 'split' || viewMode === 'editor');
 

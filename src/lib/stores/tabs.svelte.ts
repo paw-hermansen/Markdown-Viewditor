@@ -163,6 +163,22 @@ function activeTab(): DocTab {
   return tabById(tabsState.activeId);
 }
 
+/**
+ * The active tab's view mode — the runtime source of truth. The persisted
+ * `settingsState.viewMode` is only the default new tabs start from; it must
+ * not be read back as "the current mode" (it drifts on every tab switch).
+ */
+export function activeViewMode(): ViewMode {
+  const tab = tabsState.tabs.find((t) => t.id === tabsState.activeId);
+  return tab?.viewMode ?? settingsState.viewMode;
+}
+
+/** Set the active tab's view mode. */
+export function setActiveViewMode(mode: ViewMode): void {
+  const tab = tabsState.tabs.find((t) => t.id === tabsState.activeId);
+  if (tab) tab.viewMode = mode;
+}
+
 const isActive = (tab: DocTab) => tab.id === tabsState.activeId;
 
 export function tabPath(tab: DocTab): string | null {

@@ -5,7 +5,7 @@
   import { toast } from '$lib/stores/toast.svelte';
   import { isMacPlatform } from '$lib/utils/keyboard';
   import { invoke } from '@tauri-apps/api/core';
-  import { getCurrentWindow } from '@tauri-apps/api/window';
+  import { currentWindowLabel } from '$lib/utils/window-label';
   import { Spring } from 'svelte/motion';
   import { untrack } from 'svelte';
   import { tooltip } from '$lib/utils/tooltip';
@@ -388,13 +388,7 @@
   // active tab names (reported via the window registry).
   let windowChoices = $state<{ label: string; title: string }[]>([]);
 
-  function ownLabel(): string {
-    try {
-      return getCurrentWindow().label || 'main';
-    } catch {
-      return 'main'; // outside Tauri (tests, plain-browser dev)
-    }
-  }
+  const ownLabel = currentWindowLabel;
 
   $effect(() => {
     if (!menu) return;

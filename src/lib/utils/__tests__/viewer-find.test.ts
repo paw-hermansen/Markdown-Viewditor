@@ -257,6 +257,10 @@ describe("paintViewerFind", () => {
     }
   });
 
+  // Renders the real docs/Math.md and repaints it once per match — a
+  // long-running end-to-end case that nears the 5s default even on a dev
+  // machine (~2s plain, ~4s under coverage instrumentation), so give it
+  // explicit headroom instead of racing slow runners.
   it("paints and reveals every match in the rendered docs (docs/Math.md)", async () => {
     // The reported case end to end: "leqno" matches fence info strings,
     // example fences and nested list items. Every one of them must end up
@@ -285,7 +289,7 @@ describe("paintViewerFind", () => {
       expect(revealViewerFind(root), `match #${active}`).toBe(true);
       root.remove();
     }
-  });
+  }, 30_000);
 
   it("never mutates generated content, block-marking instead", () => {
     const html =

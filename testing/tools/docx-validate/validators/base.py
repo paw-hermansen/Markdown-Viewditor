@@ -783,7 +783,12 @@ class BaseSchemaValidator:
         try:
             schema = _load_schema(str(schema_path))
 
-            with open(xml_file, "r") as f:
+            # Binary mode: the locale's text encoding (cp1252 on Windows)
+            # cannot decode UTF-8 document XML — math glyphs and typographic
+            # quotes raise UnicodeDecodeError, which used to surface as
+            # bogus "new validation errors" on Windows only. lxml wants
+            # bytes and honors the XML declaration's encoding itself.
+            with open(xml_file, "rb") as f:
                 xml_doc = lxml.etree.parse(f)
 
             xml_doc, _ = self._remove_template_tags_from_text_nodes(xml_doc)

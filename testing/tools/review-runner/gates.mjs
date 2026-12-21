@@ -248,13 +248,19 @@ export async function gateDocx(file, entry) {
       );
     } else {
       const run = pythonOutput([validate, file]);
-      gates.push(
-        gate(
-          "DOCX schema gate (8.13)",
-          run.ok && run.text.includes("All validations PASSED"),
-          run.text.split("\n").slice(-2).join(" ") || `exited ${run.ok ? 0 : "non-zero"}`,
-        ),
-      );
+      const ok = run.ok && run.text.includes("All validations PASSED");
+      // On failure the tail is just paragraph stats — lead with the
+      // validator's FAILED lines so the log alone says what broke.
+      let detail =
+        run.text.split("\n").slice(-2).join(" ") ||
+        `exited ${run.ok ? 0 : "non-zero"}`;
+      if (!ok) {
+        const failures = run.text
+          .split("\n")
+          .filter((line) => /^(FAILED|Error)/.test(line));
+        if (failures.length > 0) detail = failures.slice(0, 3).join(" | ");
+      }
+      gates.push(gate("DOCX schema gate (8.13)", ok, detail));
     }
   }
 

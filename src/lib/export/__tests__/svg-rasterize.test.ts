@@ -246,6 +246,32 @@ describe("rasterizeSvg (Linux path: invoke resvg)", () => {
     await rasterizeSvg(svg, 20, 20, 2);
     expect(invokeMock).toHaveBeenCalledTimes(3);
   });
+
+  it("re-renders differing only in volatile Mermaid ids hit one cache entry", async () => {
+    // Every Mermaid render mints fresh `mmd-exp-NN` / `mmd-export-NN` ids,
+    // so two renders of the same diagram differ only there. They must not
+    // defeat the cache: on the WebView capture path a fresh capture is not
+    // bit-stable (WKWebView AA variance), and byte-reproducible re-exports
+    // (TEST-PLAN 7.2 zoom-leak gate) depend on the re-render hitting the
+    // bytes already captured.
+    const renderA =
+      '<svg id="mmd-exp-1-mmd-export-1" width="20" height="20" xmlns="http://www.w3.org/2000/svg">' +
+      '<rect width="20" height="20" fill="blue" filter="url(#mmd-exp-1-mmd-export-1-drop-shadow)"/></svg>';
+    const renderB = renderA.replaceAll(
+      "mmd-exp-1-mmd-export-1",
+      "mmd-exp-99-mmd-export-99",
+    );
+    const a = await rasterizeSvg(renderA, 20, 20, 2);
+    const b = await rasterizeSvg(renderB, 20, 20, 2);
+    // One rasterization; the second render returns the cached bytes.
+    expect(invokeMock).toHaveBeenCalledTimes(1);
+    expect(Array.from(b)).toEqual(Array.from(a));
+
+    // Different geometry is still a different key.
+    const other = renderA.replace('fill="blue"', 'fill="red"');
+    await rasterizeSvg(other, 20, 20, 2);
+    expect(invokeMock).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe("rasterizeSvg (non-Linux path: WebView Image)", () => {

@@ -80,9 +80,19 @@ jobs:
       - name: Install Playwright browsers
         shell: bash
         # The comma list becomes space-separated here: GitHub's expression
-        # language has no split/replace functions.
+        # language has no split/replace functions. The Microsoft apt-source
+        # cleanup is a Linux runner-VM workaround (their apt lists break the
+        # `apt-get update` inside `playwright install --with-deps`) — there
+        # is no sudo in the container jobs and none on Windows/macOS, so it
+        # must be guarded instead of assumed.
         run: |
-          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          if [ -d /etc/apt/sources.list.d ]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo rm -f /etc/apt/sources.list.d/*microsoft* || true
+            else
+              rm -f /etc/apt/sources.list.d/*microsoft* || true
+            fi
+          fi
           browsers="${{ matrix.browsers }}"
           npx playwright install --with-deps ${browsers//,/ } \
             || npx playwright install ${browsers//,/ }
@@ -114,7 +124,28 @@ jobs:
 
       - name: Install DOCX schema validator deps
         shell: bash
-        run: python3 -m pip install --quiet defusedxml lxml 2>/dev/null || python -m pip install --quiet defusedxml lxml || echo "::warning::python deps missing — schema gate reports"
+        # The gate's python3/python come from PATH (gates.mjs), so install
+        # into whichever interpreter resolves there. macOS/Linux system
+        # Pythons are PEP 668 externally managed — plain `pip install`
+        # refuses to run there (this is why the schema gate reported
+        # "python deps missing" on macOS) — so try `--user
+        # --break-system-packages` first and never swallow the error.
+        run: |
+          installed=""
+          for py in python3 python; do
+            command -v "$py" >/dev/null 2>&1 || continue
+            if "$py" -m pip install --quiet --user --break-system-packages defusedxml lxml; then
+              installed="1"
+              break
+            fi
+            if "$py" -m pip install --quiet defusedxml lxml; then
+              installed="1"
+              break
+            fi
+          done
+          if [ -z "$installed" ]; then
+            echo "::warning::python deps missing — DOCX schema gate (8.13) will report"
+          fi
 
       # The review runner builds src-tauri/examples/compile-typst —
       # the same GTK/webkit stack the app links.
@@ -207,8 +238,10 @@ jobs:
       - name: Install toolchain (no DejaVu fonts)
         run: |
           apt-get update || echo "::warning::apt update failed; continuing"
+          # sudo so `playwright install --with-deps` can run its own apt
+          # dependency installs from the container's root account.
           apt-get install -y --no-install-recommends \
-            curl ca-certificates build-essential pkg-config libssl-dev \
+            sudo curl ca-certificates build-essential pkg-config libssl-dev \
             libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev patchelf \
             poppler-utils fonts-noto-core git
           # The degraded-font contract is DejaVu *absent*: text must fall
@@ -234,7 +267,13 @@ jobs:
 
       - name: Install Playwright chromium
         run: |
-          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          if [ -d /etc/apt/sources.list.d ]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo rm -f /etc/apt/sources.list.d/*microsoft* || true
+            else
+              rm -f /etc/apt/sources.list.d/*microsoft* || true
+            fi
+          fi
           npx playwright install --with-deps chromium \
             || npx playwright install chromium
 
@@ -313,8 +352,13 @@ jobs:
 
       - uses: ./.github/actions/setup-frontend
 
+      # Informational (see .agents/guides/test-automation.md): the scans
+      # report advisories without failing the job — npm/cargo audit exit
+      # non-zero whenever findings exist, which must not gate the suite,
+      # and a failing scan used to short-circuit cargo audit entirely.
+      # Full reports are uploaded as artifacts.
       - name: npm audit
-        run: npm audit --audit-level=high
+        run: npm audit --audit-level=high 2>&1 | tee npm-audit.txt || true
 
       # The scan does not build the app: only cargo-audit's own
       # pkg-config/libssl dependencies matter (installed in the step below).
@@ -326,8 +370,22 @@ jobs:
         run: |
           sudo apt-get update || echo "::warning::apt update failed; continuing"
           sudo apt-get install -y pkg-config libssl-dev
-          cargo install cargo-audit --locked --quiet && cargo audit
+          if cargo install cargo-audit --locked --quiet; then
+            cargo audit 2>&1 | tee cargo-audit.txt || true
+          else
+            echo "::warning::cargo-audit could not be installed — report missing"
+          fi
         working-directory: src-tauri
+
+      - name: Upload audit reports
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: dependency-audit
+          path: |
+            npm-audit.txt
+            src-tauri/cargo-audit.txt
+          if-no-files-found: ignore
 
   perf:
     name: Raster-bench trend (informational)
@@ -340,7 +398,13 @@ jobs:
 
       - name: Install Playwright chromium
         run: |
-          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          if [ -d /etc/apt/sources.list.d ]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo rm -f /etc/apt/sources.list.d/*microsoft* || true
+            else
+              rm -f /etc/apt/sources.list.d/*microsoft* || true
+            fi
+          fi
           npx playwright install --with-deps chromium \
             || npx playwright install chromium
 

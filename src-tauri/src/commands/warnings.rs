@@ -1,6 +1,7 @@
 //! The app-wide "latest warnings" log: non-fatal export/print warnings and
-//! failed operations of the last 24 hours, kept so nothing is lost to an
-//! expired toast.
+//! failed operations (print/export failures, file open/read/save failures,
+//! files not found at startup) of the last 24 hours, kept so nothing is lost
+//! to an expired toast.
 //!
 //! **Single owner, many mirrors.** The log lives here (one `Mutex`, one
 //! file), never in a window: the frontend store
@@ -49,7 +50,8 @@ pub struct WarningLogEntry {
     pub at: i64,
     /// The document's file name, when there is one.
     pub file_name: Option<String>,
-    /// What produced the entry: "Print", "Export PDF", "Open at startup", …
+    /// What produced the entry: "Print", "Export PDF", "Read", "Save",
+    /// "Open at startup", …
     pub action: String,
     /// "warning" = degraded output; "error" = the operation failed.
     pub kind: WarningKind,

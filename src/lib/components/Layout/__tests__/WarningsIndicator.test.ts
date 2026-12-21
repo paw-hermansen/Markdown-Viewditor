@@ -99,10 +99,12 @@ describe("WarningsIndicator", () => {
     // Row click opens the shared warning dialog with the entry's context.
     await fireEvent.click(dialog.querySelector(".entry-row") as HTMLElement);
     expect(warningDialogState.current?.warnings).toEqual(["w1", "w2"]);
+    expect(warningDialogState.current?.kind).toBe("warning");
     expect(warningDialogState.current?.context).toEqual({
       at: expect.any(Number),
       fileName: "doc.md",
       action: "Print",
+      kind: "warning",
     });
     dismissWarningDialog();
   });

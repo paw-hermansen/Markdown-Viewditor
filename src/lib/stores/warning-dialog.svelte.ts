@@ -3,11 +3,18 @@ export interface WarningDialogContext {
   at: number;
   fileName: string | null;
   action: string;
+  /** "warning" = degraded output; "error" = the operation failed. */
+  kind: "warning" | "error";
 }
 
 export interface WarningDialogState {
   warnings: string[];
   savedPath: string;
+  /**
+   * "error" = the operation failed; "warning" on the direct export-warning
+   * surface (no log entry, so no entry kind to inherit).
+   */
+  kind: "warning" | "error";
   /** Event context header (datetime · file · action), when opened from a log entry. */
   context?: WarningDialogContext;
 }
@@ -30,7 +37,12 @@ export function showWarningDialog(
   savedPath: string,
   context?: WarningDialogContext,
 ): Promise<void> {
-  warningDialogState.current = { warnings, savedPath, context };
+  warningDialogState.current = {
+    warnings,
+    savedPath,
+    kind: context?.kind ?? "warning",
+    context,
+  };
   return new Promise((resolve) => {
     // A superseded, still-open dialog resolves too — never leak waiters.
     dismissed?.();

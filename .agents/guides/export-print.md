@@ -182,8 +182,17 @@ fontsize=1.5 -->`): the same `namespace: attrs` grammar, the same
 ## Warnings & the latest-warnings log
 
 Non-fatal export/print warnings and failed operations (print/export
-failures, files not found at startup) surface as a toast **and** land in
-the "latest warnings" log. No modal ever interrupt the print flow.
+failures, file open/read/save failures, files not found at startup)
+surface as a toast **and** land in the "latest warnings" log. No modal
+ever interrupt the print flow. File I/O failure toasts name the file in
+their detail line.
+
+**Scope rule**: an entry is recorded when an attempted document operation
+fails on a specific file — open/read/save, print/export. Everything else
+toasts and expires: pre-flight rejections (a read-only Save-As target,
+nothing attempted), app-level and peripheral failures (quit, clipboard,
+containing folder, tab transfer), and the open dialog itself failing
+before any file is named.
 
 The log is **app-wide state with one owner**: Rust
 (`commands/warnings.rs`, persisted in its own `warnings.json` — data, not

@@ -65,6 +65,7 @@
       at: entry.at,
       fileName: entry.fileName,
       action: entry.action,
+      kind: entry.kind,
     });
   }
 

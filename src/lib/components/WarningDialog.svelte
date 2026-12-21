@@ -13,18 +13,19 @@
 
 {#if warningDialogState.current}
   {@const req = warningDialogState.current}
+  {@const isError = req.kind === 'error'}
   <Dialog
     open
     role="alertdialog"
-    ariaLabel="Warnings"
+    ariaLabel={isError ? 'Error' : 'Warnings'}
     ariaDescribedby="warning-dialog-message"
     dismissible
     onDismiss={dismissWarningDialog}
     maxWidth="500px"
   >
     <div class="icon-row">
-      <span class="icon" aria-hidden="true"><Icon name="alert-triangle" size={20} /></span>
-      <h2 class="title">Warnings</h2>
+      <span class="icon" class:error={isError} aria-hidden="true"><Icon name="alert-triangle" size={20} /></span>
+      <h2 class="title">{isError ? 'Error' : 'Warnings'}</h2>
     </div>
     {#if req.context}
       <p class="context-line">
@@ -35,9 +36,9 @@
       <p class="saved-path">Exported to: {req.savedPath}</p>
     {/if}
     <p id="warning-dialog-message" class="sr-only">
-      {req.warnings.length} warning{req.warnings.length !== 1 ? 's' : ''} occurred.
+      {req.warnings.length} {isError ? 'error' : 'warning'}{req.warnings.length !== 1 ? 's' : ''} occurred.
     </p>
-    <ul class="warning-list">
+    <ul class="warning-list" class:error={isError}>
       {#each req.warnings as warning}
         <li class="warning-item">{warning}</li>
       {/each}
@@ -60,6 +61,10 @@
     font-size: 20px;
     line-height: 1;
     color: var(--accent-warning);
+  }
+
+  .icon.error {
+    color: var(--accent-danger);
   }
 
   .title {
@@ -106,5 +111,9 @@
   .warning-item::before {
     content: '\2022 ';
     color: var(--accent-warning);
+  }
+
+  .warning-list.error .warning-item::before {
+    color: var(--accent-danger);
   }
 </style>

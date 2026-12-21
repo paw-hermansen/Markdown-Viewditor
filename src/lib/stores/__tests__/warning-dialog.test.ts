@@ -32,9 +32,34 @@ describe("warning dialog store", () => {
   });
 
   it("carries the log-entry context through", async () => {
-    const context = { at: 1_000_000_000, fileName: "doc.md", action: "Print" };
+    const context = {
+      at: 1_000_000_000,
+      fileName: "doc.md",
+      action: "Print",
+      kind: "warning",
+    } as const;
     const shown = showWarningDialog(["w"], "", context);
     expect(warningDialogState.current?.context).toEqual(context);
+    expect(warningDialogState.current?.kind).toBe("warning");
+    dismissWarningDialog();
+    await shown;
+  });
+
+  it("carries an error entry's kind through", async () => {
+    const shown = showWarningDialog(["boom"], "", {
+      at: 1,
+      fileName: "doc.md",
+      action: "Read",
+      kind: "error",
+    });
+    expect(warningDialogState.current?.kind).toBe("error");
+    dismissWarningDialog();
+    await shown;
+  });
+
+  it("defaults to the warning kind on the direct export-warning surface", async () => {
+    const shown = showWarningDialog(["w"], "/tmp/out.pdf");
+    expect(warningDialogState.current?.kind).toBe("warning");
     dismissWarningDialog();
     await shown;
   });

@@ -1,7 +1,8 @@
 /**
  * The "latest warnings" log: non-fatal export/print warnings and failed
- * operations of the last 24 hours, kept so nothing is lost to a toast
- * that expired (or to a dialog that interrupted the print flow — that
+ * operations (print/export failures, file open/read/save failures, files
+ * not found at startup) of the last 24 hours, kept so nothing is lost to a
+ * toast that expired (or to a dialog that interrupted the print flow — that
  * mid-flow modal is gone; warnings surface as a toast *and* land here).
  *
  * **Mirror, never owner.** The log is app-wide state owned by Rust
@@ -26,7 +27,7 @@ export interface WarningLogEntry {
   at: number;
   /** The document's file name, when there is one. */
   fileName: string | null;
-  /** What produced the entry: "Print", "Export PDF", "Open at startup", … */
+  /** What produced the entry: "Print", "Export PDF", "Read", "Save", "Open at startup", … */
   action: string;
   /** "warning" = degraded output; "error" = the operation failed. */
   kind: "warning" | "error";

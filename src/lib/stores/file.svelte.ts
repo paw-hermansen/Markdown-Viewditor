@@ -6,6 +6,7 @@ import {
   updateLastOpenedFile,
 } from "$lib/stores/settings.svelte";
 import { toast } from "$lib/stores/toast.svelte";
+import { recordWarningEvent } from "$lib/stores/warnings-log.svelte";
 import { MSG } from "$lib/constants/messages";
 import { defaultSavePath, pathExtension } from "$lib/utils/path";
 
@@ -152,6 +153,9 @@ export async function showSaveDialog(): Promise<string | null> {
 export async function openFile(): Promise<string | null> {
   if (fileState.isLoading) return null;
 
+  // Hoisted out of the try so the catch can name the selected file when the
+  // failure happens after the dialog (a dialog failure has no file).
+  let path: string | null = null;
   try {
     fileState.isLoading = true;
     fileState.error = null;
@@ -167,7 +171,7 @@ export async function openFile(): Promise<string | null> {
 
     if (!selected) return null;
 
-    const path = typeof selected === "string" ? selected : selected;
+    path = typeof selected === "string" ? selected : selected;
     const content = await invoke<string>("read_file", { path });
     fileState.currentFile = path;
     await refreshMeta(path);
@@ -179,7 +183,7 @@ export async function openFile(): Promise<string | null> {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     fileState.error = msg;
-    toast.error(MSG.openFailed, msg);
+    reportFileFailure("Open", MSG.openFailed, msg, path);
     return null;
   } finally {
     fileState.isLoading = false;
@@ -212,7 +216,8 @@ export async function showOpenDialog(): Promise<string[] | null> {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     fileState.error = msg;
-    toast.error(MSG.openFailed, msg);
+    // No file is named yet — toast only (the scope rule).
+    reportFileFailure("Open", MSG.openFailed, msg, null);
     return null;
   } finally {
     fileState.isLoading = false;
@@ -223,6 +228,32 @@ function describeWriteError(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === "string") return error;
   return MSG.saveFailed;
+}
+
+/**
+ * Report a failed document operation: one toast naming the file, plus an
+ * entry in the "latest warnings" log (⚠ in the toolbar) so the error
+ * survives the toast. The log entry is scoped to failures on a specific
+ * file — an attempted open/read/save that failed on a named document (the
+ * rule stated in `.agents/guides/export-print.md`); a failure before a file
+ * is named (the open dialog itself failing) only toasts.
+ */
+function reportFileFailure(
+  action: "Open" | "Read" | "Save",
+  message: string,
+  detail: string,
+  path: string | null,
+): void {
+  const name = path ? getFileName(path) : null;
+  toast.error(message, name ? `${name}\n${detail}` : detail);
+  if (path) {
+    void recordWarningEvent({
+      action,
+      fileName: name,
+      kind: "error",
+      warnings: [message, detail],
+    });
+  }
 }
 
 export async function saveFile(
@@ -245,9 +276,9 @@ export async function saveFile(
     fileState.error = msg;
     if (msg.startsWith("File is read-only")) {
       fileState.isReadOnly = true;
-      toast.error(MSG.readOnlySaveFailed, msg);
+      reportFileFailure("Save", MSG.readOnlySaveFailed, msg, path);
     } else {
-      toast.error(MSG.saveFailed, msg);
+      reportFileFailure("Save", MSG.saveFailed, msg, path);
     }
     return false;
   } finally {
@@ -283,7 +314,7 @@ export async function readFile(path: string): Promise<string | null> {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     fileState.error = msg;
-    toast.error(MSG.readFailed, msg);
+    reportFileFailure("Read", MSG.readFailed, msg, path);
     return null;
   } finally {
     fileState.isLoading = false;

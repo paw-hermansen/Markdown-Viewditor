@@ -23,9 +23,16 @@ vi.mock("$lib/stores/toast.svelte", () => ({
   toastState: { items: [] },
 }));
 
+vi.mock("$lib/stores/warnings-log.svelte", () => ({
+  recordWarningEvent: vi.fn(),
+}));
+
 import { invoke } from "@tauri-apps/api/core";
 import { open, save } from "@tauri-apps/plugin-dialog";
 import { settingsState } from "$lib/stores/settings.svelte";
+import { toast } from "$lib/stores/toast.svelte";
+import { recordWarningEvent } from "$lib/stores/warnings-log.svelte";
+import { MSG } from "$lib/constants/messages";
 import {
   fileState,
   openFile,
@@ -45,6 +52,8 @@ import {
 const mockInvoke = vi.mocked(invoke);
 const mockOpen = vi.mocked(open);
 const mockSave = vi.mocked(save);
+const mockToastError = vi.mocked(toast.error);
+const mockRecord = vi.mocked(recordWarningEvent);
 
 describe("file store", () => {
   beforeEach(() => {
@@ -133,6 +142,33 @@ describe("file store", () => {
       expect(fileState.error).toBe("read failed");
     });
 
+    it("should keep a read failure on the selected file in the log", async () => {
+      mockOpen.mockResolvedValue("/home/u/docs/file.md");
+      mockInvoke.mockRejectedValue(new Error("read failed"));
+      await openFile();
+      expect(mockToastError).toHaveBeenCalledWith(
+        MSG.openFailed,
+        "file.md\nread failed",
+      );
+      expect(mockRecord).toHaveBeenCalledWith({
+        action: "Open",
+        fileName: "file.md",
+        kind: "error",
+        warnings: [MSG.openFailed, "read failed"],
+      });
+    });
+
+    it("should only toast when the open dialog itself fails (no file named)", async () => {
+      mockOpen.mockRejectedValue(new Error("portal gone"));
+      const result = await openFile();
+      expect(result).toBeNull();
+      expect(mockToastError).toHaveBeenCalledWith(
+        MSG.openFailed,
+        "portal gone",
+      );
+      expect(mockRecord).not.toHaveBeenCalled();
+    });
+
     it("should set loading state during operation", async () => {
       mockOpen.mockResolvedValue("/test/file.md");
       let resolveInvoke: (value: string) => void;
@@ -171,6 +207,39 @@ describe("file store", () => {
       const result = await saveFile("/test/file.md", "# Content");
       expect(result).toBe(false);
       expect(fileState.error).toBe("write failed");
+    });
+
+    it("should name the file in the toast and keep the failure in the log", async () => {
+      mockInvoke.mockRejectedValue(new Error("write failed"));
+      await saveFile("/home/u/docs/file.md", "# Content");
+      expect(mockToastError).toHaveBeenCalledWith(
+        MSG.saveFailed,
+        "file.md\nwrite failed",
+      );
+      expect(mockRecord).toHaveBeenCalledWith({
+        action: "Save",
+        fileName: "file.md",
+        kind: "error",
+        warnings: [MSG.saveFailed, "write failed"],
+      });
+    });
+
+    it("should keep a read-only save failure in the log under the read-only message", async () => {
+      mockInvoke.mockRejectedValue(
+        new Error("File is read-only: /home/u/docs/file.md"),
+      );
+      await saveFile("/home/u/docs/file.md", "# Content");
+      expect(fileState.isReadOnly).toBe(true);
+      expect(mockRecord).toHaveBeenCalledWith(
+        expect.objectContaining({
+          action: "Save",
+          kind: "error",
+          warnings: [
+            MSG.readOnlySaveFailed,
+            "File is read-only: /home/u/docs/file.md",
+          ],
+        }),
+      );
     });
   });
 
@@ -247,6 +316,7 @@ describe("file store", () => {
       const result = await readFile("/test/file.md");
       expect(result).toBe("# Hello");
       expect(fileState.currentFile).toBe("/test/file.md");
+      expect(mockRecord).not.toHaveBeenCalled();
     });
 
     it("should return null and set error on failure", async () => {
@@ -254,6 +324,21 @@ describe("file store", () => {
       const result = await readFile("/test/file.md");
       expect(result).toBeNull();
       expect(fileState.error).toBe("not found");
+    });
+
+    it("should name the file in the toast and keep the error in the log", async () => {
+      mockInvoke.mockRejectedValue(new Error("not found"));
+      await readFile("/home/u/docs/file.md");
+      expect(mockToastError).toHaveBeenCalledWith(
+        MSG.readFailed,
+        "file.md\nnot found",
+      );
+      expect(mockRecord).toHaveBeenCalledWith({
+        action: "Read",
+        fileName: "file.md",
+        kind: "error",
+        warnings: [MSG.readFailed, "not found"],
+      });
     });
   });
 

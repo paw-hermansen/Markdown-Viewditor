@@ -1743,6 +1743,14 @@ import type { FindMatch } from "$lib/utils/find-matches";
       (event) => {
         const missing = event.payload;
         if (missing.length === 0) return;
+        // Kept in the "latest warnings" log exactly like the startup batch
+        // below — the toast is easy to miss.
+        void recordWarningEvent({
+          action: "Open at startup",
+          fileName: null,
+          kind: "error",
+          warnings: missing,
+        });
         toast.error(
           missing.length === 1 ? MSG.fileNotFound : MSG.filesNotFound,
           missing.join("\n"),

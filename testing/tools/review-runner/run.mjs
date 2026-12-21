@@ -150,13 +150,20 @@ const MERMAID_ID = /mmd-(?:exp-\d+|export-\d+)/g;
  * part because their entry mtimes and `docProps/core.xml` timestamps
  * legitimately differ between two runs — those get date-normalized, every
  * binary part must match byte for byte.
+ *
+ * Returns `{ equal, differing }` where `differing` names the parts that
+ * disagree (empty when equal) — the gate detail carries it, so a failure
+ * is triageable from the log alone (e.g. binary media vs. geometry XML).
  */
 async function artifactsEqual(aPath, bPath) {
+  const differing = [];
   const a = fs.readFileSync(aPath);
   const b = fs.readFileSync(bPath);
-  if (a.equals(b)) return true;
+  if (a.equals(b)) return { equal: true, differing };
   const ext = path.extname(aPath).toLowerCase();
-  if (![".odt", ".docx", ".zip"].includes(ext)) return false;
+  if (![".odt", ".docx", ".zip"].includes(ext)) {
+    return { equal: false, differing: ["(whole file — not a zip container)"] };
+  }
   try {
     const { default: JSZip } = await import("jszip");
     const za = await JSZip.loadAsync(a);
@@ -167,7 +174,9 @@ async function artifactsEqual(aPath, bPath) {
     const namesB = Object.keys(zb.files)
       .filter((n) => !zb.files[n].dir)
       .sort();
-    if (namesA.join("\n") !== namesB.join("\n")) return false;
+    if (namesA.join("\n") !== namesB.join("\n")) {
+      return { equal: false, differing: ["(part lists differ)"] };
+    }
     for (const n of namesA) {
       const [ca, cb] = await Promise.all([
         za.files[n].async("uint8array"),
@@ -176,16 +185,19 @@ async function artifactsEqual(aPath, bPath) {
       const ba = Buffer.from(ca);
       const bb = Buffer.from(cb);
       if (ba.equals(bb)) continue;
-      if (ba.includes(0) || bb.includes(0)) return false; // binary parts: exact
+      if (ba.includes(0) || bb.includes(0)) {
+        differing.push(`${n} [binary]`); // binary parts: exact
+        continue;
+      }
       const normalize = (text) =>
         text.replace(ISO_DATE, "<date>").replace(MERMAID_ID, "<mmd-id>");
       if (normalize(ba.toString("utf8")) !== normalize(bb.toString("utf8"))) {
-        return false;
+        differing.push(n);
       }
     }
-    return true;
+    return { equal: differing.length === 0, differing };
   } catch {
-    return false;
+    return { equal: false, differing: ["(unreadable zip container)"] };
   }
 }
 
@@ -574,9 +586,17 @@ async function runEnginePass({
           (p) => window.exportDoc(p),
           { ...payload, savePath: leakPath, screenZoom: 2 },
         );
-        const same = fs.existsSync(leakPath) && (await artifactsEqual(savePath, leakPath));
+        let same = false;
+        let leakDetail = `vs ${path.basename(leakPath)}`;
+        if (fs.existsSync(leakPath)) {
+          const cmp = await artifactsEqual(savePath, leakPath);
+          same = cmp.equal;
+          if (!cmp.equal) {
+            leakDetail += ` — differs in: ${cmp.differing.slice(0, 6).join(", ")}`;
+          }
+        }
         record.gates.push(
-          gate("zoom does not leak into export (7.2)", same, `vs ${path.basename(leakPath)}`),
+          gate("zoom does not leak into export (7.2)", same, leakDetail),
         );
       }
 

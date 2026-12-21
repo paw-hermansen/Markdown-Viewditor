@@ -84,8 +84,15 @@ jobs:
           # broken third-party apt source fails the whole update (runner
           # images have shipped a Microsoft repo returning 403 on Ubuntu
           # 26.04). The GitHub runners already carry the browser shared
-          # libraries, so fall back to a plain browser install.
-          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          # libraries, so fall back to a plain browser install. Guarded:
+          # no sudo exists in container jobs or on Windows/macOS runners.
+          if [ -d /etc/apt/sources.list.d ]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo rm -f /etc/apt/sources.list.d/*microsoft* || true
+            else
+              rm -f /etc/apt/sources.list.d/*microsoft* || true
+            fi
+          fi
           npx playwright install --with-deps chromium \
             || npx playwright install chromium
 
@@ -183,7 +190,13 @@ jobs:
 
       - name: Install Playwright browser + PDF tools
         run: |
-          sudo rm -f /etc/apt/sources.list.d/*microsoft*
+          if [ -d /etc/apt/sources.list.d ]; then
+            if command -v sudo >/dev/null 2>&1; then
+              sudo rm -f /etc/apt/sources.list.d/*microsoft* || true
+            else
+              rm -f /etc/apt/sources.list.d/*microsoft* || true
+            fi
+          fi
           npx playwright install --with-deps chromium \
             || npx playwright install chromium
           sudo apt-get install -y poppler-utils python3-lxml python3-defusedxml

@@ -59,6 +59,31 @@ describe("KaTeX directive rendering", () => {
     expect(r.html).toContain("--katex-font-scale: 2");
   });
 
+  it("falls back to the layout cell's align for ```math fences", async () => {
+    const src = '::: {cols=1 col1="align=right"}\n\n```math\nx^2\n```\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain("katex");
+    expect(r.html).toContain('class="katex-block" data-align="right"');
+  });
+
+  it("keeps fleqn above the cell align fallback for ```math fences", async () => {
+    // fleqn is an alias of align=left: the user's explicit choice stays
+    // above the cell fallback (same precedence as the exporters).
+    const src =
+      '::: {cols=1 col1="align=right"}\n\n```math {fleqn}\nx^2\n```\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain('class="katex-block" data-align="left"');
+    expect(r.html).not.toContain('class="katex-block" data-align="right"');
+  });
+
+  it("keeps fence attrs above the cell align fallback for ```math fences", async () => {
+    const src =
+      '::: {cols=1 col1="align=right"}\n\n```math {align=left}\nx^2\n```\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain('class="katex-block" data-align="left"');
+    expect(r.html).not.toContain('class="katex-block" data-align="right"');
+  });
+
   it("directive persists across multiple math blocks", async () => {
     const src = "<!-- math: leqno -->\n\n$$\na\n$$\n\n$$\nb\n$$";
     const r = await renderMarkdown(src);

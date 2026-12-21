@@ -1,11 +1,5 @@
 import type { MermaidConfig } from "mermaid";
-import {
-  extractBraceAttrs,
-  parseAttrString,
-  validateExplicitFenceOptions,
-} from "../fence-options";
-import { getDirectiveState } from "../directives";
-import { mergeOptions } from "../directive-merge";
+import { resolveFenceTokenOptions } from "../fence-resolve";
 import type { FenceOptionSchema } from "../types";
 import { ensureConstructableStylesheet } from "./css-stylesheet-shim";
 import { withZoomNormalizedLabelMeasurement } from "./fo-measure";
@@ -649,12 +643,19 @@ async function preRenderMermaidBlocksPass(
 
     const diagramContent = token.content ?? "";
     // Resolve host options here so pre-rendering observes the same positional
-    // directive and fence state as the synchronous fence renderer. The
+    // directive, fence, and layout-cell state as the synchronous fence
+    // renderer (the one shared resolution path, fence-resolve.ts). The
     // resolved theme (theme.ts — from the `theme` option and any native
     // config.theme pin) and the render width derived from the options
     // participate in the raw SVG cache key (the width only for container-sized
     // diagrams, which are laid out for exactly that width); alignment does not.
-    const options = resolveFenceOptions(token, env, idx, schema);
+    const options = resolveFenceTokenOptions(
+      token,
+      env,
+      idx,
+      "mermaid",
+      schema,
+    );
     const renderWidth = diagramRenderWidth(options);
     const resolution = resolveMermaidTheme({
       themeOption: options.theme,
@@ -1009,25 +1010,14 @@ interface MermaidFenceToken {
   type?: string;
   info?: string;
   content?: string;
+  /** Layout-cell fallback metadata (see fence-resolve.ts). */
+  meta?: unknown;
 }
 
 function isMermaidFence(token: MermaidFenceToken): boolean {
   if (token.type !== "fence") return false;
   const language = (token.info ?? "").trim().split(/\s+/)[0]?.toLowerCase();
   return language === "mermaid";
-}
-
-function resolveFenceOptions(
-  token: MermaidFenceToken,
-  env: Record<string, unknown>,
-  idx: number,
-  schema: FenceOptionSchema,
-): Record<string, unknown> {
-  const rawAttrs = extractBraceAttrs((token.info ?? "").trim());
-  const parsed = rawAttrs ? parseAttrString(rawAttrs) : {};
-  const fenceOptions = validateExplicitFenceOptions(parsed, schema);
-  const directiveOptions = getDirectiveState(env, "mermaid", idx);
-  return mergeOptions(schema, directiveOptions, fenceOptions);
 }
 
 function wrapperAttributes(options: Record<string, unknown>): string {

@@ -730,8 +730,11 @@ fn parse_quoted(main: &str, start: usize) -> (usize, String) {
     while i < bytes.len() {
         match bytes[i] {
             b'\\' if i + 1 < bytes.len() => {
-                value.push(bytes[i + 1] as char);
-                i += 2;
+                // The escaped unit is a whole char — a byte cast here turns
+                // multi-byte UTF-8 into mojibake and skips mid-sequence.
+                let ch = main[i + 1..].chars().next().unwrap();
+                value.push(ch);
+                i += 1 + ch.len_utf8();
             }
             b'"' => return (i + 1, value),
             _ => {
@@ -1408,6 +1411,16 @@ mod tests {
         assert!(!out.contains("sans-serif"), "no generic may survive: {out}");
         assert!(out.contains("font-family="));
         assert!(out.contains("font-family:"));
+    }
+
+    /// The escaped unit after a backslash is a whole char: the old byte cast
+    /// turned multi-byte UTF-8 into mojibake and skipped mid-sequence.
+    #[test]
+    fn parse_quoted_keeps_multibyte_escapes_intact() {
+        let src = r#""a\"é\中"tail"#;
+        let (end, value) = parse_quoted(src, 0);
+        assert_eq!(value, "a\"é中");
+        assert!(src[end..].starts_with("tail"), "end offset {end}");
     }
 
     /// The reported bug end-to-end: labels asking for "Open Sans",

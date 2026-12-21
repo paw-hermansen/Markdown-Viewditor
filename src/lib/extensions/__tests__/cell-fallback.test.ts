@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { applyCellFallbacks, isExplicit } from "../cell-fallback";
+import {
+  applyCellFallbacks,
+  cellAlignFallback,
+  isExplicit,
+} from "../cell-fallback";
 import type { FenceOptionSchema } from "../types";
 
 const schema: FenceOptionSchema = {
@@ -117,5 +121,69 @@ describe("isExplicit", () => {
     expect(isExplicit({ fitToWidth: true }, "fitToWidth")).toBe(true);
     expect(isExplicit({}, "fitToWidth")).toBe(false);
     expect(isExplicit({ fitToWidth: undefined }, "fitToWidth")).toBe(false);
+  });
+});
+
+describe("cellAlignFallback", () => {
+  it("returns the cell align when neither layer set an alignment", () => {
+    expect(cellAlignFallback(schema, {}, {}, { align: "right" })).toBe("right");
+  });
+
+  it("suppresses the fallback when align is explicit at either layer", () => {
+    expect(
+      cellAlignFallback(schema, { align: "left" }, {}, { align: "right" }),
+    ).toBeNull();
+    expect(
+      cellAlignFallback(schema, {}, { align: "left" }, { align: "right" }),
+    ).toBeNull();
+  });
+
+  it("treats alias keys as explicit alignment (fleqn semantics)", () => {
+    expect(
+      cellAlignFallback(schema, { leqno: true }, {}, { align: "right" }, [
+        "leqno",
+      ]),
+    ).toBeNull();
+    expect(
+      cellAlignFallback(schema, {}, { leqno: true }, { align: "right" }, [
+        "leqno",
+      ]),
+    ).toBeNull();
+    // Without the alias list the key is not an alignment setter.
+    expect(
+      cellAlignFallback(schema, { leqno: true }, {}, { align: "right" }),
+    ).toBe("right");
+  });
+
+  it("ignores empty or absent cell align and schemas without align", () => {
+    expect(cellAlignFallback(schema, {}, {}, { align: "" })).toBeNull();
+    expect(cellAlignFallback(schema, {}, {}, {})).toBeNull();
+    const noAlign: FenceOptionSchema = {
+      scale: { type: "number", default: 1 },
+    };
+    expect(cellAlignFallback(noAlign, {}, {}, { align: "right" })).toBeNull();
+  });
+
+  it("is what applyCellFallbacks honors for alias keys", () => {
+    const aliased = applyCellFallbacks(
+      schema,
+      mergedDefaults,
+      { leqno: true },
+      {},
+      { align: "right" },
+      ["leqno"],
+    );
+    expect(aliased.align).toBe("center"); // alias beats the cell fallback
+
+    const plain = applyCellFallbacks(
+      schema,
+      mergedDefaults,
+      {},
+      {},
+      {
+        align: "right",
+      },
+    );
+    expect(plain.align).toBe("right");
   });
 });

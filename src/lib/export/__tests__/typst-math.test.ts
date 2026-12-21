@@ -28,6 +28,7 @@ const { mockRenderMathToPng } = vi.hoisted(() => ({
 vi.mock("../math-render", () => ({
   renderMathToPng: mockRenderMathToPng,
   warmMathRasterCache: vi.fn(async () => undefined),
+  clearMathRasterCache: vi.fn(),
   MATH_HOST_WIDTH_PX: 600,
 }));
 vi.mock("$lib/stores/file.svelte", () => ({

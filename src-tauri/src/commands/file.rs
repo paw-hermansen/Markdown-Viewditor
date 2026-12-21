@@ -221,34 +221,6 @@ pub async fn list_files(dir: String) -> Result<Vec<FileInfo>, AppError> {
     Ok(files)
 }
 
-#[tauri::command]
-pub async fn create_file(path: String) -> Result<(), AppError> {
-    use std::fs::OpenOptions;
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .map_err(|e| {
-            if e.kind() == ErrorKind::AlreadyExists {
-                AppError::AlreadyExists(path)
-            } else {
-                AppError::Io(e)
-            }
-        })?;
-    drop(file);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn get_file_mtime(path: String) -> Result<u64, AppError> {
-    let metadata = fs::metadata(&path)?;
-    Ok(metadata
-        .modified()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64)
-}
-
 /// Fetch existence, mtime (ms), size and read-only flag in one call, used by
 /// the frontend to detect external modification and to drive the read-only
 /// indicator without extra round-trips.
@@ -262,7 +234,9 @@ pub async fn get_file_info(path: String) -> Result<FileInfoMeta, AppError> {
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0);
-            let readonly = metadata.permissions().readonly();
+            // The same probe is_file_writable uses: permissions().readonly()
+            // misses Unix ACL and ownership restrictions.
+            let readonly = !is_writable(Path::new(&path), &metadata);
             Ok(FileInfoMeta {
                 exists: true,
                 mtime_ms,
@@ -278,17 +252,6 @@ pub async fn get_file_info(path: String) -> Result<FileInfoMeta, AppError> {
         }),
         Err(e) => Err(AppError::Io(e)),
     }
-}
-
-#[tauri::command]
-pub async fn delete_file(path: String) -> Result<(), AppError> {
-    let metadata = std::fs::metadata(&path)?;
-    if metadata.is_dir() {
-        std::fs::remove_dir_all(&path)?;
-    } else {
-        std::fs::remove_file(&path)?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -708,32 +671,6 @@ mod tests {
         assert!(dir_entry.is_dir);
     }
 
-    // --- create_file ---
-
-    #[tokio::test]
-    async fn create_file_creates_empty_file() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("new_file.md");
-
-        create_file(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-
-        assert!(file_path.exists());
-        assert_eq!(std::fs::metadata(&file_path).unwrap().len(), 0);
-    }
-
-    #[tokio::test]
-    async fn create_file_fails_when_file_already_exists() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("exists.md");
-        std::fs::write(&file_path, "data").unwrap();
-
-        let result = create_file(file_path.to_string_lossy().to_string()).await;
-        assert!(matches!(result, Err(AppError::AlreadyExists(_))));
-        assert_eq!(std::fs::read_to_string(&file_path).unwrap(), "data");
-    }
-
     // --- is_file_writable ---
 
     #[tokio::test]
@@ -827,78 +764,33 @@ mod tests {
         assert!(info2.size > info1.size);
     }
 
-    // --- get_file_mtime ---
-
     #[tokio::test]
-    async fn get_file_mtime_returns_valid_timestamp() {
+    async fn get_file_info_readonly_matches_is_file_writable() {
+        // The two must agree or the toolbar read-only indicator and the save
+        // path disagree (the ownership/ACL case permissions().readonly()
+        // misses is what is_writable's write probe exists for).
         let dir = tempdir().unwrap();
-        let file_path = dir.path().join("mtime_test.md");
+        let file_path = dir.path().join("parity.md");
         std::fs::write(&file_path, "content").unwrap();
 
-        let mtime = get_file_mtime(file_path.to_string_lossy().to_string())
+        let info = get_file_info(file_path.to_string_lossy().to_string())
             .await
             .unwrap();
-        assert!(mtime > 0);
-    }
-
-    #[tokio::test]
-    async fn get_file_mtime_changes_after_write() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("mtime_change.md");
-        std::fs::write(&file_path, "first").unwrap();
-
-        let mtime1 = get_file_mtime(file_path.to_string_lossy().to_string())
+        let writable = is_file_writable(file_path.to_string_lossy().to_string())
             .await
             .unwrap();
+        assert_eq!(info.readonly, !writable);
 
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        std::fs::write(&file_path, "second").unwrap();
-
-        let mtime2 = get_file_mtime(file_path.to_string_lossy().to_string())
+        let mut perms = std::fs::metadata(&file_path).unwrap().permissions();
+        perms.set_readonly(true);
+        std::fs::set_permissions(&file_path, perms).unwrap();
+        let info = get_file_info(file_path.to_string_lossy().to_string())
             .await
             .unwrap();
-        assert!(mtime2 >= mtime1);
-    }
-
-    #[tokio::test]
-    async fn get_file_mtime_returns_error_for_missing_file() {
-        let result = get_file_mtime("/nonexistent/path/file.md".to_string()).await;
-        assert!(result.is_err());
-    }
-
-    // --- delete_file ---
-
-    #[tokio::test]
-    async fn delete_file_removes_file() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("to_delete.md");
-        std::fs::write(&file_path, "delete me").unwrap();
-
-        delete_file(file_path.to_string_lossy().to_string())
+        let writable = is_file_writable(file_path.to_string_lossy().to_string())
             .await
             .unwrap();
-
-        assert!(!file_path.exists());
-    }
-
-    #[tokio::test]
-    async fn delete_file_removes_directory_recursively() {
-        let dir = tempdir().unwrap();
-        let subdir = dir.path().join("to_delete_dir");
-        std::fs::create_dir(&subdir).unwrap();
-        std::fs::write(subdir.join("file.txt"), "content").unwrap();
-
-        delete_file(subdir.to_string_lossy().to_string())
-            .await
-            .unwrap();
-
-        assert!(!subdir.exists());
-    }
-
-    #[tokio::test]
-    async fn delete_file_returns_error_for_missing_file() {
-        let result = delete_file("/nonexistent/file.md".to_string()).await;
-        assert!(result.is_err());
+        assert_eq!(info.readonly, !writable);
     }
 
     // --- cross-device rename fallback ---

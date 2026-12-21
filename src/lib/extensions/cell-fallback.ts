@@ -35,6 +35,32 @@ export function isExplicit(
 }
 
 /**
+ * The cell alignment that would become the fallback for these pre-merge
+ * layers, or `null` when the fallback must not apply. `alignAliasKeys`
+ * names options that set alignment under another name (KaTeX's `fleqn` is
+ * an alias of `align=left`): an explicit alias counts as "the user chose an
+ * alignment" and suppresses the fallback — the same precedence the
+ * exporters' `buildMathRenderOpts` implements.
+ */
+export function cellAlignFallback(
+  schema: FenceOptionSchema,
+  fenceOpts: Record<string, unknown>,
+  directiveState: Record<string, unknown>,
+  fallback: CellFallback,
+  alignAliasKeys: readonly string[] = [],
+): string | null {
+  const cellAlign = fallback.align;
+  if (typeof cellAlign !== "string" || cellAlign === "" || !schema.align) {
+    return null;
+  }
+  const keys = ["align", ...alignAliasKeys];
+  const explicit = keys.some(
+    (key) => isExplicit(fenceOpts, key) || isExplicit(directiveState, key),
+  );
+  return explicit ? null : cellAlign;
+}
+
+/**
  * Apply the cell fallbacks to one fence's merged options. `fenceOpts` and
  * `directiveState` must be the *pre-merge* layers (explicit keys only /
  * cumulative directive state) so "did the user set align?" stays
@@ -46,17 +72,18 @@ export function applyCellFallbacks(
   fenceOpts: Record<string, unknown>,
   directiveState: Record<string, unknown>,
   fallback: CellFallback,
+  alignAliasKeys: readonly string[] = [],
 ): Record<string, unknown> {
   let result = mergedOpts;
 
-  const cellAlign = fallback.align;
-  if (
-    typeof cellAlign === "string" &&
-    cellAlign !== "" &&
-    schema.align &&
-    !isExplicit(fenceOpts, "align") &&
-    !isExplicit(directiveState, "align")
-  ) {
+  const cellAlign = cellAlignFallback(
+    schema,
+    fenceOpts,
+    directiveState,
+    fallback,
+    alignAliasKeys,
+  );
+  if (cellAlign !== null) {
     result = { ...result, align: cellAlign };
   }
 

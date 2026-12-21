@@ -3,11 +3,8 @@ import katex from "katex";
 import { memoizedKatex } from "./katex-cache";
 import { mergeOptions } from "../directive-merge";
 import { getDirectiveState } from "../directives";
-import {
-  extractBraceAttrs,
-  parseAttrString,
-  validateExplicitFenceOptions,
-} from "../fence-options";
+import { resolveFenceTokenLayers } from "../fence-resolve";
+import { cellAlignFallback } from "../cell-fallback";
 import { KATEX_OPTIONS_SCHEMA, resolveMathAlign } from "./renderer";
 import { injectDataLine } from "$lib/utils/data-line";
 
@@ -88,32 +85,41 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
       const info = token.info.trim();
       const lang = info.split(/\s+/)[0].toLowerCase();
 
-      // For ```math fences, check for directives and apply them.
+      // For ```math fences, check for directives, fence attrs, and the
+      // enclosing layout cell's align fallback, and apply them.
       if (lang === "math") {
-        const pos = idx;
-        const directiveState = getDirectiveState(env, "math", pos);
-
-        // Parse fence attributes from {key=val} in the info string.
-        let fenceOpts: Record<string, unknown> = {};
-        const rawAttrs = extractBraceAttrs(info);
-        if (rawAttrs) {
-          const parsed = parseAttrString(rawAttrs);
-          fenceOpts = validateExplicitFenceOptions(
-            parsed,
-            KATEX_OPTIONS_SCHEMA,
-          );
-        }
+        // The one shared resolution path (fence-resolve.ts). `fleqn` is an
+        // alias of align=left, so it counts as an explicit alignment and
+        // stays above the cell fallback — the precedence the exporters'
+        // buildMathRenderOpts implements.
+        const resolution = resolveFenceTokenLayers(
+          token,
+          env,
+          idx,
+          "math",
+          KATEX_OPTIONS_SCHEMA,
+          { warn: true, alignAliasKeys: ["fleqn"] },
+        );
+        const directiveState = resolution.directiveState;
+        const fenceOpts = resolution.fenceOpts;
 
         const hasDirectives = hasNonDefaultDirectives(directiveState);
         const hasFenceOpts = Object.keys(fenceOpts).length > 0;
-
-        if (hasDirectives || hasFenceOpts) {
-          const merged = mergeOptions(
+        const hasCellAlignFallback =
+          cellAlignFallback(
             KATEX_OPTIONS_SCHEMA,
-            directiveState,
             fenceOpts,
+            directiveState,
+            resolution.cellFallback,
+            ["fleqn"],
+          ) !== null;
+
+        if (hasDirectives || hasFenceOpts || hasCellAlignFallback) {
+          const html = renderMathBlockWithOptions(
+            token.content,
+            true,
+            resolution.options,
           );
-          const html = renderMathBlockWithOptions(token.content, true, merged);
           if (token.map) {
             return injectDataLine(html, token.map[0] + 1);
           }

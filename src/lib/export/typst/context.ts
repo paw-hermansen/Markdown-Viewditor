@@ -16,6 +16,13 @@ import { DEFAULT_CARD_STYLE, type CardStyle } from "./card";
 import type { BarPaint, BoxChrome } from "./theme";
 import { mathTargetFontSizePx } from "./math";
 
+/** One embedded math raster asset (the PNG bytes live in `assets`). */
+export interface MathEmbedded {
+  name: string;
+  widthPx: number;
+  heightPx: number;
+}
+
 export interface TypstBuildContext {
   /** Non-fatal export warnings (unresolvable images, degraded links, …). */
   warnings: string[];
@@ -48,8 +55,8 @@ export interface TypstBuildContext {
   mathTargetFontSizePx: number;
   /** Body text size (px) — the em base for table width estimates. */
   bodyTextSizePx: number;
-  /** Raster cache key → asset name, so repeated formulas share one image. */
-  mathNames: Map<string, string>;
+  /** Raster cache key → embedded image, so repeated formulas share one image. */
+  mathNames: Map<string, MathEmbedded>;
   /** Table rules + header shading (theme). */
   tableStroke: string;
   tableStrokeWidthPx: number;

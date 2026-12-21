@@ -65,8 +65,35 @@ export interface LayoutFenceFallbackMeta {
 }
 
 const OPEN_RE = /^:::(?:\s*(\{[^}]*\}))?\s*$/;
-const CLOSE_RE = /^ {0,3}:::\s*$/;
-const DIVIDER_RE = /^ {0,3}\|\|\|(?:\s*(\{[^}]*\}))?\s*$/;
+const CLOSE_RE = /^:::\s*$/;
+const DIVIDER_RE = /^\|\|\|(?:\s*(\{[^}]*\}))?\s*$/;
+/**
+ * Plausible bare `:::` marker anywhere in a source slice — indentation-,
+ * blockquote-marker-, and fence-agnostic over-approximation of CLOSE_RE,
+ * used to reject the silent scan cheaply (see layoutBlockRule). Lines like
+ * `::: {…}` (openers) deliberately do not match: they are the O(n²) case.
+ */
+const CLOSE_ANY_RE = /^[^\S\n]*(?:>[^\S\n]*)*:::[^\S\n]*$/;
+
+/**
+ * Per-source suffix flags: for each raw line, whether any plausible bare
+ * `:::` marker (see CLOSE_ANY_RE) exists at or below it. Built once per
+ * parsed source so the silent scan rejects unclosed `::: {…}` lines in O(1)
+ * instead of walking the rest of the document per candidate.
+ */
+let plausibleCloseCache: { src: string; flags: Uint8Array } | null = null;
+
+function plausibleCloseAtOrBelow(state: StateBlock, line: number): boolean {
+  if (plausibleCloseCache?.src !== state.src) {
+    const lines = state.src.split("\n");
+    const flags = new Uint8Array(lines.length + 1);
+    for (let i = lines.length - 1; i >= 0; i--) {
+      flags[i] = flags[i + 1] === 1 || CLOSE_ANY_RE.test(lines[i]) ? 1 : 0;
+    }
+    plausibleCloseCache = { src: state.src, flags };
+  }
+  return plausibleCloseCache.flags[line + 1] === 1;
+}
 
 interface CellRange {
   /** 0-based first content line (emitted as the cell's `data-line`). */
@@ -82,6 +109,22 @@ function rawLine(state: StateBlock, line: number): string {
   return state.src.slice(state.bMarks[line], state.eMarks[line]);
 }
 
+/**
+ * The line's marker text — the line stripped of its indentation — or `null`
+ * when the line is an indented code block relative to the current block
+ * context (its `:::`/`|||`/fence text is literal content there). Stripping is
+ * what makes markers work inside list items and blockquotes, where
+ * markdown-it shifts `blkIndent`/`tShift` but not `bMarks` and the raw line
+ * keeps its full indentation.
+ */
+function markerLine(state: StateBlock, line: number): string | null {
+  if (state.sCount[line] - state.blkIndent >= 4) return null;
+  return state.src.slice(
+    state.bMarks[line] + state.tShift[line],
+    state.eMarks[line],
+  );
+}
+
 function isBlankRange(state: StateBlock, from: number, to: number): boolean {
   for (let line = from; line < to; line++) {
     if (rawLine(state, line).trim() !== "") return false;
@@ -95,14 +138,11 @@ function layoutBlockRule(
   endLine: number,
   silent: boolean,
 ): boolean {
-  // Indented code blocks never open a layout container (plan §5.2 step 1).
-  if (state.sCount[startLine] - state.blkIndent >= 4) return false;
-  if (state.tShift[startLine] > 3) return false;
-
-  const openText = state.src.slice(
-    state.bMarks[startLine] + state.tShift[startLine],
-    state.eMarks[startLine],
-  );
+  // Indented code blocks never open a layout container (plan §5.2 step 1);
+  // markerLine strips the indentation so containers also open inside list
+  // items and blockquotes, whose markers are not at the raw line start.
+  const openText = markerLine(state, startLine);
+  if (openText === null) return false;
   const openMatch = OPEN_RE.exec(openText);
   if (!openMatch) return false;
 
@@ -110,13 +150,19 @@ function layoutBlockRule(
   // rejected and falls through to ordinary text.
   if ((state.env as Record<string, unknown>)._inLayoutContainer) return false;
 
+  // Cheap pre-check: with no plausible bare `:::` anywhere below, no scan can
+  // succeed, and walking every remaining line per `::: {…}`-looking line is
+  // O(n²) on documents with unclosed markers (the layout docs' own examples).
+  if (!plausibleCloseAtOrBelow(state, startLine)) return false;
+
   // Scan for the closing `:::` and the `|||` dividers, skipping fenced code
-  // blocks (plan §5.2 step 2).
+  // blocks and indented code (plan §5.2 step 2).
   const fence: FenceState = { inFence: false, fenceChar: "", fenceLen: 0 };
   let closeLine = -1;
   const dividers: Array<{ line: number; rawAttrs: string | null }> = [];
   for (let line = startLine + 1; line < endLine; line++) {
-    const text = rawLine(state, line);
+    const text = markerLine(state, line);
+    if (text === null) continue;
     if (isInsideFence(text, fence)) continue;
     if (CLOSE_RE.test(text)) {
       closeLine = line;

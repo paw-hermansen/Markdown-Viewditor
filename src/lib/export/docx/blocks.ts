@@ -330,12 +330,12 @@ export function parseTextAlign(
 }
 
 export function countTableColumns(tokens: Token[]): number {
-  for (const token of tokens) {
-    if (token.type === "tr_open") {
-      const closeIdx = findClosing(tokens, tokens.indexOf(token), "tr_close");
+  for (let i = 0; i < tokens.length; i++) {
+    if (tokens[i].type === "tr_open") {
+      const closeIdx = findClosing(tokens, i, "tr_close");
       if (closeIdx >= 0) {
         let count = 0;
-        for (let j = tokens.indexOf(token); j <= closeIdx; j++) {
+        for (let j = i; j <= closeIdx; j++) {
           if (tokens[j].type === "th_open" || tokens[j].type === "td_open")
             count++;
         }

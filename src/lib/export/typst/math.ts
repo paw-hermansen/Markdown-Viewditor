@@ -33,7 +33,12 @@ import {
 import type Token from "markdown-it/lib/token.mjs";
 import { isExplicit } from "../../extensions/cell-fallback";
 import { fitFrameToPage, inlineMathShiftPx } from "../dimensions";
-import { renderMathToPng, type MathPngOptions } from "../math-render";
+import {
+  clearMathRasterCache,
+  renderMathToPng,
+  type MathPngOptions,
+} from "../math-render";
+import type { MathEmbedded } from "./context";
 import type { TypstBuildContext } from "./context";
 import { fenceAttrs } from "./diagrams";
 import { stringLiteral } from "./esc";
@@ -216,14 +221,22 @@ interface MathRaster {
   heightPx: number;
 }
 
-const CACHE_LIMIT = 256;
-const rasterCache = new Map<string, MathRaster>();
-
-/** Drop all cached math rasters (tests; the cache persists across exports). */
+/**
+ * Drop all cached math rasters (tests). Rasters are cached inside
+ * math-render — keyed with the environment fingerprint (zoom/DPR/theme), so
+ * they cannot go stale across exports — and are returned as byte copies.
+ * This module keeps no raster cache of its own: a second LRU here once keyed
+ * rasters without that fingerprint and could serve pre-drift bitmaps after an
+ * app-zoom change.
+ */
 export function clearMathCache(): void {
-  rasterCache.clear();
+  clearMathRasterCache();
 }
 
+/**
+ * Per-document asset dedup key (ctx.mathNames): two identical formulas in
+ * one document embed one raster. Not a cache key — see clearMathCache.
+ */
 function rasterKey(
   tex: string,
   displayMode: boolean,
@@ -255,22 +268,7 @@ async function rasterizeMath(
   opts: MathRenderOptions,
   ctx: TypstBuildContext,
 ): Promise<MathRaster> {
-  const key = rasterKey(tex, displayMode, opts, ctx);
-  const hit = rasterCache.get(key);
-  if (hit) {
-    // Refresh LRU position.
-    rasterCache.delete(key);
-    rasterCache.set(key, hit);
-    return hit;
-  }
-  const raster = await renderMathToPng(
-    toMathPngOptions(tex, displayMode, opts, ctx),
-  );
-  if (rasterCache.size >= CACHE_LIMIT) {
-    rasterCache.delete(rasterCache.keys().next().value!);
-  }
-  rasterCache.set(key, raster);
-  return raster;
+  return renderMathToPng(toMathPngOptions(tex, displayMode, opts, ctx));
 }
 
 async function embedMath(
@@ -278,15 +276,21 @@ async function embedMath(
   displayMode: boolean,
   opts: MathRenderOptions,
   ctx: TypstBuildContext,
-): Promise<MathRaster & { name: string }> {
+): Promise<MathEmbedded> {
+  // One capture and one asset per unique formula per document — the dedup
+  // runs before the raster call so repeats never re-capture.
   const key = rasterKey(tex, displayMode, opts, ctx);
-  const raster = await rasterizeMath(tex, displayMode, opts, ctx);
   const existing = ctx.mathNames.get(key);
-  if (existing) return { ...raster, name: existing };
-  const name = `math${ctx.imageCounter.n++}.png`;
-  ctx.assets.set(name, raster.png);
-  ctx.mathNames.set(key, name);
-  return { ...raster, name };
+  if (existing) return existing;
+  const raster = await rasterizeMath(tex, displayMode, opts, ctx);
+  const embedded: MathEmbedded = {
+    name: `math${ctx.imageCounter.n++}.png`,
+    widthPx: raster.widthPx,
+    heightPx: raster.heightPx,
+  };
+  ctx.assets.set(embedded.name, raster.png);
+  ctx.mathNames.set(key, embedded);
+  return embedded;
 }
 
 function imageCall(

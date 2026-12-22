@@ -332,9 +332,9 @@ export function layoutVariantStyleId(
   ctx: DocxBuildContext,
   base: string,
 ): string {
-  const scale = ctx.cellScale ?? 1;
+  const scale = ctx.cell?.scale ?? 1;
   const align =
-    ctx.cellAlign && ctx.cellAlign !== "left" ? ctx.cellAlign : null;
+    ctx.cell?.align && ctx.cell.align !== "left" ? ctx.cell.align : null;
   if (scale === 1 && !align) return base;
   const suffix =
     (align ? `_${align === "center" ? "Center" : "Right"}` : "") +
@@ -361,11 +361,7 @@ function sourceOf(
 ): FenceOptionSource {
   return {
     directiveStateMap,
-    cell: {
-      align: ctx.cellAlign,
-      scale: ctx.cellScale,
-      overflow: ctx.cellOverflow,
-    },
+    cell: ctx.cell,
   };
 }
 
@@ -426,7 +422,7 @@ export async function renderMath(
         // §7.5: a scaled layout cell folds its scale into the capture
         // target (never a bitmap upscale); line-breaking width is the
         // *unscaled* cell width.
-        targetFontSize: ctx.mathTargetFontSize * (ctx.cellScale ?? 1),
+        targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
         ...(display
           ? { layoutWidthPx: ctx.cellContentWidthPx ?? undefined }
           : {}),

@@ -27,7 +27,7 @@ describe("viewer/export fence-option equivalence", () => {
   it("mermaid: attrs + directive state + cell fallbacks agree", () => {
     const entries: Entries = [[0, { maxWidth: 1000, theme: "dark" }]];
     const info = "mermaid {align=left}";
-    const cell = { align: "right", scale: 2, overflow: "scroll" };
+    const cell = { align: "right", scale: 2, overflow: "scroll" } as const;
 
     const viewer = resolveFenceTokenOptions(
       {
@@ -65,7 +65,7 @@ describe("viewer/export fence-option equivalence", () => {
 
   it("math: fleqn stays above the cell align on both sides", () => {
     const info = "math {fleqn}";
-    const cell = { align: "right" };
+    const cell = { align: "right" } as const;
 
     const viewer = resolveFenceTokenOptions(
       { info, meta: { _cellAlign: cell.align } },
@@ -111,41 +111,5 @@ describe("viewer/export fence-option equivalence", () => {
 
     expect(exported).toEqual(viewer);
     expect(viewer.maxWidth).toBe(800); // RESET wins over the directive
-  });
-
-  it("keeps the legacy scalar spelling resolving identically", () => {
-    // export/typst/math.ts still passes cellAlign/cellScale/cellOverflow
-    // (outside this phase's file set). The deprecated spelling must stay
-    // byte-equivalent to `cell` until that call site migrates and the
-    // shims in resolve-options.ts/typst/context.ts are deleted.
-    const cell = { align: "right", scale: 2, overflow: "scroll" };
-    const info = "mermaid {align=left}";
-
-    const legacy = resolveFenceOptions(
-      {
-        directiveStateMap: [],
-        cellAlign: cell.align,
-        cellScale: cell.scale,
-        cellOverflow: cell.overflow,
-      },
-      MERMAID_OPTIONS_SCHEMA,
-      0,
-      fenceAttrs(info, MERMAID_OPTIONS_SCHEMA),
-    );
-    const viaCell = resolveFenceOptions(
-      {
-        directiveStateMap: [],
-        cell: {
-          align: cell.align,
-          scale: cell.scale,
-          overflow: cell.overflow,
-        },
-      },
-      MERMAID_OPTIONS_SCHEMA,
-      0,
-      fenceAttrs(info, MERMAID_OPTIONS_SCHEMA),
-    );
-
-    expect(legacy).toEqual(viaCell);
   });
 });

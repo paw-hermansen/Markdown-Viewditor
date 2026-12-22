@@ -35,16 +35,6 @@ export interface FenceOptionSource {
   directiveStateMap: Array<[number, Record<string, unknown>]>;
   /** The enclosing layout cell's fallbacks (§6.3) — the one transport. */
   cell?: CellFallback;
-  /**
-   * @deprecated Legacy scalar spelling of `cell`, kept only for
-   * `export/typst/math.ts` (outside this phase's file set) until it passes
-   * `cell: ctx.cell`. `cell` wins when both are set.
-   */
-  cellAlign?: unknown;
-  /** @deprecated See {@link FenceOptionSource.cellAlign}. */
-  cellScale?: unknown;
-  /** @deprecated See {@link FenceOptionSource.cellAlign}. */
-  cellOverflow?: unknown;
 }
 
 /**
@@ -64,19 +54,12 @@ export function resolveFenceOptions(
     source.directiveStateMap,
     sourceLine,
   );
-  // One transport (`source.cell`); the scalar fallback is the legacy
-  // spelling and goes away with typst/math.ts's migration.
-  const fallback: CellFallback = source.cell ?? {
-    align: source.cellAlign ?? null,
-    scale: source.cellScale ?? null,
-    overflow: source.cellOverflow ?? null,
-  };
   return applyCellFallbacks(
     schema,
     mergeOptions(schema, directiveState, fenceOpts),
     fenceOpts,
     directiveState,
-    fallback,
+    source.cell ?? {},
     opts.alignAliasKeys,
   );
 }

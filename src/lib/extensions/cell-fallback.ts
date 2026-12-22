@@ -21,9 +21,10 @@ import { RESET } from "./fence-options";
 
 /** Cell fallback values (`ResolvedLayoutCell.align` / `.scale` / `.overflow`). */
 export interface CellFallback {
-  align?: unknown;
-  scale?: unknown;
-  overflow?: unknown;
+  /** `""` = the raw layer degraded (e.g. `align=up`) to "no fallback". */
+  align?: "left" | "center" | "right" | "" | null;
+  scale?: number | null;
+  overflow?: "fit" | "scroll" | "" | null;
 }
 
 export function isExplicit(

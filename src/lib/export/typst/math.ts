@@ -56,9 +56,7 @@ export function resolveMathOptions(
   return sharedMathOpts(
     {
       directiveStateMap: ctx.mathDirectiveStateMap,
-      cellAlign: ctx.cellAlign,
-      cellScale: ctx.cellScale,
-      cellOverflow: ctx.cellOverflow,
+      cell: ctx.cell,
     },
     sourceLine,
     fenceOpts,
@@ -109,7 +107,7 @@ export function toMathPngOptions(
     // §7.5: a scaled layout cell folds its scale into the capture *target*
     // (never a post-hoc bitmap upscale); `targetFontSize` is part of the
     // raster cache key, so scaled and unscaled formulas never collide.
-    targetFontSize: ctx.mathTargetFontSizePx * (ctx.cellScale ?? 1),
+    targetFontSize: ctx.mathTargetFontSizePx * (ctx.cell?.scale ?? 1),
     trimToInk: false,
     matchDomInk: true,
     color: ctx.mathColor,

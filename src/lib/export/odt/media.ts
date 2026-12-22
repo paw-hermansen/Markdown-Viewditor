@@ -39,11 +39,7 @@ function sourceOf(
 ): FenceOptionSource {
   return {
     directiveStateMap,
-    cell: {
-      align: ctx.cellAlign,
-      scale: ctx.cellScale,
-      overflow: ctx.cellOverflow,
-    },
+    cell: ctx.cell,
   };
 }
 
@@ -215,7 +211,7 @@ export async function renderMathObject(
         // §7.5: a scaled layout cell folds its scale into the capture
         // target (never a bitmap upscale); line-breaking width is the
         // *unscaled* cell width.
-        targetFontSize: ctx.mathTargetFontSize * (ctx.cellScale ?? 1),
+        targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
         ...(display
           ? { layoutWidthPx: ctx.cellContentWidthPx ?? undefined }
           : {}),
@@ -247,7 +243,7 @@ export async function renderMathObject(
 
   try {
     // §7.5: native formulas scale via the KaTeX base size multiplier.
-    const cellScale = ctx.cellScale ?? 1;
+    const cellScale = ctx.cell?.scale ?? 1;
     const mathmlOpts: MathmlRenderOptions =
       cellScale !== 1
         ? { ...renderOpts, fontsize: (renderOpts.fontsize ?? 1) * cellScale }

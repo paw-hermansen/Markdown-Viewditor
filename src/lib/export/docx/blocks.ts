@@ -598,17 +598,14 @@ async function renderLayoutTable(
       const cellWidthTwips = colTwips
         .slice(cell.colIndex, cell.colIndex + cell.span)
         .reduce((a, b) => a + b, 0);
-      const previous = {
-        width: ctx.cellContentWidthPx,
-        align: ctx.cellAlign,
-        scale: ctx.cellScale,
-        overflow: ctx.cellOverflow,
-      };
+      const previous = { width: ctx.cellContentWidthPx, cell: ctx.cell };
       ctx.cellContentWidthPx =
         ((cellWidthTwips - 2 * halfGapTwips) / 1440) * 96;
-      ctx.cellAlign = cell.align;
-      ctx.cellScale = cell.scale;
-      ctx.cellOverflow = cell.overflow;
+      ctx.cell = {
+        align: cell.align,
+        scale: cell.scale,
+        overflow: cell.overflow,
+      };
       let bodyXml = "";
       try {
         bodyXml = cellRanges[cell.index]
@@ -616,9 +613,7 @@ async function renderLayoutTable(
           : "";
       } finally {
         ctx.cellContentWidthPx = previous.width;
-        ctx.cellAlign = previous.align;
-        ctx.cellScale = previous.scale;
-        ctx.cellOverflow = previous.overflow;
+        ctx.cell = previous.cell;
       }
       // OOXML invariant: a `w:tc` holds at least one `w:p` and its last
       // child is a `w:p` (§7.4).

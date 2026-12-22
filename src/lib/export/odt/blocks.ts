@@ -69,9 +69,9 @@ export function layoutParagraphStyle(
   ctx: OdtBuildContext,
   base: string,
 ): string {
-  const scale = ctx.cellScale ?? 1;
+  const scale = ctx.cell?.scale ?? 1;
   const align =
-    ctx.cellAlign && ctx.cellAlign !== "left" ? ctx.cellAlign : null;
+    ctx.cell?.align && ctx.cell.align !== "left" ? ctx.cell.align : null;
   if (scale === 1 && !align) return base;
   const suffix =
     (align ? `_${align === "center" ? "Center" : "Right"}` : "") +
@@ -379,24 +379,15 @@ async function renderLayoutCellXml(
     `<style:style style:name="${styleName}" style:family="table-cell"><style:table-cell-properties ${border} fo:padding="${(grid.gap / 2 / 96).toFixed(4)}in" style:vertical-align="${cell.valign === "top" ? "top" : cell.valign === "bottom" ? "bottom" : "middle"}"/></style:style>`,
   );
 
-  const previous = {
-    width: ctx.cellContentWidthPx,
-    align: ctx.cellAlign,
-    scale: ctx.cellScale,
-    overflow: ctx.cellOverflow,
-  };
+  const previous = { width: ctx.cellContentWidthPx, cell: ctx.cell };
   ctx.cellContentWidthPx = Math.max(0, spannedPx - grid.gap);
-  ctx.cellAlign = cell.align;
-  ctx.cellScale = cell.scale;
-  ctx.cellOverflow = cell.overflow;
+  ctx.cell = { align: cell.align, scale: cell.scale, overflow: cell.overflow };
   let content = "";
   try {
     content = range ? await renderTokens(ctx, range.inner) : "";
   } finally {
     ctx.cellContentWidthPx = previous.width;
-    ctx.cellAlign = previous.align;
-    ctx.cellScale = previous.scale;
-    ctx.cellOverflow = previous.overflow;
+    ctx.cell = previous.cell;
   }
   if (!content.trim()) {
     content = `<text:p text:style-name="${S.body}"/>`;

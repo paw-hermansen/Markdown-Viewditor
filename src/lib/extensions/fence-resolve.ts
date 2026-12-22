@@ -27,10 +27,12 @@ interface CellFallbackMeta {
 /** Read the layout-cell fallbacks stamped on a fence token. */
 export function cellFallbackFromToken(token: FenceTokenLike): CellFallback {
   const meta = (token.meta ?? null) as CellFallbackMeta | null;
+  // The meta values come from ResolvedLayoutCell (layout/plugin.ts stamps
+  // them); cast at this one boundary to the typed transport.
   return {
-    align: meta?._cellAlign,
-    scale: meta?._cellScale,
-    overflow: meta?._cellOverflow,
+    align: meta?._cellAlign as CellFallback["align"],
+    scale: meta?._cellScale as CellFallback["scale"],
+    overflow: meta?._cellOverflow as CellFallback["overflow"],
   };
 }
 

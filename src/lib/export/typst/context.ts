@@ -108,32 +108,17 @@ export interface TypstBuildContext {
   cellContentWidthPx?: number | null;
   /** The enclosing layout cell's fallbacks (§6.3) — the one transport. */
   cell?: CellFallback;
-  /**
-   * @deprecated Scalar mirror of `cell.align` for `export/typst/math.ts`,
-   * which reads these fields and is outside this phase's file set. Kept in
-   * step by {@link setCellFallback}; delete together with math.ts's reads.
-   */
-  cellAlign?: "left" | "center" | "right" | null;
-  /** @deprecated Scalar mirror of `cell.scale` — see {@link cellAlign}. */
-  cellScale?: number;
-  /** @deprecated Scalar mirror of `cell.overflow` — see {@link cellAlign}. */
-  cellOverflow?: "fit" | "scroll" | null;
 }
 
 /**
  * Set (or clear) the enclosing layout cell's fallbacks on the context —
- * the one write path for {@link TypstBuildContext.cell}, keeping the
- * deprecated scalar mirrors (`cellAlign`/`cellScale`/`cellOverflow`) in
- * step for their one remaining reader (typst/math.ts).
+ * the one write path for {@link TypstBuildContext.cell}.
  */
 export function setCellFallback(
   ctx: TypstBuildContext,
   cell: CellFallback | null | undefined,
 ): void {
   ctx.cell = cell ?? undefined;
-  ctx.cellAlign = cell?.align as "left" | "center" | "right" | null | undefined;
-  ctx.cellScale = cell?.scale as number | undefined;
-  ctx.cellOverflow = cell?.overflow as "fit" | "scroll" | null | undefined;
 }
 
 export function createBuildContext(

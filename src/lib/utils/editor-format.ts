@@ -416,17 +416,71 @@ export function insertFormattingEdit(
 
 /* ──────────────────── CodeMirror adapter ─────────────────────────────── */
 
-function currentDocSelection(view: EditorView): {
+/**
+ * How far past each end of the selection the pure transforms read:
+ * - the selected text and the delimiters hugging it (up to 3 characters for
+ *   the italic ladder; `applyWrapSelection`'s delimiters are added on top);
+ * - `toggleCodeEdit`'s `from - 100` … `to + 100` windows around the
+ *   selection, and the fences it finds there (`openFenceStart - 2`, at worst
+ *   `from - 102`; `closeFenceEnd + 2`, at worst `to + 105`);
+ * - `lineAt(docText, from)`: the whole line containing `from`, which is
+ *   within the line containing `to`.
+ * The window must also end at the real document end whenever the transforms'
+ * `docText.length` boundary checks could reach it — `Math.min(docLength, …)`
+ * in `currentDocSelection` guarantees that, and the fence reads then stay
+ * strictly inside the window.
+ */
+const WINDOW_BEFORE = 102;
+const WINDOW_AFTER = 106;
+
+/**
+ * The selection plus a bounded window of the document around it. The
+ * transforms only slice small windows around the selection (see
+ * `WINDOW_BEFORE`/`WINDOW_AFTER`), so a whole-document `doc.toString()` per
+ * format command is pure waste on large documents. `from`/`to` are relative
+ * to `docText`; `base` translates transform results back to absolute doc
+ * positions in `applyEdit`.
+ */
+function currentDocSelection(
+  view: EditorView,
+  extraBefore = 0,
+  extraAfter = 0,
+): {
   docText: string;
   from: number;
   to: number;
+  base: number;
 } {
   const { from, to } = view.state.selection.main;
-  return { docText: view.state.doc.toString(), from, to };
+  const doc = view.state.doc;
+  const start = Math.max(
+    0,
+    Math.min(from - (WINDOW_BEFORE + extraBefore), doc.lineAt(from).from),
+  );
+  const end = Math.min(
+    doc.length,
+    Math.max(doc.lineAt(to).to, to + (WINDOW_AFTER + extraAfter)),
+  );
+  return {
+    docText: doc.sliceString(start, end),
+    from: from - start,
+    to: to - start,
+    base: start,
+  };
 }
 
-function applyEdit(view: EditorView, edit: FormatEdit): void {
-  view.dispatch({ changes: edit.changes, selection: edit.selection });
+function applyEdit(view: EditorView, edit: FormatEdit, base: number): void {
+  view.dispatch({
+    changes: {
+      from: edit.changes.from + base,
+      to: edit.changes.to + base,
+      insert: edit.changes.insert,
+    },
+    selection: {
+      anchor: edit.selection.anchor + base,
+      head: edit.selection.head + base,
+    },
+  });
   view.focus();
 }
 
@@ -435,27 +489,31 @@ export function applyWrapSelection(
   before: string,
   after: string,
 ): void {
-  const { docText, from, to } = currentDocSelection(view);
-  applyEdit(view, wrapSelectionEdit(docText, from, to, before, after));
+  const { docText, from, to, base } = currentDocSelection(
+    view,
+    before.length,
+    after.length,
+  );
+  applyEdit(view, wrapSelectionEdit(docText, from, to, before, after), base);
 }
 
 export function applyToggleItalic(view: EditorView): void {
-  const { docText, from, to } = currentDocSelection(view);
-  applyEdit(view, toggleItalicEdit(docText, from, to));
+  const { docText, from, to, base } = currentDocSelection(view);
+  applyEdit(view, toggleItalicEdit(docText, from, to), base);
 }
 
 export function applyInsertLink(view: EditorView): void {
-  const { docText, from, to } = currentDocSelection(view);
-  applyEdit(view, insertLinkEdit(docText, from, to));
+  const { docText, from, to, base } = currentDocSelection(view);
+  applyEdit(view, insertLinkEdit(docText, from, to), base);
 }
 
 export function applyToggleCode(view: EditorView): void {
-  const { docText, from, to } = currentDocSelection(view);
-  applyEdit(view, toggleCodeEdit(docText, from, to));
+  const { docText, from, to, base } = currentDocSelection(view);
+  applyEdit(view, toggleCodeEdit(docText, from, to), base);
 }
 
 export function applyInsertFormatting(view: EditorView, format: string): void {
-  const { docText, from, to } = currentDocSelection(view);
+  const { docText, from, to, base } = currentDocSelection(view);
   const edit = insertFormattingEdit(docText, from, to, format);
-  if (edit) applyEdit(view, edit);
+  if (edit) applyEdit(view, edit, base);
 }

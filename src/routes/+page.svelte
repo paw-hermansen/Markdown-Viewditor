@@ -499,6 +499,13 @@ import type { FindMatch } from "$lib/utils/find-matches";
    * executor and after every committed render (the marks live in the DOM the
    * render rebuilds).
    */
+  /** The viewer subtree was rebuilt: repaint find marks and let the
+   *  scroll-sync measurement cache re-measure (utils/scroll-sync.ts). */
+  function handleRendered() {
+    scrollSync?.invalidateViewerCache();
+    repaintViewerFind();
+  }
+
   function repaintViewerFind() {
     const root = viewerComponent?.getViewerContentElement();
     if (!root) return;
@@ -784,7 +791,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
       hidden={viewMode === "editor"}
       onViewerReady={handleViewerReady}
       onLocalMarkdownOpen={fileOps.openFile}
-      onRendered={repaintViewerFind}
+      onRendered={handleRendered}
       onTaskToggle={(line) => editorComponent?.toggleTaskAtLine(line) ?? false}
     />
   </div>

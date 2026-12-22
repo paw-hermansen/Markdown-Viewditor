@@ -1,4 +1,4 @@
-import type { FenceOptionSchema } from "../types";
+import type { FenceOptionSchema, FencePropertySchema } from "../types";
 
 /**
  * Attribute schemas and resolved types for the layout block extension
@@ -15,7 +15,48 @@ import type { FenceOptionSchema } from "../types";
  * sentinel defaults (`""` for strings, absence for `scale`) rather than
  * absolute values — `validateExplicitFenceOptions` preserves absence and
  * the resolver falls back up the chain.
+ *
+ * **Inherit-marker rule (the shared contract's one exception).** The
+ * shared merge contract — "missing keys are filled with defaults"
+ * (`fence-options.ts` → `mergeOptions`) — is WRONG for the Tier 2/3
+ * schemas: filling `border: false` / `scale: 1` / `align: ""` defaults
+ * over absent keys would destroy inheritance. Every Tier 2/3 property is
+ * therefore marked `inherit: true` (see {@link LayoutPropertySchema}) and
+ * the layout resolve pass honors the marker (`explicitLayer` in
+ * `layers.ts` keeps absent keys absent and clears `!key` resets back to
+ * inherit). Never run `mergeOptions` over `LAYOUT_COLUMN_SCHEMA` or
+ * `LAYOUT_CELL_SCHEMA`. `LAYOUT_CONTAINER_SCHEMA` is unmarked on purpose:
+ * Tier 1 is the chain's base, so its defaults ARE the fallback values and
+ * `mergeOptions` is correct for it and it alone.
  */
+
+/**
+ * A schema property that participates in layout's 3-tier inheritance.
+ *
+ * The marker is declared locally (not on `FencePropertySchema` in
+ * `extensions/types.ts`) because that shared type is outside this
+ * subsystem's file set; when it gains an `inherit`/`optional` flag
+ * upstream, delete this alias and keep the schemas unchanged.
+ */
+export interface LayoutPropertySchema extends FencePropertySchema {
+  /**
+   * Inherit sentinel: `default` names the "unspecified" state — it must
+   * NOT be filled in over an absent key. Absent or `!key`-reset means
+   * "inherit from the tier above" (for `span`/`width`, whose tiers have no
+   * parent: fall back to their documented placement default — `1` span,
+   * the `widths` sugar).
+   */
+  inherit?: true;
+}
+
+/** Schema for an inherit-aware tier (Column/Cell): every key is a sentinel. */
+export type LayoutOptionSchema = Record<string, LayoutPropertySchema>;
+
+/**
+ * Grid width ceiling: the `col1..col12` slots and `span`'s schema max.
+ * The resolver's count clamps use this, not a re-derived literal.
+ */
+export const MAX_LAYOUT_COLUMNS = 12;
 
 /** Horizontal alignment. */
 export type LayoutAlign = "left" | "center" | "right";
@@ -151,18 +192,7 @@ export const LAYOUT_CONTAINER_SCHEMA: FenceOptionSchema = {
     values: [
       "row",
       "auto",
-      "1",
-      "2",
-      "3",
-      "4",
-      "5",
-      "6",
-      "7",
-      "8",
-      "9",
-      "10",
-      "11",
-      "12",
+      ...Array.from({ length: MAX_LAYOUT_COLUMNS }, (_, i) => String(i + 1)),
     ],
     description:
       'Columns per row: "row" (one row sized by cell spans), "auto" (natural-width flow), or 1..12',
@@ -215,7 +245,7 @@ export const LAYOUT_CONTAINER_SCHEMA: FenceOptionSchema = {
   // col1..col12 hold quoted attribute strings parsed against
   // LAYOUT_COLUMN_SCHEMA (plan §3.1, "Option A" column config).
   ...Object.fromEntries(
-    Array.from({ length: 12 }, (_, i) => [
+    Array.from({ length: MAX_LAYOUT_COLUMNS }, (_, i) => [
       `col${i + 1}`,
       {
         type: "string",
@@ -226,35 +256,43 @@ export const LAYOUT_CONTAINER_SCHEMA: FenceOptionSchema = {
   ),
 };
 
-/** Tier 2 — column schema, parsed from `colN="..."` attribute strings. */
-export const LAYOUT_COLUMN_SCHEMA: FenceOptionSchema = {
+/**
+ * Tier 2 — column schema, parsed from `colN="..."` attribute strings.
+ * Every key is `inherit: true`: absent = inherit from the Container tier.
+ */
+export const LAYOUT_COLUMN_SCHEMA: LayoutOptionSchema = {
   width: {
     type: "string",
     default: "equal",
+    inherit: true,
     description:
-      'Track width: "auto" (shrink-wrap), a weight 1..100, or "equal" (unspecified → equal share)',
+      'Track width: "auto" (shrink-wrap), a weight 1..100, or "equal" (unspecified → inherit, then the widths sugar or an equal share)',
   },
   align: {
     type: "string",
     default: "",
     values: ALIGN_VALUES,
+    inherit: true,
     description: 'Horizontal alignment for cells in this column ("" = inherit)',
   },
   valign: {
     type: "string",
     default: "",
     values: VALIGN_VALUES,
+    inherit: true,
     description: 'Vertical alignment for cells in this column ("" = inherit)',
   },
   overflow: {
     type: "string",
     default: "",
     values: OVERFLOW_VALUES,
+    inherit: true,
     description: 'Overflow behavior for cells in this column ("" = inherit)',
   },
   border: {
     type: "boolean",
     default: false,
+    inherit: true,
     description:
       "Borders for the cells of this column — collapsed shared edges merge them into a band (absent = inherit)",
   },
@@ -263,40 +301,50 @@ export const LAYOUT_COLUMN_SCHEMA: FenceOptionSchema = {
     default: 1,
     min: 0.25,
     max: 4,
+    inherit: true,
     description: "Content scale for cells in this column (absent = inherit)",
   },
 };
 
-/** Tier 3 — cell schema, parsed from `||| {...}` attribute strings. */
-export const LAYOUT_CELL_SCHEMA: FenceOptionSchema = {
+/**
+ * Tier 3 — cell schema, parsed from `||| {...}` attribute strings.
+ * Every key is `inherit: true`: absent = inherit (nearest tier wins).
+ */
+export const LAYOUT_CELL_SCHEMA: LayoutOptionSchema = {
   span: {
     type: "number",
     default: 1,
     min: 1,
-    max: 12,
-    description: "Number of grid columns this cell spans",
+    max: MAX_LAYOUT_COLUMNS,
+    inherit: true,
+    description:
+      "Number of grid columns this cell spans (absent = 1; clamped to the column count at placement)",
   },
   align: {
     type: "string",
     default: "",
     values: ALIGN_VALUES,
+    inherit: true,
     description: 'Horizontal alignment override ("" = inherit)',
   },
   valign: {
     type: "string",
     default: "",
     values: VALIGN_VALUES,
+    inherit: true,
     description: 'Vertical alignment override ("" = inherit)',
   },
   overflow: {
     type: "string",
     default: "",
     values: OVERFLOW_VALUES,
+    inherit: true,
     description: 'Overflow override ("" = inherit)',
   },
   border: {
     type: "boolean",
     default: false,
+    inherit: true,
     description:
       "Border around this cell — an emphasis box on its own, or `false` to punch a hole in a container grid (absent = inherit)",
   },
@@ -305,6 +353,7 @@ export const LAYOUT_CELL_SCHEMA: FenceOptionSchema = {
     default: 1,
     min: 0.25,
     max: 4,
+    inherit: true,
     description: "Content-scale override (absent = inherit)",
   },
 };

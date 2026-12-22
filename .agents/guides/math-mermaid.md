@@ -125,7 +125,7 @@ shim if Mermaid ever ships its own fallback.
 
 ## Mermaid SVG Id Scoping
 
-`namespaceSvgIds()` in the mermaid `renderer.ts` renames every id of a
+`namespaceSvgIds()` in the mermaid `svg-utils.ts` renames every id of a
 rendered diagram (`mmd-0` → `mmd-svg-{wrapper}-mmd-0`) so several copies can
 coexist, and rewrites the diagram's own `<style>` references to follow.
 Mermaid serializes that CSS **compactly** (`#mmd-0{font-size:16px;…}`), so the
@@ -417,7 +417,7 @@ partially parse would override them. Contracts:
   crosshead's `rotate(45deg)`, neo-look drop shadows) — SVG 1.1
   presentation attributes cannot express them, and svgio ignores those
   rules today anyway (not a regression).
-- Runs in the export render tail only (renderer.ts `renderMermaidSvgForVariant`,
+- Runs in the export render tail only (export-render.ts `renderMermaidSvgForVariant`,
   before `namespaceSvgIds` so `url(#…)` values follow the renamed ids),
   covering both the vector ODT and the resvg PNG rasterization. The PDF
   print clone keeps its `<style>`: browsers apply CSS correctly.

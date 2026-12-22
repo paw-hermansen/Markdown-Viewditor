@@ -1,4 +1,4 @@
-import type { MarkdownExtension } from "../types";
+import type { MarkdownExtension, MarkdownRenderEnv } from "../types";
 import { VEGA_LITE_PATTERNS } from "../pre-scan";
 import { mergeOptions } from "../directive-merge";
 import { VEGA_LITE_OPTIONS_SCHEMA } from "./schema";
@@ -55,11 +55,12 @@ export const vegaLiteExtension: MarkdownExtension = {
     content: string,
     _language: string,
     options: Record<string, unknown>,
-    env?: Record<string, unknown>,
+    env?: MarkdownRenderEnv,
   ): string | null {
     if (!renderer) return null;
     // Use the pre-render pass's theme snapshot (if any) so the cache lookup
-    // matches the keys the pass filled — the mermaid THEME_SNAPSHOT contract.
+    // matches the keys the pass filled — the shared THEME_SNAPSHOT contract
+    // (see extensions/fence-render-cache.ts).
     return renderer.renderVegaLiteFence(content, resolveOptions(options), env);
   },
 };

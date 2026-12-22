@@ -26,16 +26,24 @@ export function uniqueDrawName(ctx: OdtBuildContext, base: string): string {
   return count === 0 ? base : `${base}_${count + 1}`;
 }
 
-/** The namespace's directive map plus the cell's fallbacks (§6.3). */
+/**
+ * The namespace's directive map plus the cell's fallbacks (§6.3) as one
+ * `CellFallback` — the same transport the viewer reads off fence tokens.
+ * (`OdtBuildContext` still carries the scalars; its blocks walker sets
+ * them — `odt/context.ts`/`odt/blocks.ts` are outside this phase's file
+ * set, so they are wrapped here rather than collapsed at the source.)
+ */
 function sourceOf(
   ctx: OdtBuildContext,
   directiveStateMap: FenceOptionSource["directiveStateMap"],
 ): FenceOptionSource {
   return {
     directiveStateMap,
-    cellAlign: ctx.cellAlign,
-    cellScale: ctx.cellScale,
-    cellOverflow: ctx.cellOverflow,
+    cell: {
+      align: ctx.cellAlign,
+      scale: ctx.cellScale,
+      overflow: ctx.cellOverflow,
+    },
   };
 }
 

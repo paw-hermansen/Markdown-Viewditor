@@ -94,9 +94,7 @@ function sourceOf(
 ): FenceOptionSource {
   return {
     directiveStateMap,
-    cellAlign: ctx.cellAlign,
-    cellScale: ctx.cellScale,
-    cellOverflow: ctx.cellOverflow,
+    cell: ctx.cell,
   };
 }
 

@@ -1,7 +1,10 @@
 import type { FenceOptionSchema } from "$lib/extensions/types";
 import { lookupDirectiveState } from "$lib/extensions/directives";
 import { mergeOptions } from "$lib/extensions/directive-merge";
-import { applyCellFallbacks } from "$lib/extensions/cell-fallback";
+import {
+  applyCellFallbacks,
+  type CellFallback,
+} from "$lib/extensions/cell-fallback";
 import {
   KATEX_OPTIONS_SCHEMA,
   resolveMathAlign,
@@ -22,13 +25,25 @@ import {
 /**
  * What fence-option resolution needs from an export build context: the
  * cumulative directive-state entries for the fence's namespace, plus the
- * enclosing layout cell's fallbacks (§6.3). `OdtBuildContext`,
- * `DocxBuildContext`, and `TypstBuildContext` all carry these fields.
+ * enclosing layout cell's fallbacks (§6.3) as ONE `CellFallback` object —
+ * the same transport shape the viewer reads off fence tokens
+ * (`_cellAlign`/`_cellScale`/`_cellOverflow` meta → `cellFallbackFromToken`).
+ * `OdtBuildContext`, `DocxBuildContext`, and `TypstBuildContext` all carry
+ * these fields.
  */
 export interface FenceOptionSource {
   directiveStateMap: Array<[number, Record<string, unknown>]>;
+  /** The enclosing layout cell's fallbacks (§6.3) — the one transport. */
+  cell?: CellFallback;
+  /**
+   * @deprecated Legacy scalar spelling of `cell`, kept only for
+   * `export/typst/math.ts` (outside this phase's file set) until it passes
+   * `cell: ctx.cell`. `cell` wins when both are set.
+   */
   cellAlign?: unknown;
+  /** @deprecated See {@link FenceOptionSource.cellAlign}. */
   cellScale?: unknown;
+  /** @deprecated See {@link FenceOptionSource.cellAlign}. */
   cellOverflow?: unknown;
 }
 
@@ -49,16 +64,19 @@ export function resolveFenceOptions(
     source.directiveStateMap,
     sourceLine,
   );
+  // One transport (`source.cell`); the scalar fallback is the legacy
+  // spelling and goes away with typst/math.ts's migration.
+  const fallback: CellFallback = source.cell ?? {
+    align: source.cellAlign ?? null,
+    scale: source.cellScale ?? null,
+    overflow: source.cellOverflow ?? null,
+  };
   return applyCellFallbacks(
     schema,
     mergeOptions(schema, directiveState, fenceOpts),
     fenceOpts,
     directiveState,
-    {
-      align: source.cellAlign ?? null,
-      scale: source.cellScale ?? null,
-      overflow: source.cellOverflow ?? null,
-    },
+    fallback,
     opts.alignAliasKeys,
   );
 }

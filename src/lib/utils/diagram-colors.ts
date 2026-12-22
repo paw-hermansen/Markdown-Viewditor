@@ -40,6 +40,39 @@ export function isDiagramScheme(name: unknown): name is DiagramScheme {
 }
 
 /**
+ * The active app theme's identity, as the diagram renderers key their caches
+ * on it (and as the pre-render passes snapshot it into the markdown-it env —
+ * see `extensions/fence-render-cache.ts`). `type` is `"dark"` for dark app
+ * themes and `"default"` otherwise (Mermaid's vocabulary: its stock light
+ * theme is named `default`); `themeId` is the stable theme id from
+ * `data-theme-id` (custom themes included).
+ */
+export interface AppThemeInfo {
+  type: "default" | "dark";
+  themeId: string;
+}
+
+/**
+ * Read the app theme from the DOM (setTheme's atomic `data-theme` /
+ * `data-theme-id` attributes on `<html>`). The single home of this read —
+ * Mermaid, Vega-Lite, and SMILES all key their renders on it. Reads from
+ * the DOM (rather than the viewer store) to avoid a circular dependency;
+ * DOM-less environments report the built-in light theme.
+ */
+export function getAppTheme(): AppThemeInfo {
+  if (typeof document !== "undefined") {
+    const type: AppThemeInfo["type"] =
+      document.documentElement.getAttribute("data-theme") === "dark"
+        ? "dark"
+        : "default";
+    const themeId =
+      document.documentElement.getAttribute("data-theme-id") ?? "unknown";
+    return { type, themeId };
+  }
+  return { type: "default", themeId: "unknown" };
+}
+
+/**
  * The seven theme tokens that feed diagram surface and scale derivation,
  * plus the optional `--mermaid-main-bkg` node-fill pin for custom themes.
  */

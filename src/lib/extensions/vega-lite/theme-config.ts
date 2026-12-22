@@ -39,6 +39,7 @@ import {
   buildDiagramPalette,
   FALLBACK_CATEGORY,
   FIXED_DIAGRAM_THEMES,
+  getAppTheme,
   isDiagramScheme,
   readCategoryOverrides,
   readViewerSeedTokens,
@@ -48,29 +49,12 @@ import {
   type FixedDiagramTheme,
 } from "$lib/utils/diagram-colors";
 
-export type {
-  CategoryOverrides,
-  DiagramPalette,
-  DiagramScheme,
-  DiagramSeedTokens,
-  FixedDiagramTheme,
-} from "$lib/utils/diagram-colors";
-
+// Thin re-exports kept for existing test import paths (the color model's
+// home is $lib/utils/diagram-colors — import it directly in new code).
 export {
-  CATEGORY_HUE_OFFSETS,
   contrastColor,
-  contrastInk,
-  deriveCategoryPalette,
   deriveFillPalette,
-  deriveHeatmapRamp,
-  deriveDivergingRamp,
-  deriveMarkPalette,
-  deriveSequentialRamp,
   FALLBACK_CATEGORY,
-  fillCategorySlots,
-  inkVariant,
-  SERIES_STRIDE,
-  spreadSeries,
 } from "$lib/utils/diagram-colors";
 
 /**
@@ -105,25 +89,6 @@ function withAlpha(color: string, alpha: number): string {
 const EXPORT_FONT_STACK = "Liberation Sans, Arial, Helvetica, sans-serif";
 
 const FALLBACK_FONT_STACK = "Helvetica, Arial, sans-serif";
-
-export interface VegaAppThemeInfo {
-  type: "light" | "dark";
-  themeId: string;
-}
-
-/** Read the app theme from the DOM (setTheme's atomic attributes). */
-export function getVegaAppTheme(): VegaAppThemeInfo {
-  if (typeof document !== "undefined") {
-    const type: "light" | "dark" =
-      document.documentElement.getAttribute("data-theme") === "dark"
-        ? "dark"
-        : "light";
-    const themeId =
-      document.documentElement.getAttribute("data-theme-id") ?? "unknown";
-    return { type, themeId };
-  }
-  return { type: "light", themeId: "unknown" };
-}
 
 /**
  * The document's font for charts in the viewer and the theme-capable
@@ -239,7 +204,7 @@ export function resolveVegaThemeContext(args: {
   const scheme: DiagramScheme = isDiagramScheme(args.theme)
     ? args.theme
     : "quiet";
-  const dark = !isExport && getVegaAppTheme().type === "dark";
+  const dark = !isExport && getAppTheme().type === "dark";
   const lightProjection = isExport;
   const seed = readViewerSeedTokens(dark, lightProjection);
   const palette = buildDiagramPalette(

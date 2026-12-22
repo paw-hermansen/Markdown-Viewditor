@@ -9,6 +9,7 @@
  * once plus label references).
  */
 import type Token from "markdown-it/lib/token.mjs";
+import type { CellFallback } from "$lib/extensions/cell-fallback";
 import type { InvokeImpl } from "../assets";
 import type { ResolvedImage } from "../images";
 import { HLJS_COLORS } from "../highlight";
@@ -99,13 +100,40 @@ export interface TypstBuildContext {
   /**
    * Scoped layout-cell overrides (plan §7.2/§7.5) set while rendering one
    * `|||` cell's inner tokens: the width every dimension helper clamps to
-   * (instead of `TYPST_PAGE_CONTENT_WIDTH_PX`), the align fallback below
-   * fence attrs/directive state, and the content-scale multiplier.
+   * (instead of `TYPST_PAGE_CONTENT_WIDTH_PX`), and the cell's option
+   * fallbacks (§6.3) — one `CellFallback` object, the same transport the
+   * viewer reads off fence tokens. Written only through
+   * {@link setCellFallback}.
    */
   cellContentWidthPx?: number | null;
+  /** The enclosing layout cell's fallbacks (§6.3) — the one transport. */
+  cell?: CellFallback;
+  /**
+   * @deprecated Scalar mirror of `cell.align` for `export/typst/math.ts`,
+   * which reads these fields and is outside this phase's file set. Kept in
+   * step by {@link setCellFallback}; delete together with math.ts's reads.
+   */
   cellAlign?: "left" | "center" | "right" | null;
+  /** @deprecated Scalar mirror of `cell.scale` — see {@link cellAlign}. */
   cellScale?: number;
+  /** @deprecated Scalar mirror of `cell.overflow` — see {@link cellAlign}. */
   cellOverflow?: "fit" | "scroll" | null;
+}
+
+/**
+ * Set (or clear) the enclosing layout cell's fallbacks on the context —
+ * the one write path for {@link TypstBuildContext.cell}, keeping the
+ * deprecated scalar mirrors (`cellAlign`/`cellScale`/`cellOverflow`) in
+ * step for their one remaining reader (typst/math.ts).
+ */
+export function setCellFallback(
+  ctx: TypstBuildContext,
+  cell: CellFallback | null | undefined,
+): void {
+  ctx.cell = cell ?? undefined;
+  ctx.cellAlign = cell?.align as "left" | "center" | "right" | null | undefined;
+  ctx.cellScale = cell?.scale as number | undefined;
+  ctx.cellOverflow = cell?.overflow as "fit" | "scroll" | null | undefined;
 }
 
 export function createBuildContext(

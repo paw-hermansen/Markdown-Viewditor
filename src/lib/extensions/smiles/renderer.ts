@@ -1,5 +1,6 @@
-import { escapeHtml } from "$lib/utils/escape";
+import { getAppTheme } from "$lib/utils/diagram-colors";
 import { mergeOptions } from "../directive-merge";
+import { errorBlock } from "../fence-blocks";
 import { SMILES_OPTIONS_SCHEMA } from "./schema";
 import { normalizeSmilesTextPlacement } from "./text-offsets";
 
@@ -119,10 +120,7 @@ export function resolveSmilesOptions(
 /** `theme=auto` follows the app theme; anything else is a library theme name. */
 function resolveThemeName(theme: string): string {
   if (theme !== "auto") return theme;
-  if (typeof document === "undefined") return "light";
-  return document.documentElement.getAttribute("data-theme") === "dark"
-    ? "dark"
-    : "light";
+  return getAppTheme().type === "dark" ? "dark" : "light";
 }
 
 /** Safety pad around the ink-fitted box (stroke overshoot, antialiasing). */
@@ -415,11 +413,11 @@ export function renderSmilesFence(
     return `<div class="smiles-block" data-align="${options.align}"${fitAttribute}>${body}</div>`;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return (
-      `<div class="smiles-block smiles-error-block" data-align="${options.align}">` +
-      `<pre class="smiles-error">${escapeHtml(content.trimEnd())}</pre>` +
-      `<p class="smiles-error-msg">SMILES rendering failed: ${escapeHtml(message)}</p>` +
-      `</div>`
+    return errorBlock(
+      "smiles",
+      content.trimEnd(),
+      options.align,
+      `SMILES rendering failed: ${message}`,
     );
   }
 }

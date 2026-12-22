@@ -6,8 +6,14 @@
  * wrap/unwrap symmetry, the italic ladder, the inline⇄fenced code
  * round-trip, the heading level cycle and cursor placement.
  */
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+import { Text } from "@codemirror/state";
+import type { EditorView } from "codemirror";
 import {
+  applyInsertFormatting,
+  applyToggleCode,
+  applyToggleItalic,
+  applyWrapSelection,
   insertFormattingEdit,
   insertLinkEdit,
   toggleCodeEdit,
@@ -235,3 +241,167 @@ function apply(
     docText.slice(edit.changes.to)
   );
 }
+
+/**
+ * Adapter tests. `currentDocSelection` hands the transforms a bounded window
+ * of the document instead of `doc.toString()`, and `applyEdit` translates the
+ * result back to absolute positions — so for any selection, however deep in
+ * the document and however long its line, the dispatched edit must be exactly
+ * what the pure transform computes over the whole document.
+ */
+describe("CodeMirror adapter (bounded doc window)", () => {
+  function mockView(docText: string, from: number, to = from) {
+    const dispatch = vi.fn();
+    const view = {
+      state: {
+        doc: Text.of(docText.split("\n")),
+        selection: { main: { from, to } },
+      },
+      dispatch,
+      focus: vi.fn(),
+    } as unknown as EditorView;
+    return { view, dispatch };
+  }
+
+  function largeDoc(lines: number): string {
+    return Array.from(
+      { length: lines },
+      (_, i) => `line ${i} with some filler text`,
+    ).join("\n");
+  }
+
+  it("wraps a selection deep in a large document like the pure transform", () => {
+    const docText = largeDoc(4000);
+    const line2000Start = docText.indexOf("line 2000 ");
+    const from = line2000Start + 5;
+    const to = from + 4;
+    const { view, dispatch } = mockView(docText, from, to);
+
+    applyWrapSelection(view, "**", "**");
+
+    expect(dispatch).toHaveBeenCalledWith(
+      wrapSelectionEdit(docText, from, to, "**", "**"),
+    );
+  });
+
+  it("reads only a bounded window of the document, never the whole text", () => {
+    const docText = largeDoc(4000);
+    const from = docText.indexOf("line 2000 ") + 5;
+    const { view } = mockView(docText, from, from + 4);
+    const doc = view.state.doc;
+    const sliceSpy = vi.spyOn(doc, "sliceString");
+    const toStringSpy = vi.spyOn(doc, "toString");
+
+    applyWrapSelection(view, "**", "**");
+
+    expect(toStringSpy).not.toHaveBeenCalled();
+    expect(sliceSpy).toHaveBeenCalledTimes(1);
+    const [start, end] = sliceSpy.mock.calls[0] as [number, number];
+    expect(start).toBeLessThanOrEqual(from);
+    expect(end).toBeGreaterThanOrEqual(from + 4);
+    expect(end - start).toBeLessThan(500);
+  });
+
+  it("climbs the italic ladder deep in a large document", () => {
+    const docText = largeDoc(3000);
+    const start = docText.indexOf("line 1500 ");
+    const from = start + 5;
+    const to = from + 4;
+    const { view, dispatch } = mockView(docText, from, to);
+
+    applyToggleItalic(view);
+
+    expect(dispatch).toHaveBeenCalledWith(toggleItalicEdit(docText, from, to));
+  });
+
+  it("converts inline code to a fenced block deep in a large document", () => {
+    const lines = Array.from({ length: 3000 }, (_, i) =>
+      i === 1500 ? "say `hi` now" : `line ${i} filler`,
+    );
+    const docText = lines.join("\n");
+    const start = docText.indexOf("say ");
+    const from = start + 5;
+    const to = from + 2;
+    const { view, dispatch } = mockView(docText, from, to);
+
+    applyToggleCode(view);
+
+    expect(dispatch).toHaveBeenCalledWith(toggleCodeEdit(docText, from, to));
+  });
+
+  it("unwraps a fenced block in the middle of a large document", () => {
+    const lines = Array.from({ length: 3000 }, (_, i) => `line ${i} filler`);
+    lines.splice(1500, 0, "before text", "```", "hi", "```", "after text");
+    const docText = lines.join("\n");
+    const start = docText.indexOf("\nhi\n") + 1;
+    const { view, dispatch } = mockView(docText, start, start + 2);
+
+    applyToggleCode(view);
+
+    expect(dispatch).toHaveBeenCalledWith(
+      toggleCodeEdit(docText, start, start + 2),
+    );
+  });
+
+  it("unwraps a fenced block at the very end of the document", () => {
+    const docText = `${largeDoc(500)}\n\`\`\`\ncode block\n\`\`\``;
+    const start = docText.indexOf("\ncode block\n") + 1;
+    const { view, dispatch } = mockView(docText, start, start + 4);
+
+    applyToggleCode(view);
+
+    expect(dispatch).toHaveBeenCalledWith(
+      toggleCodeEdit(docText, start, start + 4),
+    );
+  });
+
+  it("replaces the whole line for a heading when the line is longer than the window", () => {
+    const longLine = "word ".repeat(3000).trimEnd();
+    const docText = `${longLine}\nshort line`;
+    const from = 8000;
+    const { view, dispatch } = mockView(docText, from);
+
+    applyInsertFormatting(view, "heading");
+
+    expect(dispatch).toHaveBeenCalledWith(
+      insertFormattingEdit(docText, from, from, "heading"),
+    );
+    // The whole 14999-character line is the edit's range.
+    const edit = dispatch.mock.calls[0][0] as {
+      changes: { from: number; to: number };
+    };
+    expect(edit.changes).toEqual({
+      from: 0,
+      to: longLine.length,
+      insert: `## ${longLine}`,
+    });
+  });
+
+  it("formats selections at the very start and the very end of a document", () => {
+    const docText = largeDoc(2000);
+
+    const first = mockView(docText, 0, 4);
+    applyWrapSelection(first.view, "**", "**");
+    expect(first.dispatch).toHaveBeenCalledWith(
+      wrapSelectionEdit(docText, 0, 4, "**", "**"),
+    );
+
+    const end = docText.length;
+    const last = mockView(docText, end - 4, end);
+    applyToggleItalic(last.view);
+    expect(last.dispatch).toHaveBeenCalledWith(
+      toggleItalicEdit(docText, end - 4, end),
+    );
+  });
+
+  it("handles an empty document", () => {
+    const { view, dispatch } = mockView("", 0);
+
+    applyInsertFormatting(view, "bullet");
+
+    expect(dispatch).toHaveBeenCalledWith(
+      insertFormattingEdit("", 0, 0, "bullet"),
+    );
+    expect(apply("", dispatch.mock.calls[0][0] as never)).toBe("- item");
+  });
+});

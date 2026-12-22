@@ -1,4 +1,4 @@
-import type { MarkdownExtension } from "../types";
+import type { MarkdownExtension, MarkdownRenderEnv } from "../types";
 import { MERMAID_PATTERNS } from "../pre-scan";
 import { mergeOptions } from "../directive-merge";
 import { MERMAID_OPTIONS_SCHEMA } from "./schema";
@@ -46,7 +46,7 @@ export const mermaidExtension: MarkdownExtension = {
     content: string,
     _language: string,
     options: Record<string, unknown>,
-    env?: Record<string, unknown>,
+    env?: MarkdownRenderEnv,
   ): string | null {
     if (!renderer) return null;
     // Use the pre-render pass's theme snapshot (if any) so the cache lookup

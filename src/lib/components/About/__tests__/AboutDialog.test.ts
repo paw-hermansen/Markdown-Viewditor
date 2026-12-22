@@ -15,19 +15,35 @@ vi.mock("../../../../LICENSE?raw", () => ({
   default: "MIT License\n\nCopyright (c) 2026 Paw Hermansen",
 }));
 
-const { mockUpdateStatus, mockCheckForUpdates } = vi.hoisted(() => ({
-  mockUpdateStatus: {
-    available: false,
-    version: "",
-    pendingUpdate: null as unknown,
-  },
-  mockCheckForUpdates: vi.fn().mockResolvedValue(false),
-}));
+const { mockUpdateStatus, mockCheckForUpdates, mockUpdateUi } = vi.hoisted(
+  () => ({
+    mockUpdateStatus: {
+      available: false,
+      version: "",
+      pendingUpdate: null as unknown,
+    },
+    mockCheckForUpdates: vi.fn().mockResolvedValue(false),
+    mockUpdateUi: {
+      phase: "idle" as string,
+      message: "",
+      pct: 0,
+    },
+  }),
+);
 
 vi.mock("$lib/stores/update.svelte", () => ({
   updateStatus: mockUpdateStatus,
   checkForUpdates: mockCheckForUpdates,
   updaterState: { enabled: true },
+  // The dialog is presentation only — the machine lives in the store.
+  updateUi: mockUpdateUi,
+  isUpdateBusy: () =>
+    mockUpdateUi.phase === "checking" ||
+    mockUpdateUi.phase === "downloading" ||
+    mockUpdateUi.phase === "installing",
+  showAvailableUpdate: vi.fn(),
+  runUpdateCheck: vi.fn().mockResolvedValue(false),
+  downloadAndInstall: vi.fn(),
 }));
 
 const { mockSettingsState, mockUpdateSetting } = vi.hoisted(() => ({

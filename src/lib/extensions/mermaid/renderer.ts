@@ -1,9 +1,16 @@
 import type { MermaidConfig } from "mermaid";
 import { resolveFenceTokenOptions } from "../fence-resolve";
-import type { FenceOptionSchema } from "../types";
+import {
+  createFenceRenderCache,
+  snapshotAppTheme,
+  appThemeSnapshotFromEnv,
+  type FenceRenderTask,
+} from "../fence-render-cache";
+import { errorBlock } from "../fence-blocks";
+import type { FenceOptionSchema, MarkdownRenderEnv } from "../types";
 import { ensureConstructableStylesheet } from "./css-stylesheet-shim";
 import { withZoomNormalizedLabelMeasurement } from "./fo-measure";
-import { escapeHtml } from "$lib/utils/escape";
+import { getAppTheme } from "$lib/utils/diagram-colors";
 import { VIEWER_CONTENT_MAX_WIDTH_PX } from "$lib/constants/layout";
 import { MERMAID_FONT_SIZE } from "./styles";
 import {
@@ -11,21 +18,22 @@ import {
   appThemeCss,
   appThemeVariables,
   resolveMermaidTheme,
-  schemePalette,
-  type AppTheme,
   type AppThemeInfo,
   type MermaidRenderVariant,
   type MermaidThemeResolution,
 } from "./theme";
-import { FALLBACK_CATEGORY } from "$lib/utils/diagram-colors";
+import {
+  categoryPaletteFor,
+  remapSankeyPalette,
+  repairC4HardcodedPaint,
+  repairTimelineHardcodedPaint,
+} from "./repairs";
 import { normalizeSvgTextOffsets } from "./text-offsets";
 import { clampNegativeStrokeWidths } from "./svg-css";
-import { bakeSvgTextStyles } from "$lib/export/svg-fonts";
-import { materializeSvgPaint } from "./svg-paint";
 import { pinLabelInkFloor, pinLabelMathPaint } from "./label-paint";
 import { convertForeignObjectLabels } from "./fo-labels";
 import { rasterizeMermaidLabelMath } from "./math-labels";
-import { rewriteIdSelectors } from "$lib/utils/css-id-rewrite";
+import { namespaceSvgIds, normalizeSvgForNaturalSize } from "./svg-utils";
 import { currentZoom } from "$lib/stores/zoom.svelte";
 
 type MermaidModule = typeof import("mermaid");
@@ -45,7 +53,6 @@ let initialized = false;
 let lastInitKey = "";
 let nextRenderId = 0;
 let nextWrapperId = 0;
-let preRenderQueue: Promise<void> = Promise.resolve();
 
 const ERROR = "ERROR";
 
@@ -82,22 +89,13 @@ const EXPORT_LABEL_INK = "#333";
 // so changing it never duplicates Mermaid work. The *render width* is part of
 // the cache key for container-sized diagrams (gantt lays its geometry out for
 // exactly that width — see diagramRenderWidth), so a sizing change re-renders
-// those and only those.
-const svgCache = new Map<string, string>();
-
-function getAppTheme(): AppThemeInfo {
-  // Read from DOM to avoid circular dependency with viewer store.
-  if (typeof document !== "undefined") {
-    const type: AppTheme =
-      document.documentElement.getAttribute("data-theme") === "dark"
-        ? "dark"
-        : "default";
-    const themeId =
-      document.documentElement.getAttribute("data-theme-id") ?? "unknown";
-    return { type, themeId };
-  }
-  return { type: "default", themeId: "unknown" };
-}
+// those and only those. The shared fence-render cache mechanics (serialized
+// pre-render queue, env theme snapshot, load-failure poison, heavy-work
+// hook) live in ../fence-render-cache.ts.
+const svgCache = createFenceRenderCache<string, MermaidModule>({
+  logLabel: "[mermaid]",
+  loadFailureEntry: ERROR,
+});
 
 /**
  * The width the viewer's content column resolves to — the `100%` that caps a
@@ -360,95 +358,6 @@ async function ensureInitialized(
 }
 
 /**
- * Mermaid's C4 renderer hard-codes `#444444` for relationship lines and
- * label text (presentation attributes — themeVariables cannot reach it)
- * while the arrowhead inherits the theme's `textColor`: in dark themes the
- * gray edge/label is barely visible against the background while its head
- * is near-white. Remap the hard-coded paint to the theme's text ink (the
- * head's own color) so edges match their arrowheads. Scoped to C4
- * diagrams — elsewhere `#444444` may be legitimate content.
- */
-export function repairC4HardcodedPaint(svg: string, ink: string): string {
-  return svg.replace(/(fill|stroke)="#444444"/gi, `$1="${ink}"`);
-}
-
-/**
- * Mermaid's timeline hard-codes `stroke="black"` and `#666` strokes/fills
- * for its axes, dotted lines and event text — invisible on dark
- * backgrounds (the "axis and dotted lines nearly black" report). Dark
- * themes remap them to the theme ink; light themes keep black (the
- * intended look there).
- */
-export function repairTimelineHardcodedPaint(svg: string, ink: string): string {
-  return svg
-    .replace(/stroke="black"/gi, `stroke="${ink}"`)
-    .replace(/(fill|stroke)="#666"/gi, `$1="${ink}"`);
-}
-
-/**
- * d3-scale-chromatic's `schemeTableau10` — the palette Mermaid's sankey
- * renderer hard-codes for node fills and link gradient stops when the
- * diagram source sets no per-node colors (`themeVariables` cannot reach it:
- * sankey is the one family whose palette lives in the renderer). Whatever
- * theme is selected, sankey came out in these ten colors.
- *
- * `remapSankeyPalette` swaps them, in scheme order, for the app's
- * categorical palette — the same colors pie slices and mindmap boxes show —
- * so sankey follows the theme like every other family. Scoped to `app`
- * renders ({@link MermaidThemeResolution.category}): a stock Mermaid theme
- * keeps its upstream look, and user-specified sankey node colors (any value
- * outside this scheme) are never touched.
- */
-const SANKEY_D3_PALETTE = [
-  "#4e79a7",
-  "#f28e2c",
-  "#e15759",
-  "#76b7b2",
-  "#59a14f",
-  "#edc948",
-  "#b07aa1",
-  "#ff9da7",
-  "#9c755f",
-  "#bab0ab",
-];
-
-export function remapSankeyPalette(
-  svg: string,
-  palette: readonly string[],
-): string {
-  if (palette.length === 0) return svg;
-  let out = svg;
-  for (const [index, d3Color] of SANKEY_D3_PALETTE.entries()) {
-    out = out.replace(
-      new RegExp(d3Color, "gi"),
-      palette[index % palette.length],
-    );
-  }
-  return out;
-}
-
-/**
- * The categorical palette a render's category-dependent paint (sankey) maps
- * to: the theme-derived wheel, the neutral fixed palette, or nothing
- * (stock themes stay stock) — see {@link MermaidThemeResolution.category}.
- * A universal fixed diagram theme passes its own seed so sankey follows the
- * pinned look like every other family.
- */
-function categoryPaletteFor(
-  resolution: MermaidThemeResolution,
-): readonly string[] | null {
-  if (resolution.category === "stock") return null;
-  return resolution.category === "fixed"
-    ? FALLBACK_CATEGORY
-    : schemePalette(
-        resolution.dark,
-        resolution.scheme ?? "quiet",
-        resolution.lightProjection,
-        resolution.seed,
-      );
-}
-
-/**
  * Cache-key field on the markdown-it env holding the app theme snapshot for
  * the current render. Taken once in {@link preRenderMermaidBlocks} and shared
  * by the pre-render pass and the fence renderer, so their cache keys can
@@ -458,19 +367,10 @@ function categoryPaletteFor(
  */
 const THEME_SNAPSHOT_ENV_KEY = "mermaidAppTheme";
 
-/**
- * Env key for the render's heavy-work reporter (`RenderOptions.
- * onHeavyRenderWork` in markdown-render.ts): the pre-render pass calls it
- * with the number of diagrams it is about to (re)render, so the viewer can
- * raise its "Rendering…" overlay for the heavy cases (theme/directive
- * changes) even on typing renders.
- */
-const HEAVY_RENDER_WORK_ENV_KEY = "onHeavyRenderWork";
-
 export function themeSnapshotFromEnv(
-  env: Record<string, unknown> | undefined,
+  env: MarkdownRenderEnv | undefined,
 ): AppThemeInfo | undefined {
-  return env?.[THEME_SNAPSHOT_ENV_KEY] as AppThemeInfo | undefined;
+  return appThemeSnapshotFromEnv(env, THEME_SNAPSHOT_ENV_KEY);
 }
 
 /**
@@ -604,39 +504,34 @@ async function renderDiagramSvg(
   });
 }
 
+/**
+ * Async pre-render pass (called via the extension's `preRenderBlocks`):
+ * snapshot the app theme into the env once (mid-render theme changes must
+ * not scatter cache keys), then fill the cache fence by fence, strictly
+ * sequentially. Failures land in the cache as error entries so renderFence
+ * degrades per block. The heavy-work report goes out BEFORE the renders so
+ * the viewer can raise its busy overlay above them (a theme/directive change
+ * misses every diagram at once — the expensive case the overlay exists for).
+ */
 export function preRenderMermaidBlocks(
   tokens: readonly MermaidFenceToken[],
-  env: Record<string, unknown>,
+  env: MarkdownRenderEnv,
   schema: FenceOptionSchema,
 ): Promise<void> {
-  const appTheme = getAppTheme();
-  env[THEME_SNAPSHOT_ENV_KEY] = appTheme;
-  const queuedPass = preRenderQueue.then(() =>
+  const appTheme = snapshotAppTheme(env, THEME_SNAPSHOT_ENV_KEY);
+  return svgCache.enqueue(() =>
     preRenderMermaidBlocksPass(tokens, env, schema, appTheme),
   );
-  preRenderQueue = queuedPass.catch(() => undefined);
-  return queuedPass;
 }
 
 async function preRenderMermaidBlocksPass(
   tokens: readonly MermaidFenceToken[],
-  env: Record<string, unknown>,
+  env: MarkdownRenderEnv,
   schema: FenceOptionSchema,
   appTheme: AppThemeInfo,
 ): Promise<void> {
-  const mermaidTokens = tokens.filter(isMermaidFence);
-  if (mermaidTokens.length === 0) return;
-
-  // First pass: which diagrams actually miss the cache? The heavy-work
-  // report goes out BEFORE the renders so the viewer can raise its busy
-  // overlay above them (a theme/directive change misses every diagram at
-  // once — the expensive case the overlay exists for).
-  const pending: Array<{
-    key: string;
-    diagramContent: string;
-    resolution: MermaidThemeResolution;
-    renderWidth: number;
-  }> = [];
+  // First pass: which diagrams actually miss the cache?
+  const pending: Array<FenceRenderTask<string, MermaidModule>> = [];
   for (let idx = 0; idx < tokens.length; idx++) {
     const token = tokens[idx];
     if (!isMermaidFence(token)) continue;
@@ -664,59 +559,38 @@ async function preRenderMermaidBlocksPass(
       variant: "viewer",
     });
     const key = cacheKey(diagramContent, resolution.key, renderWidth);
-    if (!svgCache.has(key)) {
-      pending.push({ key, diagramContent, resolution, renderWidth });
-    }
-  }
-  if (pending.length > 0) {
-    const report = env[HEAVY_RENDER_WORK_ENV_KEY] as
-      ((count: number) => void) | undefined;
-    report?.(pending.length);
-  }
+    if (svgCache.has(key)) continue;
 
-  let mod: MermaidModule | null = null;
-  let loadFailed = false;
-
-  // Render strictly one diagram after another. (A concurrent worker pool was
-  // measured at ~0 wall-clock gain — `mermaid.render` is synchronous CPU on
-  // the one JS thread, so JS-level concurrency has no async gaps to overlap.)
-  for (const { key, diagramContent, resolution, renderWidth } of pending) {
-    if (loadFailed) {
-      svgCache.set(key, ERROR);
-      continue;
-    }
-
-    const renderId = `mmd-${nextRenderId++}`;
-    try {
-      if (!mod) mod = await ensureLoaded();
-      // Init inside the guarded region on purpose: a failed initialize lands
-      // in the error block below (export/print initialize outside it — see
-      // renderMermaidSvgForVariant).
-      await ensureInitialized(mod, resolution, "viewer", renderWidth);
-      svgCache.set(
-        key,
-        await renderDiagramSvg(mod, {
+    // Render ids are allocated per attempted render (never for poisoned
+    // fences) and shared with the failure cleanup below.
+    let renderId: string | null = null;
+    const nextRenderIdForTask = (): string =>
+      (renderId ??= `mmd-${takeRenderId()}`);
+    pending.push({
+      key,
+      render: async (mod) => {
+        // Init inside the guarded region on purpose: a failed initialize lands
+        // in the error block below (export/print initialize outside it — see
+        // renderMermaidSvgForVariant in export-render.ts).
+        await ensureInitialized(mod, resolution, "viewer", renderWidth);
+        return renderDiagramSvg(mod, {
           content: diagramContent,
-          renderId,
+          renderId: nextRenderIdForTask(),
           labelPass: "rasterize",
           darkTheme: resolution.dark,
           categoryPalette: categoryPaletteFor(resolution),
-        }),
-      );
-    } catch (err) {
+        });
+      },
+      failedEntry: () => ERROR,
       // Scope cleanup to this render's temp nodes (mirrored as
       // div#d<renderId> / iframe#i<renderId>): precise, and never sweeps
       // containers that did not belong to the failed render.
-      removeMermaidTempElements(renderId);
-      if (!mod) {
-        loadFailed = true;
-        console.error("[mermaid] Load error:", err);
-      } else {
-        console.error("[mermaid] Render error:", err);
-      }
-      svgCache.set(key, ERROR);
-    }
+      cleanupAfterFailure: () =>
+        removeMermaidTempElements(nextRenderIdForTask()),
+      logRenderFailure: (err) => console.error("[mermaid] Render error:", err),
+    });
   }
+  await svgCache.runPass({ env, tasks: pending, load: ensureLoaded });
 }
 
 /**
@@ -758,12 +632,16 @@ export function renderMermaid(
   const key = cacheKey(content, resolution.key, diagramRenderWidth(options));
   const cached = svgCache.get(key);
   // Tag the wrapper with a stable id — the SVG id namespace below.
-  const wrapperId = nextWrapperId++;
-  const attributes = wrapperAttributes(options);
+  const wrapperId = takeWrapperId();
 
   if (cached === ERROR || cached === undefined) {
-    const escaped = escapeHtml(content);
-    return `<div class="mermaid-block mermaid-error-block"${attributes}><pre class="mermaid-error">${escaped}</pre><p class="mermaid-error-msg">Mermaid rendering failed</p></div>`;
+    return errorBlock(
+      "mermaid",
+      content,
+      wrapperAlign(options),
+      "Mermaid rendering failed",
+      wrapperExtras(options),
+    );
   }
 
   const fitToWidth = options.fitToWidth !== false;
@@ -773,7 +651,7 @@ export function renderMermaid(
     ? namespacedSvg
     : `<div class="mermaid-scroll-content">${namespacedSvg}</div>`;
 
-  return `<div class="mermaid-block"${attributes}>${body}</div>`;
+  return `<div class="mermaid-block"${wrapperAttributes(options)}>${body}</div>`;
 }
 
 export function clearMermaidCache(): void {
@@ -784,226 +662,14 @@ export function clearMermaidCache(): void {
   nextWrapperId = 0;
 }
 
-/**
- * Render a Mermaid diagram to a standalone SVG for export pipelines (ODT).
- *
- * Uses an export-specific Mermaid config so the SVG survives consumers
- * that are not a live HTML document (LibreOffice svgio, usvg/resvg, and
- * `Image`-based SVG rasterization):
- *   - `htmlLabels: true` plus `convertForeignObjectLabels` — labels are
- *     rendered with the viewer's HTML label layout (the reference the user
- *     sees on screen) and then rewritten into `<text>/<tspan>` measured
- *     from that layout. Mermaid's own `htmlLabels: false` text dialect is
- *     deliberately NOT used: it misplaces node labels (see fo-labels.ts).
- *   - concrete `fontFamily` — `font-family: inherit` has no parent in a
- *     standalone SVG and is dropped or mis-resolved.
- *   - `materializeSvgFonts` then copies the font stack onto every
- *     `<text>/<tspan>` as a presentation attribute, which LibreOffice
- *     honors more reliably than Mermaid's class/descendant CSS.
- *   - `materializeSvgPaint` flattens Mermaid's `<style>` paint (fills,
- *     strokes, fonts) into presentation attributes and drops the
- *     `<style>` block: LibreOffice's svgio does not support CSS
- *     combinators (tdf#129356) and would otherwise paint every shape
- *     with the SVG defaults (`fill: black`, `stroke: none`) — black node
- *     boxes, missing edge lines, black fill wedges on curved edges.
- *
- * Theme resolution honors the `options.documentThemes` flag (the ODT/DOCX
- * "keep the document's diagram themes" dialog option, default on): stock
- * pins render as pinned in every state, while the app-derived schemes
- * export either as the document resolves them — the theme's LIGHT FORM
- * (lightProjection: the theme's accent family on a fixed light page, so a
- * dark theme prints as its light form and never washed-out on white) — or,
- * the option off, in Mermaid's light "default" theme for a fully neutral
- * artifact. Captured label math
- * follows that theme too: its bitmaps are inked with the theme's text
- * colour, not the app viewer's (see `postProcessSvg` /
- * .agents/guides/math-mermaid.md, "Mermaid Label Math Ink"). The raw SVG
- * (with labels
- * already converted) is cached under an export-variant key so it is never
- * mixed up with the viewer's foreignObject output. IDs are namespaced per
- * call so several diagrams can coexist in one exported document, and the
- * SVG is normalized to explicit width/height so dimension sniffing never
- * sees percentage sizes.
- *
- * `options` are the diagram's resolved host options (`maxWidth`,
- * `fitToWidth`); the diagram is laid out for the width the viewer displays
- * it at ({@link diagramRenderWidth}) so exports match the screen — this is
- * what keeps gantt charts from being rebuilt at the window width.
- *
- * @throws If Mermaid fails to load or render the source.
- */
-export async function renderMermaidSvgForExport(
-  content: string,
-  options: Record<string, unknown> = {},
-): Promise<string> {
-  return renderMermaidSvgForVariant(content, options, {
-    // The real app theme: its accent hue is the export's color family
-    // (lightProjection — theme.ts) and its identity keys the render cache.
-    appTheme: getAppTheme(),
-    variant: "export",
-    renderIdPrefix: "mmd-export-",
-    namespacePrefix: "mmd-exp-",
-    materializeFonts: true,
-    materializePaint: true,
-  });
+/** Next Mermaid render id number (shared by viewer and export renders). */
+export function takeRenderId(): number {
+  return nextRenderId++;
 }
 
-/**
- * Render a Mermaid diagram for the typeset PDF export (plan §5.5).
- *
- * Same pipeline as {@link renderMermaidSvgForExport} — label conversion
- * via `convertForeignObjectLabels` (the *only* label pass; it must see
- * live KaTeX and captures it into `<image>` itself), then
- * `materializeSvgPaint`/`materializeSvgFonts`, per-call id namespacing,
- * explicit width/height — but **theme-aware** like the print variant
- * (`getAppTheme()`): dark themes get dark diagrams on the dark page fill
- * instead of the neutral light export look. Label math ink follows the
- * diagram theme (`labelInk: "theme"`). Consumers with partial CSS support
- * (usvg/resvg — the Typst SVG renderer) get fully materialized paint and
- * fonts.
- */
-export async function renderMermaidSvgForTypst(
-  content: string,
-  options: Record<string, unknown> = {},
-): Promise<string> {
-  return renderMermaidSvgForVariant(content, options, {
-    appTheme: getAppTheme(),
-    variant: "typst",
-    renderIdPrefix: "mmd-typst-",
-    namespacePrefix: "mmd-typst-",
-    materializeFonts: true,
-    materializePaint: true,
-    bakeTextStyles: true,
-  });
-}
-
-/**
- * The shared pipeline behind {@link renderMermaidSvgForExport} and
- * {@link renderMermaidSvgForPrint}: cache-fill for one diagram plus the
- * per-call tail (paint flattening for export, id namespacing, explicit
- * width/height, and for export the concrete font stack). The two families
- * differ only in config family / theme (see {@link ensureInitialized}),
- * the render-id and id-namespace prefixes, and whether fonts and paint are
- * materialized.
- *
- * The raw SVG (labels already converted) is cached under the variant's key
- * so it is never mixed up with the viewer's foreignObject output. A cached
- * ERROR is retried — each caller has its own per-diagram fallback (ODT
- * exports the source code) — while a failed render sweeps the temp
- * containers, caches ERROR, and throws a normalized Error. Captured label
- * math bakes in the diagram theme's ink ({@link postProcessSvg}).
- *
- * Load and initialize deliberately run OUTSIDE the guarded region: a load or
- * init failure propagates to the caller uncached and is retried on the next
- * call. The viewer pass loads/initializes inside its guard instead (see
- * {@link preRenderMermaidBlocksPass}), so one load failure can poison the
- * whole pass without retrying.
- */
-async function renderMermaidSvgForVariant(
-  content: string,
-  options: Record<string, unknown>,
-  cfg: {
-    /**
-     * App theme for theme-aware variants (typst) and for the export
-     * variant's light projection: the accent hue (the export's color
-     * family) and the theme identity (the render cache key).
-     */
-    appTheme: AppThemeInfo;
-    variant: "export" | "typst";
-    /** Prefix of this render's Mermaid render id (`mmd-export-` / `mmd-print-`). */
-    renderIdPrefix: string;
-    /** Prefix of the per-call id namespace (`mmd-exp-` / `mmd-print-`). */
-    namespacePrefix: string;
-    /** Export only: copy the concrete font stack onto the text shapes. */
-    materializeFonts: boolean;
-    /**
-     * Export only: flatten the `<style>` CSS into presentation attributes
-     * (`materializeSvgPaint`) so consumers with partial CSS support
-     * (LibreOffice svgio, usvg/resvg) still paint the diagram correctly.
-     */
-    materializePaint: boolean;
-    /**
-     * Export only: bake the browser-resolved text styles (font sizes and
-     * generic-family resolution — see svg-fonts.ts) into the text elements
-     * before paint materialization. The typeset PDF sets this.
-     */
-    bakeTextStyles?: boolean;
-  },
-): Promise<string> {
-  const renderWidth = diagramRenderWidth(options);
-  // Same resolution as the viewer paths (theme.ts) — stock themes and native
-  // pins render unmodified here too; the schemes follow the app theme
-  // (typeset) or the export pipeline's "keep the document's themes" option
-  // (`options.documentThemes` — the ODT/DOCX dialog checkbox, default on:
-  // the scheme look from the fixed light skin; off: Mermaid's light
-  // `default` for every diagram).
-  const resolution = resolveMermaidTheme({
-    themeOption: options.theme,
-    content,
-    appTheme: cfg.appTheme,
-    variant: cfg.variant,
-    documentThemes: options.documentThemes !== false,
-  });
-  const key = cacheKey(content, resolution.key, renderWidth, cfg.variant);
-  let raw = svgCache.get(key);
-  if (raw === ERROR) raw = undefined;
-
-  if (!raw) {
-    const mod = await ensureLoaded();
-    await ensureInitialized(mod, resolution, cfg.variant, renderWidth);
-    try {
-      raw = await renderDiagramSvg(mod, {
-        content,
-        renderId: `${cfg.renderIdPrefix}${nextRenderId++}`,
-        labelPass: "convert",
-        darkTheme: resolution.dark,
-        categoryPalette: categoryPaletteFor(resolution),
-      });
-      svgCache.set(key, raw);
-    } catch (err) {
-      removeMermaidTempElements();
-      svgCache.set(key, ERROR);
-      throw err instanceof Error ? err : new Error(String(err));
-    }
-  }
-
-  // Font baking must see the un-flattened `<style>` (its class rules are
-  // the cascade browsers render); everything after is attribute-only.
-  const baked = cfg.bakeTextStyles ? bakeSvgTextStyles(raw) : raw;
-
-  // Paint flattening (export only) must see the un-namespaced ids the
-  // `<style>` selectors reference; the `url(#…)` values it writes are
-  // rewritten by the namespacing pass like any other attribute.
-  const painted = cfg.materializePaint ? materializeSvgPaint(baked) : baked;
-  const svg = normalizeSvgForNaturalSize(
-    namespaceSvgIds(painted, `${cfg.namespacePrefix}${nextWrapperId++}`),
-  );
-  return cfg.materializeFonts ? materializeSvgFonts(svg) : svg;
-}
-
-/**
- * Make text survive standalone SVG consumers. Mermaid emits `font-family`
- * only in CSS class/descendant rules (and used `inherit` for the viewer);
- * LibreOffice's svgio and usvg don't reliably apply those to `<text>`.
- * This pass (1) replaces the CSS-wide keyword `inherit` with the concrete
- * export stack and (2) copies that stack onto every `<text>`/`<tspan>` as
- * a presentation attribute, which all three consumers honor.
- */
-function materializeSvgFonts(svg: string): string {
-  let out = svg.replace(
-    /font-family\s*:\s*inherit\b/gi,
-    `font-family: ${EXPORT_FONT_FAMILY}`,
-  );
-  // Presentation attribute on the text shapes themselves. Skip tags that
-  // already carry one so we never override a more specific Mermaid style.
-  out = out.replace(
-    /<(text|tspan)\b([^>]*?)(\/?)>/gi,
-    (_tag, name: string, attrs: string, slash: string) => {
-      if (/\sfont-family\s*=/i.test(attrs)) return _tag;
-      return `<${name}${attrs} font-family="${EXPORT_FONT_FAMILY}"${slash}>`;
-    },
-  );
-  return out;
+/** Next wrapper id number (the SVG id namespace per placed embed). */
+export function takeWrapperId(): number {
+  return nextWrapperId++;
 }
 
 interface MermaidFenceToken {
@@ -1020,172 +686,49 @@ function isMermaidFence(token: MermaidFenceToken): boolean {
   return language === "mermaid";
 }
 
-function wrapperAttributes(options: Record<string, unknown>): string {
-  const align =
-    options.align === "left" ||
+function wrapperAlign(options: Record<string, unknown>): string {
+  return options.align === "left" ||
     options.align === "right" ||
     options.align === "center"
-      ? options.align
-      : "center";
+    ? options.align
+    : "center";
+}
+
+function wrapperExtras(options: Record<string, unknown>): string {
   const maxWidthValue = Number(options.maxWidth);
   const maxWidth = Number.isFinite(maxWidthValue)
     ? maxWidthValue
     : DEFAULT_MAX_WIDTH_PX;
   const fitToWidth = options.fitToWidth !== false;
   const fitAttribute = fitToWidth ? "" : ' data-fit-to-width="false"';
-  return ` data-align="${align}"${fitAttribute} style="--mermaid-max-width: ${maxWidth}px"`;
+  return `${fitAttribute} style="--mermaid-max-width: ${maxWidth}px"`;
 }
 
-function namespaceSvgIds(svg: string, namespace: string): string {
-  const idMap = new Map<string, string>();
-  const idAttributePattern =
-    /(\s)id(\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>]+))/gi;
-  const withNamespacedIds = svg.replace(/<[^>]+>/g, (tag) =>
-    tag.replace(
-      idAttributePattern,
-      (
-        _match,
-        leading: string,
-        equals: string,
-        doubleQuoted: string | undefined,
-        singleQuoted: string | undefined,
-        bare: string | undefined,
-      ) => {
-        const id = doubleQuoted ?? singleQuoted ?? bare ?? "";
-        const namespaced = `${namespace}-${id}`;
-        idMap.set(id, namespaced);
-        const quote =
-          doubleQuoted !== undefined
-            ? '"'
-            : singleQuoted !== undefined
-              ? "'"
-              : "";
-        return `${leading}id${equals}${quote}${namespaced}${quote}`;
-      },
-    ),
-  );
-
-  if (idMap.size === 0) return svg;
-
-  const reference = (id: string): string => idMap.get(id) ?? id;
-
-  const ariaIdReferenceAttributes = new Set([
-    "aria-activedescendant",
-    "aria-controls",
-    "aria-describedby",
-    "aria-details",
-    "aria-errormessage",
-    "aria-flowto",
-    "aria-labelledby",
-    "aria-owns",
-  ]);
-
-  return withNamespacedIds.replace(
-    /<style\b[^>]*>[\s\S]*?<\/style>|<[^>]+>/gi,
-    (fragment) => {
-      let result = fragment.replace(
-        /url\((\s*)#([^)]*?)(\s*)\)/gi,
-        (_match, leading: string, id: string, trailing: string) =>
-          `url(${leading}#${reference(id)}${trailing})`,
-      );
-
-      if (/^<style\b/i.test(fragment)) {
-        // Shared contract: must also match ids sitting directly against a
-        // declaration block (Mermaid's compact `#mmd-0{font-size:16px;…}` root
-        // rule). See $lib/utils/css-id-rewrite.
-        return rewriteIdSelectors(result, idMap);
-      }
-
-      result = result.replace(
-        /(\s)((?:xlink:)?href)(\s*=\s*)(["'])#([^"']+)\4/gi,
-        (
-          _match,
-          leading: string,
-          attribute: string,
-          equals: string,
-          quote: string,
-          id: string,
-        ) => `${leading}${attribute}${equals}${quote}#${reference(id)}${quote}`,
-      );
-
-      return result.replace(
-        /(\s)(aria-[\w-]+)(\s*=\s*)(["'])([^"']*)\4/gi,
-        (
-          _match,
-          leading: string,
-          attribute: string,
-          equals: string,
-          quote: string,
-          value: string,
-        ) => {
-          if (!ariaIdReferenceAttributes.has(attribute.toLowerCase())) {
-            return _match;
-          }
-          const namespacedValue = value.replace(/\S+/g, (id) => reference(id));
-          return `${leading}${attribute}${equals}${quote}${namespacedValue}${quote}`;
-        },
-      );
-    },
-  );
+function wrapperAttributes(options: Record<string, unknown>): string {
+  return ` data-align="${wrapperAlign(options)}"${wrapperExtras(options)}`;
 }
 
-function normalizeSvgForNaturalSize(svg: string): string {
-  const openingTag = svg.match(/<svg\b[^>]*>/i);
-  if (!openingTag || openingTag.index === undefined) return svg;
+// Engine internals shared with the export variants (export-render.ts) and
+// the repair/sizing seams above; import sites outside the mermaid folder
+// keep using this module's public names.
+export {
+  cacheKey,
+  ensureInitialized,
+  ensureLoaded,
+  EXPORT_FONT_FAMILY,
+  ERROR,
+  removeMermaidTempElements,
+  renderDiagramSvg,
+  svgCache,
+};
 
-  const viewBox = openingTag[0].match(/\bviewBox\s*=\s*(["'])([^"']+)\1/i);
-  if (!viewBox) return svg;
-
-  const dimensions = viewBox[2]
-    .trim()
-    .split(/[\s,]+/)
-    .map(Number);
-  if (
-    dimensions.length !== 4 ||
-    !Number.isFinite(dimensions[2]) ||
-    !Number.isFinite(dimensions[3]) ||
-    dimensions[2] <= 0 ||
-    dimensions[3] <= 0
-  ) {
-    return svg;
-  }
-
-  let attributes = openingTag[0].slice(4, -1);
-  const width = String(dimensions[2]);
-  const height = String(dimensions[3]);
-  attributes = replaceSvgAttribute(attributes, "width", width);
-  attributes = replaceSvgAttribute(attributes, "height", height);
-
-  const styleMatch = attributes.match(/\sstyle\s*=\s*(["'])(.*?)\1/i);
-  if (styleMatch && /(?:^|;)\s*max-width\s*:/i.test(styleMatch[2])) {
-    const style = styleMatch[2]
-      .split(";")
-      .map((declaration) => declaration.trim())
-      .filter(
-        (declaration) => declaration && !/^max-width\s*:/i.test(declaration),
-      )
-      .join("; ");
-    attributes = style
-      ? attributes.replace(styleMatch[0], ` style="${style}"`)
-      : attributes.replace(styleMatch[0], "");
-  }
-
-  const normalizedOpeningTag = `<svg${attributes}>`;
-  return (
-    svg.slice(0, openingTag.index) +
-    normalizedOpeningTag +
-    svg.slice(openingTag.index + openingTag[0].length)
-  );
-}
-
-function replaceSvgAttribute(
-  attributes: string,
-  name: "width" | "height",
-  value: string,
-): string {
-  const pattern = new RegExp(`\\s${name}\\s*=\\s*(?:"[^"]*"|'[^']*')`, "i");
-  if (pattern.test(attributes)) {
-    return attributes.replace(pattern, ` ${name}="${value}"`);
-  }
-  return `${attributes} ${name}="${value}"`;
-}
+// The names below keep their historical home (import sites unchanged).
+export {
+  repairC4HardcodedPaint,
+  repairTimelineHardcodedPaint,
+  remapSankeyPalette,
+} from "./repairs";
+export {
+  renderMermaidSvgForExport,
+  renderMermaidSvgForTypst,
+} from "./export-render";

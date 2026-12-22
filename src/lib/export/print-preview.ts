@@ -18,7 +18,7 @@
  * (`"fallback"` outcome — their dialog is viewer-based or absent), and
  * user *cancellation* is an outcome of its own on every platform, never
  * an error. Leftover previews are swept Rust-side on exit
- * (`sweep_print_preview` in src-tauri/src/commands/typst_export.rs —
+ * (`sweep_print_preview` in src-tauri/src/commands/preview.rs —
  * keep the path constants in sync: the file holds document content and
  * must not outlive the session).
  */

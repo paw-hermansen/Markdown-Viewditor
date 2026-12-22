@@ -16,6 +16,11 @@ vi.mock("$lib/stores/file.svelte", () => ({
 vi.mock("../highlight", () => ({
   HLJS_COLORS: { "hljs-keyword": "#d73a49" },
   hljsToSpans: (code: string) => [{ text: code, color: null }],
+  highlightToLines: (code: string) =>
+    code
+      .replace(/\n+$/, "")
+      .split("\n")
+      .map((line) => (line ? [{ text: line, color: null }] : [])),
 }));
 
 // Same base plugin set as the ODT/DOCX harnesses (odt-harness.ts), so the

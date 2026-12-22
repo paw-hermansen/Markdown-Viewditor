@@ -15,9 +15,9 @@
  * `#set` preamble and document metadata land with their commits.
  */
 import type Token from "markdown-it/lib/token.mjs";
+import { collectFootnotes } from "../token-analysis";
+import { buildDirectiveMaps } from "$lib/extensions/directives";
 import {
-  extractDirectiveStateMap,
-  extractMathDirectiveStateMap,
 } from "$lib/extensions/directives";
 import { githubSlugify } from "$lib/utils/markdown-it-setup";
 import type { InvokeImpl } from "../assets";
@@ -180,22 +180,12 @@ async function preRenderFootnotes(
   ctx: TypstBuildContext,
 ): Promise<void> {
   let n = 0;
-  for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i].type !== "footnote_open") continue;
-    const id = String(tokens[i].meta?.id ?? tokens[i].meta?.label ?? "0");
-    const body: Token[] = [];
-    for (
-      let j = i + 1;
-      j < tokens.length && tokens[j].type !== "footnote_close";
-      j++
-    ) {
-      if (tokens[j].type !== "footnote_anchor") body.push(tokens[j]);
-    }
+  for (const { id, bodyTokens } of collectFootnotes(tokens)) {
     if (!ctx.footnoteLabels.has(id)) {
       n += 1;
       ctx.footnoteLabels.set(id, `fn-${n}`);
     }
-    ctx.footnoteBodies.set(id, await renderTokens(body, ctx));
+    ctx.footnoteBodies.set(id, await renderTokens(bodyTokens, ctx));
   }
 }
 
@@ -203,6 +193,11 @@ export async function generateTypst(
   tokens: Token[],
   opts: GenerateOptions = {},
 ): Promise<TypstDocument> {
+  // The directive line maps each math/diagram token resolves against.
+  const directives = opts.markdown
+    ? buildDirectiveMaps(opts.markdown)
+    : { math: [], mermaid: [], smiles: [], "vega-lite": [] };
+
   const ctx = createBuildContext({
     invokeImpl: opts.invokeImpl,
     warnings: opts.warnings ?? [],
@@ -242,18 +237,10 @@ export async function generateTypst(
     hljsColors: opts.code?.hljsColors ?? { ...HLJS_COLORS },
     parseBlocks: opts.parseBlocks ?? null,
     filePath: opts.baseFile ?? null,
-    mathDirectiveStateMap: opts.markdown
-      ? extractMathDirectiveStateMap(opts.markdown)
-      : [],
-    mermaidDirectiveStateMap: opts.markdown
-      ? extractDirectiveStateMap(opts.markdown, "mermaid")
-      : [],
-    smilesDirectiveStateMap: opts.markdown
-      ? extractDirectiveStateMap(opts.markdown, "smiles")
-      : [],
-    vegaLiteDirectiveStateMap: opts.markdown
-      ? extractDirectiveStateMap(opts.markdown, "vega-lite")
-      : [],
+    mathDirectiveStateMap: directives.math,
+    mermaidDirectiveStateMap: directives.mermaid,
+    smilesDirectiveStateMap: directives.smiles,
+    vegaLiteDirectiveStateMap: directives["vega-lite"],
   });
   assignHeadingLabels(tokens, ctx);
   preParseDetailsBodies(tokens, ctx);

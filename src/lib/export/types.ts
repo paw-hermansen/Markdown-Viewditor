@@ -18,6 +18,12 @@ export interface ExportContext {
   frontmatter: Frontmatter | null;
   fileName: string;
   tokens: Token[];
+  /**
+   * The document's own path (null for unsaved documents) — the single
+   * source for relative link/image resolution inside the export. Filled at
+   * the flow entry points; the engines' build contexts carry it down.
+   */
+  filePath?: string | null;
   /** Exporter-specific options resolved by the user in the confirmation dialog. */
   options?: Record<string, unknown>;
 }

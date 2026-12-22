@@ -262,6 +262,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
         frontmatter,
         fileName,
         tokens,
+        filePath: fileState.currentFile,
         options,
       }),
     );
@@ -347,6 +348,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
           frontmatter,
           fileName,
           tokens,
+          filePath: fileState.currentFile,
           options: resolvedOptions,
         }),
       );

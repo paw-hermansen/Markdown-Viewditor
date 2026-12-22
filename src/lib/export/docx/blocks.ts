@@ -5,9 +5,16 @@
  */
 import type Token from "markdown-it/lib/token.mjs";
 import { findClosing } from "../token-utils";
+import {
+  checkboxPrefixOf,
+  countTableColumns,
+  detectTaskList,
+  parseTextAlign,
+  stripCheckbox,
+} from "../token-analysis";
 import { sniffSvgDimensions } from "../images";
 import { fenceAttrs, renderDiagramFence, roundedFrame } from "../diagram-fence";
-import { hljsToSpans } from "../highlight";
+import { highlightToLines } from "../highlight";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
 import { renderMermaidSvgForExport } from "$lib/extensions/mermaid/renderer";
@@ -86,53 +93,6 @@ export function paragraphXml(
   return `<w:p>${pPr}${runsXml}</w:p>`;
 }
 
-export function detectTaskList(innerTokens: Token[]): boolean {
-  let liDepth = 0;
-  for (let ti = 0; ti < innerTokens.length; ti++) {
-    const t = innerTokens[ti];
-    if (t.type === "list_item_open") {
-      liDepth++;
-      if (liDepth === 1) {
-        for (let j = ti + 1; j < innerTokens.length; j++) {
-          const inner = innerTokens[j];
-          if (inner.type === "list_item_open") {
-            const nc = findClosing(innerTokens, j, "list_item_close");
-            if (nc >= 0) j = nc;
-            continue;
-          }
-          if (
-            inner.type === "bullet_list_open" ||
-            inner.type === "ordered_list_open"
-          ) {
-            const nc = findClosing(
-              innerTokens,
-              j,
-              inner.type.replace("_open", "_close"),
-            );
-            if (nc >= 0) {
-              j = nc;
-              continue;
-            }
-          }
-          if (inner.type === "inline") {
-            const fc = inner.children?.[0];
-            if (
-              fc?.type === "html_inline" &&
-              fc.content.includes("task-list-item-checkbox")
-            ) {
-              return true;
-            }
-            break;
-          }
-          if (inner.type === "list_item_close") break;
-        }
-      }
-    }
-    if (t.type === "list_item_close") liDepth--;
-  }
-  return false;
-}
-
 interface ListCtx {
   numId: number;
   /** Nesting depth = `w:ilvl` (indent + bullet glyph variety). */
@@ -163,33 +123,7 @@ export async function renderListItemContent(
   lc: ListCtx,
 ): Promise<string> {
   // Detect checkbox prefix for task list items and strip checkbox HTML.
-  let checkboxPrefix = "";
-  function stripCheckbox(children: Token[]): Token[] {
-    return children.filter(
-      (c) =>
-        !(
-          c.type === "html_inline" &&
-          c.content.includes("task-list-item-checkbox")
-        ),
-    );
-  }
-  for (const ct of liInner) {
-    if (ct.type === "inline") {
-      const ch = ct.children;
-      if (ch?.[0]?.type === "html_inline") {
-        const html = ch[0].content;
-        if (
-          html.includes("task-list-item-checkbox") &&
-          html.includes("checked")
-        ) {
-          checkboxPrefix = "☑ ";
-        } else if (html.includes("task-list-item-checkbox")) {
-          checkboxPrefix = "☐ ";
-        }
-      }
-      break;
-    }
-  }
+  const checkboxPrefix = checkboxPrefixOf(liInner);
 
   let result = "";
   let i = 0;
@@ -315,32 +249,6 @@ export async function renderList(
 }
 
 /* ────────────────────────────── tables ────────────────────────────────── */
-
-export function parseTextAlign(
-  token: Token | undefined,
-): "left" | "center" | "right" {
-  const style = token?.attrGet("style") ?? "";
-  const m = /text-align:\s*(left|center|right)/i.exec(style);
-  const value = m?.[1].toLowerCase();
-  return value === "center" || value === "right" ? value : "left";
-}
-
-export function countTableColumns(tokens: Token[]): number {
-  for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i].type === "tr_open") {
-      const closeIdx = findClosing(tokens, i, "tr_close");
-      if (closeIdx >= 0) {
-        let count = 0;
-        for (let j = i; j <= closeIdx; j++) {
-          if (tokens[j].type === "th_open" || tokens[j].type === "td_open")
-            count++;
-        }
-        if (count > 0) return count;
-      }
-    }
-  }
-  return 1;
-}
 
 /** Cell runs for the width model: text pieces, mono for `Code` style. */
 function docxCellRuns(pieces: Piece[]): TextRun[] {
@@ -1105,22 +1013,14 @@ export async function renderTokens(
         // Syntax-highlighted code, one paragraph per line (never a `\n`
         // inside a run — rule 7).
         const code = token.content.replace(/\n$/, "");
-        for (const line of code.split("\n")) {
-          const spans = hljsToSpans(line, language);
+        // Block-highlighted once and split per line (highlight.ts) —
+        // multi-line constructs keep the colors the screen shows.
+        for (const lineSpans of highlightToLines(code, language)) {
           const pieces: Piece[] = [];
-          let srcPos = 0;
-          for (const span of spans) {
-            if (srcPos >= line.length) break;
-            const takeLen = Math.min(span.text.length, line.length - srcPos);
-            if (takeLen <= 0) continue;
-            const chunk = line.slice(srcPos, srcPos + takeLen);
+          for (const span of lineSpans) {
             pieces.push(
-              textPiece(chunk, span.color ? { color: span.color } : {}),
+              textPiece(span.text, span.color ? { color: span.color } : {}),
             );
-            srcPos += takeLen;
-          }
-          if (srcPos < line.length) {
-            pieces.push(textPiece(line.slice(srcPos), {}));
           }
           parts.push(paragraphXml(S.codeBlock, "", piecesToRunsXml(pieces)));
         }

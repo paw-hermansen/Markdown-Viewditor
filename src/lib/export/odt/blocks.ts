@@ -2,8 +2,15 @@ import type Token from "markdown-it/lib/token.mjs";
 import { escapeXml } from "$lib/utils/escape";
 import { S, listStyleName, type ListKind } from "./odf-styles";
 import { findClosing } from "../token-utils";
+import {
+  checkboxPrefixOf,
+  countTableColumns,
+  detectTaskList,
+  parseTextAlign,
+  stripCheckbox,
+} from "../token-analysis";
 import { escWithSpaces } from "./utils";
-import { hljsToSpans, renderHighlightedLine } from "./highlight";
+import { highlightToLines, renderHighlightedLine } from "./highlight";
 import {
   computeMermaidFrameDims,
   computeVegaLiteFrameDims,
@@ -105,85 +112,13 @@ export function listItemParagraphStyle(ctx: OdtBuildContext): string {
   );
 }
 
-export function detectTaskList(innerTokens: Token[]): boolean {
-  let liDepth = 0;
-  for (let ti = 0; ti < innerTokens.length; ti++) {
-    const t = innerTokens[ti];
-    if (t.type === "list_item_open") {
-      liDepth++;
-      if (liDepth === 1) {
-        for (let j = ti + 1; j < innerTokens.length; j++) {
-          const inner = innerTokens[j];
-          if (inner.type === "list_item_open") {
-            const nc = findClosing(innerTokens, j, "list_item_close");
-            if (nc >= 0) j = nc;
-            continue;
-          }
-          if (
-            inner.type === "bullet_list_open" ||
-            inner.type === "ordered_list_open"
-          ) {
-            const nc = findClosing(
-              innerTokens,
-              j,
-              inner.type.replace("_open", "_close"),
-            );
-            if (nc >= 0) {
-              j = nc;
-              continue;
-            }
-          }
-          if (inner.type === "inline") {
-            const fc = inner.children?.[0];
-            if (
-              fc?.type === "html_inline" &&
-              fc.content.includes("task-list-item-checkbox")
-            ) {
-              return true;
-            }
-            break;
-          }
-          if (inner.type === "list_item_close") break;
-        }
-      }
-    }
-    if (t.type === "list_item_close") liDepth--;
-  }
-  return false;
-}
-
 export async function renderListItemContent(
   ctx: OdtBuildContext,
   liInner: Token[],
 ): Promise<string> {
-  // Detect checkbox prefix for task list items and strip checkbox HTML
-  let checkboxPrefix = "";
-  function stripCheckbox(children: Token[]): Token[] {
-    return children.filter(
-      (c) =>
-        !(
-          c.type === "html_inline" &&
-          c.content.includes("task-list-item-checkbox")
-        ),
-    );
-  }
-  for (const ct of liInner) {
-    if (ct.type === "inline") {
-      const ch = ct.children;
-      if (ch?.[0]?.type === "html_inline") {
-        const html = ch[0].content;
-        if (
-          html.includes("task-list-item-checkbox") &&
-          html.includes("checked")
-        ) {
-          checkboxPrefix = "\u2611 ";
-        } else if (html.includes("task-list-item-checkbox")) {
-          checkboxPrefix = "\u2610 ";
-        }
-      }
-      break;
-    }
-  }
+  // The task-list glyph prefix for this item; the checkbox HTML itself is
+  // stripped from the inline children as they render (token-analysis.ts).
+  const checkboxPrefix = checkboxPrefixOf(liInner);
 
   let result = "";
   let i = 0;
@@ -886,9 +821,10 @@ export async function renderTokens(
           }
         }
         const code = token.content.trimEnd();
-        const lines = code.split("\n");
-        for (const line of lines) {
-          const lineSpans = hljsToSpans(line, language);
+        // Block-highlighted once and split per line (highlight.ts) —
+        // multi-line constructs keep the colors the screen shows.
+        for (const lineSpans of highlightToLines(code, language)) {
+          const line = lineSpans.map((sp) => sp.text).join("");
           const lineXml = renderHighlightedLine(
             line,
             lineSpans,
@@ -1004,30 +940,4 @@ export async function renderTokens(
   }
 
   return parts.join("\n");
-}
-
-export function parseTextAlign(
-  token: Token | undefined,
-): "left" | "center" | "right" {
-  const style = token?.attrGet("style") ?? "";
-  const m = /text-align:\s*(left|center|right)/i.exec(style);
-  const value = m?.[1].toLowerCase();
-  return value === "center" || value === "right" ? value : "left";
-}
-
-export function countTableColumns(tokens: Token[]): number {
-  for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i].type === "tr_open") {
-      const closeIdx = findClosing(tokens, i, "tr_close");
-      if (closeIdx >= 0) {
-        let count = 0;
-        for (let j = i; j <= closeIdx; j++) {
-          if (tokens[j].type === "th_open" || tokens[j].type === "td_open")
-            count++;
-        }
-        if (count > 0) return count;
-      }
-    }
-  }
-  return 1;
 }

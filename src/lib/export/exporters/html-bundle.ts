@@ -26,10 +26,10 @@ import type {
 import type { Frontmatter } from "$lib/types";
 import { promptExportSavePath, writeExportFile } from "../save";
 import { getThemeType } from "$lib/stores/viewer.svelte";
-import { escapeHtml } from "$lib/utils/escape";
-import { base64ToBytes } from "$lib/utils/base64";
 import { addImageTitles } from "../image-title";
-import { extractLocalImgPath, mimeFromHref } from "../image-src";
+import { htmlHasMath, rewriteCssAssets, rewriteHtmlImages } from "../assets";
+import { buildHtmlShell, collectStylesheets } from "../document";
+import { extractLocalImgPath } from "../image-src";
 import { generateFrontmatterCardHtml, deriveTitle } from "../frontmatter-card";
 import { exportPageChromeCss, resolveViewerBackground } from "../page-chrome";
 import { HTML_BUNDLE_OPTION_ID as OPTION_ID } from "../option-ids";
@@ -67,39 +67,6 @@ export function htmlBundleOptionGroups(ctx: ExportContext): OptionGroup[] {
   ];
 }
 
-/* ─────────────────────── shared helpers (copied from document.ts) ─────── */
-
-/** Collect cssText from every same-origin stylesheet currently in the document. */
-function collectStylesheets(cssTextFallback: string): string {
-  if (typeof document === "undefined") return cssTextFallback;
-  const out: string[] = [];
-  for (const sheet of Array.from(document.styleSheets)) {
-    try {
-      const rules = sheet.cssRules;
-      if (!rules) continue;
-      for (const rule of Array.from(rules)) {
-        out.push(rule.cssText);
-      }
-    } catch {
-      // Cross-origin or restricted; skip silently.
-    }
-  }
-  return out.length > 0 ? out.join("\n") : cssTextFallback;
-}
-
-/* ─────────────────────── asset helpers (from assets.ts) ───────────────── */
-
-/** Match `url(...)` references in CSS, capturing the inside. */
-const CSS_URL_RE = /url\((['"]?)([^'")]+)\1\)/g;
-
-/** Match `src="..."` and `src='...'` in <img> tags. */
-// Matches markdown `<img src>` and SVG `<image href>`/`<image xlink:href>`
-// (vega image marks), same (prefix, quote, src) group structure.
-const IMG_SRC_RE =
-  /(<img\s[^>]*?src=|<image\s[^>]*?(?:xlink:)?href=)(['"])([^'"]+)\2/gi;
-
-import type { InvokeImpl } from "../assets";
-
 /** Return the basename of a URL path or href (last segment). */
 function basename(href: string): string {
   const clean = href.split("?")[0].split("#")[0];
@@ -115,19 +82,8 @@ export interface ZipEntry {
   mime: string;
 }
 
-/**
- * Remove `@font-face` blocks whose `font-family` starts with `KaTeX_` from
- * the CSS text. Used to skip the ~300 KB KaTeX font bundle when the document
- * contains no math.
- */
-export function stripKatexFontFaces(cssText: string): string {
-  // Matches an @font-face block that declares font-family: KaTeX_*
-  // The regex handles multi-line blocks by matching balanced braces.
-  return cssText.replace(
-    /@font-face\s*\{[^}]*font-family:\s*KaTeX_[^}]*\}/g,
-    "",
-  );
-}
+import { stripKatexFontFaces, type InvokeImpl } from "../assets";
+export { stripKatexFontFaces };
 
 /**
  * Extract same-origin font assets from CSS `url(...)` references, returning
@@ -138,42 +94,18 @@ export async function extractFonts(
   cssText: string,
   fetchImpl: typeof fetch = fetch,
 ): Promise<{ entries: ZipEntry[]; css: string; warnings: string[] }> {
-  const warnings: string[] = [];
-  const matches = [...cssText.matchAll(CSS_URL_RE)];
-  if (matches.length === 0) return { entries: [], css: cssText, warnings };
-
-  const uniqueHrefs = [...new Set(matches.map((m) => m[2]))];
   const entries: ZipEntry[] = [];
-  const rewriteMap = new Map<string, string>();
-
-  await Promise.all(
-    uniqueHrefs.map(async (href) => {
-      if (/^(https?:|data:|blob:)/i.test(href)) return;
-      try {
-        const res = await fetchImpl(href);
-        if (!res.ok) {
-          warnings.push(`CSS asset ${href} returned ${res.status}`);
-          return;
-        }
-        const data = new Uint8Array(await res.arrayBuffer());
-        const mime = res.headers.get("content-type") ?? mimeFromHref(href);
-        const name = basename(href);
-        const zipPath = `fonts/${name}`;
-        entries.push({ zipPath, data, mime });
-        rewriteMap.set(href, zipPath);
-      } catch (err) {
-        warnings.push(
-          `CSS asset ${href} could not be extracted: ${err instanceof Error ? err.message : String(err)}`,
-        );
-      }
-    }),
+  const result = await rewriteCssAssets(
+    cssText,
+    fetchImpl,
+    ({ href, data, mime }) => {
+      const zipPath = `fonts/${basename(href)}`;
+      entries.push({ zipPath, data, mime });
+      return zipPath;
+    },
+    "extracted",
   );
-
-  let css = cssText;
-  for (const [href, zipPath] of rewriteMap) {
-    css = css.split(href).join(zipPath);
-  }
-  return { entries, css, warnings };
+  return { entries, css: result.value, warnings: result.warnings };
 }
 
 /* ─────────────────────── image extraction ─────────────────────────────── */
@@ -187,73 +119,27 @@ export async function extractImages(
   html: string,
   invokeImpl?: InvokeImpl,
 ): Promise<{ entries: ZipEntry[]; html: string; warnings: string[] }> {
-  const warnings: string[] = [];
-  const matches = [...html.matchAll(IMG_SRC_RE)];
-  if (matches.length === 0) return { entries: [], html, warnings };
-
-  const uniqueSrcs = [...new Set(matches.map((m) => m[3]))];
   const entries: ZipEntry[] = [];
-  const rewriteMap = new Map<string, string>();
-
   // Track used names to handle collisions (e.g. two different paths both
   // ending in "logo.png").
   const usedNames = new Map<string, number>();
-
-  await Promise.all(
-    uniqueSrcs.map(async (src) => {
-      if (
-        !/^((localimg|asset):|https?:\/\/(localhost|localimg\.localhost|asset\.localhost)\/)/i.test(
-          src,
-        )
-      )
-        return;
-
-      const localPath = extractLocalImgPath(src);
-      let data: Uint8Array;
-      let mime: string;
-
-      try {
-        if (localPath && invokeImpl) {
-          const base64 = (await invokeImpl("read_file_as_base64", {
-            path: localPath,
-          })) as string;
-          // Decode base64 to bytes.
-          data = base64ToBytes(base64);
-          mime = mimeFromHref(localPath);
-        } else {
-          // http://localhost or asset:// — use fetch.
-          const res = await fetch(src);
-          if (!res.ok) {
-            warnings.push(`Image ${localPath ?? src} returned ${res.status}`);
-            return;
-          }
-          data = new Uint8Array(await res.arrayBuffer());
-          mime = res.headers.get("content-type") ?? mimeFromHref(src);
-        }
-      } catch (err) {
-        warnings.push(
-          `Image ${localPath ?? src} could not be extracted: ${err instanceof Error ? err.message : String(err)}`,
-        );
-        return;
-      }
-
-      // Derive a unique filename, appending -N on collision.
-      const rawName = basename(localPath ?? src);
-      const count = usedNames.get(rawName) ?? 0;
-      usedNames.set(rawName, count + 1);
-      const name = count === 0 ? rawName : addSuffix(rawName, count);
-
-      const zipPath = `images/${name}`;
-      entries.push({ zipPath, data, mime });
-      rewriteMap.set(src, zipPath);
-    }),
+  const result = await rewriteHtmlImages(
+    html,
+    fetch,
+    invokeImpl,
+    (asset) => {
+    const localPath = extractLocalImgPath(asset.href);
+    const rawName = basename(localPath ?? asset.href);
+    const count = usedNames.get(rawName) ?? 0;
+    usedNames.set(rawName, count + 1);
+    const name = count === 0 ? rawName : addSuffix(rawName, count);
+    const zipPath = `images/${name}`;
+    entries.push({ zipPath, data: asset.data, mime: asset.mime });
+    return zipPath;
+    },
+    "extracted",
   );
-
-  let out = html;
-  for (const [src, zipPath] of rewriteMap) {
-    out = out.split(src).join(zipPath);
-  }
-  return { entries, html: out, warnings };
+  return { entries, html: result.value, warnings: result.warnings };
 }
 
 /**
@@ -306,7 +192,7 @@ export async function buildBundleHtml(
 
   // 2. Strip KaTeX @font-face blocks when the document has no math,
   //    avoiding ~300 KB of unused font data in the zip.
-  const hasMath = /class="[^"]*\bkatex\b/.test(htmlBody);
+  const hasMath = htmlHasMath(htmlBody);
   const filteredCss = hasMath ? rawCss : stripKatexFontFaces(rawCss);
 
   // 3. Extract font assets → zip entries + rewritten CSS.
@@ -329,23 +215,12 @@ export async function buildBundleHtml(
   const cardHtml = options.frontmatterCardHtml ?? "";
   const themeType = options.themeType ?? "light";
 
-  const doc = `<!DOCTYPE html>
-<html lang="en" data-theme="${themeType}">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)}</title>
-<style>
-${fontResult.css}${pageChromeCss}
-</style>
-</head>
-<body>
-<div class="viewer-content" id="viewer-content">
-${cardHtml}${titledHtml}
-</div>
-</body>
-</html>
-`;
+  const doc = buildHtmlShell({
+    title,
+    themeType,
+    css: `${fontResult.css}${pageChromeCss}`,
+    body: `${cardHtml}${titledHtml}`,
+  });
 
   return {
     html: doc,

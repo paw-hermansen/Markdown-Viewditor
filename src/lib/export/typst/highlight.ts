@@ -18,7 +18,7 @@
  * the theme's sampled `.hljs-*` rules (`ctx.hljsColors`); unstyled tokens
  * inherit the theme's code ink.
  */
-import { HLJS_COLORS, hljsToSpans } from "../highlight";
+import { HLJS_COLORS, highlightToLines } from "../highlight";
 import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import { cssColorToTypst, isTransparent } from "./inline";
@@ -42,27 +42,22 @@ export function renderCodeBlock(
   language: string,
   ctx: TypstBuildContext,
 ): string {
-  // Fences carry trailing newlines — they would render as blank lines.
-  const spans = hljsToSpans(code.replace(/\n+$/, ""), language, ctx.hljsColors);
-
-  // Group span segments per source line (spans may contain `\n`).
-  const lines: string[][] = [[]];
-  for (const span of spans) {
-    const segments = span.text.split("\n");
-    segments.forEach((segment, i) => {
-      if (i > 0) lines.push([]);
-      if (!segment) return;
-      const color = span.color ? cssColorToTypst(span.color) : null;
-      lines[lines.length - 1].push(
-        color
-          ? `#text(fill: ${color})[${textLiteral(segment)}]`
-          : textLiteral(segment),
-      );
-    });
-  }
+  // Block-highlighted once and split per line (highlight.ts) — multi-line
+  // constructs keep the colors the screen shows; fences carry trailing
+  // newlines that would render as blank lines.
+  const lines = highlightToLines(code, language, ctx.hljsColors);
 
   const body = lines
-    .map((parts) => parts.join(""))
+    .map((parts) =>
+      parts
+        .map((segment) => {
+          const color = segment.color ? cssColorToTypst(segment.color) : null;
+          return color
+            ? `#text(fill: ${color})[${textLiteral(segment.text)}]`
+            : textLiteral(segment.text);
+        })
+        .join(""),
+    )
     .join("\n    #linebreak()\n    ");
 
   const fill = isTransparent(ctx.codeBlockFill)

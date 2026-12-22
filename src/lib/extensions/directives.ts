@@ -326,6 +326,24 @@ export function extractMathDirectiveStateMap(
   return extractDirectiveStateMap(content, "math");
 }
 
+/** Per-namespace directive line maps — what the export engines resolve against. */
+export interface DirectiveStateMaps {
+  math: Array<[number, Record<string, unknown>]>;
+  mermaid: Array<[number, Record<string, unknown>]>;
+  smiles: Array<[number, Record<string, unknown>]>;
+  "vega-lite": Array<[number, Record<string, unknown>]>;
+}
+
+/** The directive line maps for one document, in one call. */
+export function buildDirectiveMaps(markdown: string): DirectiveStateMaps {
+  return {
+    math: extractDirectiveStateMap(markdown, "math"),
+    mermaid: extractDirectiveStateMap(markdown, "mermaid"),
+    smiles: extractDirectiveStateMap(markdown, "smiles"),
+    "vega-lite": extractDirectiveStateMap(markdown, "vega-lite"),
+  };
+}
+
 /**
  * Apply parsed directive attributes onto a cumulative state object.
  * Only keys the user explicitly set are kept (no schema defaults). `!key`

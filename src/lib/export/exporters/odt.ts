@@ -25,7 +25,7 @@ import type { Frontmatter } from "$lib/types";
 
 import { escapeXml } from "$lib/utils/escape";
 import type { InvokeImpl } from "../assets";
-import { extractDirectiveStateMap } from "$lib/extensions/directives";
+import { buildDirectiveMaps } from "$lib/extensions/directives";
 import type { ManifestEntry } from "../odt/odf-styles";
 /* ─────────────────────── option ids / helpers ─────────────────────────── */
 
@@ -207,34 +207,17 @@ async function exportOdt(ctx: ExportContext): Promise<ExportResult> {
 
   const opts = readOptions(ctx.options);
 
-  // Extract HTML comment directives from the markdown source as
-  // line-based state maps so each math/mermaid/SMILES token can look up
-  // its own state.
-  const directiveStateMap = extractDirectiveStateMap(ctx.markdown, "math");
-  const mermaidDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "mermaid",
-  );
-  const smilesDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "smiles",
-  );
-  const vegaLiteDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "vega-lite",
-  );
+  // The directive line maps each math/diagram token resolves against.
+  const directives = buildDirectiveMaps(ctx.markdown);
 
-  const { bodyXml, autoStyles, images, mathObjects } = await buildDocument(
-    ctx.tokens,
+  const { bodyXml, autoStyles, images, mathObjects } = await buildDocument({
+    tokens: ctx.tokens,
     invokeImpl,
     warnings,
-    opts,
-    directiveStateMap,
-    mermaidDirectiveStateMap,
-    smilesDirectiveStateMap,
-    vegaLiteDirectiveStateMap,
-    fileState.currentFile ?? null,
-  );
+    options: opts,
+    directives,
+    filePath: ctx.filePath ?? fileState.currentFile ?? null,
+  });
 
   // Prepend frontmatter/skill card if the option is enabled.
   let finalBodyXml = bodyXml;

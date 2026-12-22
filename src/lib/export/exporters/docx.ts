@@ -21,7 +21,7 @@ import { promptExportSavePath, writeExportFile } from "../save";
 import { isSkill, formatValue, deriveTitle } from "../frontmatter-card";
 import type { Frontmatter } from "$lib/types";
 import type { InvokeImpl } from "../assets";
-import { extractDirectiveStateMap } from "$lib/extensions/directives";
+import { buildDirectiveMaps } from "$lib/extensions/directives";
 
 import {
   OPTION_DOCX_RASTERIZE_MATH,
@@ -212,32 +212,18 @@ async function exportDocx(ctx: ExportContext): Promise<ExportResult> {
   const invokeImpl: InvokeImpl = (cmd, args) => invoke(cmd, args);
   const opts = readOptions(ctx.options);
 
-  const directiveStateMap = extractDirectiveStateMap(ctx.markdown, "math");
-  const mermaidDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "mermaid",
-  );
-  const smilesDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "smiles",
-  );
-  const vegaLiteDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "vega-lite",
-  );
+  // The directive line maps each math/diagram token resolves against.
+  const directives = buildDirectiveMaps(ctx.markdown);
 
   const { bodyXml, images, rels, nums, footnoteDefs, styleVariants } =
-    await buildDocument(
-      ctx.tokens,
+    await buildDocument({
+      tokens: ctx.tokens,
       invokeImpl,
       warnings,
-      opts,
-      directiveStateMap,
-      mermaidDirectiveStateMap,
-      smilesDirectiveStateMap,
-      vegaLiteDirectiveStateMap,
-      fileState.currentFile ?? null,
-    );
+      options: opts,
+      directives,
+      filePath: ctx.filePath ?? fileState.currentFile ?? null,
+    });
 
   let finalBodyXml = bodyXml;
   if (opts[OPTION_DOCX_INCLUDE_FRONTMATTER] && ctx.frontmatter) {

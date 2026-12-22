@@ -304,6 +304,7 @@ export async function imageMarkup(
     ctx.imageCounter,
     ctx.warnings,
     "",
+    ctx.filePath ?? null,
   );
   if (name === src || !ctx.images.has(src)) {
     // Resolution failed (warning already recorded) — keep the alt text

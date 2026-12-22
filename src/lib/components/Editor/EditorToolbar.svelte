@@ -1,7 +1,7 @@
 <script lang="ts">
   import { commandTitle } from '$lib/commands/registry.svelte';
   import { tooltip } from '$lib/utils/tooltip';
-  import { toolbarNav } from '$lib/utils/toolbar-nav';
+  import { listNav } from '$lib/utils/popup';
   import Icon, { type IconName } from '../Icon.svelte';
 
   let { onFormat }: { onFormat: (format: string) => void } = $props();
@@ -29,7 +29,13 @@
   function handleToolbarKeydown(e: KeyboardEvent) {
     // Focus-only arrow/Home/End nav, scoped to this toolbar (not a
     // document-wide selector), so instances never fight.
-    toolbarNav(e, root, { selector: '.toolbar-btn', vertical: false });
+    const items = Array.from(
+      root.querySelectorAll<HTMLElement>('.toolbar-btn'),
+    );
+    listNav(e, items, items.indexOf(document.activeElement as HTMLElement), {
+      axis: 'horizontal',
+      enterSpace: false,
+    });
   }
 </script>
 

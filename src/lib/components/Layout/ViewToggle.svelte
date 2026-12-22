@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ViewMode } from '$lib/types';
   import { tooltip } from '$lib/utils/tooltip';
-  import { toolbarNav } from '$lib/utils/toolbar-nav';
+  import { listNav } from '$lib/utils/popup';
   import Icon, { type IconName } from '../Icon.svelte';
 
   interface Props {
@@ -22,7 +22,13 @@
   function handleKeydown(e: KeyboardEvent) {
     // Radio-group nav: the arrows move AND activate. Scoped to this toggle
     // (not a document-wide selector), so instances never fight.
-    toolbarNav(e, root, { selector: 'button', activate: true, homeEnd: false });
+    const items = Array.from(root.querySelectorAll<HTMLElement>('button'));
+    listNav(e, items, items.indexOf(document.activeElement as HTMLElement), {
+      axis: 'both',
+      activate: true,
+      homeEnd: false,
+      enterSpace: false,
+    });
   }
 </script>
 

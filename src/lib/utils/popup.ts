@@ -248,37 +248,79 @@ export function createPopupController(
   return { place, open, close, destroy };
 }
 
+export interface ListNavOptions {
+  /**
+   * Which arrow keys step: "vertical" (menu lists — the default),
+   * "horizontal" (toolbar rows), or "both" (radio-group convention: the
+   * rows step with either pair).
+   */
+  axis?: "vertical" | "horizontal" | "both";
+  /** Home/End jump to the first/last item (default true). */
+  homeEnd?: boolean;
+  /** Enter/Space clicks the current item (default true — menu lists). */
+  enterSpace?: boolean;
+  /** A step moves focus AND activates (radio groups). */
+  activate?: boolean;
+}
+
 /**
- * Shared keyboard navigation for list-style popups (DropdownButton,
- * SelectField): Arrow/Home/End/Enter/Space.
+ * Shared keyboard navigation for list-like rows: menu popups
+ * (DropdownButton, SelectField, TabContextMenu) and toolbar rows
+ * (ViewToggle, EditorToolbar). Wrap-around stepping with the same
+ * bracketing math everywhere — from an untracked focus (the container
+ * itself) a backward step lands on the second-to-last item, the quirk the
+ * hand-rolled versions all shared.
  */
 export function listNav(
   e: KeyboardEvent,
   items: HTMLElement[],
   currentIndex: number,
+  options: ListNavOptions = {},
 ): boolean {
-  switch (e.key) {
-    case "ArrowDown":
-      e.preventDefault();
-      items[(currentIndex + 1) % items.length]?.focus();
-      return true;
-    case "ArrowUp":
-      e.preventDefault();
-      items[(currentIndex - 1 + items.length) % items.length]?.focus();
-      return true;
-    case "Home":
-      e.preventDefault();
-      items[0]?.focus();
-      return true;
-    case "End":
-      e.preventDefault();
-      items[items.length - 1]?.focus();
-      return true;
-    case "Enter":
-    case " ":
-      e.preventDefault();
-      if (currentIndex >= 0) items[currentIndex]?.click();
-      return true;
+  const {
+    axis = "vertical",
+    homeEnd = true,
+    enterSpace = true,
+    activate = false,
+  } = options;
+  const step = (next: number) => {
+    e.preventDefault();
+    items[next]?.focus();
+    if (activate) items[next]?.click();
+  };
+  const nextKeys =
+    axis === "both"
+      ? ["ArrowDown", "ArrowRight"]
+      : axis === "horizontal"
+        ? ["ArrowRight"]
+        : ["ArrowDown"];
+  const prevKeys =
+    axis === "both"
+      ? ["ArrowUp", "ArrowLeft"]
+      : axis === "horizontal"
+        ? ["ArrowLeft"]
+        : ["ArrowUp"];
+
+  if (nextKeys.includes(e.key)) {
+    step((currentIndex + 1) % items.length);
+    return true;
+  }
+  if (prevKeys.includes(e.key)) {
+    step((currentIndex - 1 + items.length) % items.length);
+    return true;
+  }
+  if (homeEnd && e.key === "Home") {
+    step(0);
+    return true;
+  }
+  if (homeEnd && e.key === "End") {
+    step(items.length - 1);
+    return true;
+  }
+  if (enterSpace && (e.key === "Enter" || e.key === " ")) {
+    e.preventDefault();
+    if (currentIndex >= 0) items[currentIndex]?.click();
+    return true;
   }
   return false;
 }

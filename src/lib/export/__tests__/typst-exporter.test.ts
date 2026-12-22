@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MarkdownIt from "markdown-it";
+import { base64ToBytes } from "$lib/utils/base64";
 
 interface CompileArgs {
   main: string;
-  files: [string, number[]][];
+  files: [string, string][];
   savePath: string;
 }
 
@@ -143,7 +144,12 @@ describe("exportTypstPdf", () => {
     const args = invokeArgs(0);
     expect(args.files).toHaveLength(1);
     expect(args.files[0][0]).toBe("image0.png");
-    expect(Array.isArray(args.files[0][1])).toBe(true);
+    // Assets cross IPC as base64 strings (the payload decode lives
+    // Rust-side; assert the exact shape).
+    expect(typeof args.files[0][1]).toBe("string");
+    expect([...base64ToBytes(args.files[0][1]).slice(0, 4)]).toEqual([
+      0x89, 0x50, 0x4e, 0x47,
+    ]);
     expect(result.warnings).toContain("w1");
   });
 

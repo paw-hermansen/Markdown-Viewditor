@@ -44,7 +44,7 @@ async function imagePiece(
     ctx.imageCounter,
     ctx.warnings,
     "word/media/",
-  
+
     ctx.filePath ?? null,
   );
   if (resolvedSrc === src) {

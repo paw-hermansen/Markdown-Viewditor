@@ -128,14 +128,14 @@ export async function extractImages(
     fetch,
     invokeImpl,
     (asset) => {
-    const localPath = extractLocalImgPath(asset.href);
-    const rawName = basename(localPath ?? asset.href);
-    const count = usedNames.get(rawName) ?? 0;
-    usedNames.set(rawName, count + 1);
-    const name = count === 0 ? rawName : addSuffix(rawName, count);
-    const zipPath = `images/${name}`;
-    entries.push({ zipPath, data: asset.data, mime: asset.mime });
-    return zipPath;
+      const localPath = extractLocalImgPath(asset.href);
+      const rawName = basename(localPath ?? asset.href);
+      const count = usedNames.get(rawName) ?? 0;
+      usedNames.set(rawName, count + 1);
+      const name = count === 0 ? rawName : addSuffix(rawName, count);
+      const zipPath = `images/${name}`;
+      entries.push({ zipPath, data: asset.data, mime: asset.mime });
+      return zipPath;
     },
     "extracted",
   );

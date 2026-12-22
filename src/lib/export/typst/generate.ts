@@ -17,8 +17,7 @@
 import type Token from "markdown-it/lib/token.mjs";
 import { collectFootnotes } from "../token-analysis";
 import { buildDirectiveMaps } from "$lib/extensions/directives";
-import {
-} from "$lib/extensions/directives";
+import {} from "$lib/extensions/directives";
 import { githubSlugify } from "$lib/utils/markdown-it-setup";
 import type { InvokeImpl } from "../assets";
 import type { Frontmatter } from "$lib/types";

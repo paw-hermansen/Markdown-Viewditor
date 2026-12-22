@@ -101,7 +101,10 @@ const tauriShim: TauriInternals = {
       case "write_file_binary":
         await postSave(
           String(args?.path ?? ""),
-          Uint8Array.from((args?.content ?? []) as number[]),
+          // Bytes cross IPC as base64 (write_file_binary's payload contract).
+          Uint8Array.from(atob(String(args?.content ?? "")), (c) =>
+            c.charCodeAt(0),
+          ),
         );
         return null;
       case "compile_typst_pdf": {

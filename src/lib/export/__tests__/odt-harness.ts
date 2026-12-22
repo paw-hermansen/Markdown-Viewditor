@@ -32,6 +32,7 @@ import { directivePlugin } from "$lib/extensions/directives";
 import { registerExportDirectiveSchema } from "$lib/extensions/export-directive";
 import { layoutPlugin } from "$lib/extensions/layout/plugin";
 import { filterExportSkipped } from "../skip";
+import { base64ToBytes } from "$lib/utils/base64";
 import { odtExporter } from "../exporters/odt";
 import type { ExportContext, ExportResult } from "../types";
 
@@ -139,7 +140,8 @@ async function runExport(
   }
   return {
     result,
-    payload: (write[1] as { content: number[] }).content,
+    // Bytes cross IPC as base64 (write_file_binary's payload contract).
+    payload: [...base64ToBytes((write[1] as { content: string }).content)],
   };
 }
 

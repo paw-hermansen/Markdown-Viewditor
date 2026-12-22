@@ -139,6 +139,39 @@ this guide used to document retired in Phase 2 of that migration.
     exact-match gate. Regression: `__tests__/math-render.test.ts`
     ("stabilizeSvgForRaster"), TEST-PLAN S7.5.
 
+## IPC & File-Write Contracts
+
+What crosses the Tauri IPC during export/print, and where it is pinned:
+
+- **Artifact bytes go over as base64 strings** — never JSON number arrays
+  (~4× bloat). `write_file_binary(path, content)` (in
+  `commands/file.rs`) takes the payload as one base64 `String` and
+  decodes Rust-side; `writeExportFile` in `src/lib/export/save.ts` is the
+  only caller (text artifacts use `write_file`). The same shape feeds the
+  typeset PDF: `compile_typst_pdf(main, files, save_path)`'s `files` are
+  `[name, base64]` pairs. The PDF itself never crosses back — Rust writes
+  it to `save_path`.
+- **`write_atomic`** (the core both write commands share, `file.rs`):
+  unique `create_new` temp file + `sync_all` before the rename, symlinks
+  written _through_ to their target (never replaced — the link is a
+  promise about the content at that name), and a non-clobbering
+  `<path>.bak` (the first backup survives later saves).
+- **Print/preview strings are typed both sides** (`commands/preview.rs`):
+  `PrintOutcome` serializes as `"printed" | "cancelled" | "opened" |
+"fallback"` (the union in `export/print-preview.ts`), and the preview
+  path pieces (`markdown-viewditor`/`print-preview`/`.pdf`) live in
+  `PreviewPath`, mirrored by `PREVIEW_SUBDIR`/`PREVIEW_PREFIX` in
+  `export/print-preview.ts`. Rust contract tests read the TS source and
+  pin both; the exit sweep (`sweep_print_preview`) removes what the TS
+  side writes.
+- The Rust side of the typeset PDF lives in `commands/typst/`
+  (`world.rs` — World + font runtime + clock, `fonts.rs` — the SVG/Typst
+  font-family resolution engine whose `GENERIC_CANDIDATES` are pinned to
+  `src/lib/export/svg-fonts.ts`, `compile.rs` — the compile core +
+  command). The system-font scan is shared once per process
+  (`src-tauri/src/fonts.rs`) between the Typst book and the usvg
+  rasterizer (`commands/svg.rs`).
+
 ## Export-Only Document Directives (`export: skip`)
 
 The `export` document-directive namespace controls what leaves the document

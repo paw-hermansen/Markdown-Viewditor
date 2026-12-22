@@ -5,7 +5,7 @@ use std::time::Duration;
 use tauri::Manager;
 
 use crate::error::AppError;
-use crate::state::{WindowState, WindowInfo, WindowRegistry};
+use crate::state::{WindowInfo, WindowRegistry, WindowState};
 
 // ── Window registry (what is open where) ───────────────────────────────────
 
@@ -47,8 +47,7 @@ pub fn list_windows(
     app: tauri::AppHandle,
     registry: tauri::State<WindowRegistry>,
 ) -> Vec<WindowEntry> {
-    let live: std::collections::BTreeSet<String> =
-        app.webview_windows().keys().cloned().collect();
+    let live: std::collections::BTreeSet<String> = app.webview_windows().keys().cloned().collect();
     let guard = registry.0.lock().unwrap_or_else(|p| p.into_inner());
     let mut out: Vec<WindowEntry> = guard
         .iter()
@@ -197,13 +196,11 @@ pub fn read_window_state(app: &tauri::AppHandle, label: &str) -> Option<WindowSt
     let store = tauri_plugin_store::StoreBuilder::new(app, "window-state.json")
         .build()
         .ok()?;
-    let value = store
-        .get(state_key(label))
-        .or_else(|| {
-            (label == "main")
-                .then(|| store.get("windowState"))
-                .flatten()
-        })?;
+    let value = store.get(state_key(label)).or_else(|| {
+        (label == "main")
+            .then(|| store.get("windowState"))
+            .flatten()
+    })?;
     serde_json::from_value::<WindowState>(value).ok()
 }
 
@@ -261,10 +258,7 @@ pub fn save_window_state_debounced(app: &tauri::AppHandle, label: &str) {
         std::thread::sleep(DEBOUNCE);
         // Take the decision under the lock, then drop it before writing —
         // persisting does file I/O and must not block other callers.
-        let outcome = lock_states()
-            .entry(label.clone())
-            .or_default()
-            .on_elapsed();
+        let outcome = lock_states().entry(label.clone()).or_default().on_elapsed();
         match outcome {
             Elapsed::Write => {
                 if let Some(window) = app.get_webview_window(&label) {

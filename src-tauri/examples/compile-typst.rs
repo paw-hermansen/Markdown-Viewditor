@@ -15,14 +15,14 @@
 //! Requests (JSON, one per invocation):
 //!
 //! ```json
-//! { "action": "compile", "main": "…typst…", "files": [["a.png", [0, 1, …]]],
+//! { "action": "compile", "main": "…typst…", "files": [["a.png", "base64…"]],
 //!   "savePath": "/abs/out.pdf", "pinClock": 1765000000 }
 //! { "action": "rasterize", "svg": "<svg…>", "width": 100, "height": 50,
 //!   "scale": 2 }
 //! ```
 //!
 //! - `files` mirrors the `compile_typst_pdf` IPC payload exactly (name +
-//!   JSON byte arrays): the harness forwards what the frontend sends.
+//!   base64 string): the harness forwards what the frontend sends.
 //! - `pinClock` pins `datetime.today()` and the PDF timestamps so repeated
 //!   compiles are byte-identical — the review runner's zoom-leak gate
 //!   byte-compares two PDFs. `null` = real generation time (production).
@@ -46,7 +46,7 @@ use serde::Deserialize;
 enum Request {
     Compile {
         main: String,
-        files: Vec<(String, Vec<u8>)>,
+        files: Vec<(String, String)>,
         #[serde(rename = "savePath")]
         save_path: String,
         #[serde(rename = "pinClock")]
@@ -98,9 +98,17 @@ fn run(request: Request) -> Result<String, String> {
             save_path,
             pin_clock,
         } => {
-            let (pdf, warnings) =
-                app_lib::compile_typst_to_bytes_at(&main, &files, pin_clock)
-                    .map_err(|e| e.to_string())?;
+            let files: Vec<(String, Vec<u8>)> = files
+                .into_iter()
+                .map(|(name, base64)| {
+                    base64::engine::general_purpose::STANDARD
+                        .decode(base64.as_bytes())
+                        .map_err(|e| format!("invalid base64 for asset {name:?}: {e}"))
+                        .map(|bytes| (name, bytes))
+                })
+                .collect::<Result<_, String>>()?;
+            let (pdf, warnings) = app_lib::compile_typst_to_bytes_at(&main, &files, pin_clock)
+                .map_err(|e| e.to_string())?;
             let path = PathBuf::from(&save_path);
             if let Some(parent) = path.parent() {
                 if !parent.as_os_str().is_empty() {

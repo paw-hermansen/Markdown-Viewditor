@@ -394,7 +394,7 @@ describe("htmlBundleExporter", () => {
     );
     expect(invoke).toHaveBeenCalledWith("write_file_binary", {
       path: "/tmp/out.zip",
-      content: expect.any(Array),
+      content: expect.any(String), // base64 payload
     });
     expect(result.savedPath).toBe("/tmp/out.zip");
   });

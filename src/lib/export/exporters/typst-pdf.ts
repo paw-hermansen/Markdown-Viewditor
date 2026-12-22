@@ -11,6 +11,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { fileState } from "$lib/stores/file.svelte";
 import { promptExportSavePath } from "../save";
+import { bytesToBase64 } from "$lib/utils/base64";
 import { isDarkColor, resolveViewerPageFill } from "$lib/utils/color";
 import type { InvokeImpl } from "../assets";
 import { deriveTitle, formatValue } from "../frontmatter-card";
@@ -131,9 +132,9 @@ export async function compileTypstPdfToPath(
 
   const compileWarnings = await invoke<string[]>("compile_typst_pdf", {
     main: doc.main,
-    // Assets travel as JSON byte arrays (inputs only — the compiled PDF
+    // Assets travel as base64 strings (inputs only — the compiled PDF
     // never comes back over IPC; Rust writes it to savePath).
-    files: doc.assets.map((a) => [a.name, Array.from(a.bytes)]),
+    files: doc.assets.map((a) => [a.name, bytesToBase64(a.bytes)]),
     savePath,
   });
   warnings.push(...compileWarnings);

@@ -8,7 +8,12 @@ import { escapeXml } from "$lib/utils/escape";
 import { escWithSpaces } from "./utils";
 import type { HljsSpan } from "../highlight";
 
-export { HLJS_COLORS, highlightToLines, hljsToSpans, type HljsSpan } from "../highlight";
+export {
+  HLJS_COLORS,
+  highlightToLines,
+  hljsToSpans,
+  type HljsSpan,
+} from "../highlight";
 
 export function renderHighlightedLine(
   line: string,

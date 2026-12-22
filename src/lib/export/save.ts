@@ -2,6 +2,7 @@ import { save } from "@tauri-apps/plugin-dialog";
 import { invoke } from "@tauri-apps/api/core";
 import { fileState } from "$lib/stores/file.svelte";
 import { defaultSavePath } from "$lib/utils/path";
+import { bytesToBase64 } from "$lib/utils/base64";
 import type { SaveFilter } from "./types";
 
 /**
@@ -24,9 +25,10 @@ export async function promptExportSavePath(
 }
 
 /**
- * Write the exported artifact. Bytes cross Tauri IPC as a JSON number array
- * today (~4× bloat on large documents) — this is the one place to swap for a
- * base64/raw channel.
+ * Write the exported artifact. Bytes cross Tauri IPC as a **base64
+ * string** (1.33× — the old JSON number-array shape was ~4× bloat on
+ * large documents), mirroring `read_file_as_base64`; the Rust command
+ * (`write_file_binary`) decodes them.
  */
 export async function writeExportFile(
   path: string,
@@ -36,5 +38,5 @@ export async function writeExportFile(
     await invoke("write_file", { path, content });
     return;
   }
-  await invoke("write_file_binary", { path, content: Array.from(content) });
+  await invoke("write_file_binary", { path, content: bytesToBase64(content) });
 }

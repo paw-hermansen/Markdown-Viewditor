@@ -37,6 +37,7 @@ import {
   OPTION_ODT_DIAGRAM_THEMES,
   readOptions,
 } from "../odt/options";
+import { neutralDocumentOptionGroups } from "../options-copy";
 
 /**
  * Declare the per-export option groups the confirmation dialog renders.
@@ -45,83 +46,28 @@ import {
 export function odtOptionGroups(ctx: ExportContext): OptionGroup[] {
   // We only declare the shape of options today; future per-export logic
   // (e.g. size-aware defaults) can read from `ctx` without an API change.
-  void ctx;
-  return [
-    {
-      id: "frontmatter",
-      label: "Frontmatter",
-      options: [
-        {
-          id: OPTION_ODT_INCLUDE_FRONTMATTER,
-          label: "Include frontmatter card",
-          hint: "Show the frontmatter or skill card at the top of the exported document.",
-          kind: "toggle",
-          value: true,
-          disabledWhen: () => ctx.frontmatter === null,
-        },
-      ],
+  return neutralDocumentOptionGroups({
+    ctx,
+    ids: {
+      includeFrontmatter: OPTION_ODT_INCLUDE_FRONTMATTER,
+      rasterizeMath: OPTION_RASTERIZE_MATH,
+      rasterizeSvg: OPTION_RASTERIZE_SVG,
+      diagramThemes: OPTION_ODT_DIAGRAM_THEMES,
+      rasterResolution: OPTION_RASTER_RESOLUTION,
     },
-    {
-      id: "math",
-      label: "Math formulas",
-      options: [
-        {
-          id: OPTION_RASTERIZE_MATH,
-          label: "Rasterize as PNG images",
-          hint: "Off (default): native MathML, editable in LibreOffice but may not render in all viewers. On: PNG images — smaller file, renders everywhere.",
-          kind: "toggle",
-          value: false,
-        },
-      ],
+    copy: {
+      svgGroupLabel: "SVG images & Mermaid diagrams",
+      mathHint:
+        "Off (default): native MathML, editable in LibreOffice but may not render in all viewers. On: PNG images — smaller file, renders everywhere.",
+      svgHint:
+        "Off (default): SVG vectors, may not render in all viewers. On: PNG images, wider compatibility. Applies to inline <svg>, <img src=*.svg>, markdown ![…](.svg), Mermaid diagrams, and SMILES structures.",
+      svgDefault: false,
+      resolutionHint:
+        "Applies only when math or image/diagram rasterization is on. Higher = sharper print, larger file.",
+      resolutionDisabledWhen: (current) =>
+        !current[OPTION_RASTERIZE_MATH] && !current[OPTION_RASTERIZE_SVG],
     },
-    {
-      id: "svg",
-      label: "SVG images & Mermaid diagrams",
-      options: [
-        {
-          id: OPTION_RASTERIZE_SVG,
-          label: "Rasterize as PNG images",
-          hint: "Off (default): SVG vectors, may not render in all viewers. On: PNG images, wider compatibility. Applies to inline <svg>, <img src=*.svg>, markdown ![…](.svg), Mermaid diagrams, and SMILES structures.",
-          kind: "toggle",
-          value: false,
-        },
-      ],
-    },
-    {
-      id: "diagram-themes",
-      label: "Diagram themes",
-      options: [
-        {
-          id: OPTION_ODT_DIAGRAM_THEMES,
-          label: "Keep the document's diagram themes",
-          hint: "On (default): diagrams export as the document resolves them — pinned themes as pinned, the quiet/tinted schemes in the theme's light form. Off: fully neutral document — Mermaid diagrams render in Mermaid's light default theme, Vega-Lite charts in a neutral light palette.",
-          kind: "toggle",
-          value: true,
-        },
-      ],
-    },
-    {
-      id: "resolution",
-      label: "Image resolution",
-      options: [
-        {
-          id: OPTION_RASTER_RESOLUTION,
-          label: "Resolution",
-          hint: "Applies only when math or image/diagram rasterization is on. Higher = sharper print, larger file.",
-          kind: "select",
-          value: 2,
-          choices: [
-            { value: 1, label: "1× (96 DPI)" },
-            { value: 2, label: "2× (192 DPI) (default)" },
-            { value: 3, label: "3× (288 DPI)" },
-            { value: 4, label: "4× (384 DPI)" },
-          ],
-          disabledWhen: (current) =>
-            !current[OPTION_RASTERIZE_MATH] && !current[OPTION_RASTERIZE_SVG],
-        },
-      ],
-    },
-  ];
+  });
 }
 
 import { S } from "../odt/odf-styles";

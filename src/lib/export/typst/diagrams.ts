@@ -70,8 +70,8 @@ import {
 import type { TypstBuildContext } from "./context";
 import { renderErrorBlock } from "./error";
 import { normalizeSvgForUsvg } from "./svg-normalize";
-import { stringLiteral } from "./esc";
-import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
+import { TYPST_PAGE_CONTENT_WIDTH_PX } from "./geometry";
+import { imageRef } from "./image";
 
 const RASTER_SCALE = 2;
 
@@ -158,11 +158,10 @@ async function embedSvgDiagram(
     ctx.assets.set(name, new TextEncoder().encode(svgXml));
   }
 
-  const size =
-    dims.width > 0 && dims.height > 0
-      ? `width: ${pxToPt(widthPx).toFixed(2)}pt, height: ${pxToPt(heightPx).toFixed(2)}pt`
-      : "";
-  return `#align(${typstAlign(align)}, block(breakable: false, image(${stringLiteral(name)}${size ? `, ${size}` : ""}, alt: ${stringLiteral(label)})))`;
+  // The sniffed dims gate the size (`width`/`height` always travel
+  // together — a half-known size would let Typst rescale the asset).
+  const sized = dims.width > 0 && dims.height > 0;
+  return `#align(${typstAlign(align)}, block(breakable: false, ${imageRef({ name, widthPx: sized ? widthPx : undefined, heightPx: sized ? heightPx : undefined, alt: label })}))`;
 }
 
 /**

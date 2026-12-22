@@ -36,8 +36,8 @@ import {
 import type { MathEmbedded } from "./context";
 import type { TypstBuildContext } from "./context";
 import { fenceAttrs } from "../diagram-fence";
-import { stringLiteral } from "./esc";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
+import { imageRef } from "./image";
 
 /** Supersample multiplier for math bitmaps (sharpness only). */
 export const MATH_RASTER_RESOLUTION = 2;
@@ -277,19 +277,6 @@ async function embedMath(
   return embedded;
 }
 
-function imageCall(
-  name: string,
-  tex: string,
-  widthPx: number,
-  heightPx?: number,
-): string {
-  const size =
-    heightPx !== undefined
-      ? `width: ${pxToPt(widthPx).toFixed(2)}pt, height: ${pxToPt(heightPx).toFixed(2)}pt`
-      : `width: ${pxToPt(widthPx).toFixed(2)}pt`;
-  return `image(${stringLiteral(name)}, ${size}, alt: ${stringLiteral(tex)})`;
-}
-
 /** Inline `$…$` — a baseline-shifted box sized to the formula's line box. */
 export async function renderMathInline(
   tex: string,
@@ -299,7 +286,7 @@ export async function renderMathInline(
   const source = tex.trimEnd();
   const { name, widthPx, heightPx } = await embedMath(source, false, opts, ctx);
   const baseline = pxToPt(inlineMathShiftPx(heightPx));
-  return `#box(baseline: ${baseline.toFixed(2)}pt, ${imageCall(name, source, widthPx, heightPx)})`;
+  return `#box(baseline: ${baseline.toFixed(2)}pt, ${imageRef({ name, widthPx, heightPx, alt: source })})`;
 }
 
 /** Display `$$…$$` — an aligned block, clamped to the content column. */
@@ -318,5 +305,5 @@ export async function renderMathBlock(
     heightPx,
   );
   const align = opts.align ?? "center";
-  return `#align(${align}, ${imageCall(name, source, frame.frameWidthPx)})`;
+  return `#align(${align}, ${imageRef({ name, widthPx: frame.frameWidthPx, alt: source })})`;
 }

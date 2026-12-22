@@ -31,6 +31,7 @@ import {
   OPTION_DOCX_DIAGRAM_THEMES,
   readOptions,
 } from "../docx/options";
+import { neutralDocumentOptionGroups } from "../options-copy";
 
 import { buildDocument } from "../docx/render";
 import {
@@ -53,85 +54,31 @@ import { wText } from "../docx/utils";
  * embed is opt-in, PNG-only is the safe default).
  */
 export function docxOptionGroups(ctx: ExportContext): OptionGroup[] {
-  void ctx;
-  return [
-    {
-      id: "frontmatter",
-      label: "Frontmatter",
-      options: [
-        {
-          id: OPTION_DOCX_INCLUDE_FRONTMATTER,
-          label: "Include frontmatter card",
-          hint: "Show the frontmatter or skill card at the top of the exported document.",
-          kind: "toggle",
-          value: true,
-          disabledWhen: () => ctx.frontmatter === null,
-        },
-      ],
+  return neutralDocumentOptionGroups({
+    ctx,
+    ids: {
+      includeFrontmatter: OPTION_DOCX_INCLUDE_FRONTMATTER,
+      rasterizeMath: OPTION_DOCX_RASTERIZE_MATH,
+      rasterizeSvg: OPTION_DOCX_RASTERIZE_SVG,
+      diagramThemes: OPTION_DOCX_DIAGRAM_THEMES,
+      rasterResolution: OPTION_DOCX_RASTER_RESOLUTION,
     },
-    {
-      id: "math",
-      label: "Math formulas",
-      options: [
-        {
-          id: OPTION_DOCX_RASTERIZE_MATH,
-          label: "Rasterize as PNG images",
-          hint: "On: PNG images, not editable. Off (default): native Word equations, editable and scalable.",
-          kind: "toggle",
-          value: false,
-        },
-      ],
-    },
-    {
-      id: "svg",
-      label: "SVG images, Mermaid diagrams, SMILES",
-      options: [
-        {
-          id: OPTION_DOCX_RASTERIZE_SVG,
-          label: "Rasterize as PNG images",
-          hint: "On (default): PNG only. Off: SVG with a PNG fallback — sharper zoom in Word 2016+, older viewers show the PNG.",
-          kind: "toggle",
-          value: true,
-        },
-      ],
-    },
-    {
-      id: "diagram-themes",
-      label: "Diagram themes",
-      options: [
-        {
-          id: OPTION_DOCX_DIAGRAM_THEMES,
-          label: "Keep the document's diagram themes",
-          hint: "On (default): diagrams export as the document resolves them — pinned themes as pinned, the quiet/tinted schemes in the theme's light form. Off: fully neutral document — Mermaid diagrams render in Mermaid's light default theme, Vega-Lite charts in a neutral light palette.",
-          kind: "toggle",
-          value: true,
-        },
-      ],
-    },
-    {
-      id: "resolution",
-      label: "Image resolution",
+    copy: {
+      svgGroupLabel: "SVG images, Mermaid diagrams, SMILES",
+      mathHint:
+        "On: PNG images, not editable. Off (default): native Word equations, editable and scalable.",
+      svgHint:
+        "On (default): PNG only. Off: SVG with a PNG fallback — sharper zoom in Word 2016+, older viewers show the PNG.",
+      svgDefault: true,
+      resolutionHint:
+        "Sets PNG sharpness for rasterized math, diagrams, and the SVG compatibility fallback (always rasterized, even when both toggles are off). Higher = sharper print, larger file.",
       // Unlike ODT, this option is never disabled: the SVG dual embed
       // rasterizes its PNG compatibility fallback at rasterScale even when
       // both rasterization toggles are off (see docx/media.ts
-      // dualEmbedDrawing), so the resolution always shapes the output.
-      options: [
-        {
-          id: OPTION_DOCX_RASTER_RESOLUTION,
-          label: "Resolution",
-          hint: "Sets PNG sharpness for rasterized math, diagrams, and the SVG compatibility fallback (always rasterized, even when both toggles are off). Higher = sharper print, larger file.",
-          kind: "select",
-          value: 2,
-          choices: [
-            { value: 1, label: "1× (96 DPI)" },
-            { value: 2, label: "2× (192 DPI) (default)" },
-            { value: 3, label: "3× (288 DPI)" },
-            { value: 4, label: "4× (384 DPI)" },
-          ],
-        },
-      ],
+      // dualEmbedDrawing), so the resolution always shapes the output —
+      // hence no `resolutionDisabledWhen` here.
     },
-  ];
+  });
 }
 
 /* ─────────────────────── frontmatter card ─────────────────────────────── */

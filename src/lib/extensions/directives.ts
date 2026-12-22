@@ -250,37 +250,6 @@ export function isInsideFence(line: string, state: FenceState): boolean {
 }
 
 /**
- * Extract all directives for a namespace from the entire document.
- * Returns ONLY explicitly-set values (no schema defaults).
- * Used by the export pipeline which doesn't go through the render chain.
- *
- * Lines inside fenced code blocks (``` or ~~~) are skipped.
- */
-export function extractDirectives(
-  content: string,
-  namespace: string,
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  const schema = getExtensionSchema(namespace);
-  if (!schema) return result;
-
-  const lines = content.split("\n");
-  const fence: FenceState = { inFence: false, fenceChar: "", fenceLen: 0 };
-  for (const line of lines) {
-    if (isInsideFence(line, fence)) continue;
-
-    const match = DIRECTIVE_RE.exec(line.trim());
-    if (!match) continue;
-
-    if (match[1] !== namespace) continue;
-
-    applyDirectiveAttrs(result, parseAttrString(match[2]), schema);
-  }
-
-  return result;
-}
-
-/**
  * Build a line-based directive state map from markdown content.
  * Returns sorted entries of [lineNumber, state] where state contains
  * only explicitly-set values (no schema defaults). The line number

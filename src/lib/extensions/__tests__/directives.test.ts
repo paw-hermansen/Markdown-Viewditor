@@ -1,7 +1,6 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import MarkdownIt from "markdown-it";
 import {
-  extractDirectives,
   extractDirectiveStateMap,
   extractMathDirectiveStateMap,
   lookupDirectiveState,
@@ -28,26 +27,39 @@ const mermaidSchema: FenceOptionSchema = {
   fitToWidth: { type: "boolean", default: true },
 };
 
-describe("extractDirectives", () => {
+/**
+ * The final cumulative directive state — what the deleted
+ * `extractDirectives` returned. The pins below cover the shared scan +
+ * applyDirectiveAttrs behavior through the line-map builder.
+ */
+function finalState(
+  content: string,
+  namespace: string,
+): Record<string, unknown> {
+  const entries = extractDirectiveStateMap(content, namespace);
+  return entries.length > 0 ? entries[entries.length - 1][1] : {};
+}
+
+describe("cumulative directive state", () => {
   beforeEach(() => {
     resetExtensions();
     registerExtensionSchema("math", schema);
   });
 
   it("returns only explicitly-set values, not schema defaults", () => {
-    const result = extractDirectives("<!-- math: leqno -->\n\n$x^2$", "math");
+    const result = finalState("<!-- math: leqno -->\n\n$x^2$", "math");
     expect(result.leqno).toBe(true);
     expect(result.fontsize).toBeUndefined();
     expect(result.fleqn).toBeUndefined();
   });
 
   it("returns empty for no directives", () => {
-    const result = extractDirectives("$x^2$\n\n$$y^2$$", "math");
+    const result = finalState("$x^2$\n\n$$y^2$$", "math");
     expect(result).toEqual({});
   });
 
   it("handles !key reset for boolean (→ false)", () => {
-    const result = extractDirectives(
+    const result = finalState(
       "<!-- math: leqno -->\n<!-- math: !leqno -->\n\n$x^2$",
       "math",
     );
@@ -57,7 +69,7 @@ describe("extractDirectives", () => {
   it("handles !key reset for non-boolean (→ RESET)", () => {
     // The one reset representation: RESET in the state layer, resolved to
     // the schema default inside the merges.
-    const result = extractDirectives(
+    const result = finalState(
       "<!-- math: fontsize=2.0 -->\n<!-- math: !fontsize -->\n\n$x^2$",
       "math",
     );
@@ -65,15 +77,12 @@ describe("extractDirectives", () => {
   });
 
   it("handles numeric values", () => {
-    const result = extractDirectives(
-      "<!-- math: fontsize=1.5 -->\n\n$x^2$",
-      "math",
-    );
+    const result = finalState("<!-- math: fontsize=1.5 -->\n\n$x^2$", "math");
     expect(result.fontsize).toBe(1.5);
   });
 
   it("handles multiple values on one line", () => {
-    const result = extractDirectives(
+    const result = finalState(
       "<!-- math: leqno fontsize=2.0 -->\n\n$x^2$",
       "math",
     );
@@ -82,7 +91,7 @@ describe("extractDirectives", () => {
   });
 
   it("ignores directives inside fenced code blocks (backtick)", () => {
-    const result = extractDirectives(
+    const result = finalState(
       "```markdown\n<!-- math: fontsize=4 -->\n```\n\n$x^2$",
       "math",
     );
@@ -90,7 +99,7 @@ describe("extractDirectives", () => {
   });
 
   it("ignores directives inside fenced code blocks (tilde)", () => {
-    const result = extractDirectives(
+    const result = finalState(
       "~~~markdown\n<!-- math: fontsize=4 -->\n~~~\n\n$x^2$",
       "math",
     );
@@ -98,7 +107,7 @@ describe("extractDirectives", () => {
   });
 
   it("processes directives outside fenced code blocks", () => {
-    const result = extractDirectives(
+    const result = finalState(
       "<!-- math: leqno -->\n\n```markdown\ncode\n```\n\n$x^2$",
       "math",
     );
@@ -260,8 +269,8 @@ describe("extractDirectiveStateMap (namespace-parameterized)", () => {
     const src = ["<!-- math: leqno -->", "<!-- mermaid: theme=forest -->"].join(
       "\n",
     );
-    expect(extractDirectives(src, "mermaid")).toEqual({ theme: "forest" });
-    expect(extractDirectives(src, "math")).toEqual({ leqno: true });
+    expect(finalState(src, "mermaid")).toEqual({ theme: "forest" });
+    expect(finalState(src, "math")).toEqual({ leqno: true });
   });
 });
 

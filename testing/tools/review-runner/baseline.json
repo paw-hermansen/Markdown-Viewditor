@@ -1,11 +1,11 @@
 {
   "entries": {
     "7.2-html-rendering-light": {
-      "digest": "sha256:f0bfea573ea53dac4d41386e655e387a27c55f723da85a764b958eb1e86eb82d",
+      "digest": "sha256:5d5f2582a6559cc495aa79d46699074f48eaff21bc076fdfd732289217418107",
       "file": "7.2-html-rendering-light/Rendering-All.html"
     },
     "7.2-html-rendering-dark": {
-      "digest": "sha256:5a564b44574be2ed4dd9a37248fdbd2c1f0350074368ae4dd40f2fdb43d06c85",
+      "digest": "sha256:401c3a4d0f83128fb508b0ad3acb6ebd23b2fbec76ad00d6da0177b637694069",
       "file": "7.2-html-rendering-dark/Rendering-All.html"
     },
     "7.3-bundle-rendering": {
@@ -69,7 +69,7 @@
       "file": "7.11b-docx-vega-dark/VegaLite-All.docx"
     },
     "7.12e-docx-smiles": {
-      "digest": "sha256:1e8f8b661d090409b3ad9e320be22666d34ec713b550937f115e017ba8d3c8cf",
+      "digest": "sha256:e1fe534c29251e75a38e60f1e04af8287bc3d804d47d9614bdb8875aece905de",
       "file": "7.12e-docx-smiles/Smiles.docx"
     },
     "7.12-pdf-mathchem-theme-light": {
@@ -113,11 +113,11 @@
       "file": "7.16-html-layout/Layout.html"
     },
     "7.16-odt-layout": {
-      "digest": "sha256:89fb49be1710367583de683e525e39c4ca71d6aec11a4c89dabce30ae46e745f",
+      "digest": "sha256:baad68b9649a090f589d4064c6a3c63b70c8f4d522fe220cee3993b4b2cd65ab",
       "file": "7.16-odt-layout/Layout.odt"
     },
     "7.16-docx-layout": {
-      "digest": "sha256:36a1a15b2a60e528b51e11e6a146ba378f31876c531079b3499bef71f8668147",
+      "digest": "sha256:d2a35eb0af5d06e0c580400f1f04b5ae67a5602b3e865fc0dffb806759ab5d14",
       "file": "7.16-docx-layout/Layout.docx"
     },
     "7.16-pdf-layout": {

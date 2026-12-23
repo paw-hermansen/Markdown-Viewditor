@@ -111,20 +111,6 @@ fn is_writable(p: &Path, metadata: &fs::Metadata) -> bool {
     true
 }
 
-/// Returns `true` if the file at `path` is writable by the current process.
-/// On Unix this also probes by opening with write intent, catching ACL/owner
-/// restrictions that `readonly()` misses.
-#[tauri::command]
-pub async fn is_file_writable(path: String) -> Result<bool, AppError> {
-    let p = Path::new(&path);
-    let metadata = match fs::metadata(p) {
-        Ok(m) => m,
-        Err(e) if e.kind() == ErrorKind::NotFound => return Ok(false),
-        Err(e) => return Err(AppError::Io(e)),
-    };
-    Ok(is_writable(p, &metadata))
-}
-
 /// `EXDEV` on Unix, `ERROR_NOT_SAME_DEVICE` on Windows.
 ///
 /// `rename(2)` refuses to move a file across devices, so the atomic write
@@ -142,35 +128,121 @@ fn is_cross_device(err: &std::io::Error) -> bool {
     err.raw_os_error() == Some(CROSS_DEVICE)
 }
 
-/// Write `bytes` to `path` as atomically as the filesystem allows, leaving a
-/// `<path>.bak` backup of the previous version when it existed. A pre-write
-/// read-only check emits a typed `AppError::ReadOnly` so the frontend can
-/// route to Save As.
+/// Where a write actually goes when `path` is a symbolic link.
 ///
-/// Shared by the text and binary write commands, which differ only in how
-/// their payload reaches us.
-fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), AppError> {
-    let p = Path::new(path);
+/// **Symlink policy: write through the link to its target** — a link is a
+/// promise about the content at that name (often several links share one
+/// target), and `rename`-ing a regular file over it silently breaks every
+/// one of them. Every step of the write (read-only check, backup, temp
+/// file, rename) therefore runs against the resolved target. A dangling
+/// link resolves to the name it declares (relative against the link's own
+/// directory) — writing there keeps the link intact and creates the
+/// target.
+fn write_target(path: &Path) -> std::path::PathBuf {
+    let Ok(meta) = fs::symlink_metadata(path) else {
+        return path.to_owned();
+    };
+    if !meta.file_type().is_symlink() {
+        return path.to_owned();
+    }
+    if let Ok(target) = fs::canonicalize(path) {
+        return target;
+    }
+    // Dangling link: follow the name it declares.
+    match fs::read_link(path) {
+        Ok(link) if link.is_absolute() => link,
+        Ok(link) => path.parent().map(|dir| dir.join(&link)).unwrap_or(link),
+        Err(_) => path.to_owned(),
+    }
+}
 
-    if let Ok(metadata) = fs::metadata(p) {
-        if !is_writable(p, &metadata) {
+/// A fresh temp file next to `p`, opened exclusively (`create_new`) so two
+/// processes — or two windows of one — saving the same path can never
+/// clobber each other's in-flight write (the old shared `{path}.tmp.{pid}`
+/// name collided exactly there). Name: `{file_name}.tmp.{pid}-{nonce}`
+/// with the nonce from the clock plus a process-local counter; every
+/// collision is retried, never overwritten.
+fn create_temp_file(p: &Path) -> Result<(fs::File, std::path::PathBuf), AppError> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    static NONCE: AtomicU64 = AtomicU64::new(0);
+    let file_name = p
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "file".to_string());
+    for _ in 0..64 {
+        let n = NONCE.fetch_add(1, Ordering::Relaxed);
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_nanos() as u64)
+            .unwrap_or(0);
+        let tmp = p.with_file_name(format!(
+            "{file_name}.tmp.{}-{stamp:016x}{n:04x}",
+            std::process::id()
+        ));
+        match fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&tmp)
+        {
+            Ok(file) => return Ok((file, tmp)),
+            Err(e) if e.kind() == ErrorKind::AlreadyExists => continue,
+            Err(e) => return Err(AppError::Io(e)),
+        }
+    }
+    Err(AppError::Io(std::io::Error::other(
+        "could not create a unique temp file",
+    )))
+}
+
+/// Write `bytes` to `path` as atomically as the filesystem allows.
+///
+/// - **Symlinks are written through**, never replaced ([`write_target`]).
+/// - **The backup is non-clobbering**: the first `<path>.bak` survives —
+///   a backup overwritten by the previous save is no safety net (and two
+///   windows saving the same path would eat each other's backups). A
+///   missing backup is created while the previous version is still
+///   intact, so a failed write never loses data. It sits next to the
+///   write target (the file whose content is actually replaced).
+/// - **The temp file is unique and exclusive** ([`create_temp_file`]),
+///   `sync_all`ed before the `rename` so an interrupted save leaves
+///   either the old or the new file, never a truncated one.
+///
+/// A pre-write read-only check emits a typed `AppError::ReadOnly` so the
+/// frontend can route to Save As. Shared by the text and binary write
+/// commands, which differ only in how their payload reaches us.
+fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), AppError> {
+    use std::io::Write as _;
+
+    let p = write_target(Path::new(path));
+
+    if let Ok(metadata) = fs::metadata(&p) {
+        if !is_writable(&p, &metadata) {
             return Err(AppError::ReadOnly(path.to_string()));
         }
-        // Best-effort backup next to the target.
-        let _ = fs::copy(p, format!("{path}.bak"));
+        // Best-effort, non-clobbering backup next to the target.
+        let bak = format!("{}.bak", p.display());
+        if !Path::new(&bak).exists() {
+            let _ = fs::copy(&p, &bak);
+        }
     }
 
-    let tmp = format!("{path}.tmp.{}", std::process::id());
-    fs::write(&tmp, bytes)?;
+    let (mut file, tmp) = create_temp_file(&p)?;
+    let written = file.write_all(bytes).and_then(|()| file.sync_all());
+    drop(file);
+    if let Err(e) = written {
+        let _ = fs::remove_file(&tmp);
+        return Err(AppError::Io(e));
+    }
 
-    match fs::rename(&tmp, p) {
+    match fs::rename(&tmp, &p) {
         Ok(()) => Ok(()),
         Err(e) => {
             let _ = fs::remove_file(&tmp);
             if is_cross_device(&e) {
                 // Cross-device: fall back to copy+delete (non-atomic) so the
                 // write still succeeds on unusual mount layouts.
-                fs::write(p, bytes)?;
+                fs::write(&p, bytes)?;
                 Ok(())
             } else {
                 Err(AppError::Io(e))
@@ -179,22 +251,34 @@ fn write_atomic(path: &str, bytes: &[u8]) -> Result<(), AppError> {
     }
 }
 
-/// Atomically write `content` to `path`, leaving a `<path>.bak` backup of the
-/// previous version when it existed. A pre-write read-only check emits a typed
-/// `AppError::ReadOnly` so the frontend can route to Save As.
+/// Atomically write `content` to `path`, leaving a non-clobbering
+/// `<path>.bak` backup (see [`write_atomic`] for the write contract). A
+/// pre-write read-only check emits a typed `AppError::ReadOnly` so the
+/// frontend can route to Save As.
 #[tauri::command]
 pub async fn write_file(path: String, content: String) -> Result<(), AppError> {
     write_atomic(&path, content.as_bytes())
 }
 
-/// Atomically write binary `content` to `path`, leaving a `<path>.bak`
-/// backup of the previous version when it existed. Same contract as
-/// `write_file`, for opaque binary data (ODT, EPUB, etc.).
+/// Atomically write binary `content` to `path`, leaving a non-clobbering
+/// `<path>.bak` backup. Same contract as `write_file`, for opaque binary
+/// data (ODT, EPUB, etc.).
+///
+/// `content` crosses IPC as a **base64 string** (1.33× — the old JSON
+/// number-array payload was ~4× bloat), mirroring `read_file_as_base64`;
+/// `writeExportFile` in `src/lib/export/save.ts` is the one caller.
 #[tauri::command]
-pub async fn write_file_binary(path: String, content: Vec<u8>) -> Result<(), AppError> {
-    write_atomic(&path, &content)
+pub async fn write_file_binary(path: String, content: String) -> Result<(), AppError> {
+    use base64::Engine as _;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(content.as_bytes())
+        .map_err(|e| AppError::Encoding(format!("invalid base64 file content: {e}")))?;
+    write_atomic(&path, &bytes)
 }
 
+/// Directory listing for the frontend (the user-themes picker reads it),
+/// sorted by name: `read_dir` order is filesystem-dependent and the
+/// picker must not reshuffle on every open.
 #[tauri::command]
 pub async fn list_files(dir: String) -> Result<Vec<FileInfo>, AppError> {
     let entries = std::fs::read_dir(&dir)?;
@@ -218,35 +302,8 @@ pub async fn list_files(dir: String) -> Result<Vec<FileInfo>, AppError> {
         });
     }
 
+    files.sort_by(|a, b| a.name.cmp(&b.name));
     Ok(files)
-}
-
-#[tauri::command]
-pub async fn create_file(path: String) -> Result<(), AppError> {
-    use std::fs::OpenOptions;
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&path)
-        .map_err(|e| {
-            if e.kind() == ErrorKind::AlreadyExists {
-                AppError::AlreadyExists(path)
-            } else {
-                AppError::Io(e)
-            }
-        })?;
-    drop(file);
-    Ok(())
-}
-
-#[tauri::command]
-pub async fn get_file_mtime(path: String) -> Result<u64, AppError> {
-    let metadata = fs::metadata(&path)?;
-    Ok(metadata
-        .modified()?
-        .duration_since(std::time::UNIX_EPOCH)
-        .unwrap_or_default()
-        .as_millis() as u64)
 }
 
 /// Fetch existence, mtime (ms), size and read-only flag in one call, used by
@@ -262,7 +319,9 @@ pub async fn get_file_info(path: String) -> Result<FileInfoMeta, AppError> {
                 .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
                 .map(|d| d.as_millis() as u64)
                 .unwrap_or(0);
-            let readonly = metadata.permissions().readonly();
+            // The same write probe `write_atomic` uses: permissions().readonly()
+            // misses Unix ACL and ownership restrictions.
+            let readonly = !is_writable(Path::new(&path), &metadata);
             Ok(FileInfoMeta {
                 exists: true,
                 mtime_ms,
@@ -278,17 +337,6 @@ pub async fn get_file_info(path: String) -> Result<FileInfoMeta, AppError> {
         }),
         Err(e) => Err(AppError::Io(e)),
     }
-}
-
-#[tauri::command]
-pub async fn delete_file(path: String) -> Result<(), AppError> {
-    let metadata = std::fs::metadata(&path)?;
-    if metadata.is_dir() {
-        std::fs::remove_dir_all(&path)?;
-    } else {
-        std::fs::remove_file(&path)?;
-    }
-    Ok(())
 }
 
 #[cfg(test)]
@@ -491,6 +539,90 @@ mod tests {
         assert!(!dir.path().join("fresh.md.bak").exists());
     }
 
+    // --- write_atomic hardening (5B.11) ---
+
+    #[tokio::test]
+    async fn write_file_never_clobbers_an_existing_backup() {
+        let dir = tempdir().unwrap();
+        let file_path = dir.path().join("versioned.md");
+        for content in ["v1", "v2", "v3"] {
+            write_file(file_path.to_string_lossy().to_string(), content.to_string())
+                .await
+                .unwrap();
+        }
+        // The backup is the state before the first tracked save; later
+        // saves must not eat it (a `.bak` overwritten by the previous
+        // save is no safety net).
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("versioned.md.bak")).unwrap(),
+            "v1"
+        );
+        assert_eq!(std::fs::read_to_string(&file_path).unwrap(), "v3");
+    }
+
+    #[test]
+    fn temp_file_names_are_unique_per_write() {
+        let dir = tempdir().unwrap();
+        let p = dir.path().join("same.md");
+        let mut names = std::collections::BTreeSet::new();
+        for _ in 0..8 {
+            let (file, tmp) = create_temp_file(&p).unwrap();
+            drop(file);
+            names.insert(tmp.clone());
+            std::fs::remove_file(&tmp).unwrap();
+        }
+        // The old shared `{path}.tmp.{pid}` name collided across writers.
+        assert_eq!(names.len(), 8, "temp names must not collide: {names:?}");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn write_file_writes_through_symbolic_links() {
+        let dir = tempdir().unwrap();
+        let target = dir.path().join("real.md");
+        std::fs::write(&target, "old").unwrap();
+        let link = dir.path().join("link.md");
+        std::os::unix::fs::symlink("real.md", &link).unwrap();
+
+        write_file(link.to_string_lossy().to_string(), "new".to_string())
+            .await
+            .unwrap();
+
+        // The link survives (written through, never replaced) and the
+        // target carries the new content.
+        assert!(std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(std::fs::read_to_string(&target).unwrap(), "new");
+        // The backup sits next to the write target.
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("real.md.bak")).unwrap(),
+            "old"
+        );
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn write_file_creates_the_target_of_a_dangling_link() {
+        let dir = tempdir().unwrap();
+        let link = dir.path().join("dangling.md");
+        std::os::unix::fs::symlink("missing.md", &link).unwrap();
+
+        write_file(link.to_string_lossy().to_string(), "born".to_string())
+            .await
+            .unwrap();
+
+        assert!(std::fs::symlink_metadata(&link)
+            .unwrap()
+            .file_type()
+            .is_symlink());
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("missing.md")).unwrap(),
+            "born"
+        );
+    }
+
     #[tokio::test]
     async fn write_file_leaves_no_temp_file_on_success() {
         let dir = tempdir().unwrap();
@@ -541,6 +673,12 @@ mod tests {
 
     // --- write_file_binary ---
 
+    /// The payload encoding the frontend's `writeExportFile` sends.
+    fn b64(bytes: &[u8]) -> String {
+        use base64::Engine as _;
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    }
+
     #[tokio::test]
     async fn write_file_binary_writes_bytes_exactly() {
         let dir = tempdir().unwrap();
@@ -549,11 +687,28 @@ mod tests {
         // the binary command, and the text one would corrupt it.
         let payload = [0x00, 0xFF, 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-        write_file_binary(file_path.to_string_lossy().to_string(), payload.to_vec())
+        write_file_binary(file_path.to_string_lossy().to_string(), b64(&payload))
             .await
             .unwrap();
 
         assert_eq!(std::fs::read(&file_path).unwrap(), payload);
+    }
+
+    #[tokio::test]
+    async fn write_file_binary_rejects_invalid_base64() {
+        let dir = tempdir().unwrap();
+        let file_path = dir.path().join("bad.bin");
+        let err = write_file_binary(
+            file_path.to_string_lossy().to_string(),
+            "not base64!".into(),
+        )
+        .await
+        .unwrap_err();
+        assert!(err.to_string().contains("invalid base64"), "{err}");
+        assert!(
+            !file_path.exists(),
+            "nothing may be written on a bad payload"
+        );
     }
 
     #[tokio::test]
@@ -562,7 +717,7 @@ mod tests {
         let file_path = dir.path().join("overwrite.bin");
         std::fs::write(&file_path, [1, 2, 3]).unwrap();
 
-        write_file_binary(file_path.to_string_lossy().to_string(), vec![9, 8])
+        write_file_binary(file_path.to_string_lossy().to_string(), b64(&[9, 8]))
             .await
             .unwrap();
 
@@ -575,7 +730,7 @@ mod tests {
         let file_path = dir.path().join("bak.bin");
         std::fs::write(&file_path, [1, 2, 3]).unwrap();
 
-        write_file_binary(file_path.to_string_lossy().to_string(), vec![9, 8])
+        write_file_binary(file_path.to_string_lossy().to_string(), b64(&[9, 8]))
             .await
             .unwrap();
 
@@ -589,7 +744,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let file_path = dir.path().join("fresh.bin");
 
-        write_file_binary(file_path.to_string_lossy().to_string(), vec![1])
+        write_file_binary(file_path.to_string_lossy().to_string(), b64(&[1]))
             .await
             .unwrap();
 
@@ -601,7 +756,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let file_path = dir.path().join("temp_check.bin");
 
-        write_file_binary(file_path.to_string_lossy().to_string(), vec![1])
+        write_file_binary(file_path.to_string_lossy().to_string(), b64(&[1]))
             .await
             .unwrap();
 
@@ -626,14 +781,14 @@ mod tests {
         perms.set_readonly(true);
         std::fs::set_permissions(&file_path, perms).unwrap();
 
-        let result = write_file_binary(file_path.to_string_lossy().to_string(), vec![9]).await;
+        let result = write_file_binary(file_path.to_string_lossy().to_string(), b64(&[9])).await;
         assert!(matches!(result, Err(AppError::ReadOnly(_))));
         assert_eq!(std::fs::read(&file_path).unwrap(), [1, 2, 3]);
     }
 
     #[tokio::test]
     async fn write_file_binary_returns_error_for_invalid_path() {
-        let result = write_file_binary("/nonexistent/dir/file.bin".to_string(), vec![1]).await;
+        let result = write_file_binary("/nonexistent/dir/file.bin".to_string(), b64(&[1])).await;
         assert!(result.is_err());
     }
 
@@ -650,7 +805,7 @@ mod tests {
             .unwrap();
         write_file_binary(
             bin_path.to_string_lossy().to_string(),
-            content.as_bytes().to_vec(),
+            b64(content.as_bytes()),
         )
         .await
         .unwrap();
@@ -676,6 +831,22 @@ mod tests {
         let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
         assert!(names.contains(&"a.md"));
         assert!(names.contains(&"b.md"));
+    }
+
+    #[tokio::test]
+    async fn list_files_sorts_entries_by_name() {
+        // `read_dir` order is filesystem-dependent; the user-themes picker
+        // needs a stable order across opens.
+        let dir = tempdir().unwrap();
+        for name in ["c.md", "a.md", "b.md"] {
+            std::fs::write(dir.path().join(name), name).unwrap();
+        }
+
+        let files = list_files(dir.path().to_string_lossy().to_string())
+            .await
+            .unwrap();
+        let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
+        assert_eq!(names, vec!["a.md", "b.md", "c.md"]);
     }
 
     #[tokio::test]
@@ -706,69 +877,6 @@ mod tests {
         let dir_entry = files.iter().find(|f| f.name == "subdir").unwrap();
         assert!(!file_entry.is_dir);
         assert!(dir_entry.is_dir);
-    }
-
-    // --- create_file ---
-
-    #[tokio::test]
-    async fn create_file_creates_empty_file() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("new_file.md");
-
-        create_file(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-
-        assert!(file_path.exists());
-        assert_eq!(std::fs::metadata(&file_path).unwrap().len(), 0);
-    }
-
-    #[tokio::test]
-    async fn create_file_fails_when_file_already_exists() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("exists.md");
-        std::fs::write(&file_path, "data").unwrap();
-
-        let result = create_file(file_path.to_string_lossy().to_string()).await;
-        assert!(matches!(result, Err(AppError::AlreadyExists(_))));
-        assert_eq!(std::fs::read_to_string(&file_path).unwrap(), "data");
-    }
-
-    // --- is_file_writable ---
-
-    #[tokio::test]
-    async fn is_file_writable_true_for_normal_file() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("w.md");
-        std::fs::write(&file_path, "x").unwrap();
-
-        let writable = is_file_writable(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-        assert!(writable);
-    }
-
-    #[tokio::test]
-    async fn is_file_writable_false_for_readonly_file() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("ro.md");
-        std::fs::write(&file_path, "x").unwrap();
-        let mut perms = std::fs::metadata(&file_path).unwrap().permissions();
-        perms.set_readonly(true);
-        std::fs::set_permissions(&file_path, perms).unwrap();
-
-        let writable = is_file_writable(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-        assert!(!writable);
-    }
-
-    #[tokio::test]
-    async fn is_file_writable_false_for_missing_file() {
-        let writable = is_file_writable("/nonexistent/file.md".to_string())
-            .await
-            .unwrap();
-        assert!(!writable);
     }
 
     // --- get_file_info ---
@@ -827,78 +935,31 @@ mod tests {
         assert!(info2.size > info1.size);
     }
 
-    // --- get_file_mtime ---
-
     #[tokio::test]
-    async fn get_file_mtime_returns_valid_timestamp() {
+    async fn get_file_info_readonly_matches_the_write_probe() {
+        // The two must agree or the toolbar read-only indicator and the save
+        // path disagree (the ownership/ACL case permissions().readonly()
+        // misses is what is_writable's write probe exists for).
         let dir = tempdir().unwrap();
-        let file_path = dir.path().join("mtime_test.md");
+        let file_path = dir.path().join("parity.md");
         std::fs::write(&file_path, "content").unwrap();
 
-        let mtime = get_file_mtime(file_path.to_string_lossy().to_string())
+        let probe = || {
+            let p = Path::new(&file_path);
+            is_writable(p, &fs::metadata(p).unwrap())
+        };
+        let info = get_file_info(file_path.to_string_lossy().to_string())
             .await
             .unwrap();
-        assert!(mtime > 0);
-    }
+        assert_eq!(info.readonly, !probe());
 
-    #[tokio::test]
-    async fn get_file_mtime_changes_after_write() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("mtime_change.md");
-        std::fs::write(&file_path, "first").unwrap();
-
-        let mtime1 = get_file_mtime(file_path.to_string_lossy().to_string())
+        let mut perms = fs::metadata(&file_path).unwrap().permissions();
+        perms.set_readonly(true);
+        fs::set_permissions(&file_path, perms).unwrap();
+        let info = get_file_info(file_path.to_string_lossy().to_string())
             .await
             .unwrap();
-
-        std::thread::sleep(std::time::Duration::from_millis(50));
-        std::fs::write(&file_path, "second").unwrap();
-
-        let mtime2 = get_file_mtime(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-        assert!(mtime2 >= mtime1);
-    }
-
-    #[tokio::test]
-    async fn get_file_mtime_returns_error_for_missing_file() {
-        let result = get_file_mtime("/nonexistent/path/file.md".to_string()).await;
-        assert!(result.is_err());
-    }
-
-    // --- delete_file ---
-
-    #[tokio::test]
-    async fn delete_file_removes_file() {
-        let dir = tempdir().unwrap();
-        let file_path = dir.path().join("to_delete.md");
-        std::fs::write(&file_path, "delete me").unwrap();
-
-        delete_file(file_path.to_string_lossy().to_string())
-            .await
-            .unwrap();
-
-        assert!(!file_path.exists());
-    }
-
-    #[tokio::test]
-    async fn delete_file_removes_directory_recursively() {
-        let dir = tempdir().unwrap();
-        let subdir = dir.path().join("to_delete_dir");
-        std::fs::create_dir(&subdir).unwrap();
-        std::fs::write(subdir.join("file.txt"), "content").unwrap();
-
-        delete_file(subdir.to_string_lossy().to_string())
-            .await
-            .unwrap();
-
-        assert!(!subdir.exists());
-    }
-
-    #[tokio::test]
-    async fn delete_file_returns_error_for_missing_file() {
-        let result = delete_file("/nonexistent/file.md".to_string()).await;
-        assert!(result.is_err());
+        assert_eq!(info.readonly, !probe());
     }
 
     // --- cross-device rename fallback ---

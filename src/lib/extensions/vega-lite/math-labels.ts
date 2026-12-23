@@ -40,6 +40,7 @@ import {
   type RenderedMathPng,
 } from "../../export/math-render";
 import { bytesToDataUri } from "$lib/utils/base64";
+import { round3, SVG_NS } from "$lib/utils/svg";
 
 /**
  * Where a math image's vertical center sits above the text baseline, as a
@@ -226,7 +227,7 @@ async function rasterizeLabelMathInner(
       const originX =
         anchor === "middle" ? -total / 2 : anchor === "end" ? -total : 0;
 
-      const g = doc.createElementNS("http://www.w3.org/2000/svg", "g");
+      const g = doc.createElementNS(SVG_NS, "g");
       const transform = text.getAttribute("transform");
       if (transform) g.setAttribute("transform", transform);
       g.setAttribute("role", "img");
@@ -239,10 +240,7 @@ async function rasterizeLabelMathInner(
         const run = runs[i];
         if (run.kind === "math") {
           const raster = rasters[rasterIndex++];
-          const image = doc.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "image",
-          );
+          const image = doc.createElementNS(SVG_NS, "image");
           image.setAttribute("x", String(round3(x)));
           image.setAttribute(
             "y",
@@ -258,7 +256,7 @@ async function rasterizeLabelMathInner(
         } else {
           let t = g.querySelector("text.run-host");
           if (!t) {
-            t = doc.createElementNS("http://www.w3.org/2000/svg", "text");
+            t = doc.createElementNS(SVG_NS, "text");
             t.setAttribute("class", "run-host");
             copyAttr(text, t, "font-family");
             copyAttr(text, t, "font-size");
@@ -267,10 +265,7 @@ async function rasterizeLabelMathInner(
             copyAttr(text, t, "fill");
             g.appendChild(t);
           }
-          const tspan = doc.createElementNS(
-            "http://www.w3.org/2000/svg",
-            "tspan",
-          );
+          const tspan = doc.createElementNS(SVG_NS, "tspan");
           tspan.setAttribute("x", String(round3(x)));
           tspan.setAttribute("y", "0");
           tspan.textContent = run.value;
@@ -315,8 +310,4 @@ function fontString(text: Element, fontSizePx: number): string {
 function copyAttr(from: Element, to: Element, name: string): void {
   const value = from.getAttribute(name);
   if (value !== null) to.setAttribute(name, value);
-}
-
-function round3(n: number): number {
-  return Math.round(n * 1000) / 1000;
 }

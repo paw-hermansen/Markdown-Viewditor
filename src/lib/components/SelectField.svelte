@@ -30,7 +30,6 @@
   let triggerEl: HTMLButtonElement | undefined = $state(undefined);
   let popupEl: HTMLDivElement | undefined = $state(undefined);
   let activeIndex = $state(0);
-  let popupStyle = $state('');
 
   let triggerId = $derived(id ?? generatedId);
   let listboxId = $derived(`${triggerId}-listbox`);
@@ -177,7 +176,6 @@
     <div
       bind:this={popupEl}
       class="popup"
-      style={popupStyle}
       role="listbox"
       id={listboxId}
       aria-label={label}

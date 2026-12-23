@@ -1,3 +1,5 @@
+import { errorBlockCss } from "../fence-blocks";
+
 let injected = false;
 
 /**
@@ -148,20 +150,7 @@ export const MERMAID_STYLES = `
         max-width: none !important;
         height: auto !important;
       }
-      .mermaid-error {
-        color: #cc0000;
-        font-size: 0.9em;
-        white-space: pre-wrap;
-        padding: 0.5em;
-        border: 1px solid #cc0000;
-        border-radius: 4px;
-        background: rgba(204, 0, 0, 0.05);
-      }
-      .mermaid-error-msg {
-        color: #cc0000;
-        font-size: 0.85em;
-        margin-top: 0.25em;
-      }
+      ${errorBlockCss("mermaid")}
     `;
 
 export function injectMermaidStyles(): void {

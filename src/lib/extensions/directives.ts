@@ -1,5 +1,9 @@
 import type MarkdownIt from "markdown-it";
-import { parseAttrString, validateExplicitFenceOptions } from "./fence-options";
+import {
+  coerceValue,
+  parseAttrString,
+  validateExplicitFenceOptions,
+} from "./fence-options";
 import { getExtensionSchema } from "./registry";
 import type { FenceOptionSchema } from "./types";
 
@@ -24,39 +28,28 @@ export function warnInvalidExplicitFenceOptions(
     const def = schema[key];
     if (!def || raw === false) continue;
 
-    if (raw === true) {
-      if (def.type !== "boolean") {
+    const { fault } = coerceValue(raw, def);
+    switch (fault) {
+      case "bare-flag":
         console.warn(
           `fence-options: bare flag "${key}" used on non-boolean type (${def.type}), using default`,
         );
-      }
-      continue;
-    }
-
-    switch (def.type) {
-      case "boolean":
-        if (raw !== "true" && raw !== "1" && raw !== "false" && raw !== "0") {
-          console.warn(
-            `fence-options: invalid boolean value "${raw}" for "${key}", using default`,
-          );
-        }
         break;
-      case "number":
-        if (!Number.isFinite(parseFloat(String(raw)))) {
-          console.warn(
-            `fence-options: invalid number value "${raw}" for "${key}", using default`,
-          );
-        }
+      case "invalid-boolean":
+        console.warn(
+          `fence-options: invalid boolean value "${raw}" for "${key}", using default`,
+        );
         break;
-      case "string": {
-        const value = String(raw);
-        if (def.values && !def.values.includes(value)) {
-          console.warn(
-            `fence-options: invalid value "${value}" for "${key}", allowed: ${def.values.join(", ")}`,
-          );
-        }
+      case "invalid-number":
+        console.warn(
+          `fence-options: invalid number value "${raw}" for "${key}", using default`,
+        );
         break;
-      }
+      case "invalid-value":
+        console.warn(
+          `fence-options: invalid value "${raw}" for "${key}", allowed: ${def.values?.join(", ")}`,
+        );
+        break;
     }
   }
 }
@@ -91,7 +84,8 @@ export function directivePlugin(md: MarkdownIt): void {
         const content = token.content;
         const lines = content.split("\n");
         let modified = false;
-        for (const line of lines) {
+        for (let lineIdx = 0; lineIdx < lines.length; lineIdx++) {
+          const line = lines[lineIdx];
           const trimmed = line.trim();
           if (!trimmed) continue;
           const match = DIRECTIVE_RE.exec(trimmed);
@@ -126,9 +120,13 @@ export function directivePlugin(md: MarkdownIt): void {
           }
           stateMap.set(i, nsMap);
 
-          // Remove the directive comment from the html_block content.
-          token.content = token.content.replace(line, "");
+          // Remove the directive comment line (by index — a substring
+          // replace could hit an earlier line carrying the same text).
+          lines[lineIdx] = "";
           modified = true;
+        }
+        if (modified) {
+          token.content = lines.join("\n");
         }
         // Clean up empty html_block content.
         if (modified && token.content.trim() === "") {
@@ -159,6 +157,22 @@ export function directivePlugin(md: MarkdownIt): void {
   });
 }
 
+const sortedEntriesCache = new WeakMap<
+  Map<number, Map<string, Record<string, unknown>>>,
+  Array<[number, Map<string, Record<string, unknown>>]>
+>();
+
+function sortedDirectiveEntries(
+  stateMap: Map<number, Map<string, Record<string, unknown>>>,
+): Array<[number, Map<string, Record<string, unknown>>]> {
+  let entries = sortedEntriesCache.get(stateMap);
+  if (!entries) {
+    entries = [...stateMap.entries()].sort((a, b) => a[0] - b[0]);
+    sortedEntriesCache.set(stateMap, entries);
+  }
+  return entries;
+}
+
 /**
  * Get the directive state for a namespace at a specific token position.
  * Returns the cumulative state at the latest directive before or at `pos`.
@@ -172,8 +186,9 @@ export function getDirectiveState(
     Map<number, Map<string, Record<string, unknown>>> | undefined;
   if (!stateMap || stateMap.size === 0) return {};
 
-  // If no position specified, return the latest state.
-  const entries = [...stateMap.entries()].sort((a, b) => a[0] - b[0]);
+  // If no position specified, return the latest state. Entries arrive in
+  // token order; the sorted view is built once per map, not per lookup.
+  const entries = sortedDirectiveEntries(stateMap);
 
   if (pos === undefined) {
     // Return the last entry's state for this namespace.
@@ -235,43 +250,6 @@ export function isInsideFence(line: string, state: FenceState): boolean {
 }
 
 /**
- * Extract all directives for a namespace from the entire document.
- * Returns ONLY explicitly-set values (no schema defaults).
- * Used by the export pipeline which doesn't go through the render chain.
- *
- * Lines inside fenced code blocks (``` or ~~~) are skipped.
- */
-export function extractDirectives(
-  content: string,
-  namespace: string,
-): Record<string, unknown> {
-  const result: Record<string, unknown> = {};
-  const schema = getExtensionSchema(namespace);
-  if (!schema) return result;
-
-  const lines = content.split("\n");
-  const fence: FenceState = { inFence: false, fenceChar: "", fenceLen: 0 };
-  for (const line of lines) {
-    if (isInsideFence(line, fence)) continue;
-
-    const match = DIRECTIVE_RE.exec(line.trim());
-    if (!match) continue;
-
-    if (match[1] !== namespace) continue;
-
-    applyDirectiveAttrs(result, parseAttrString(match[2]), schema);
-  }
-
-  return result;
-}
-
-export function extractMathDirectives(
-  content: string,
-): Record<string, unknown> {
-  return extractDirectives(content, "math");
-}
-
-/**
  * Build a line-based directive state map from markdown content.
  * Returns sorted entries of [lineNumber, state] where state contains
  * only explicitly-set values (no schema defaults). The line number
@@ -317,47 +295,39 @@ export function extractMathDirectiveStateMap(
   return extractDirectiveStateMap(content, "math");
 }
 
+/** Per-namespace directive line maps — what the export engines resolve against. */
+export interface DirectiveStateMaps {
+  math: Array<[number, Record<string, unknown>]>;
+  mermaid: Array<[number, Record<string, unknown>]>;
+  smiles: Array<[number, Record<string, unknown>]>;
+  "vega-lite": Array<[number, Record<string, unknown>]>;
+}
+
+/** The directive line maps for one document, in one call. */
+export function buildDirectiveMaps(markdown: string): DirectiveStateMaps {
+  return {
+    math: extractDirectiveStateMap(markdown, "math"),
+    mermaid: extractDirectiveStateMap(markdown, "mermaid"),
+    smiles: extractDirectiveStateMap(markdown, "smiles"),
+    "vega-lite": extractDirectiveStateMap(markdown, "vega-lite"),
+  };
+}
+
 /**
  * Apply parsed directive attributes onto a cumulative state object.
- * Only keys the user explicitly set are kept (no schema defaults).
+ * Only keys the user explicitly set are kept (no schema defaults). `!key`
+ * lands as `RESET` — the one reset representation (fence-options.ts), which
+ * the merges resolve back to the schema default — so a cumulative state can
+ * always answer "did the user set this?" the same way at every layer.
  */
 function applyDirectiveAttrs(
   target: Record<string, unknown>,
   parsed: Record<string, string | number | boolean>,
   schema: FenceOptionSchema,
 ): void {
-  for (const [key, raw] of Object.entries(parsed)) {
-    const def = schema[key];
-    if (!def) continue;
-
-    if (raw === false && def.type === "boolean") {
-      target[key] = false;
-    } else if (raw === false) {
-      // !key on non-boolean → reset to default (skip, don't override)
-      delete target[key];
-    } else if (raw === true && def.type === "boolean") {
-      target[key] = true;
-    } else if (raw === true) {
-      // bare flag on non-boolean → use default (skip)
-    } else {
-      // Coerce numeric strings.
-      if (def.type === "number") {
-        const num = typeof raw === "number" ? raw : parseFloat(String(raw));
-        if (Number.isFinite(num)) {
-          let clamped = num;
-          if (def.min !== undefined && clamped < def.min) clamped = def.min;
-          if (def.max !== undefined && clamped > def.max) clamped = def.max;
-          target[key] = clamped;
-        }
-      } else if (def.type === "string") {
-        const str = String(raw);
-        if (!def.values || def.values.includes(str)) {
-          target[key] = str;
-        }
-      } else {
-        target[key] = raw;
-      }
-    }
+  const validated = validateExplicitFenceOptions(parsed, schema);
+  for (const [key, value] of Object.entries(validated)) {
+    target[key] = value;
   }
 }
 

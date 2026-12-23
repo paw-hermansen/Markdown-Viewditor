@@ -594,4 +594,82 @@ describe("createScrollSync", () => {
     // This just verifies no crash and the sync still works.
     expect(editor.scrollDOM.scrollTop).toBeGreaterThanOrEqual(0);
   });
+
+  // Complexity invariants: the old implementation walked every document line
+  // and re-measured every [data-line] element on each sync frame. These pin
+  // the call counts directly — no wall-clock assertions.
+  it("should map the viewer's scroll target to the editor with O(1) line lookups", async () => {
+    const lineCount = 350;
+    const lineFroms = Array.from({ length: lineCount }, (_, i) => i * 10);
+    const editor = createMockEditor(lineFroms);
+
+    const elements = [
+      { getAttribute: (n: string) => (n === "data-line" ? "1" : null) },
+      { getAttribute: (n: string) => (n === "data-line" ? "350" : null) },
+    ];
+    const viewer = createMockViewer(elements);
+    const documentTops: Record<string, number> = {
+      "1": 0,
+      "350": 349 * LINE_HEIGHT,
+    };
+    setupElementRects(elements, documentTops, viewer);
+
+    const { createScrollSync } = await import("../scroll-sync");
+    createScrollSync(editor as never, viewer as unknown as HTMLElement);
+
+    viewer.scrollTop = documentTops["350"];
+    await vi.advanceTimersByTimeAsync(16);
+    getScrollListener(viewer, "scroll")();
+
+    // One lookup for the mapped line (was one per document line, plus sort).
+    expect(editor.lineBlockAt.mock.calls.length).toBeLessThanOrEqual(2);
+  });
+
+  it("should measure the viewer's [data-line] positions once per render generation", async () => {
+    const lineCount = 100;
+    const lineFroms = Array.from({ length: lineCount }, (_, i) => i * 10);
+    const editor = createMockEditor(lineFroms);
+
+    const elements = [
+      { getAttribute: (n: string) => (n === "data-line" ? "1" : null) },
+      { getAttribute: (n: string) => (n === "data-line" ? "100" : null) },
+    ];
+    const viewer = createMockViewer(elements);
+    const documentTops: Record<string, number> = {
+      "1": 0,
+      "100": 99 * LINE_HEIGHT,
+    };
+    setupElementRects(elements, documentTops, viewer);
+
+    let queryCount = 0;
+    const originalQueryAll = viewer.querySelectorAll;
+    viewer.querySelectorAll = () => {
+      queryCount++;
+      return originalQueryAll();
+    };
+
+    const { createScrollSync } = await import("../scroll-sync");
+    const sync = createScrollSync(
+      editor as never,
+      viewer as unknown as HTMLElement,
+    );
+    const viewerScrollHandler = getScrollListener(viewer, "scroll");
+
+    // Two syncs inside one render generation share one measurement pass.
+    viewer.scrollTop = 500;
+    await vi.advanceTimersByTimeAsync(16);
+    viewerScrollHandler();
+    viewer.scrollTop = 1000;
+    await vi.advanceTimersByTimeAsync(16);
+    viewerScrollHandler();
+    expect(queryCount).toBe(1);
+
+    // A render (or the explicit hook the Viewer's onRendered can call)
+    // invalidates the cache, so the next sync re-measures — once.
+    sync.invalidateViewerCache();
+    viewer.scrollTop = 1500;
+    await vi.advanceTimersByTimeAsync(16);
+    viewerScrollHandler();
+    expect(queryCount).toBe(2);
+  });
 });

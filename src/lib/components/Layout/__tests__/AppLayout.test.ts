@@ -19,7 +19,7 @@ const { mockSettingsState, mockUpdateSplitRatio } = vi.hoisted(() => ({
     editorWordWrap: false,
     viewerTheme: "github-dark",
     lastOpenedFile: null,
-    recentFiles: [],
+
     markdownLevel: "advanced" as const,
     enabledFeatures: [] as string[],
     zoomLevel: 1,

@@ -11,6 +11,7 @@ import {
 } from "../renderer";
 import { directivePlugin } from "../../directives";
 import { extensionFencePlugin } from "../../fence-plugin";
+import { layoutPlugin } from "../../layout/plugin";
 import { registerExtension, resetExtensions } from "../../registry";
 import {
   deriveFillPalette,
@@ -71,6 +72,7 @@ async function renderWithExtension(content: string): Promise<string> {
   registerExtension(mermaidExtension);
   const md = new MarkdownIt({ html: true })
     .use(directivePlugin)
+    .use(layoutPlugin)
     .use(extensionFencePlugin);
   const env: Record<string, unknown> = {};
   const tokens = md.parse(content, env);
@@ -1107,6 +1109,33 @@ describe("mermaid extension", () => {
       expect(html).toContain('class="mermaid-block"');
       expect(mermaidMock.render).toHaveBeenCalledOnce();
     });
+
+    it("keeps pre-render and fence cache keys in sync when a layout cell scales a gantt", async () => {
+      setAppTheme("light");
+
+      // The cell's scale=2 doubles the gantt's layout width (maxWidth 800 →
+      // 1600); overflow=scroll makes the host build at exactly maxWidth
+      // (fitToWidth=false) instead of capping at the viewer column. The
+      // pre-render pass must resolve that width from the same cell-adjusted
+      // options as the fence renderer or the fence lookup misses the
+      // pre-rendered SVG and degrades to an error block.
+      const html = await renderWithExtension(
+        [
+          "::: {cols=1 scale=2 overflow=scroll}",
+          "```mermaid",
+          "gantt",
+          "    title Plan",
+          "```",
+          ":::",
+        ].join("\n"),
+      );
+
+      expect(html).not.toContain("mermaid-error-block");
+      expect(html).toContain('class="md-layout-cell"');
+      expect(html).toContain('data-fit-to-width="false"');
+      expect(html).toContain("--mermaid-max-width: 1600px");
+      expect(mermaidMock.render).toHaveBeenCalledOnce();
+    });
   });
 
   describe("renderMermaidSvgForExport", () => {
@@ -1354,13 +1383,6 @@ describe("mermaid extension", () => {
       await expect(renderMermaidSvgForExport("nonsense")).rejects.toThrow(
         /bad diagram/,
       );
-    });
-  });
-
-  describe("feature detector", () => {
-    it("registers mermaid detector", () => {
-      // The detector is registered via side-effect import.
-      expect(mermaidExtension.featureDetectors?.()).toBeDefined();
     });
   });
 });

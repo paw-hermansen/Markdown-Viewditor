@@ -8,8 +8,8 @@
  */
 import type Token from "markdown-it/lib/token.mjs";
 import type { InvokeImpl } from "./assets";
-import { fileState } from "$lib/stores/file.svelte";
 import { base64ToBytes } from "$lib/utils/base64";
+import { resolveLink } from "$lib/utils/path";
 import {
   extensionFromMime,
   extractLocalImgPath,
@@ -232,6 +232,7 @@ export async function resolveImage(
   imageCounter: { n: number },
   warnings: string[],
   mediaDir = "Pictures/",
+  baseFile: string | null = null,
 ): Promise<string> {
   // Keyed by source URL, not by the generated package name — that is what
   // makes a second reference to the same picture a cache hit instead of a
@@ -276,28 +277,28 @@ export async function resolveImage(
       );
     }
   } else {
-    // Relative path (e.g., ./ai_flower.png, image/foo.png) — resolve
-    // against the current file's directory.
-    const currentFile = fileState.currentFile;
-    if (currentFile) {
-      const dir = currentFile.replace(/[/\\][^/\\]+$/, "");
-      // Decode URL-encoded characters (e.g., %20 → space)
-      const decodedSrc = decodeURIComponent(src);
-      // Normalize: strip leading ./ or .\
-      const normalized = decodedSrc.replace(/^\.[/\\]/, "");
-      const absPath = `${dir}/${normalized}`;
-      try {
-        const base64 = (await invokeImpl("read_file_as_base64", {
-          path: absPath,
-        })) as string;
-        mime = mimeFromHref(absPath);
-        bytes = base64ToBytes(base64);
-      } catch (err) {
-        warnings.push(
-          `Image ${absPath} could not be read: ${err instanceof Error ? err.message : String(err)}`,
-        );
-        return src;
-      }
+    // Relative path (e.g., ./ai_flower.png, image/foo.png) — resolved
+    // against the document's own location (resolveLink handles URL
+    // decoding, `../` segments, and the Windows path forms).
+    const link = resolveLink(baseFile, src);
+    if (link.kind !== "local-path") {
+      warnings.push(
+        `Relative image "${src}" cannot be resolved — save the document next to the image first.`,
+      );
+      return src;
+    }
+    const absPath = link.path;
+    try {
+      const base64 = (await invokeImpl("read_file_as_base64", {
+        path: absPath,
+      })) as string;
+      mime = mimeFromHref(absPath);
+      bytes = base64ToBytes(base64);
+    } catch (err) {
+      warnings.push(
+        `Image ${absPath} could not be read: ${err instanceof Error ? err.message : String(err)}`,
+      );
+      return src;
     }
   }
 
@@ -323,12 +324,13 @@ export async function resolveImage(
  * plain `text` children of an `inline` token. Collect the whole element, or
  * return null when the text at `start` is not the beginning of one.
  */
-export function tryExtractInlineSvg(
+function extractInlineSvgIn(
   children: Token[],
   start: number,
+  type: "text" | "html_inline",
 ): { svgXml: string; consumedCount: number } | null {
   const first = children[start];
-  if (!first || first.type !== "text") return null;
+  if (!first || first.type !== type) return null;
   const trimmed = first.content.trimStart();
   if (!/^<svg\b/i.test(trimmed)) return null;
 
@@ -341,42 +343,7 @@ export function tryExtractInlineSvg(
 
   for (let j = start + 1; j < children.length; j++) {
     const t = children[j];
-    if (t.type === "softbreak") {
-      svgXml += "\n";
-    } else if (t.type === "text") {
-      svgXml += t.content;
-    } else {
-      return null;
-    }
-    consumed++;
-    if (/<\/svg>/i.test(t.content)) break;
-    if (consumed > 100) return null;
-  }
-
-  if (!/<\/svg>/i.test(svgXml)) return null;
-  return { svgXml: svgXml.trim(), consumedCount: consumed };
-}
-
-/** As {@link tryExtractInlineSvg}, but for `html_inline` children. */
-export function tryExtractInlineHtmlSvg(
-  children: Token[],
-  start: number,
-): { svgXml: string; consumedCount: number } | null {
-  const first = children[start];
-  if (!first || first.type !== "html_inline") return null;
-  const trimmed = first.content.trimStart();
-  if (!/^<svg\b/i.test(trimmed)) return null;
-
-  let svgXml = first.content;
-  let consumed = 1;
-
-  if (/<\/svg>\s*$/i.test(svgXml)) {
-    return { svgXml: svgXml.trim(), consumedCount: consumed };
-  }
-
-  for (let j = start + 1; j < children.length; j++) {
-    const t = children[j];
-    if (t.type === "html_inline") {
+    if (t.type === type) {
       svgXml += t.content;
     } else if (t.type === "softbreak") {
       svgXml += "\n";
@@ -391,3 +358,17 @@ export function tryExtractInlineHtmlSvg(
   if (!/<\/svg>/i.test(svgXml)) return null;
   return { svgXml: svgXml.trim(), consumedCount: consumed };
 }
+
+/** Inline `<svg>…</svg>` typed into markdown, split across `text` children. */
+export const tryExtractInlineSvg = (
+  children: Token[],
+  start: number,
+): { svgXml: string; consumedCount: number } | null =>
+  extractInlineSvgIn(children, start, "text");
+
+/** As {@link tryExtractInlineSvg}, for `html_inline` children. */
+export const tryExtractInlineHtmlSvg = (
+  children: Token[],
+  start: number,
+): { svgXml: string; consumedCount: number } | null =>
+  extractInlineSvgIn(children, start, "html_inline");

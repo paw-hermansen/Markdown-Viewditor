@@ -371,7 +371,8 @@ describe("htmlBundleExporter", () => {
     const exporter = getExporter("html-bundle");
     expect(exporter).toBeDefined();
     expect(exporter!.label).toBe("Export as HTML Bundle");
-    expect(exporter!.extension).toBe("zip");
+    expect(exporter!.dialogTitle).toBe("Export HTML Bundle");
+    expect(exporter!.filter.extensions).toContain("zip");
   });
 
   it("shows save dialog and writes a zip via write_file_binary", async () => {
@@ -393,7 +394,7 @@ describe("htmlBundleExporter", () => {
     );
     expect(invoke).toHaveBeenCalledWith("write_file_binary", {
       path: "/tmp/out.zip",
-      content: expect.any(Array),
+      content: expect.any(String), // base64 payload
     });
     expect(result.savedPath).toBe("/tmp/out.zip");
   });

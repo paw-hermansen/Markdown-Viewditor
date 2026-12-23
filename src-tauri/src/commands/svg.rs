@@ -12,97 +12,23 @@
 //!
 //! Default `resvg` features are enabled (text, filter, pattern, image).
 //! Text support still needs a populated font database — `usvg::Options::default()`
-//! ships an empty `fontdb`, so we load system fonts once per process
-//! (mirroring resvg's own CLI) or every `<text>` span would be silently
-//! dropped (see `font_runtime`).
+//! ships an empty `fontdb`, so the system fonts are loaded once per
+//! process in the shared [`crate::fonts`] module (mirroring resvg's own
+//! CLI) or every `<text>` span would be silently dropped (see
+//! `font_runtime`).
 
 #[cfg(target_os = "linux")]
 use resvg::tiny_skia;
 #[cfg(target_os = "linux")]
-use std::sync::{Arc, OnceLock};
+use std::sync::OnceLock;
 #[cfg(target_os = "linux")]
 use usvg::{Options, Tree};
 
 use crate::error::AppError;
 use base64::Engine as _;
 
-/// Re-point fontdb's CSS generic families (`sans-serif`, `serif`,
-/// `monospace`) at faces that actually exist in `db`.
-///
-/// fontdb resolves each generic to exactly one family name — `prefer[0]`
-/// of the system's fontconfig alias ("Noto Sans" / "Noto Serif" on Ubuntu)
-/// or its built-in Windows defaults ("Arial" / "Times New Roman") when no
-/// alias is loaded — and `Database::query` matches family names exactly.
-/// When that single name is not installed (slim distros, containers, CI
-/// runners) usvg silently drops every `<text>` span. Re-pointing the
-/// generics keeps text rendering with whatever font the system does have.
-///
-/// Runs once per process, when `font_runtime` builds the shared database
-/// (it is idempotent, so a second run would be a no-op).
-#[cfg(target_os = "linux")]
-fn ensure_generic_families_resolve(db: &mut usvg::fontdb::Database) {
-    use usvg::fontdb::{Family, Query, Stretch, Style, Weight};
-
-    fn resolves(db: &usvg::fontdb::Database, family: Family<'_>) -> bool {
-        db.query(&Query {
-            families: std::slice::from_ref(&family),
-            weight: Weight::NORMAL,
-            stretch: Stretch::Normal,
-            style: Style::Normal,
-        })
-        .is_some()
-    }
-
-    // Family names of loaded faces, in load order. Emoji-only faces are
-    // skipped: they "resolve" but cannot render ordinary text.
-    let mut families: Vec<String> = Vec::new();
-    for face in db.faces() {
-        for (name, _) in &face.families {
-            if name.to_ascii_lowercase().contains("emoji") {
-                continue;
-            }
-            if !families.contains(name) {
-                families.push(name.clone());
-            }
-        }
-    }
-    if families.is_empty() {
-        return;
-    }
-
-    let pick = |hint: &str| -> Option<String> {
-        families
-            .iter()
-            .find(|f| f.to_ascii_lowercase().contains(hint))
-            .cloned()
-            .or_else(|| families.first().cloned())
-    };
-
-    if !resolves(db, Family::SansSerif) {
-        if let Some(name) = pick("sans") {
-            db.set_sans_serif_family(name);
-        }
-    }
-    if !resolves(db, Family::Serif) {
-        if let Some(name) = pick("serif") {
-            db.set_serif_family(name);
-        }
-    }
-    if !resolves(db, Family::Monospace) {
-        if let Some(name) = pick("mono") {
-            db.set_monospace_family(name);
-        }
-    }
-}
-
-/// The system font database, built once per process.
-///
-/// `usvg::Options::default()` ships an empty fontdb, which makes usvg
-/// silently drop every `<text>` span at layout time; populating it means
-/// scanning every font directory and parsing every face — far too
-/// expensive to repeat per SVG (the ODT exporter rasterizes one SVG per
-/// diagram/image, back to back). The generic-family fixup is idempotent
-/// and belongs to the same one-time build.
+/// The system font database (and its generic-family fixup), shared with
+/// the Typst compile font book through [`crate::fonts::system_db`].
 ///
 /// The database is shared through an `Arc` because `usvg::Options::fontdb`
 /// is one — each call clones the `Arc` (cheap) into its own `Options`.
@@ -111,7 +37,7 @@ fn ensure_generic_families_resolve(db: &mut usvg::fontdb::Database) {
 /// mutation.
 #[cfg(target_os = "linux")]
 struct FontRuntime {
-    db: Arc<usvg::fontdb::Database>,
+    db: std::sync::Arc<usvg::fontdb::Database>,
     /// Whatever `sans-serif` resolves to after the generic-family fixup —
     /// see the `Options::font_family` note in `rasterize_svg_sync`.
     fallback_family: String,
@@ -121,17 +47,13 @@ struct FontRuntime {
 fn font_runtime() -> &'static FontRuntime {
     static FONT_RUNTIME: OnceLock<FontRuntime> = OnceLock::new();
     FONT_RUNTIME.get_or_init(|| {
-        let mut db = usvg::fontdb::Database::new();
-        // resvg's own CLI calls load_system_fonts() — mirror that here so
-        // diagram / SVG labels actually appear in the PNG.
-        db.load_system_fonts();
-        // The generic families may point at fonts that are not installed;
-        // re-point them at faces that are actually present so <text> is
-        // never silently dropped.
-        ensure_generic_families_resolve(&mut db);
+        // The system-font scan and the generic-family fixup run once per
+        // process in `crate::fonts` (shared with the Typst font book);
+        // this is a cheap Arc clone of it.
+        let db = crate::fonts::system_db().clone();
         let fallback_family = db.family_name(&usvg::fontdb::Family::SansSerif).to_owned();
         FontRuntime {
-            db: Arc::new(db),
+            db,
             fallback_family,
         }
     })

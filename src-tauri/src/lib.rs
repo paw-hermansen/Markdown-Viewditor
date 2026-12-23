@@ -1,5 +1,6 @@
 mod commands;
 mod error;
+mod fonts;
 mod migrate;
 mod protocol;
 mod state;
@@ -10,18 +11,19 @@ mod state;
 // so they can only reach these through the crate root; everything else in
 // `commands` stays behind the Tauri command wrappers.
 pub use commands::svg::rasterize_svg_sync;
-pub use commands::typst_export::compile_typst_to_bytes_at;
+pub use commands::typst::compile_typst_to_bytes_at;
 
 use std::env;
 use tauri::Manager;
 
 use commands::file::{
-    canonicalize_paths, create_file, delete_file, get_file_info, get_file_mtime, is_file_writable,
-    list_files, opened_urls, read_file, read_file_as_base64, write_file, write_file_binary,
+    canonicalize_paths, get_file_info, list_files, opened_urls, read_file, read_file_as_base64,
+    write_file, write_file_binary,
 };
+use commands::preview::sweep_print_preview;
 use commands::print_dialog::print_pdf;
 use commands::svg::rasterize_svg;
-use commands::typst_export::{compile_typst_pdf, sweep_print_preview};
+use commands::typst::compile_typst_pdf;
 use commands::warnings::{
     clear_warnings, list_warnings, record_warning, remove_warning, WarningsLog,
 };
@@ -255,11 +257,7 @@ pub fn run() {
             write_file,
             write_file_binary,
             list_files,
-            create_file,
-            delete_file,
-            get_file_mtime,
             get_file_info,
-            is_file_writable,
             opened_urls,
             canonicalize_paths,
             report_tabs,

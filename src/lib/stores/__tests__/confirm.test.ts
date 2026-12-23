@@ -6,7 +6,6 @@ import {
   confirmState,
   confirmSaveDiscardCancel,
   confirmOverwrite,
-  confirmReplace,
   confirmReload,
   confirmOk,
   resolveConfirm,
@@ -64,22 +63,6 @@ describe("confirm store", () => {
 
   it("confirmOverwrite resolves boolean false for no", async () => {
     const promise = confirmOverwrite("overwrite?");
-    resolveConfirm("no");
-    await expect(promise).resolves.toBe(false);
-  });
-
-  it("confirmReplace resolves boolean true for yes", async () => {
-    const promise = confirmReplace("replace?");
-    expect(confirmState.current!.buttons.map((b) => b.value)).toEqual([
-      "no",
-      "yes",
-    ]);
-    resolveConfirm("yes");
-    await expect(promise).resolves.toBe(true);
-  });
-
-  it("confirmReplace resolves boolean false for no", async () => {
-    const promise = confirmReplace("replace?");
     resolveConfirm("no");
     await expect(promise).resolves.toBe(false);
   });

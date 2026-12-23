@@ -5,7 +5,8 @@ import type { ResolvedImage } from "./images";
 import type { AutomaticStyle, MathObject } from "./odf-styles";
 import { createBuildContext } from "./context";
 import { renderTokens } from "./blocks";
-import { findClosing } from "../token-walker";
+import { collectFootnotes } from "../token-analysis";
+import type { DirectiveStateMaps } from "$lib/extensions/directives";
 
 interface BuildResult {
   bodyXml: string;
@@ -14,56 +15,36 @@ interface BuildResult {
   mathObjects: MathObject[];
 }
 
+/** Everything one engine's document build needs (see the exporters). */
+export interface BuildDocumentRequest {
+  tokens: Token[];
+  invokeImpl: InvokeImpl;
+  warnings: string[];
+  options: ExportOptions;
+  /** Per-namespace directive line maps (extensions/directives.ts). */
+  directives: DirectiveStateMaps;
+  /** The document's own path — relative image/link resolution base. */
+  filePath: string | null;
+}
+
 export async function buildDocument(
-  tokens: Token[],
-  invokeImpl: InvokeImpl,
-  warnings: string[],
-  options: ExportOptions,
-  directiveStateMap: Array<[number, Record<string, unknown>]> = [],
-  mermaidDirectiveStateMap: Array<[number, Record<string, unknown>]> = [],
-  smilesDirectiveStateMap: Array<[number, Record<string, unknown>]> = [],
-  vegaLiteDirectiveStateMap: Array<[number, Record<string, unknown>]> = [],
-  filePath: string | null = null,
+  req: BuildDocumentRequest,
 ): Promise<BuildResult> {
+  const { tokens, invokeImpl, warnings, options, directives, filePath } = req;
   const ctx = createBuildContext({
     invokeImpl,
     warnings,
     options,
-    directiveStateMap,
-    mermaidDirectiveStateMap,
-    smilesDirectiveStateMap,
-    vegaLiteDirectiveStateMap,
+    directiveStateMap: directives.math,
+    mermaidDirectiveStateMap: directives.mermaid,
+    smilesDirectiveStateMap: directives.smiles,
+    vegaLiteDirectiveStateMap: directives["vega-lite"],
     filePath,
   });
 
   // ── pre-render footnote bodies ──
-  for (let i = 0; i < tokens.length; i++) {
-    if (tokens[i].type === "footnote_block_open") {
-      const blockClose = findClosing(tokens, i, "footnote_block_close");
-      const end = blockClose >= 0 ? blockClose : tokens.length;
-      let j = i + 1;
-      while (j < end) {
-        if (tokens[j].type === "footnote_open") {
-          const noteId = String(
-            tokens[j].meta?.id ?? tokens[j].meta?.label ?? "",
-          );
-          const fnClose = findClosing(tokens, j, "footnote_close");
-          if (fnClose >= 0) {
-            const innerTokens = tokens.slice(j + 1, fnClose);
-            // Filter out footnote_anchor — ODT uses text:note-citation instead
-            const bodyTokens = innerTokens.filter(
-              (t) => t.type !== "footnote_anchor",
-            );
-            const bodyXml = await renderTokens(ctx, bodyTokens);
-            ctx.footnoteBodies.set(noteId, bodyXml);
-          }
-          j = fnClose >= 0 ? fnClose + 1 : j + 1;
-        } else {
-          j++;
-        }
-      }
-      break;
-    }
+  for (const { id, bodyTokens } of collectFootnotes(tokens)) {
+    ctx.footnoteBodies.set(id, await renderTokens(ctx, bodyTokens));
   }
 
   const bodyXml = await renderTokens(ctx, tokens);

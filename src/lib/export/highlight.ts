@@ -108,3 +108,28 @@ export function hljsToSpans(
   }
   return spans;
 }
+
+/**
+ * Span segments for each source line of `code` — the one highlighting
+ * pipeline for every engine. The block is highlighted once and the spans
+ * split at newlines, so multi-line constructs (block comments, template
+ * strings, heredocs) carry the same colors the screen shows; per-line
+ * highlighting re-tokenizes them differently on every line.
+ */
+export function highlightToLines(
+  code: string,
+  language: string,
+  colorMap: Record<string, string> = HLJS_COLORS,
+): HljsSpan[][] {
+  const spans = hljsToSpans(code.replace(/\n+$/, ""), language, colorMap);
+  const lines: HljsSpan[][] = [[]];
+  for (const span of spans) {
+    const segments = span.text.split("\n");
+    segments.forEach((segment, idx) => {
+      if (idx > 0) lines.push([]);
+      if (!segment) return;
+      lines[lines.length - 1].push({ text: segment, color: span.color });
+    });
+  }
+  return lines;
+}

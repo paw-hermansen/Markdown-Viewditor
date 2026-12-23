@@ -1,5 +1,5 @@
 import { Store } from "@tauri-apps/plugin-store";
-import { getCurrentWindow } from "@tauri-apps/api/window";
+import { currentWindowLabel } from "$lib/utils/window-label";
 import type { Settings, ViewMode, WindowSession } from "$lib/types";
 import { onDetectorsChanged, presetFor } from "$lib/utils/markdown-levels";
 
@@ -18,7 +18,6 @@ const DEFAULT_SETTINGS: Settings = {
   windowSessions: {},
   openTabs: [],
   activeTab: 0,
-  recentFiles: [],
   markdownLevel: "advanced",
   // Best-effort snapshot: the detector registry is incomplete at module load
   // (extension detectors register lazily), so syncPresetFeatures() re-derives
@@ -48,16 +47,6 @@ export const settingsState = $state<Settings>({ ...DEFAULT_SETTINGS });
 
 let store: Store | null = null;
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
-
-/** This window's label: "main", or "doc-N" for a moved/copied tab window. */
-function currentWindowLabel(): string {
-  try {
-    return getCurrentWindow().label || "main";
-  } catch {
-    // Outside Tauri (unit tests, plain-browser dev): behave like "main".
-    return "main";
-  }
-}
 
 let windowLabel = "main";
 /** Set when this window's session was dropped (closed while others live). */
@@ -180,10 +169,9 @@ export async function loadSettings(): Promise<void> {
  * Merge-on-write (migration contract rule 4): another window may have
  * written its own session — or a global key — since this window read the
  * blob. Only this window's session slot is replaced (or removed, when it
- * was dropped), `recentFiles` merges as a union so concurrent additions in
- * two windows both survive, and the legacy flat mirrors follow the `main`
- * session so pre-multi-window versions keep reading their own shape.
- * Everything else is last-writer-wins.
+ * was dropped), and the legacy flat mirrors follow the `main` session so
+ * pre-multi-window versions keep reading their own shape. Everything else
+ * is last-writer-wins.
  */
 async function writeSettings(): Promise<void> {
   if (!store) return;
@@ -205,13 +193,14 @@ async function writeSettings(): Promise<void> {
     } else {
       sessions[windowLabel] = session;
     }
-    const recent = (current.recentFiles as string[] | undefined) ?? [];
     const next: Record<string, unknown> = {
       ...current,
       ...state,
       windowSessions: sessions,
-      recentFiles: [...new Set([...settingsState.recentFiles, ...recent])],
     };
+    // The recent-files pipeline is gone (nothing read it); drop a stale
+    // persisted key as we write past it.
+    delete next.recentFiles;
     if (windowLabel === "main") {
       if (sessionDropped) {
         // A dismissed main session has no mirrors: an old version sees an
@@ -293,11 +282,6 @@ export function updateViewMode(mode: ViewMode): void {
 
 export function updateTheme(theme: string): void {
   settingsState.viewerTheme = theme;
-  saveSettings();
-}
-
-export function updateRecentFiles(files: string[]): void {
-  settingsState.recentFiles = [...files];
   saveSettings();
 }
 

@@ -1,4 +1,38 @@
-import type { FeatureDetector } from "$lib/utils/markdown-levels";
+import type { AppThemeInfo } from "$lib/utils/diagram-colors";
+
+/**
+ * The markdown-it render env shared by `parse`, the extension pre-render
+ * passes, and `renderFence`. Extensions read the fields the parser and the
+ * shared passes write (frontmatter, positional directives, the per-render
+ * app-theme snapshots and the heavy-work reporter); plugins may write more
+ * through the index signature. This replaces the `Record<string, unknown>`
+ * env plus hand-rolled per-key shapes.
+ */
+export interface MarkdownRenderEnv {
+  /** YAML frontmatter source captured by the front-matter plugin. */
+  frontmatter?: string;
+  /** Path of the rendered document (image href resolution, exports). */
+  filePath?: string;
+  /** Positional directive state per token index (directives.ts). */
+  directives?: Map<number, Map<string, Record<string, unknown>>>;
+  /**
+   * Heavy-work reporter for the render pipeline (`RenderOptions.
+   * onHeavyRenderWork` in markdown-render.ts): extension pre-render passes
+   * call it with the number of units of work they are about to do so the
+   * viewer can raise its "Rendering…" overlay above the work.
+   */
+  onHeavyRenderWork?: (pendingWork: number) => void;
+  /**
+   * App-theme snapshots taken once per render by the extension pre-render
+   * passes (see `extensions/fence-render-cache.ts`): `mermaidAppTheme` and
+   * `vegaLiteAppTheme`, so the fence renderers' cache lookups can never
+   * disagree with the keys their pre-render pass filled.
+   */
+  mermaidAppTheme?: AppThemeInfo;
+  vegaLiteAppTheme?: AppThemeInfo;
+  /** Plugins write additional per-render state here. */
+  [key: string]: unknown;
+}
 
 /**
  * A lazy-loadable markdown-it extension. Extensions are detected in document
@@ -90,7 +124,7 @@ export interface MarkdownExtension {
     content: string,
     language: string,
     options: Record<string, unknown>,
-    env?: Record<string, unknown>,
+    env?: MarkdownRenderEnv,
   ): string | null;
 
   /**
@@ -98,18 +132,12 @@ export interface MarkdownExtension {
    * Only called for extensions detected in the document.
    */
   getExportAssets?(tokens: MdToken[]): ExportAsset[];
-
-  /**
-   * Feature detectors for the markdown-levels system.
-   * Registered automatically when the extension loads.
-   */
-  featureDetectors?(): FeatureDetector[];
 }
 
 export interface MarkdownPreRenderContext {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   tokens: any[];
-  env: Record<string, unknown>;
+  env: MarkdownRenderEnv;
 }
 
 /** Schema for a single fence attribute property. */

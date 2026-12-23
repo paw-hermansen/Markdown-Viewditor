@@ -9,7 +9,7 @@
     "prepare": "svelte-kit sync",
     "check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
     "check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
-    "lint": "prettier --check . && eslint .",
+    "lint": "prettier --check . && eslint . && node scripts/check-ipc-surface.mjs",
     "format": "prettier --write .",
     "clean:webview-cache": "node scripts/clean-webview-cache.mjs",
     "docs:build": "node scripts/build-docs.mjs",

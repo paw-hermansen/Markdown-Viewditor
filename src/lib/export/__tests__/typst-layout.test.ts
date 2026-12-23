@@ -16,6 +16,11 @@ vi.mock("$lib/stores/file.svelte", () => ({
 vi.mock("../highlight", () => ({
   HLJS_COLORS: {},
   hljsToSpans: (code: string) => [{ text: code, color: null }],
+  highlightToLines: (code: string) =>
+    code
+      .replace(/\n+$/, "")
+      .split("\n")
+      .map((line) => (line ? [{ text: line, color: null }] : [])),
 }));
 
 // Math rasters are captured, not typeset: record the request shape so the

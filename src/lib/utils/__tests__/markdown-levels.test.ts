@@ -21,6 +21,8 @@ import {
   compareFeatureToggles,
   violationMessage,
   presetForEnabled,
+  fenceLinesByLanguage,
+  inlineChildren,
   type FeatureDetector,
 } from "../markdown-levels";
 
@@ -394,6 +396,11 @@ describe("markdown-levels detection", () => {
     expect(used.find((u) => u.id === "extension-settings")).toBeUndefined();
   });
 
+  it("does NOT detect a non-boolean !key reset as a setting", async () => {
+    const used = await analyzeContent("<!-- math: !fontsize -->\n\n$$x^2$$");
+    expect(used.find((u) => u.id === "extension-settings")).toBeUndefined();
+  });
+
   it("does NOT detect math without settings", async () => {
     const used = await analyzeContent("$$x^2$$");
     expect(used.find((u) => u.id === "extension-settings")).toBeUndefined();
@@ -499,5 +506,47 @@ describe("violationMessage", () => {
 describe("analyzeTokens (pure unit)", () => {
   it("returns empty array for an empty token stream", () => {
     expect(analyzeTokens([], {})).toEqual([]);
+  });
+});
+
+describe("detector walk helpers", () => {
+  type Tok = Parameters<typeof fenceLinesByLanguage>[0][number];
+  const fence = (info: string, startLine: number): Tok =>
+    ({
+      type: "fence",
+      info,
+      content: "body",
+      map: [startLine - 1, startLine + 1],
+    }) as unknown as Tok;
+
+  it("fenceLinesByLanguage matches the info-string language (first word, case-insensitive)", () => {
+    const tokens = [
+      fence("mermaid", 1),
+      fence("MERMAID {align=left}", 5),
+      fence("js", 9),
+      fence("smi", 13),
+    ];
+    expect(fenceLinesByLanguage(tokens, ["mermaid"])).toEqual([1, 5]);
+    expect(fenceLinesByLanguage(tokens, ["smiles", "smi"])).toEqual([13]);
+    expect(fenceLinesByLanguage(tokens, ["vega-lite"])).toEqual([]);
+  });
+
+  it("inlineChildren attributes children to their precise line in multi-line paragraphs", () => {
+    const tokens = [
+      {
+        type: "inline",
+        map: [0, 2],
+        children: [
+          { type: "text", content: "a" },
+          { type: "softbreak" },
+          { type: "text", content: "b" },
+          { type: "hardbreak" },
+          { type: "text", content: "c" },
+        ],
+      },
+    ] as unknown as Tok[];
+    expect([...inlineChildren(tokens)].map(({ line }) => line)).toEqual([
+      1, 2, 3,
+    ]);
   });
 });

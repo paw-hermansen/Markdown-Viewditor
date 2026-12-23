@@ -1,3 +1,5 @@
+import { blockHostCss, errorBlockCss } from "../fence-blocks";
+
 let injected = false;
 
 /**
@@ -19,77 +21,11 @@ let injected = false;
  *   overflow, so the structure always overflows rightward — fully
  *   scrollable (same trick, same wrapper, same axis fallback as Mermaid's
  *   scroll mode).
+ *
+ * The wrapper/align and error CSS are the shared extension-block shape
+ * (see ../fence-blocks.ts); only the prefix is SMILES-specific.
  */
-export const SMILES_STYLES = `
-      .smiles-block {
-        box-sizing: border-box;
-        display: flex;
-        width: 100%;
-        margin: 1em 0;
-        overflow: visible;
-        align-items: flex-start;
-      }
-      .smiles-block[data-align="left"] {
-        justify-content: flex-start;
-      }
-      .smiles-block[data-align="center"] {
-        justify-content: center;
-      }
-      .smiles-block[data-align="right"] {
-        justify-content: flex-end;
-      }
-      .smiles-block.smiles-error-block {
-        flex-direction: column;
-        align-items: stretch;
-      }
-      .smiles-block svg {
-        display: block;
-        max-width: 100%;
-        height: auto;
-      }
-      /* fitToWidth=false: keep the scaled size, scroll horizontally. */
-      .smiles-block[data-fit-to-width="false"] {
-        overflow-x: auto;
-        /* Keep older WebViews from promoting the other axis to auto. */
-        overflow-y: hidden;
-        overflow-y: clip;
-        justify-content: flex-start;
-      }
-      .smiles-block[data-fit-to-width="false"] .smiles-scroll-content {
-        display: inline-block;
-        flex: 0 0 auto;
-        max-width: none;
-        vertical-align: top;
-        margin-left: auto;
-        margin-right: auto;
-      }
-      .smiles-block[data-fit-to-width="false"][data-align="left"] .smiles-scroll-content {
-        margin-left: 0;
-        margin-right: 0;
-      }
-      .smiles-block[data-fit-to-width="false"][data-align="right"] .smiles-scroll-content {
-        margin-left: auto;
-        margin-right: 0;
-      }
-      .smiles-block[data-fit-to-width="false"] svg {
-        max-width: none;
-        height: auto;
-      }
-      .smiles-error {
-        color: #cc0000;
-        font-size: 0.9em;
-        white-space: pre-wrap;
-        padding: 0.5em;
-        border: 1px solid #cc0000;
-        border-radius: 4px;
-        background: rgba(204, 0, 0, 0.05);
-      }
-      .smiles-error-msg {
-        color: #cc0000;
-        font-size: 0.85em;
-        margin-top: 0.25em;
-      }
-    `;
+export const SMILES_STYLES = blockHostCss("smiles") + errorBlockCss("smiles");
 
 export function injectSmilesStyles(): void {
   if (injected) return;

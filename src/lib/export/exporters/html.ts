@@ -1,19 +1,20 @@
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 import type {
   Exporter,
   ExportResult,
   ExportContext,
   OptionGroup,
+  SaveFilter,
 } from "../types";
 import { buildStandaloneHtml } from "../document";
-import { fileState, getFileName } from "$lib/stores/file.svelte";
-import { defaultSavePath } from "$lib/utils/path";
+import { promptExportSavePath, writeExportFile } from "../save";
 import { getThemeType } from "$lib/stores/viewer.svelte";
 import { generateFrontmatterCardHtml } from "../frontmatter-card";
 import { HTML_OPTION_ID as OPTION_ID } from "../option-ids";
 
 export { OPTION_ID };
+
+const HTML_FILTER: SaveFilter = { name: "HTML", extensions: ["html", "htm"] };
 
 function asBool(v: unknown, fallback: boolean): boolean {
   return typeof v === "boolean" ? v : fallback;
@@ -59,14 +60,7 @@ export async function exportHtml(
   const warnings: string[] = [];
 
   // Suggested name: the document name with .html, saved next to the source.
-  const savePath = await save({
-    defaultPath: defaultSavePath({
-      dirSource: fileState.currentFile,
-      nameSource: fileName,
-      extension: "html",
-    }),
-    filters: [{ name: "HTML", extensions: ["html", "htm"] }],
-  });
+  const savePath = await promptExportSavePath(fileName, HTML_FILTER);
   if (!savePath) {
     return { warnings: [] };
   }
@@ -85,7 +79,7 @@ export async function exportHtml(
     });
   warnings.push(...buildWarnings);
 
-  await invoke("write_file", { path: savePath, content: standalone });
+  await writeExportFile(savePath, standalone);
 
   return { savedPath: savePath, warnings };
 }
@@ -94,8 +88,9 @@ export const htmlExporter: Exporter = {
   id: "html",
   label: "Export as HTML",
   description: "Standalone webpage",
-  extension: "html",
-  themeCapable: true,
+  dialogTitle: "Export HTML",
+  themeKind: "viewer",
+  filter: HTML_FILTER,
   optionGroups: htmlOptionGroups,
   async export(ctx) {
     return exportHtml(
@@ -107,7 +102,3 @@ export const htmlExporter: Exporter = {
     );
   },
 };
-
-// Re-export for callers that need the file name helper without pulling the
-// whole store module (keeps the import graph lean in tests).
-export { getFileName };

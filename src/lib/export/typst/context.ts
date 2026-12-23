@@ -9,12 +9,20 @@
  * once plus label references).
  */
 import type Token from "markdown-it/lib/token.mjs";
+import type { CellFallback } from "$lib/extensions/cell-fallback";
 import type { InvokeImpl } from "../assets";
 import type { ResolvedImage } from "../images";
 import { HLJS_COLORS } from "../highlight";
 import { DEFAULT_CARD_STYLE, type CardStyle } from "./card";
 import type { BarPaint, BoxChrome } from "./theme";
 import { mathTargetFontSizePx } from "./math";
+
+/** One embedded math raster asset (the PNG bytes live in `assets`). */
+export interface MathEmbedded {
+  name: string;
+  widthPx: number;
+  heightPx: number;
+}
 
 export interface TypstBuildContext {
   /** Non-fatal export warnings (unresolvable images, degraded links, …). */
@@ -48,8 +56,8 @@ export interface TypstBuildContext {
   mathTargetFontSizePx: number;
   /** Body text size (px) — the em base for table width estimates. */
   bodyTextSizePx: number;
-  /** Raster cache key → asset name, so repeated formulas share one image. */
-  mathNames: Map<string, string>;
+  /** Raster cache key → embedded image, so repeated formulas share one image. */
+  mathNames: Map<string, MathEmbedded>;
   /** Table rules + header shading (theme). */
   tableStroke: string;
   tableStrokeWidthPx: number;
@@ -92,13 +100,25 @@ export interface TypstBuildContext {
   /**
    * Scoped layout-cell overrides (plan §7.2/§7.5) set while rendering one
    * `|||` cell's inner tokens: the width every dimension helper clamps to
-   * (instead of `TYPST_PAGE_CONTENT_WIDTH_PX`), the align fallback below
-   * fence attrs/directive state, and the content-scale multiplier.
+   * (instead of `TYPST_PAGE_CONTENT_WIDTH_PX`), and the cell's option
+   * fallbacks (§6.3) — one `CellFallback` object, the same transport the
+   * viewer reads off fence tokens. Written only through
+   * {@link setCellFallback}.
    */
   cellContentWidthPx?: number | null;
-  cellAlign?: "left" | "center" | "right" | null;
-  cellScale?: number;
-  cellOverflow?: "fit" | "scroll" | null;
+  /** The enclosing layout cell's fallbacks (§6.3) — the one transport. */
+  cell?: CellFallback;
+}
+
+/**
+ * Set (or clear) the enclosing layout cell's fallbacks on the context —
+ * the one write path for {@link TypstBuildContext.cell}.
+ */
+export function setCellFallback(
+  ctx: TypstBuildContext,
+  cell: CellFallback | null | undefined,
+): void {
+  ctx.cell = cell ?? undefined;
 }
 
 export function createBuildContext(

@@ -69,6 +69,14 @@
   /** The history-free initial state; base for fresh documents in `swapState`. */
   let blankState: EditorState;
   let isUpdatingFromProp = false;
+  /**
+   * The document's current text, kept in sync with every `docChanged` update
+   * (plus `createEditor`/`swapState`, the only non-transaction doc swaps).
+   * The content-prop `$effect` below runs on every edit and must stay a
+   * pointer-equal no-op there — comparing against this mirror instead of
+   * `doc.toString()` removes a second whole-document stringify per keystroke.
+   */
+  let lastDocText = "";
   let preventNativeFormat: ((e: Event) => void) | undefined;
   let handleKeydown: ((e: KeyboardEvent) => void) | undefined;
   const themeCompartment = new Compartment();
@@ -159,14 +167,18 @@
         lineNumbersCompartment.of(settingsState.editorLineNumbers ? lineNumbers() : []),
         wordWrapCompartment.of(settingsState.editorWordWrap ? EditorView.lineWrapping : []),
         EditorView.updateListener.of((update: ViewUpdate) => {
-          if (update.docChanged && !isUpdatingFromProp) {
-            const newContent = update.state.doc.toString();
-            updateContent(newContent);
-            onContentChange?.(newContent);
+          if (update.docChanged) {
+            lastDocText = update.state.doc.toString();
+            if (!isUpdatingFromProp) {
+              updateContent(lastDocText);
+              onContentChange?.(lastDocText);
+            }
           }
-          const pos = update.state.selection.main.head;
-          const line = update.state.doc.lineAt(pos);
-          updateCursorPosition(line.number, pos - line.from);
+          if (update.docChanged || update.selectionSet) {
+            const pos = update.state.selection.main.head;
+            const line = update.state.doc.lineAt(pos);
+            updateCursorPosition(line.number, pos - line.from);
+          }
         }),
         Prec.high(keymap.of([
           {
@@ -263,6 +275,7 @@
       ]
     });
 
+    lastDocText = content;
     blankState = state;
     editorView = new EditorView({
       state,
@@ -369,16 +382,20 @@
    * below (the safety net for store writes not paired with `setContent`)
    * and by `setContent` itself, so the whole-doc replace + guard + scroll
    * handling exist exactly once.
+   *
+   * The comparison runs against the `lastDocText` mirror rather than a fresh
+   * `doc.toString()`: the `$effect` fires on every edit (the store writes the
+   * very string the updateListener produced), and that must stay a
+   * pointer-equal no-op instead of stringifying the document per keystroke.
    */
   function applyContent(newContent: string, preserveScroll: boolean) {
     if (!editorView) return;
-    const editorContent = editorView.state.doc.toString();
-    if (newContent === editorContent) return;
+    if (newContent === lastDocText) return;
     const savedHead = editorView.state.selection.main.head;
     const savedScrollTop = editorView.scrollDOM.scrollTop;
     isUpdatingFromProp = true;
     editorView.dispatch({
-      changes: { from: 0, to: editorContent.length, insert: newContent },
+      changes: { from: 0, to: editorView.state.doc.length, insert: newContent },
       selection: { anchor: Math.min(savedHead, newContent.length) }
     });
     if (preserveScroll) {
@@ -452,6 +469,9 @@
             annotations: Transaction.addToHistory.of(false)
           }).state
     );
+    // `setState` swaps the document outside a user transaction, so keep the
+    // mirror in step here too (the updateListener covers every other path).
+    lastDocText = doc;
     // The compartments may have been reconfigured while the tab was parked.
     editorView.dispatch({
       effects: [

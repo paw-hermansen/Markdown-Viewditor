@@ -6,7 +6,9 @@ pub fn localimg_protocol_handler(
     responder: tauri::UriSchemeResponder,
 ) {
     let raw = request.uri().path().to_string();
-    std::thread::spawn(move || {
+    // A bounded pool: an image-heavy document re-requests every localimg://
+    // asset on each render, and one OS thread per request is pure churn.
+    tauri::async_runtime::spawn_blocking(move || {
         let path = normalize_localimg_path(&raw);
         match std::fs::read(&path) {
             Ok(bytes) => {

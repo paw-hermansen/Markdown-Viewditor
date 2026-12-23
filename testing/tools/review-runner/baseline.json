@@ -1,15 +1,15 @@
 {
   "entries": {
     "7.2-html-rendering-light": {
-      "digest": "sha256:f0bfea573ea53dac4d41386e655e387a27c55f723da85a764b958eb1e86eb82d",
+      "digest": "sha256:80bbcaa03f5653c8967c9c317cea9d4cf36ab619f594ec7f884c6d6d54ea7b51",
       "file": "7.2-html-rendering-light/Rendering-All.html"
     },
     "7.2-html-rendering-dark": {
-      "digest": "sha256:5a564b44574be2ed4dd9a37248fdbd2c1f0350074368ae4dd40f2fdb43d06c85",
+      "digest": "sha256:73406bac6c3499923dd12caa93c244848f2c39a26ffeafd334f246dc1972e8a6",
       "file": "7.2-html-rendering-dark/Rendering-All.html"
     },
     "7.3-bundle-rendering": {
-      "digest": "sha256:cd20359df40bdafc3aa834bada0b3443398ad24eebf64dd9ddf8b00ee6febf53",
+      "digest": "sha256:141027cdd4666a87271a83207a11455ddebc2890ecabaf001f042df101409a1b",
       "file": "7.3-bundle-rendering/Rendering-All.zip"
     },
     "7.4-odt-mathchem-default": {
@@ -69,7 +69,7 @@
       "file": "7.11b-docx-vega-dark/VegaLite-All.docx"
     },
     "7.12e-docx-smiles": {
-      "digest": "sha256:1e8f8b661d090409b3ad9e320be22666d34ec713b550937f115e017ba8d3c8cf",
+      "digest": "sha256:e1fe534c29251e75a38e60f1e04af8287bc3d804d47d9614bdb8875aece905de",
       "file": "7.12e-docx-smiles/Smiles.docx"
     },
     "7.12-pdf-mathchem-theme-light": {
@@ -109,15 +109,15 @@
       "file": "7.14-pdf-header-full/Rendering-All.pdf"
     },
     "7.16-html-layout": {
-      "digest": "sha256:4b7c10ee89a9c2723154a84fa9320bf649f1a3a96c707c0aa148698adfb56d5d",
+      "digest": "sha256:3d4acdcb6e56b0bcb2a47470dc692c48306f8da53c7154c0bc646a74b256ce89",
       "file": "7.16-html-layout/Layout.html"
     },
     "7.16-odt-layout": {
-      "digest": "sha256:89fb49be1710367583de683e525e39c4ca71d6aec11a4c89dabce30ae46e745f",
+      "digest": "sha256:baad68b9649a090f589d4064c6a3c63b70c8f4d522fe220cee3993b4b2cd65ab",
       "file": "7.16-odt-layout/Layout.odt"
     },
     "7.16-docx-layout": {
-      "digest": "sha256:36a1a15b2a60e528b51e11e6a146ba378f31876c531079b3499bef71f8668147",
+      "digest": "sha256:d2a35eb0af5d06e0c580400f1f04b5ae67a5602b3e865fc0dffb806759ab5d14",
       "file": "7.16-docx-layout/Layout.docx"
     },
     "7.16-pdf-layout": {

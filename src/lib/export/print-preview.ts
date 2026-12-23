@@ -18,7 +18,7 @@
  * (`"fallback"` outcome — their dialog is viewer-based or absent), and
  * user *cancellation* is an outcome of its own on every platform, never
  * an error. Leftover previews are swept Rust-side on exit
- * (`sweep_print_preview` in src-tauri/src/commands/typst_export.rs —
+ * (`sweep_print_preview` in src-tauri/src/commands/preview.rs —
  * keep the path constants in sync: the file holds document content and
  * must not outlive the session).
  */
@@ -26,6 +26,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { cacheDir } from "@tauri-apps/api/path";
 import type { ExportContext, ExportResult } from "./types";
 import { compileTypstPdfToPath } from "./exporters/typst-pdf";
+import { PRINT_OPTION_IDS } from "./pdf-options";
 
 /**
  * Mirrored by `sweep_print_preview` on the Rust side (dir + name prefix).
@@ -43,7 +44,7 @@ export async function preparePrintPreview(
 ): Promise<ExportResult> {
   const cache = await cacheDir();
   const savePath = `${cache}/${PREVIEW_SUBDIR}/${PREVIEW_PREFIX}-${Date.now()}.pdf`;
-  return compileTypstPdfToPath(ctx, savePath);
+  return compileTypstPdfToPath(ctx, savePath, PRINT_OPTION_IDS);
 }
 
 /** What happened when the print dialog was handed the preview. */

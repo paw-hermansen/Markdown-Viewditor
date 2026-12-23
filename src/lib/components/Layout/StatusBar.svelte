@@ -13,24 +13,17 @@
     presetFor,
     presetForEnabled,
     violationMessage,
-    MAX_DISPLAY_LINES,
     type MarkdownLevel,
     type UsedFeature
   } from '$lib/utils/markdown-levels';
-  import type { ViewMode } from '$lib/types';
+  import { activeViewMode } from '$lib/stores/tabs.svelte';
+  import LevelPopover from './LevelPopover.svelte';
+  import ViolationsPopover from './ViolationsPopover.svelte';
 
-  interface Props {
-    /**
-     * The ACTIVE tab's view mode (the same source of truth the page uses to
-     * decide whether the editor pane is mounted). Deliberately a prop, not
-     * `settingsState.viewMode`: the persisted setting is only updated on a
-     * manual mode change, so on a tab switch it drifts from the real mode and
-     * would hide/show the cursor readout regardless of the visible editor.
-     */
-    viewMode: ViewMode;
-  }
-
-  let { viewMode }: Props = $props();
+  // The active tab's mode (stores/tabs.svelte.ts) — the same source of truth
+  // the page uses to decide whether the editor pane is mounted. The
+  // persisted `settingsState.viewMode` is only the default for new tabs.
+  let viewMode = $derived(activeViewMode());
 
   let showEditorInfo = $derived(viewMode === 'split' || viewMode === 'editor');
 
@@ -54,7 +47,18 @@
       : LEVEL_LABELS[settingsState.markdownLevel]
   );
 
-  let enabledSet = $derived(new Set(settingsState.enabledFeatures));
+  // The level rows for the popover, labels prebuilt here (the level-picker's
+  // vocabulary lives with its trigger, one source for both label sites).
+  let levelOptions = $derived(
+    LEVELS.map((lvl) => ({
+      value: lvl,
+      label:
+        LEVEL_LABELS[lvl] +
+        (lvl === 'custom'
+          ? ` (${settingsState.enabledFeatures.length}/${totalToggles})`
+          : '')
+    }))
+  );
 
   let openId = $state<string | null>(null);
   const group = exclusiveGroup(
@@ -213,33 +217,16 @@
         {levelLabel} <span class="caret"><Icon name="chevron-down" size={12} /></span>
       </button>
       {#if openId === 'level'}
-        <div bind:this={levelPopRef} class="popover level-popover" role="dialog" aria-label="Markdown level and feature toggles" tabindex="0" onscroll={onPopoverScroll}>
-          <div class="level-options">
-            {#each LEVELS as lvl}
-              <button
-                class="level-option"
-                class:active={settingsState.markdownLevel === lvl}
-                onclick={(e) => { e.stopPropagation(); selectLevel(lvl); }}
-              >
-                {LEVEL_LABELS[lvl]}{#if lvl === 'custom'} ({settingsState.enabledFeatures.length}/{totalToggles}){/if}
-              </button>
-            {/each}
-          </div>
-          <div class="popover-divider"></div>
-          <div class="toggles-list">
-            {#each toggles as t}
-              <label class="toggle-row" use:tooltip title={t.label}>
-                <input
-                  type="checkbox"
-                  checked={enabledSet.has(t.id)}
-                  onchange={(e) => toggleFeature(t.id, (e.currentTarget as HTMLInputElement).checked)}
-                  onclick={(e) => e.stopPropagation()}
-                />
-                <span class="toggle-label">{t.label}</span>
-              </label>
-            {/each}
-          </div>
-        </div>
+        <LevelPopover
+          bind:pop={levelPopRef}
+          onScroll={onPopoverScroll}
+          options={levelOptions}
+          activeLevel={settingsState.markdownLevel}
+          {toggles}
+          enabledIds={settingsState.enabledFeatures}
+          onSelectLevel={selectLevel}
+          onToggleFeature={toggleFeature}
+        />
       {/if}
     </div>
     <span class="separator" class:hidden={violations.length === 0}>|</span>
@@ -256,16 +243,12 @@
         <Icon name="alert-triangle" size={12} /> {violations.length}
       </button>
       {#if openId === 'violations' && violations.length > 0}
-        <div bind:this={violationsPopRef} class="popover violations-popover" role="dialog" aria-label="Feature violations" tabindex="0" onscroll={onPopoverScroll}>
-          {#each violations as v}
-            <div class="violation-row">
-              <div class="violation-msg">{violationMessageFor(v)}</div>
-              {#if v.lines.length > 0}
-                <div class="violation-lines">line{v.lines.length === 1 ? '' : 's'}: {v.lines.slice(0, MAX_DISPLAY_LINES).join(', ')}{v.lines.length > MAX_DISPLAY_LINES ? '\u2026' : ''}</div>
-              {/if}
-            </div>
-          {/each}
-        </div>
+        <ViolationsPopover
+          bind:pop={violationsPopRef}
+          onScroll={onPopoverScroll}
+          {violations}
+          messageFor={violationMessageFor}
+        />
       {/if}
     </div>
     <!-- Decorative labels: hidden at narrow CSS viewports (incl. high zoom)
@@ -414,7 +397,12 @@
     position: relative;
   }
 
-  .popover {
+  /* The popover shell is global: the level and violations popovers render
+     from child components (LevelPopover, ViolationsPopover) but are placed
+     and measured by this bar's popup controllers, and the scrollbar/cue
+     rules below key off global classes too (toggled imperatively). Only the
+     status bar's own popovers carry the `popover` class. */
+  :global(.popover) {
     animation: fade-in 100ms ease-out;
     position: absolute;
     bottom: calc(100% + 4px);
@@ -435,6 +423,8 @@
     white-space: normal;
     font-size: 12px;
     color: var(--text-primary);
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) transparent;
   }
 
   /* Always-visible scrollbars. WebKitGTK (and macOS) use overlay scrollbars
@@ -443,10 +433,6 @@
      space-reserving one, which is the discoverability cue for scrollable
      popovers (the feature checklist especially). Gecko takes the
      scrollbar-width/color fallbacks. */
-  :global(.popover) {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) transparent;
-  }
   :global(.popover::-webkit-scrollbar) {
     width: 8px;
   }
@@ -476,85 +462,6 @@
     margin-top: -1.25em;
     background: linear-gradient(to bottom, transparent, var(--bg-secondary));
     pointer-events: none;
-  }
-
-  .level-options {
-    /* 2x2 grid: the four level choices in two rows instead of four, so the
-       feature checklist below starts higher and scrolls less. */
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 2px;
-  }
-
-  .level-option {
-    text-align: left;
-    background: transparent;
-    border: none;
-    color: var(--text-primary);
-    cursor: pointer;
-    padding: 4px 6px;
-    border-radius: var(--radius-sm);
-    font: inherit;
-  }
-
-  .level-option:hover {
-    background: var(--bg-hover);
-  }
-
-  .level-option.active {
-    background: var(--accent-tint);
-    color: var(--accent);
-  }
-
-  .popover-divider {
-    height: 1px;
-    background: var(--border);
-    margin: 6px 0;
-  }
-
-  .toggles-list {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
-  }
-
-  .toggle-row {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-    padding: 2px 0;
-  }
-
-  .toggle-label {
-    color: var(--text-primary);
-  }
-
-  .violations-popover {
-    min-width: 280px;
-    max-width: 360px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-  }
-
-  .violation-row {
-    padding: 4px 0;
-    border-bottom: 1px solid var(--border);
-  }
-
-  .violation-row:last-child {
-    border-bottom: none;
-  }
-
-  .violation-msg {
-    color: var(--text-primary);
-  }
-
-  .violation-lines {
-    color: var(--text-muted);
-    font-size: 11px;
-    margin-top: 2px;
   }
 
   .zoom-popover {

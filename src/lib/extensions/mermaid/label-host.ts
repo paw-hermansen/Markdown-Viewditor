@@ -186,9 +186,11 @@ export const defaultRasterizer: LabelRasterizer = async (el) => {
   };
 };
 
-export function round3(value: number): number {
-  return Math.round(value * 1000) / 1000;
-}
+/**
+ * 3-decimal geometry rounding — re-exported from its shared home for the
+ * label passes' existing import paths (and label-host's tests).
+ */
+export { round3 } from "$lib/utils/svg";
 
 /**
  * The width the SVG would lay out at in the viewer: its `max-width` style

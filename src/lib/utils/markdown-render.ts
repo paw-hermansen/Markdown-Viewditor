@@ -3,9 +3,11 @@ import { load as yamlLoad } from "js-yaml";
 import type { Frontmatter, RenderResult } from "$lib/types";
 import { analyzeTokens, type UsedFeature } from "$lib/utils/markdown-levels";
 import {
+  detectExtensions,
   loadExtensionsForContent,
   preRenderExtensionsForContent,
 } from "$lib/extensions/registry";
+import type { MarkdownRenderEnv } from "$lib/extensions/types";
 import { filterExportSkipped } from "$lib/export/skip";
 import { initMarkdownIt } from "./markdown-it-setup";
 import { normalizeFootnoteLineMaps } from "./markdown-it-setup";
@@ -21,12 +23,13 @@ export interface RenderOptions {
   forExport?: boolean;
   /**
    * Heavy-work reporter for the render pipeline: extension pre-render
-   * passes call it with the number of units of work they are about to do
-   * (today: the Mermaid pre-render pass with its cache-missing diagram
-   * count) so the caller can raise progress UI above the work. The viewer
-   * raises its "Rendering…" overlay for two or more diagrams.
+   * passes (Mermaid and Vega-Lite, via the shared
+   * `extensions/fence-render-cache.ts` pass) call it with the number of
+   * fences they are about to (re)render so the caller can raise progress UI
+   * above the work. The viewer raises its "Rendering…" overlay for two or
+   * more units of work.
    */
-  onHeavyRenderWork?: (pendingWork: number) => void;
+  onHeavyRenderWork?: MarkdownRenderEnv["onHeavyRenderWork"];
 }
 
 export function extractFrontmatter(
@@ -63,15 +66,12 @@ export async function renderMarkdown(
   try {
     const parser = await initMarkdownIt();
 
-    // Lazy-load extension plugins for this content.
-    await loadExtensionsForContent(content, parser);
+    // Lazy-load extension plugins for this content. One detection scan per
+    // render feeds both this and the pre-render pass below.
+    const detected = detectExtensions(content);
+    await loadExtensionsForContent(content, parser, detected);
 
-    const env: {
-      frontmatter?: string;
-      filePath?: string;
-      directives?: Map<number, Map<string, Record<string, unknown>>>;
-      onHeavyRenderWork?: (pendingWork: number) => void;
-    } = {};
+    const env: MarkdownRenderEnv = {};
     if (filePath) {
       env.filePath = filePath;
     }
@@ -83,7 +83,7 @@ export async function renderMarkdown(
       tokens = filterExportSkipped(tokens, env);
     }
     normalizeFootnoteLineMaps(tokens, content);
-    await preRenderExtensionsForContent(content, { tokens, env });
+    await preRenderExtensionsForContent(content, { tokens, env }, detected);
     const html = parser.renderer.render(tokens, parser.options, env);
 
     let frontmatter: Frontmatter | null = null;
@@ -107,7 +107,7 @@ export async function analyzeContent(content: string): Promise<UsedFeature[]> {
   try {
     const parser = await initMarkdownIt();
     await loadExtensionsForContent(content, parser);
-    const env: Record<string, unknown> = {};
+    const env: MarkdownRenderEnv = {};
     const tokens = parser.parse(content, env);
     return analyzeTokens(tokens, env);
   } catch (error) {

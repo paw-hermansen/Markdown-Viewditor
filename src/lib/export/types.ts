@@ -18,6 +18,12 @@ export interface ExportContext {
   frontmatter: Frontmatter | null;
   fileName: string;
   tokens: Token[];
+  /**
+   * The document's own path (null for unsaved documents) — the single
+   * source for relative link/image resolution inside the export. Filled at
+   * the flow entry points; the engines' build contexts carry it down.
+   */
+  filePath?: string | null;
   /** Exporter-specific options resolved by the user in the confirmation dialog. */
   options?: Record<string, unknown>;
 }
@@ -60,6 +66,15 @@ export interface OptionGroup {
 }
 
 /**
+ * Save-dialog file filter. Its first extension is the suggested one for the
+ * default file name.
+ */
+export interface SaveFilter {
+  name: string;
+  extensions: string[];
+}
+
+/**
  * An exporter registers itself with the registry; the UI picks up the list
  * automatically. Adding a new format = one file + one registration.
  */
@@ -68,10 +83,22 @@ export interface Exporter {
   label: string;
   /** Short description shown in the export dropdown menu (e.g. "Standalone webpage"). */
   description?: string;
-  /** File extension (without dot), used for the save dialog filter. */
-  extension: string;
-  /** Whether this export uses the current viewer theme (shows confirm dialog). */
-  themeCapable?: boolean;
+  /** Title of the export confirmation dialog and of the result toasts ("Export ODT"). */
+  dialogTitle: string;
+  /**
+   * The theme the exported document follows: "viewer" copies the current
+   * viewer theme, "neutral" renders a fixed neutral document theme. The
+   * confirmation dialog states which.
+   */
+  themeKind: "viewer" | "neutral";
+  /**
+   * The output carries the viewer's background as its page background — the
+   * confirmation dialog raises the dark-ink warning when that background is
+   * dark.
+   */
+  darkBackgroundAware?: boolean;
+  /** Save-dialog file filter. */
+  filter: SaveFilter;
   /**
    * Optional option groups shown in the confirmation dialog. Empty array
    * (or omitted) = "no options for this export". Each exporter declares

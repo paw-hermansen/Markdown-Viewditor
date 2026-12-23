@@ -45,10 +45,6 @@ export const smilesExtension: MarkdownExtension = {
   ): string | null {
     return renderSmilesFence(content, resolveSmilesOptions(options));
   },
-
-  featureDetectors() {
-    return [];
-  },
 };
 
 export { SMILES_OPTIONS_SCHEMA };

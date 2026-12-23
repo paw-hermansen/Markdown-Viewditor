@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { ViewMode } from '$lib/types';
   import { tooltip } from '$lib/utils/tooltip';
+  import { listNav } from '$lib/utils/popup';
   import Icon, { type IconName } from '../Icon.svelte';
 
   interface Props {
@@ -10,6 +11,8 @@
 
   let { viewMode, onchange }: Props = $props();
 
+  let root: HTMLDivElement;
+
   const modes: { value: ViewMode; label: string; icon: IconName }[] = [
     { value: 'editor', label: 'Edit', icon: 'edit-3' },
     { value: 'split', label: 'Split', icon: 'columns' },
@@ -17,24 +20,19 @@
   ];
 
   function handleKeydown(e: KeyboardEvent) {
-    const buttons = Array.from(document.querySelectorAll('.view-toggle button')) as HTMLElement[];
-    const currentIndex = buttons.indexOf(document.activeElement as HTMLElement);
-
-    if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-      e.preventDefault();
-      const next = (currentIndex + 1) % buttons.length;
-      buttons[next]?.focus();
-      buttons[next]?.click();
-    } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      const prev = (currentIndex - 1 + buttons.length) % buttons.length;
-      buttons[prev]?.focus();
-      buttons[prev]?.click();
-    }
+    // Radio-group nav: the arrows move AND activate. Scoped to this toggle
+    // (not a document-wide selector), so instances never fight.
+    const items = Array.from(root.querySelectorAll<HTMLElement>('button'));
+    listNav(e, items, items.indexOf(document.activeElement as HTMLElement), {
+      axis: 'both',
+      activate: true,
+      homeEnd: false,
+      enterSpace: false,
+    });
   }
 </script>
 
-<div class="view-toggle" role="radiogroup" aria-label="View mode" tabindex="0" onkeydown={handleKeydown}>
+<div class="view-toggle" role="radiogroup" aria-label="View mode" tabindex="0" bind:this={root} onkeydown={handleKeydown}>
   {#each modes as mode}
     <button
       role="radio"

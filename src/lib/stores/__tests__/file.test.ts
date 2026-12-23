@@ -11,10 +11,8 @@ vi.mock("@tauri-apps/plugin-dialog", () => ({
 
 vi.mock("$lib/stores/settings.svelte", () => ({
   settingsState: {
-    recentFiles: [],
     lastOpenedFile: null,
   },
-  updateRecentFiles: vi.fn(),
   updateLastOpenedFile: vi.fn(),
 }));
 
@@ -28,29 +26,24 @@ vi.mock("$lib/stores/warnings-log.svelte", () => ({
 }));
 
 import { invoke } from "@tauri-apps/api/core";
-import { open, save } from "@tauri-apps/plugin-dialog";
+import { save } from "@tauri-apps/plugin-dialog";
 import { settingsState } from "$lib/stores/settings.svelte";
 import { toast } from "$lib/stores/toast.svelte";
 import { recordWarningEvent } from "$lib/stores/warnings-log.svelte";
 import { MSG } from "$lib/constants/messages";
 import {
   fileState,
-  openFile,
   saveFile,
   saveFileAs,
   showSaveDialog,
   readFile,
   closeFile,
-  clearError,
   getFileName,
-  getRecentFiles,
-  removeRecentFile,
   markCurrentFileDeleted,
   checkExternalModification,
 } from "../file.svelte";
 
 const mockInvoke = vi.mocked(invoke);
-const mockOpen = vi.mocked(open);
 const mockSave = vi.mocked(save);
 const mockToastError = vi.mocked(toast.error);
 const mockRecord = vi.mocked(recordWarningEvent);
@@ -59,7 +52,6 @@ describe("file store", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     fileState.currentFile = null;
-    fileState.recentFiles = [];
     fileState.isLoading = false;
     fileState.error = null;
     fileState.currentFileMtime = null;
@@ -84,27 +76,6 @@ describe("file store", () => {
     });
   });
 
-  describe("getRecentFiles", () => {
-    it("should return a copy of recent files", () => {
-      fileState.recentFiles = ["/a.md", "/b.md"];
-      const result = getRecentFiles();
-      expect(result).toEqual(["/a.md", "/b.md"]);
-      expect(result).not.toBe(fileState.recentFiles);
-    });
-
-    it("should return empty array when no recent files", () => {
-      expect(getRecentFiles()).toEqual([]);
-    });
-  });
-
-  describe("clearError", () => {
-    it("should clear the error state", () => {
-      fileState.error = "some error";
-      clearError();
-      expect(fileState.error).toBeNull();
-    });
-  });
-
   describe("closeFile", () => {
     it("should reset currentFile and error", () => {
       fileState.currentFile = "/some/file.md";
@@ -112,81 +83,6 @@ describe("file store", () => {
       closeFile();
       expect(fileState.currentFile).toBeNull();
       expect(fileState.error).toBeNull();
-    });
-  });
-
-  describe("openFile", () => {
-    it("should return null when dialog is cancelled", async () => {
-      mockOpen.mockResolvedValue(null);
-      const result = await openFile();
-      expect(result).toBeNull();
-      expect(fileState.isLoading).toBe(false);
-    });
-
-    it("should read file content when path is selected", async () => {
-      mockOpen.mockResolvedValue("/test/file.md");
-      mockInvoke.mockResolvedValue("# Hello");
-      const result = await openFile();
-      expect(result).toBe("# Hello");
-      expect(mockInvoke).toHaveBeenCalledWith("read_file", {
-        path: "/test/file.md",
-      });
-      expect(fileState.currentFile).toBe("/test/file.md");
-    });
-
-    it("should set error on failure", async () => {
-      mockOpen.mockResolvedValue("/test/file.md");
-      mockInvoke.mockRejectedValue(new Error("read failed"));
-      const result = await openFile();
-      expect(result).toBeNull();
-      expect(fileState.error).toBe("read failed");
-    });
-
-    it("should keep a read failure on the selected file in the log", async () => {
-      mockOpen.mockResolvedValue("/home/u/docs/file.md");
-      mockInvoke.mockRejectedValue(new Error("read failed"));
-      await openFile();
-      expect(mockToastError).toHaveBeenCalledWith(
-        MSG.openFailed,
-        "file.md\nread failed",
-      );
-      expect(mockRecord).toHaveBeenCalledWith({
-        action: "Open",
-        fileName: "file.md",
-        kind: "error",
-        warnings: [MSG.openFailed, "read failed"],
-      });
-    });
-
-    it("should only toast when the open dialog itself fails (no file named)", async () => {
-      mockOpen.mockRejectedValue(new Error("portal gone"));
-      const result = await openFile();
-      expect(result).toBeNull();
-      expect(mockToastError).toHaveBeenCalledWith(
-        MSG.openFailed,
-        "portal gone",
-      );
-      expect(mockRecord).not.toHaveBeenCalled();
-    });
-
-    it("should set loading state during operation", async () => {
-      mockOpen.mockResolvedValue("/test/file.md");
-      let resolveInvoke: (value: string) => void;
-      mockInvoke.mockReturnValue(
-        new Promise<string>((resolve) => {
-          resolveInvoke = resolve;
-        }),
-      );
-
-      const promise = openFile();
-
-      await vi.waitFor(() => {
-        expect(fileState.isLoading).toBe(true);
-      });
-
-      resolveInvoke!("content");
-      await promise;
-      expect(fileState.isLoading).toBe(false);
     });
   });
 
@@ -342,24 +238,9 @@ describe("file store", () => {
     });
   });
 
-  describe("removeRecentFile", () => {
-    it("should remove a path from recent files", () => {
-      fileState.recentFiles = ["/a.md", "/b.md", "/c.md"];
-      removeRecentFile("/b.md");
-      expect(fileState.recentFiles).toEqual(["/a.md", "/c.md"]);
-    });
-
-    it("should be a no-op when the path is not present", () => {
-      fileState.recentFiles = ["/a.md"];
-      removeRecentFile("/missing.md");
-      expect(fileState.recentFiles).toEqual(["/a.md"]);
-    });
-  });
-
   describe("markCurrentFileDeleted", () => {
     it("marks the current file as deleted and forces Save As", () => {
       fileState.currentFile = "/gone.md";
-      fileState.recentFiles = ["/gone.md", "/other.md"];
       fileState.changeStatus = "unchanged";
       fileState.forceSaveAs = false;
 
@@ -369,12 +250,10 @@ describe("file store", () => {
       expect(fileState.externallyModified).toBe(true);
       expect(fileState.forceSaveAs).toBe(true);
       expect(fileState.isReadOnly).toBe(true);
-      expect(fileState.recentFiles).not.toContain("/gone.md");
     });
 
-    it("is a no-op on recents when no current file", () => {
+    it("keeps working when no file is current", () => {
       fileState.currentFile = null;
-      fileState.recentFiles = [];
       expect(() => markCurrentFileDeleted()).not.toThrow();
       expect(fileState.forceSaveAs).toBe(true);
     });

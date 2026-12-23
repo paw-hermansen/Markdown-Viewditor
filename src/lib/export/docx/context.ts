@@ -5,6 +5,7 @@
  * tag behavior.
  */
 import type { InvokeImpl } from "../assets";
+import type { CellFallback } from "$lib/extensions/cell-fallback";
 import {
   OPTION_DOCX_RASTERIZE_MATH,
   OPTION_DOCX_RASTERIZE_SVG,
@@ -119,9 +120,8 @@ export interface DocxBuildContext {
    * attrs/directive state, and the content-scale multiplier.
    */
   cellContentWidthPx?: number | null;
-  cellAlign?: "left" | "center" | "right" | null;
-  cellScale?: number;
-  cellOverflow?: "fit" | "scroll" | null;
+  /** The enclosing layout cell's fallbacks (§6.3) — one transport. */
+  cell?: CellFallback;
 
   addRel(type: string, target: string, external: boolean): string;
 }

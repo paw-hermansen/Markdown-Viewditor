@@ -1,17 +1,7 @@
 import type MarkdownIt from "markdown-it";
-import {
-  extractBraceAttrs,
-  parseAttrString,
-  validateExplicitFenceOptions,
-} from "./fence-options";
-import {
-  getDirectiveState,
-  warnInvalidExplicitFenceOptions,
-} from "./directives";
+import { resolveFenceTokenOptions } from "./fence-resolve";
 import { listExtensions } from "./registry";
-import { mergeOptions } from "./directive-merge";
 import { injectDataLine } from "$lib/utils/data-line";
-import { applyCellFallbacks } from "./cell-fallback";
 
 /**
  * Extension-aware fence renderer plugin. Always registered on the base md
@@ -32,40 +22,19 @@ export function extensionFencePlugin(md: MarkdownIt): void {
     // Check loaded extensions for a fence renderer.
     for (const ext of listExtensions()) {
       if (ext.renderFence && ext.triggerLanguages?.includes(lang)) {
-        // Parse {key=val} attributes from info string.
-        let fenceOpts: Record<string, unknown> = {};
-        const rawAttrs = extractBraceAttrs(info);
-        if (rawAttrs && ext.fenceOptionsSchema) {
-          const parsed = parseAttrString(rawAttrs);
-          warnInvalidExplicitFenceOptions(parsed, ext.fenceOptionsSchema);
-          fenceOpts = validateExplicitFenceOptions(
-            parsed,
-            ext.fenceOptionsSchema,
-          );
-        }
-
-        // Merge defaults, positional directive state, and this fence's attrs.
-        let mergedOpts: Record<string, unknown> = fenceOpts;
+        // Resolve {key=val} attrs, positional directive state, and the
+        // enclosing layout cell's fallbacks — the one shared resolution
+        // path (fence-resolve.ts) that extension pre-render passes must
+        // agree with.
+        let mergedOpts: Record<string, unknown> = {};
         if (ext.fenceOptionsSchema) {
-          const directiveState = getDirectiveState(env, ext.id, idx);
-          mergedOpts = mergeOptions(
+          mergedOpts = resolveFenceTokenOptions(
+            token,
+            env,
+            idx,
+            ext.id,
             ext.fenceOptionsSchema,
-            directiveState,
-            fenceOpts,
-          );
-          // Cell fallbacks from the enclosing layout cell (plan §6.3/§6.4),
-          // the tier below fence attrs and directive state.
-          const cellMeta = token.meta as CellFallbackMeta | null | undefined;
-          mergedOpts = applyCellFallbacks(
-            ext.fenceOptionsSchema,
-            mergedOpts,
-            fenceOpts,
-            directiveState,
-            {
-              align: cellMeta?._cellAlign,
-              scale: cellMeta?._cellScale,
-              overflow: cellMeta?._cellOverflow,
-            },
+            { warn: true },
           );
         }
 
@@ -86,11 +55,4 @@ export function extensionFencePlugin(md: MarkdownIt): void {
       self.renderToken(tokens, idx, options)
     );
   };
-}
-
-/** Cell-fallback metadata recorded by the layout `layout_resolve` pass. */
-interface CellFallbackMeta {
-  _cellAlign?: unknown;
-  _cellScale?: unknown;
-  _cellOverflow?: unknown;
 }

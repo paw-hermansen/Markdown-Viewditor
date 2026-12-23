@@ -25,7 +25,8 @@
  * construction. Elements the environment cannot resolve (jsdom: keyword
  * font sizes, no canvas) are left to `svg-normalize.ts`'s fallbacks, and
  * the Rust compile step resolves any surviving generic/unknown family
- * against the real font book (typst_export.rs `resolve_svg_fonts`) as the
+ * against the real font book (`commands/typst/fonts.rs`
+ * `resolve_svg_fonts`) as the
  * hard guarantee — a generic that reaches Typst's SVG font selection
  * falls back to the default *serif* font.
  */
@@ -98,7 +99,15 @@ const GENERIC_FAMILIES = new Set([
   "cursive",
 ]);
 
-/** Concrete candidates probed per generic family, most-likely first. */
+/**
+ * Concrete candidates probed per generic family, most-likely first.
+ *
+ * Contract with the compile step's resolver:
+ * `src-tauri/src/commands/typst/fonts.rs` keeps the same lists in
+ * `GENERIC_CANDIDATES`, and a Rust contract test pins the two together —
+ * add or reorder a candidate in both places or it fails. (The sans list
+ * drifted once: "FreeSans" existed only on the Rust side.)
+ */
 const GENERIC_CANDIDATES: Record<string, string[]> = {
   "sans-serif": [
     "Arial",
@@ -116,6 +125,7 @@ const GENERIC_CANDIDATES: Record<string, string[]> = {
     "Trebuchet MS",
     "Ubuntu",
     "Fira Sans",
+    "FreeSans",
     "Open Sans",
   ],
   serif: [

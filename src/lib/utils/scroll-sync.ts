@@ -9,6 +9,28 @@ interface LinePosition {
   top: number;
 }
 
+/**
+ * Shared binary search over a non-decreasing `key`: the index `i` for which
+ * `(items[i], items[i + 1])` is the first pair bracketing `value` — i.e.
+ * `key(items[i]) <= value <= key(items[i + 1])`, the pair the linear scans
+ * used to walk to. Equals `lowerBound(value) - 1`; callers clamp `value` to
+ * the first/last key first, so `i` is always a valid pair start.
+ */
+function findFloorBy<T>(
+  items: readonly T[],
+  key: (item: T) => number,
+  value: number,
+): number {
+  let lo = 0;
+  let hi = items.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (key(items[mid]) < value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo - 1;
+}
+
 export function createScrollSync(
   editor: EditorView,
   viewer: HTMLElement,
@@ -70,12 +92,46 @@ export function createScrollSync(
     return parseFloat(getComputedStyle(viewer).paddingTop) || 0;
   }
 
+  // The viewer's `[data-line]` tops are only re-measured when the rendered
+  // DOM (or the few inputs the measurement depends on) changed — a render
+  // generation bump, a scrollHeight change, or a padding change — instead of
+  // `querySelectorAll` + one forced-layout `getBoundingClientRect` per
+  // element on every sync frame. A generation is invalidated by the
+  // MutationObserver below (any render rewrites the viewer's subtree) and by
+  // `invalidateViewerCache()`, so at most one measurement pass happens per
+  // render.
+  interface ViewerPositionsCache {
+    positions: LinePosition[];
+    paddingTop: number;
+    scrollHeight: number;
+    generation: number;
+  }
+  let viewerPositionsCache: ViewerPositionsCache | null = null;
+  let renderGeneration = 0;
+  let viewerObserver: MutationObserver | null = null;
+
+  function invalidateViewerCache(): void {
+    renderGeneration++;
+    viewerPositionsCache = null;
+  }
+
   function getViewerLinePositions(): LinePosition[] {
+    const paddingTop = getViewerPaddingTop();
+    const scrollHeight = viewer.scrollHeight;
+    const cache = viewerPositionsCache;
+    if (
+      cache &&
+      cache.generation === renderGeneration &&
+      cache.paddingTop === paddingTop &&
+      cache.scrollHeight === scrollHeight
+    ) {
+      return cache.positions;
+    }
+
     const positions: LinePosition[] = [];
     const elements = viewer.querySelectorAll("[data-line]");
     const viewerRect = viewer.getBoundingClientRect();
     const scrollTop = viewer.scrollTop;
-    const paddingTop = getViewerPaddingTop();
 
     elements.forEach((el) => {
       const line = parseInt(el.getAttribute("data-line") || "0", 10);
@@ -87,6 +143,12 @@ export function createScrollSync(
     });
 
     positions.sort((a, b) => a.line - b.line);
+    viewerPositionsCache = {
+      positions,
+      paddingTop,
+      scrollHeight,
+      generation: renderGeneration,
+    };
     return positions;
   }
 
@@ -99,17 +161,19 @@ export function createScrollSync(
     return editor.state.doc.lineAt(block.from).number;
   }
 
-  function getEditorLinePositions(): LinePosition[] {
-    const positions: LinePosition[] = [];
-
-    for (let i = 1; i <= editor.state.doc.lines; i++) {
-      const lineInfo = editor.state.doc.line(i);
-      const block = editor.lineBlockAt(lineInfo.from);
-      positions.push({ line: i, top: block.top });
-    }
-
-    positions.sort((a, b) => a.line - b.line);
-    return positions;
+  /**
+   * Vertical offset of one source line — a single `lineBlockAt` lookup
+   * instead of materializing every line's block. Identical to the old dense
+   * `getEditorLinePositions()` array interpolated at this line: the array was
+   * built from this very lookup per line, and interpolation at an integer
+   * line key yields exactly that line's top (the end clamps match too).
+   */
+  function getEditorLineTop(line: number): number {
+    const lineNumber = Math.max(
+      1,
+      Math.min(editor.state.doc.lines, Math.round(line)),
+    );
+    return editor.lineBlockAt(editor.state.doc.line(lineNumber).from).top;
   }
 
   function getEffectiveSyncRatio(
@@ -142,19 +206,9 @@ export function createScrollSync(
       return positions[positions.length - 1].top;
     }
 
-    let before = positions[0];
-    let after = positions[1];
-
-    for (let i = 0; i < positions.length - 1; i++) {
-      if (
-        positions[i].line <= targetLine &&
-        positions[i + 1].line >= targetLine
-      ) {
-        before = positions[i];
-        after = positions[i + 1];
-        break;
-      }
-    }
+    const i = findFloorBy(positions, (p) => p.line, targetLine);
+    const before = positions[i];
+    const after = positions[i + 1];
 
     if (after.line === before.line) return before.top;
 
@@ -176,16 +230,9 @@ export function createScrollSync(
       return positions[positions.length - 1].line;
     }
 
-    let before = positions[0];
-    let after = positions[1];
-
-    for (let i = 0; i < positions.length - 1; i++) {
-      if (positions[i].top <= targetTop && positions[i + 1].top >= targetTop) {
-        before = positions[i];
-        after = positions[i + 1];
-        break;
-      }
-    }
+    const i = findFloorBy(positions, (p) => p.top, targetTop);
+    const before = positions[i];
+    const after = positions[i + 1];
 
     if (after.top === before.top) return before.line;
 
@@ -271,10 +318,7 @@ export function createScrollSync(
       viewer.scrollTop + ratio * viewerViewportHeight - getViewerPaddingTop();
     const viewerPositions = getViewerLinePositions();
     const editorLine = getLineFromPosition(viewerDocTop, viewerPositions);
-    const editorDocTop = interpolatePosition(
-      editorLine,
-      getEditorLinePositions(),
-    );
+    const editorDocTop = getEditorLineTop(editorLine);
     const target =
       editorDocTop - ratio * editorViewportHeight + editor.documentPadding.top;
 
@@ -358,10 +402,33 @@ export function createScrollSync(
   });
   viewer.addEventListener("scroll", handleViewerScroll, { passive: true });
 
+  // Render signal for the viewer-positions cache: every render rewrites the
+  // viewer's subtree, so any mutation bumps the generation and forces one
+  // re-measurement. `invalidateViewerCache()` is the explicit hook for the
+  // same thing (the Viewer's `onRendered` can call it); where no
+  // MutationObserver can attach, the scrollHeight/padding keys inside
+  // `getViewerLinePositions` still break cache staleness.
+  if (typeof MutationObserver === "function") {
+    try {
+      viewerObserver = new MutationObserver(() => {
+        invalidateViewerCache();
+      });
+      viewerObserver.observe(viewer, {
+        childList: true,
+        characterData: true,
+        subtree: true,
+        attributes: true,
+      });
+    } catch {
+      viewerObserver = null;
+    }
+  }
+
   return {
     destroy() {
       editor.scrollDOM.removeEventListener("scroll", handleEditorScroll);
       viewer.removeEventListener("scroll", handleViewerScroll);
+      viewerObserver?.disconnect();
 
       if (rafId) cancelAnimationFrame(rafId);
       if (editorTrailingTimer) clearTimeout(editorTrailingTimer);
@@ -369,5 +436,6 @@ export function createScrollSync(
     },
     pause,
     resume,
+    invalidateViewerCache,
   };
 }

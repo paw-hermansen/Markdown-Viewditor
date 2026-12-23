@@ -9,10 +9,16 @@ import { RESET } from "./fence-options";
  *
  *  - `align`: the cell's alignment is the fallback *below* fence attrs and
  *    directive state — a fence that set `align` (either layer) keeps it.
+ *    The tier governs the cell's CONTENT: `$$` display math carries the
+ *    same fallbacks (layout stamps math_block tokens too).
  *  - `scale`: the cell's content scale multiplies the fence's display size
- *    (effectiveScale = cellScale × fenceScale) through the extension's size
- *    option — `scale`, or `maxWidth` for Mermaid-style hosts — clamped to
- *    that option's schema range (mirroring what the schema merge would do).
+ *    (cell scale × fence scale) through the extension's size option — `scale`,
+ *    or `maxWidth` for Mermaid-style hosts — clamped to that option's schema
+ *    range (mirroring what the schema merge would do). Math is NOT folded
+ *    here: the cell's scale is a font-size multiplier on the cell
+ *    (layout/styles.ts) and KaTeX is em-based, so it inherits the scale on
+ *    screen while the raster and MathML paths multiply at their emit. Folding
+ *    `fontsize` in as well would double-scale.
  *  - `overflow` → `fitToWidth`: the cell's overflow mode is the fallback
  *    for the fences' `fitToWidth` (plan §6.3): `scroll` keeps wide content
  *    at size (the diagram's own scroll wrapper scrolls), `fit` shrinks it
@@ -21,9 +27,10 @@ import { RESET } from "./fence-options";
 
 /** Cell fallback values (`ResolvedLayoutCell.align` / `.scale` / `.overflow`). */
 export interface CellFallback {
-  align?: unknown;
-  scale?: unknown;
-  overflow?: unknown;
+  /** `""` = the raw layer degraded (e.g. `align=up`) to "no fallback". */
+  align?: "left" | "center" | "right" | "" | null;
+  scale?: number | null;
+  overflow?: "fit" | "scroll" | "" | null;
 }
 
 export function isExplicit(
@@ -32,6 +39,32 @@ export function isExplicit(
 ): boolean {
   const value = layer[key];
   return value !== undefined && value !== RESET;
+}
+
+/**
+ * The cell alignment that would become the fallback for these pre-merge
+ * layers, or `null` when the fallback must not apply. `alignAliasKeys`
+ * names options that set alignment under another name (KaTeX's `fleqn` is
+ * an alias of `align=left`): an explicit alias counts as "the user chose an
+ * alignment" and suppresses the fallback — the same precedence the
+ * exporters' `buildMathRenderOpts` implements.
+ */
+export function cellAlignFallback(
+  schema: FenceOptionSchema,
+  fenceOpts: Record<string, unknown>,
+  directiveState: Record<string, unknown>,
+  fallback: CellFallback,
+  alignAliasKeys: readonly string[] = [],
+): string | null {
+  const cellAlign = fallback.align;
+  if (typeof cellAlign !== "string" || cellAlign === "" || !schema.align) {
+    return null;
+  }
+  const keys = ["align", ...alignAliasKeys];
+  const explicit = keys.some(
+    (key) => isExplicit(fenceOpts, key) || isExplicit(directiveState, key),
+  );
+  return explicit ? null : cellAlign;
 }
 
 /**
@@ -46,17 +79,18 @@ export function applyCellFallbacks(
   fenceOpts: Record<string, unknown>,
   directiveState: Record<string, unknown>,
   fallback: CellFallback,
+  alignAliasKeys: readonly string[] = [],
 ): Record<string, unknown> {
   let result = mergedOpts;
 
-  const cellAlign = fallback.align;
-  if (
-    typeof cellAlign === "string" &&
-    cellAlign !== "" &&
-    schema.align &&
-    !isExplicit(fenceOpts, "align") &&
-    !isExplicit(directiveState, "align")
-  ) {
+  const cellAlign = cellAlignFallback(
+    schema,
+    fenceOpts,
+    directiveState,
+    fallback,
+    alignAliasKeys,
+  );
+  if (cellAlign !== null) {
     result = { ...result, align: cellAlign };
   }
 

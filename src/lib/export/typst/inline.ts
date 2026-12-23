@@ -27,6 +27,7 @@ import type { TypstBuildContext } from "./context";
 import { stringLiteral, textLiteral } from "./esc";
 import { ERROR_FILL, ERROR_INK } from "./error";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
+import { imageRef } from "./image";
 import { renderMathInline, resolveMathOptions } from "./math";
 
 /** Concatenated plain text of an inline run (alt text, heading slugs). */
@@ -255,17 +256,20 @@ function imageCall(
   altText: string,
   radiusPx = 0,
 ): string {
-  const alt = altText ? `, alt: ${stringLiteral(altText)}` : "";
   let inner: string;
   if (dims.widthPx <= 0 || dims.heightPx <= 0) {
-    inner = `image(${stringLiteral(name)}${alt})`;
+    inner = imageRef({ name, alt: altText || undefined });
   } else {
     const frame = fitFrameToPage(
       TYPST_PAGE_CONTENT_WIDTH_PX,
       dims.widthPx,
       dims.heightPx,
     );
-    inner = `image(${stringLiteral(name)}, width: ${pxToPt(frame.frameWidthPx).toFixed(2)}pt${alt})`;
+    inner = imageRef({
+      name,
+      widthPx: frame.frameWidthPx,
+      alt: altText || undefined,
+    });
   }
   // Bare `image` block-izes in Typst flow — every inline image broke its
   // line (the "linebreaks around the inline SVG" / "squares not on one
@@ -304,6 +308,7 @@ export async function imageMarkup(
     ctx.imageCounter,
     ctx.warnings,
     "",
+    ctx.filePath ?? null,
   );
   if (name === src || !ctx.images.has(src)) {
     // Resolution failed (warning already recorded) — keep the alt text

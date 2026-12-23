@@ -80,21 +80,6 @@ export function confirmOverwrite(
   ).then((v) => v === "yes");
 }
 
-/** Replace an existing file? Returns true if user chose Replace. */
-export function confirmReplace(
-  message: string,
-  kind: ConfirmKind = "warning",
-): Promise<boolean> {
-  return open(
-    message,
-    [
-      { label: "Cancel", value: "no", variant: "default" },
-      { label: "Replace File", value: "yes", variant: "primary" },
-    ],
-    kind,
-  ).then((v) => v === "yes");
-}
-
 /** Reload from disk (external changes detected)? Returns true if user chose Reload. */
 export function confirmReload(
   message: string,

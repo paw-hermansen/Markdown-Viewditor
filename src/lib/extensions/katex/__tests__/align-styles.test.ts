@@ -45,4 +45,19 @@ describe("math align styles (markdown.css)", () => {
     expect(rule).toContain("margin-left: 1em;");
     expect(rule).not.toContain("position: absolute;");
   });
+
+  it("keeps the MathML screen-reader box out of the right-edge overflow", () => {
+    // The mathml box is absolute with auto edges: right-flushed, its static
+    // position hangs 1px past the .katex-block scroll container and shows a
+    // phantom scrollbar on a formula that fits (KaTeX#3254 family). It is
+    // anchored to the formula box and pinned left; the box is clipped to a
+    // 1px dot and must take no layout space on any side. Mirrored in the
+    // capture host (raster/math-png.ts CAPTURE_HOST_STYLE).
+    const katexRule = ruleFor(".viewer-content .katex-display > .katex {");
+    expect(katexRule).toContain("position: relative;");
+    const mathmlRule = ruleFor(
+      ".viewer-content .katex-display > .katex > .katex-mathml {",
+    );
+    expect(mathmlRule).toContain("left: 0;");
+  });
 });

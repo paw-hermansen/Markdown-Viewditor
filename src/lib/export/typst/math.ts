@@ -23,57 +23,44 @@
  * - Repeated formulas cost one capture: a small LRU keyed by the formula
  *   and every option that affects the bitmap.
  */
-import { mergeOptions } from "$lib/extensions/directive-merge";
-import { lookupDirectiveState } from "$lib/extensions/directives";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
-import {
-  resolveMathAlign,
-  type MathAlign,
-} from "$lib/extensions/katex/renderer";
+import { type MathAlign } from "$lib/extensions/katex/renderer";
 import type Token from "markdown-it/lib/token.mjs";
-import { isExplicit } from "../../extensions/cell-fallback";
+import { buildMathRenderOpts as sharedMathOpts } from "../resolve-options";
 import { fitFrameToPage, inlineMathShiftPx } from "../dimensions";
-import { renderMathToPng, type MathPngOptions } from "../math-render";
+import {
+  clearMathRasterCache,
+  renderMathToPng,
+  type MathPngOptions,
+} from "../math-render";
+import type { MathEmbedded } from "./context";
 import type { TypstBuildContext } from "./context";
-import { fenceAttrs } from "./diagrams";
-import { stringLiteral } from "./esc";
+import { fenceAttrs } from "../diagram-fence";
 import { TYPST_PAGE_CONTENT_WIDTH_PX, pxToPt } from "./geometry";
+import { imageRef } from "./image";
 
 /** Supersample multiplier for math bitmaps (sharpness only). */
 export const MATH_RASTER_RESOLUTION = 2;
 
 /**
- * Resolve the math render options for one formula — the same merge the
- * ODT exporter's `buildMathRenderOpts` does: HTML-comment directive state
- * at the formula's source line, overridden by explicit fence attributes
- * (` ```math {fontsize=2.0 leqno} `).
+ * Resolve the math render options for one formula — the shared merge every
+ * engine uses (export/resolve-options.ts): HTML-comment directive state at
+ * the formula's source line, overridden by explicit fence attributes
+ * (` ```math {fontsize=2.0 leqno} `), with the layout cell's align below.
  */
 export function resolveMathOptions(
   ctx: TypstBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
 ): MathRenderOptions {
-  const dirState = lookupDirectiveState(ctx.mathDirectiveStateMap, sourceLine);
-  const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
-  const opts: MathRenderOptions = {};
-  opts.align = resolveMathAlign(merged);
-  // Cell align fallback (§6.3): the enclosing layout cell's align fills in
-  // below fence attrs and directive state (fleqn counts as explicit — it
-  // is the alias of align=left).
-  const alignExplicit =
-    isExplicit(fenceOpts, "align") ||
-    isExplicit(fenceOpts, "fleqn") ||
-    isExplicit(dirState, "align") ||
-    isExplicit(dirState, "fleqn");
-  if (!alignExplicit && ctx.cellAlign) {
-    opts.align = ctx.cellAlign;
-  }
-  if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
-  if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
-  if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0) {
-    opts.fontsize = merged.fontsize;
-  }
-  return opts;
+  return sharedMathOpts(
+    {
+      directiveStateMap: ctx.mathDirectiveStateMap,
+      cell: ctx.cell,
+    },
+    sourceLine,
+    fenceOpts,
+  );
 }
 
 /** Directive/fence math options (KaTeX render options — plan §5.4). */
@@ -120,7 +107,7 @@ export function toMathPngOptions(
     // §7.5: a scaled layout cell folds its scale into the capture *target*
     // (never a post-hoc bitmap upscale); `targetFontSize` is part of the
     // raster cache key, so scaled and unscaled formulas never collide.
-    targetFontSize: ctx.mathTargetFontSizePx * (ctx.cellScale ?? 1),
+    targetFontSize: ctx.mathTargetFontSizePx * (ctx.cell?.scale ?? 1),
     trimToInk: false,
     matchDomInk: true,
     color: ctx.mathColor,
@@ -216,14 +203,22 @@ interface MathRaster {
   heightPx: number;
 }
 
-const CACHE_LIMIT = 256;
-const rasterCache = new Map<string, MathRaster>();
-
-/** Drop all cached math rasters (tests; the cache persists across exports). */
+/**
+ * Drop all cached math rasters (tests). Rasters are cached inside
+ * math-render — keyed with the environment fingerprint (zoom/DPR/theme), so
+ * they cannot go stale across exports — and are returned as byte copies.
+ * This module keeps no raster cache of its own: a second LRU here once keyed
+ * rasters without that fingerprint and could serve pre-drift bitmaps after an
+ * app-zoom change.
+ */
 export function clearMathCache(): void {
-  rasterCache.clear();
+  clearMathRasterCache();
 }
 
+/**
+ * Per-document asset dedup key (ctx.mathNames): two identical formulas in
+ * one document embed one raster. Not a cache key — see clearMathCache.
+ */
 function rasterKey(
   tex: string,
   displayMode: boolean,
@@ -255,22 +250,7 @@ async function rasterizeMath(
   opts: MathRenderOptions,
   ctx: TypstBuildContext,
 ): Promise<MathRaster> {
-  const key = rasterKey(tex, displayMode, opts, ctx);
-  const hit = rasterCache.get(key);
-  if (hit) {
-    // Refresh LRU position.
-    rasterCache.delete(key);
-    rasterCache.set(key, hit);
-    return hit;
-  }
-  const raster = await renderMathToPng(
-    toMathPngOptions(tex, displayMode, opts, ctx),
-  );
-  if (rasterCache.size >= CACHE_LIMIT) {
-    rasterCache.delete(rasterCache.keys().next().value!);
-  }
-  rasterCache.set(key, raster);
-  return raster;
+  return renderMathToPng(toMathPngOptions(tex, displayMode, opts, ctx));
 }
 
 async function embedMath(
@@ -278,28 +258,21 @@ async function embedMath(
   displayMode: boolean,
   opts: MathRenderOptions,
   ctx: TypstBuildContext,
-): Promise<MathRaster & { name: string }> {
+): Promise<MathEmbedded> {
+  // One capture and one asset per unique formula per document — the dedup
+  // runs before the raster call so repeats never re-capture.
   const key = rasterKey(tex, displayMode, opts, ctx);
-  const raster = await rasterizeMath(tex, displayMode, opts, ctx);
   const existing = ctx.mathNames.get(key);
-  if (existing) return { ...raster, name: existing };
-  const name = `math${ctx.imageCounter.n++}.png`;
-  ctx.assets.set(name, raster.png);
-  ctx.mathNames.set(key, name);
-  return { ...raster, name };
-}
-
-function imageCall(
-  name: string,
-  tex: string,
-  widthPx: number,
-  heightPx?: number,
-): string {
-  const size =
-    heightPx !== undefined
-      ? `width: ${pxToPt(widthPx).toFixed(2)}pt, height: ${pxToPt(heightPx).toFixed(2)}pt`
-      : `width: ${pxToPt(widthPx).toFixed(2)}pt`;
-  return `image(${stringLiteral(name)}, ${size}, alt: ${stringLiteral(tex)})`;
+  if (existing) return existing;
+  const raster = await rasterizeMath(tex, displayMode, opts, ctx);
+  const embedded: MathEmbedded = {
+    name: `math${ctx.imageCounter.n++}.png`,
+    widthPx: raster.widthPx,
+    heightPx: raster.heightPx,
+  };
+  ctx.assets.set(embedded.name, raster.png);
+  ctx.mathNames.set(key, embedded);
+  return embedded;
 }
 
 /** Inline `$…$` — a baseline-shifted box sized to the formula's line box. */
@@ -311,7 +284,7 @@ export async function renderMathInline(
   const source = tex.trimEnd();
   const { name, widthPx, heightPx } = await embedMath(source, false, opts, ctx);
   const baseline = pxToPt(inlineMathShiftPx(heightPx));
-  return `#box(baseline: ${baseline.toFixed(2)}pt, ${imageCall(name, source, widthPx, heightPx)})`;
+  return `#box(baseline: ${baseline.toFixed(2)}pt, ${imageRef({ name, widthPx, heightPx, alt: source })})`;
 }
 
 /** Display `$$…$$` — an aligned block, clamped to the content column. */
@@ -330,5 +303,5 @@ export async function renderMathBlock(
     heightPx,
   );
   const align = opts.align ?? "center";
-  return `#align(${align}, ${imageCall(name, source, frame.frameWidthPx)})`;
+  return `#align(${align}, ${imageRef({ name, widthPx: frame.frameWidthPx, alt: source })})`;
 }

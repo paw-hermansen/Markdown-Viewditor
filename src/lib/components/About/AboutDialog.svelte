@@ -1,10 +1,17 @@
 <script lang="ts">
   import { getVersion } from '@tauri-apps/api/app';
-  import { relaunch } from '@tauri-apps/plugin-process';
   import { openUrl } from '@tauri-apps/plugin-opener';
   import { modLabel } from '$lib/utils/keyboard';
   import { shortcutKeys } from '$lib/commands/registry.svelte';
-  import { updateStatus, checkForUpdates, updaterState } from '$lib/stores/update.svelte';
+  import {
+    updateStatus,
+    updaterState,
+    updateUi,
+    isUpdateBusy,
+    showAvailableUpdate,
+    runUpdateCheck,
+    downloadAndInstall
+  } from '$lib/stores/update.svelte';
   import { settingsState, updateSetting } from '$lib/stores/settings.svelte';
   import Dialog from '$lib/components/Dialog.svelte';
   import { tick } from 'svelte';
@@ -20,9 +27,6 @@
   let { open, onClose }: Props = $props();
   let activeTab = $state<'about' | 'shortcuts' | 'dependencies' | 'license'>('about');
   let appVersion = $state('');
-  let uiState = $state<'idle' | 'checking' | 'downloading' | 'installing' | 'up-to-date' | 'error'>('idle');
-  let updateMessage = $state('');
-  let downloadPct = $state(0);
 
   // The dialog's own tab strip. Ctrl+Tab cycles these — it must never
   // cycle the document tabs behind the dialog.
@@ -107,55 +111,11 @@
   $effect(() => {
     if (open) {
       getVersion().then((v) => (appVersion = v)).catch(() => (appVersion = '0.1.0'));
-      if (updateStatus.available) {
-        uiState = 'idle';
-        updateMessage = `Version ${updateStatus.version} is available`;
-      }
+      // The update UI is presentation only: the machine in stores/update.svelte
+      // owns its state (phase, message, download progress).
+      showAvailableUpdate();
     }
   });
-
-  async function handleCheckForUpdates() {
-    if (uiState === 'checking' || uiState === 'downloading' || uiState === 'installing') return;
-    uiState = 'checking';
-    updateMessage = '';
-    downloadPct = 0;
-    const found = await checkForUpdates();
-    if (found) {
-      uiState = 'idle';
-      updateMessage = `Version ${updateStatus.version} is available`;
-    } else {
-      uiState = 'up-to-date';
-      updateMessage = 'You are on the latest version';
-    }
-  }
-
-  async function handleDownloadAndInstall() {
-    if (!updateStatus.pendingUpdate) return;
-    try {
-      uiState = 'downloading';
-      updateMessage = 'Downloading...';
-      downloadPct = 0;
-      let total = 0;
-      let downloaded = 0;
-      await updateStatus.pendingUpdate.downloadAndInstall((event) => {
-        if (event.event === 'Started' && event.data.contentLength) {
-          total = event.data.contentLength;
-        } else if (event.event === 'Progress') {
-          downloaded += event.data.chunkLength ?? 0;
-          if (total > 0) {
-            downloadPct = Math.min(100, Math.round((downloaded / total) * 100));
-            updateMessage = `Downloading... ${downloadPct}%`;
-          }
-        }
-      });
-      uiState = 'installing';
-      updateMessage = 'Installing...';
-      await relaunch();
-    } catch (err) {
-      uiState = 'error';
-      updateMessage = err instanceof Error ? err.message : String(err);
-    }
-  }
 
   async function handleLink(url: string) {
     try {
@@ -201,38 +161,38 @@
             <div class="update-row">
               <button
                 class="btn"
-                onclick={handleCheckForUpdates}
-                disabled={uiState === 'checking' || uiState === 'downloading' || uiState === 'installing'}
+                onclick={() => void runUpdateCheck()}
+                disabled={isUpdateBusy()}
               >
-                {#if uiState === 'checking'}
+                {#if updateUi.phase === 'checking'}
                   Checking...
-                {:else if uiState === 'downloading'}
+                {:else if updateUi.phase === 'downloading'}
                   Downloading
-                {:else if uiState === 'installing'}
+                {:else if updateUi.phase === 'installing'}
                   Installing
                 {:else}
                   Check for Updates
                 {/if}
               </button>
               {#if updateStatus.available}
-                <button class="btn primary" onclick={handleDownloadAndInstall} disabled={uiState === 'downloading' || uiState === 'installing'}>
+                <button class="btn primary" onclick={() => void downloadAndInstall()} disabled={updateUi.phase === 'downloading' || updateUi.phase === 'installing'}>
                   Download &amp; Install {updateStatus.version}
                 </button>
               {/if}
-              {#if updateMessage}
-                <span class="update-msg" class:error={uiState === 'error'}>{updateMessage}</span>
+              {#if updateUi.message}
+                <span class="update-msg" class:error={updateUi.phase === 'error'}>{updateUi.message}</span>
               {/if}
             </div>
-            {#if uiState === 'downloading'}
+            {#if updateUi.phase === 'downloading'}
               <div
                 class="progress"
                 role="progressbar"
                 aria-valuemin="0"
                 aria-valuemax="100"
-                aria-valuenow={downloadPct}
+                aria-valuenow={updateUi.pct}
                 aria-label="Download progress"
               >
-                <div class="progress-fill" style:width="{downloadPct}%"></div>
+                <div class="progress-fill" style:width="{updateUi.pct}%"></div>
               </div>
             {/if}
             <label class="auto-check-toggle">

@@ -53,10 +53,13 @@ import { updateStatus } from '$lib/stores/update.svelte';
 
   let stopLevelAnalysis: (() => void) | undefined;
 
+  // The panes container the divider is dragged against (bound, not queried
+  // from the document — two instances would otherwise share one selector).
+  let contentEl: HTMLElement;
+
   function getRatioFromClientX(clientX: number): number {
-    const container = document.querySelector('.content');
-    if (!container) return 0.5;
-    const rect = container.getBoundingClientRect();
+    if (!contentEl) return 0.5;
+    const rect = contentEl.getBoundingClientRect();
     return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
   }
 
@@ -217,7 +220,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
 
   {@render tabBar?.()}
 
-  <main id="main-content" class="content" class:split={viewMode === 'split'} class:editor-only={viewMode === 'editor'} class:viewer-only={viewMode === 'viewer'} style="--split-ratio: {displayRatio}">
+  <main id="main-content" class="content" bind:this={contentEl} class:split={viewMode === 'split'} class:editor-only={viewMode === 'editor'} class:viewer-only={viewMode === 'viewer'} style="--split-ratio: {displayRatio}">
     {@render children()}
     {#if findBar}
       <div class="find-bar-slot">
@@ -235,7 +238,7 @@ import { updateStatus } from '$lib/stores/update.svelte';
     ></button>
   </main>
 
-  <StatusBar {viewMode} />
+  <StatusBar />
   <Tooltip />
 </div>
 

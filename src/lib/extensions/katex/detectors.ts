@@ -1,4 +1,8 @@
-import { registerFeatureDetectors } from "$lib/utils/markdown-levels";
+import {
+  fenceLinesByLanguage,
+  inlineChildren,
+  registerFeatureDetectors,
+} from "$lib/utils/markdown-levels";
 
 /**
  * True when a math token's content is a bare `\begin{...}...\end{...}` block.
@@ -28,28 +32,15 @@ registerFeatureDetectors(
         ) {
           lines.push(t.map[0] + 1);
         }
-        // ```math fenced blocks.
-        if (
-          t.type === "fence" &&
-          t.info.trim().split(/\s+/)[0].toLowerCase() === "math" &&
-          t.map
-        ) {
-          lines.push(t.map[0] + 1);
-        }
       }
+      // ```math fenced blocks.
+      lines.push(...fenceLinesByLanguage(tokens, ["math"]));
       // Inline `math_inline` tokens live as children of `inline` tokens;
       // they carry no map themselves, so we also walk inline children to
       // attribute lines via the enclosing paragraph.
-      for (const t of tokens) {
-        if (t.type === "inline" && t.map && t.children) {
-          let line = t.map[0] + 1;
-          for (const c of t.children) {
-            if (c.type === "softbreak" || c.type === "hardbreak") {
-              line++;
-            } else if (c.type === "math_inline" && c.markup === "$") {
-              lines.push(line);
-            }
-          }
+      for (const { child, line } of inlineChildren(tokens)) {
+        if (child.type === "math_inline" && child.markup === "$") {
+          lines.push(line);
         }
       }
       return lines;
@@ -71,16 +62,9 @@ registerFeatureDetectors(
         }
       }
       // `\(` inline math (lives inside inline token children).
-      for (const t of tokens) {
-        if (t.type === "inline" && t.map && t.children) {
-          let line = t.map[0] + 1;
-          for (const c of t.children) {
-            if (c.type === "softbreak" || c.type === "hardbreak") {
-              line++;
-            } else if (c.type === "math_inline" && c.markup === "\\(") {
-              lines.push(line);
-            }
-          }
+      for (const { child, line } of inlineChildren(tokens)) {
+        if (child.type === "math_inline" && child.markup === "\\(") {
+          lines.push(line);
         }
       }
       return lines;
@@ -105,16 +89,9 @@ registerFeatureDetectors(
           lines.push(t.map[0] + 1);
         }
       }
-      for (const t of tokens) {
-        if (t.type === "inline" && t.map && t.children) {
-          let line = t.map[0] + 1;
-          for (const c of t.children) {
-            if (c.type === "softbreak" || c.type === "hardbreak") {
-              line++;
-            } else if (c.type === "math_inline" && isChem(c.content)) {
-              lines.push(line);
-            }
-          }
+      for (const { child, line } of inlineChildren(tokens)) {
+        if (child.type === "math_inline" && isChem(child.content)) {
+          lines.push(line);
         }
       }
       return lines;

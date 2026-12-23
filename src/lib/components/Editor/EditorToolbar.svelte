@@ -1,9 +1,12 @@
 <script lang="ts">
   import { commandTitle } from '$lib/commands/registry.svelte';
   import { tooltip } from '$lib/utils/tooltip';
+  import { listNav } from '$lib/utils/popup';
   import Icon, { type IconName } from '../Icon.svelte';
 
   let { onFormat }: { onFormat: (format: string) => void } = $props();
+
+  let root: HTMLDivElement;
 
   // Character-format letterforms stay typographic (B/I/S/M/H are the
   // editor convention); structure/insert actions use Feather-style icons.
@@ -24,28 +27,19 @@
   ];
 
   function handleToolbarKeydown(e: KeyboardEvent) {
-    const buttons = Array.from(document.querySelectorAll('.editor-toolbar .toolbar-btn')) as HTMLElement[];
-    const currentIndex = buttons.indexOf(document.activeElement as HTMLElement);
-
-    if (e.key === 'ArrowRight') {
-      e.preventDefault();
-      const next = (currentIndex + 1) % buttons.length;
-      buttons[next]?.focus();
-    } else if (e.key === 'ArrowLeft') {
-      e.preventDefault();
-      const prev = (currentIndex - 1 + buttons.length) % buttons.length;
-      buttons[prev]?.focus();
-    } else if (e.key === 'Home') {
-      e.preventDefault();
-      buttons[0]?.focus();
-    } else if (e.key === 'End') {
-      e.preventDefault();
-      buttons[buttons.length - 1]?.focus();
-    }
+    // Focus-only arrow/Home/End nav, scoped to this toolbar (not a
+    // document-wide selector), so instances never fight.
+    const items = Array.from(
+      root.querySelectorAll<HTMLElement>('.toolbar-btn'),
+    );
+    listNav(e, items, items.indexOf(document.activeElement as HTMLElement), {
+      axis: 'horizontal',
+      enterSpace: false,
+    });
   }
 </script>
 
-<div class="editor-toolbar" role="toolbar" aria-label="Formatting" tabindex="0" onkeydown={handleToolbarKeydown}>
+<div class="editor-toolbar" role="toolbar" aria-label="Formatting" tabindex="0" bind:this={root} onkeydown={handleToolbarKeydown}>
   {#each formats as format}
     <button
       class="toolbar-btn {format.cls}"

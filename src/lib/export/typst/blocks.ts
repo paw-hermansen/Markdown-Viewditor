@@ -12,8 +12,8 @@
  * single newline (no parbreak) or tight lists come out loosely spaced.
  */
 import type Token from "markdown-it/lib/token.mjs";
-import { findClosing } from "../token-walker";
-import type { TypstBuildContext } from "./context";
+import { findClosing } from "../token-utils";
+import { setCellFallback, type TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import {
   attrFromTag,
@@ -467,14 +467,14 @@ async function renderLayoutCell(
 ): Promise<string> {
   const previous = {
     width: ctx.cellContentWidthPx,
-    align: ctx.cellAlign,
-    scale: ctx.cellScale,
-    overflow: ctx.cellOverflow,
+    cell: ctx.cell,
   };
   ctx.cellContentWidthPx = layoutCellWidthPx(grid, cell);
-  ctx.cellAlign = cell.align;
-  ctx.cellScale = cell.scale;
-  ctx.cellOverflow = cell.overflow;
+  setCellFallback(ctx, {
+    align: cell.align,
+    scale: cell.scale,
+    overflow: cell.overflow,
+  });
   try {
     const content = await renderTokens(cellTokens.inner, ctx);
     if (cell.scale === 1) return content;
@@ -486,9 +486,7 @@ async function renderLayoutCell(
       : "";
   } finally {
     ctx.cellContentWidthPx = previous.width;
-    ctx.cellAlign = previous.align;
-    ctx.cellScale = previous.scale;
-    ctx.cellOverflow = previous.overflow;
+    setCellFallback(ctx, previous.cell);
   }
 }
 

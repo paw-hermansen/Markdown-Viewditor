@@ -7,6 +7,7 @@ import {
   registerExporter,
   unregisterExporter,
 } from "$lib/export/registry.svelte";
+import type { Exporter } from "$lib/export/types";
 
 vi.mock("../ThemeSelector.svelte", () => ({
   default: () => "ThemeSelector",
@@ -23,21 +24,23 @@ vi.mock("$lib/export/registry.svelte", async (importOriginal) => {
   };
 });
 
-const FAKE_EXPORTER = {
+const FAKE_EXPORTER: Exporter = {
   id: "test-html",
   label: "Export as HTML",
   description: "Standalone webpage",
-  extension: "html",
-  themeCapable: true,
+  dialogTitle: "Export HTML",
+  themeKind: "viewer",
+  filter: { name: "HTML", extensions: ["html"] },
   export: vi.fn(async () => ({ warnings: [] })),
 };
 
-const FAKE_EXPORTER_2 = {
+const FAKE_EXPORTER_2: Exporter = {
   id: "test-pdf",
   label: "Export as PDF",
   description: "PDF document",
-  extension: "pdf",
-  themeCapable: true,
+  dialogTitle: "Export PDF",
+  themeKind: "viewer",
+  filter: { name: "PDF", extensions: ["pdf"] },
   export: vi.fn(async () => ({ warnings: [] })),
 };
 
@@ -128,8 +131,9 @@ describe("ViewerToolbar", () => {
         id: "test-docx",
         label: "Export as DOCX",
         description: "Word document",
-        extension: "docx",
-        themeCapable: true,
+        dialogTitle: "Export DOCX",
+        themeKind: "neutral",
+        filter: { name: "DOCX", extensions: ["docx"] },
         export: vi.fn(async () => ({ warnings: [] })),
       });
       render(ViewerToolbar, { props: { onExport: vi.fn() } });

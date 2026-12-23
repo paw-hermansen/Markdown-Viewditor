@@ -1,6 +1,11 @@
 import type { Frontmatter } from "$lib/types";
 import { deriveTitle } from "./frontmatter-card";
-import { inlineCssAssets, inlineImages } from "./assets";
+import {
+  htmlHasMath,
+  inlineCssAssets,
+  inlineImages,
+  stripKatexFontFaces,
+} from "./assets";
 import { addImageTitles } from "./image-title";
 import { escapeHtml } from "$lib/utils/escape";
 import { exportPageChromeCss, resolveViewerBackground } from "./page-chrome";
@@ -14,7 +19,7 @@ import { exportPageChromeCss, resolveViewerBackground } from "./page-chrome";
  */
 
 /** Collect cssText from every same-origin stylesheet currently in the document. */
-function collectStylesheets(cssTextFallback: string): string {
+export function collectStylesheets(cssTextFallback: string): string {
   if (typeof document === "undefined") return cssTextFallback;
   const out: string[] = [];
   for (const sheet of Array.from(document.styleSheets)) {
@@ -71,9 +76,10 @@ export async function buildStandaloneHtml(
   // 1. Collect CSS from the live document (app + theme + KaTeX + markdown).
   const rawCss = collectStylesheets(options.cssText ?? "");
 
-  // 2. Inline url(...) font assets (woff2) into data URIs.
+  // 2. Skip the ~300 KB KaTeX font bundle when the document has no math,
+  //    then inline the url(...) font assets (woff2) into data URIs.
   const { value: inlinedCss, warnings: cssWarnings } = await inlineCssAssets(
-    rawCss,
+    htmlHasMath(html) ? rawCss : stripKatexFontFaces(rawCss),
     fetchImpl,
   );
   warnings.push(...cssWarnings);
@@ -99,23 +105,39 @@ export async function buildStandaloneHtml(
   const cardHtml = options.frontmatterCardHtml ?? "";
   const themeType = options.themeType ?? "light";
 
-  const doc = `<!DOCTYPE html>
-<html lang="en" data-theme="${themeType}">
+  const doc = buildHtmlShell({
+    title,
+    themeType,
+    css: `${inlinedCss}${pageChromeCss}`,
+    body: `${cardHtml}${titledHtml}`,
+  });
+
+  return { html: doc, warnings };
+}
+
+/** The exported page shell both HTML exports emit. */
+export function buildHtmlShell(args: {
+  title: string;
+  themeType: "light" | "dark";
+  /** The page CSS (already rewritten), including the page chrome. */
+  css: string;
+  body: string;
+}): string {
+  return `<!DOCTYPE html>
+<html lang="en" data-theme="${args.themeType}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escapeHtml(title)}</title>
+<title>${escapeHtml(args.title)}</title>
 <style>
-${inlinedCss}${pageChromeCss}
+${args.css}
 </style>
 </head>
 <body>
 <div class="viewer-content" id="viewer-content">
-${cardHtml}${titledHtml}
+${args.body}
 </div>
 </body>
 </html>
 `;
-
-  return { html: doc, warnings };
 }

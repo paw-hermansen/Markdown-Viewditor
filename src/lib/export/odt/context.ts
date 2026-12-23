@@ -9,6 +9,7 @@
  */
 
 import type { InvokeImpl } from "../assets";
+import type { CellFallback } from "$lib/extensions/cell-fallback";
 import {
   OPTION_RASTERIZE_MATH,
   OPTION_RASTERIZE_SVG,
@@ -91,9 +92,8 @@ export interface OdtBuildContext {
    * fence attrs/directive state, and the content-scale multiplier.
    */
   cellContentWidthPx?: number | null;
-  cellAlign?: "left" | "center" | "right" | null;
-  cellScale?: number;
-  cellOverflow?: "fit" | "scroll" | null;
+  /** The enclosing layout cell's fallbacks (§6.3) — one transport. */
+  cell?: CellFallback;
 }
 
 export function createBuildContext(input: {

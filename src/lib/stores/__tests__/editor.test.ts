@@ -6,12 +6,13 @@ import {
   updateWordCount,
   markSaved,
   hasUnsavedChanges,
-  resetEditor,
 } from "../editor.svelte";
 
 describe("editor store", () => {
   beforeEach(() => {
-    resetEditor();
+    // Test-local reset: the store's resetEditor was removed as dead code.
+    updateContent("");
+    markSaved();
   });
 
   describe("updateWordCount", () => {
@@ -126,26 +127,67 @@ describe("editor store", () => {
     });
   });
 
-  describe("resetEditor", () => {
-    it("should reset all state to defaults", () => {
-      updateContent("some content");
-      updateCursorPosition(5, 10);
+  describe("updateWordCount counting rules", () => {
+    // The counting rules are `content.trim().split(/\s+/)` (with the empty
+    // special case) — including JavaScript's full `\s` class. Compare the
+    // optimized scan against that reference rather than hand-picked numbers.
+    const referenceCount = (content: string): number => {
+      const trimmed = content.trim();
+      return trimmed === "" ? 0 : trimmed.split(/\s+/).length;
+    };
+
+    it.each([
+      ["", "empty"],
+      ["   ", "spaces only"],
+      ["\n\t\r\n", "newlines and tabs only"],
+      ["hello", "single word"],
+      ["  padded  word  ", "padded words"],
+      ["line one\nline two", "newlines"],
+      ["a\u00a0b", "non-breaking space is whitespace"],
+      ["a\u200bb", "zero-width space is not whitespace"],
+      ["\ufeffx", "BOM is whitespace"],
+      ["\u3000x\u202f y\u3000", "ideographic and narrow spaces"],
+      ["\u2028x\u2029y", "unicode line separators"],
+      ["one  \t two\n\n three", "mixed runs"],
+    ])("counts %j (%s) like the reference", (content) => {
+      updateWordCount(content);
+      expect(editorState.wordCount).toBe(referenceCount(content));
+    });
+  });
+
+  describe("dirty tracking", () => {
+    it("tracks content written outside updateContent", () => {
       markSaved();
-      updateContent("changed");
-
-      resetEditor();
-
-      expect(editorState.content).toBe("");
-      expect(editorState.cursorLine).toBe(1);
-      expect(editorState.cursorCol).toBe(1);
-      expect(editorState.wordCount).toBe(0);
+      editorState.content = "typed directly";
+      expect(hasUnsavedChanges()).toBe(true);
+      editorState.content = "";
       expect(hasUnsavedChanges()).toBe(false);
     });
 
-    it("should reset saved content baseline", () => {
-      updateContent("content");
+    it("stays consistent across repeated checks", () => {
+      updateContent("changed");
+      expect(hasUnsavedChanges()).toBe(true);
+      expect(hasUnsavedChanges()).toBe(true);
       markSaved();
-      resetEditor();
+      expect(hasUnsavedChanges()).toBe(false);
+      expect(hasUnsavedChanges()).toBe(false);
+    });
+
+    it("markSaved with an explicit content sets that baseline", () => {
+      updateContent("current");
+      markSaved("baseline");
+      expect(hasUnsavedChanges()).toBe(true);
+      markSaved("current");
+      expect(hasUnsavedChanges()).toBe(false);
+    });
+
+    it("is exact when the content is edited back to the saved text", () => {
+      markSaved();
+      updateContent("same content");
+      updateContent("other content");
+      updateContent("same content");
+      expect(hasUnsavedChanges()).toBe(true);
+      updateContent("");
       expect(hasUnsavedChanges()).toBe(false);
     });
   });

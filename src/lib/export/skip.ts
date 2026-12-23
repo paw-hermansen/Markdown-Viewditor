@@ -1,6 +1,6 @@
 import type Token from "markdown-it/lib/token.mjs";
 import { getDirectiveState } from "$lib/extensions/directives";
-import { findClosing } from "./token-walker";
+import { findClosing } from "./token-utils";
 
 type DirectiveStateMap = Map<number, Map<string, Record<string, unknown>>>;
 

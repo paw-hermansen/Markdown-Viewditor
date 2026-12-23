@@ -1,6 +1,6 @@
 //! `print_pdf` — hand a generated PDF to the system print dialog.
 //!
-//! The Print button compiles the typeset PDF (`commands/typst_export.rs`)
+//! The Print button compiles the typeset PDF (`commands/typst/`)
 //! and then calls this instead of opening the PDF viewer. Per platform
 //! (plan: `.opencode/plans/print-system-dialog.md`):
 //!
@@ -27,47 +27,33 @@
 //! that cannot be shown (or a failed operation) returns
 //! `AppError::Unsupported` carrying the cause, and the frontend shows it
 //! as an honest warning. Windows and mobile fall back to the system
-//! viewer ([`OUTCOME_FALLBACK`]) because their dialog is viewer-based (or
-//! absent on mobile) — in-kind, not an improvisation. A user's deliberate
-//! *cancellation* is not a failure: it is returned as the
-//! [`OUTCOME_CANCELLED`] outcome and never errors.
+//! viewer ([`PrintOutcome::Fallback`]) because their dialog is viewer-based
+//! (or absent on mobile) — in-kind, not an improvisation. A user's
+//! deliberate *cancellation* is not a failure: it is returned as the
+//! [`PrintOutcome::Cancelled`] outcome and never errors.
 //!
 //! Preview-file lifetime (plan §3): the preview PDF the caller compiled
-//! must not outlive its usefulness. Linux/macOS delete it on *every*
+//! must not outlive its usefulness (see `commands/preview.rs` for the
+//! path/outcome contract). Linux/macOS delete it on *every*
 //! terminal state (the warning must not reference it — Export as PDF is
 //! the way to keep a file). Windows keeps it after a failure (the viewer
 //! fallback opens it) and its print window's close deletes it; mobile
 //! keeps it for the opened viewer. `sweep_print_preview` on exit is the
 //! backstop for everything else.
 
+use crate::commands::preview::PrintOutcome;
 use crate::error::AppError;
-
-/// Outcomes the frontend maps to its toast (or no-op) copy. A user's
-/// deliberate dismissal is an outcome, never an error: cancelling the
-/// dialog must not trigger the viewer fallback (plan §3).
-///
-/// `allow(dead_code)`: each platform reports a subset — Linux/macOS only
-/// `"printed"`/`"cancelled"`, Windows `"opened"`/`"fallback"`, mobile
-/// `"fallback"` — so on every target at least one is unused.
-#[allow(dead_code)]
-pub const OUTCOME_PRINTED: &str = "printed";
-#[allow(dead_code)]
-pub const OUTCOME_CANCELLED: &str = "cancelled";
-#[allow(dead_code)]
-pub const OUTCOME_OPENED: &str = "opened";
-#[allow(dead_code)]
-pub const OUTCOME_FALLBACK: &str = "fallback";
 
 /// Hand the PDF at `path` to the system print dialog.
 ///
-/// Returns [`OUTCOME_PRINTED`] (printed or saved from inside the dialog),
-/// [`OUTCOME_CANCELLED`] (the user dismissed the dialog — nothing else
-/// happens), [`OUTCOME_OPENED`] (Windows: the dialog has been issued but
-/// reports nothing back) or [`OUTCOME_FALLBACK`] (Windows/mobile: no
-/// dialog, the PDF was handed to the system viewer instead). Resolves
-/// when the dialog interaction completes on Linux/macOS; on Windows the
-/// API is fire-and-forget and the command resolves once the dialog has
-/// opened (plan §3, "IPC shape").
+/// Returns [`PrintOutcome::Printed`] (printed or saved from inside the
+/// dialog), [`PrintOutcome::Cancelled`] (the user dismissed the dialog —
+/// nothing else happens), [`PrintOutcome::Opened`] (Windows: the dialog
+/// has been issued but reports nothing back) or [`PrintOutcome::Fallback`]
+/// (Windows/mobile: no dialog, the PDF was handed to the system viewer
+/// instead). Resolves when the dialog interaction completes on
+/// Linux/macOS; on Windows the API is fire-and-forget and the command
+/// resolves once the dialog has opened (plan §3, "IPC shape").
 ///
 /// On Linux/macOS there is **no** viewer fallback (plan §3): when the
 /// dialog cannot be shown this returns `AppError::Unsupported` carrying
@@ -81,7 +67,7 @@ pub async fn print_pdf(
     app: tauri::AppHandle,
     parent: tauri::WebviewWindow,
     path: String,
-) -> Result<String, AppError> {
+) -> Result<PrintOutcome, AppError> {
     // `parent` is the calling window: dialogs attach to it (they must not
     // be tied to "main" — printing works from every document window).
     //
@@ -91,86 +77,6 @@ pub async fn print_pdf(
     platform::print_pdf(&app, &parent, &path).await
 }
 
-/// Best-effort removal of a finished preview file (see the module docs).
-fn delete_preview(path: &str) {
-    let _ = std::fs::remove_file(path);
-}
-
-/// How long a launcher may run before its survival counts as success.
-/// Launchers fail fast — `xdg-open` exits 2..4 in well under a second when
-/// no handler is registered or the launch breaks — while one that outlived
-/// this window has usually `exec`'d the viewer and is waiting on its UI.
-#[allow(dead_code)] // viewer-fallback policy (below) is Windows/mobile-only
-const OPEN_GRACE: std::time::Duration = std::time::Duration::from_secs(3);
-
-/// The viewer fallback of the print contract (plan §3, "checked fallback
-/// open") — **Windows and mobile only**: the print dialog there is
-/// viewer-based (or absent on mobile), so handing the PDF to the system
-/// handler is in-kind, not an improvisation. Linux/macOS never fall back —
-/// a missing dialog is an honest failure with the preview deleted.
-///
-/// Opens `path` with the system's default application and *observes* the
-/// launch: success may only be claimed when the launch was confirmed.
-/// Returns [`OUTCOME_FALLBACK`] on success; on failure the error names
-/// where the PDF is (Windows keeps the preview for exactly that).
-#[allow(dead_code)] // used by the windows and mobile platform modules only
-async fn fallback_open(path: &str) -> Result<String, AppError> {
-    match open_checked(path).await {
-        Ok(()) => Ok(OUTCOME_FALLBACK.to_string()),
-        Err(cause) => Err(AppError::Unsupported(format!(
-            "Couldn't open a PDF viewer — the PDF is at {path} ({cause})"
-        ))),
-    }
-}
-
-#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-#[allow(dead_code)] // see `fallback_open`
-async fn open_checked(path: &str) -> Result<(), String> {
-    use std::sync::mpsc;
-
-    // `open::that` blocks until the launcher exits (and `xdg-open` may
-    // `exec` the viewer), so it runs on its own thread while we wait with
-    // the grace window off the async workers.
-    let (tx, rx) = mpsc::channel::<std::io::Result<()>>();
-    let owned = path.to_string();
-    std::thread::spawn(move || {
-        let _ = tx.send(open::that(&owned));
-    });
-
-    let waited = tauri::async_runtime::spawn_blocking(move || rx.recv_timeout(OPEN_GRACE))
-        .await
-        .map_err(|_| "the open never completed".to_string())?;
-    classify_open_wait(waited)
-}
-
-/// Map the grace-window wait to the result the fallback may claim (pure —
-/// unit-tested below). A waiter still running at the deadline counts as
-/// *opened*: launchers fail fast or stay alive on the viewer. Silence
-/// beats a success claim: a waiter that died without reporting is a
-/// failure.
-#[cfg(any(target_os = "linux", target_os = "macos", target_os = "windows"))]
-#[allow(dead_code)] // see `fallback_open`
-fn classify_open_wait(
-    waited: Result<Result<(), std::io::Error>, std::sync::mpsc::RecvTimeoutError>,
-) -> Result<(), String> {
-    use std::sync::mpsc::RecvTimeoutError;
-    match waited {
-        Ok(Ok(())) => Ok(()),
-        Ok(Err(e)) => Err(format!("no viewer opened the file: {e}")),
-        Err(RecvTimeoutError::Timeout) => Ok(()),
-        Err(RecvTimeoutError::Disconnected) => {
-            Err("the open did not complete".to_string())
-        }
-    }
-}
-
-#[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
-#[allow(dead_code)] // see `fallback_open`
-async fn open_checked(path: &str) -> Result<(), String> {
-    // Mobile: no launch result to observe — best-effort, as before.
-    open::that_detached(path).map_err(|e| format!("no viewer opened the file: {e}"))
-}
-
 #[cfg(target_os = "linux")]
 mod platform {
     use std::os::fd::AsFd;
@@ -178,14 +84,14 @@ mod platform {
     use ashpd::desktop::print::{PrintOptions, PrintProxy};
     use ashpd::WindowIdentifier;
 
-    use super::{delete_preview, OUTCOME_CANCELLED, OUTCOME_PRINTED};
+    use crate::commands::preview::{delete_preview, PrintOutcome};
     use crate::error::AppError;
 
     pub async fn print_pdf(
         _app: &tauri::AppHandle,
         parent: &tauri::WebviewWindow,
         path: &str,
-    ) -> Result<String, AppError> {
+    ) -> Result<PrintOutcome, AppError> {
         let outcome = print_pdf_inner(parent, path).await;
         // Linux policy (plan §3): no viewer fallback — a failed dialog is
         // an honest warning, and every terminal state removes the preview
@@ -197,7 +103,7 @@ mod platform {
     async fn print_pdf_inner(
         parent: &tauri::WebviewWindow,
         path: &str,
-    ) -> Result<String, AppError> {
+    ) -> Result<PrintOutcome, AppError> {
         let proxy = PrintProxy::new().await.map_err(unavailable)?;
 
         let file = std::fs::File::open(path).map_err(AppError::Io)?;
@@ -217,10 +123,10 @@ mod platform {
             .await
             .and_then(|request| request.response());
         match outcome {
-            Ok(()) => Ok(OUTCOME_PRINTED.to_string()),
+            Ok(()) => Ok(PrintOutcome::Printed),
             // Cancel is the user's decision, not a dialog failure: no
             // fallback and no viewer — the caller shows nothing.
-            Err(e) if is_user_dismissal(&e) => Ok(OUTCOME_CANCELLED.to_string()),
+            Err(e) if is_user_dismissal(&e) => Ok(PrintOutcome::Cancelled),
             Err(e) => Err(unavailable(e)),
         }
     }
@@ -295,9 +201,7 @@ mod platform {
         fn ambiguous_or_infrastructure_errors_are_not_user_dismissal() {
             // "something else happened" does not get to claim the user
             // cancelled — it falls back to the viewer like any failure.
-            assert!(!is_user_dismissal(&Error::Response(
-                ResponseError::Other
-            )));
+            assert!(!is_user_dismissal(&Error::Response(ResponseError::Other)));
             assert!(!is_user_dismissal(&Error::Portal(PortalError::Failed(
                 "spooler jammed".into()
             ))));
@@ -305,10 +209,8 @@ mod platform {
                 "no such printer".into()
             ))));
             assert!(!is_user_dismissal(&Error::PortalNotFound(
-                ashpd::zbus::names::OwnedInterfaceName::try_from(
-                    "org.freedesktop.portal.Print",
-                )
-                .unwrap()
+                ashpd::zbus::names::OwnedInterfaceName::try_from("org.freedesktop.portal.Print",)
+                    .unwrap()
             )));
         }
     }
@@ -329,7 +231,7 @@ mod platform {
     use objc2_foundation::{NSObjectProtocol, NSSize, NSString, NSURL};
     use objc2_pdf_kit::{PDFDisplayBox, PDFDocument, PDFPrintScalingMode};
 
-    use super::{delete_preview, OUTCOME_CANCELLED, OUTCOME_PRINTED};
+    use crate::commands::preview::{delete_preview, PrintOutcome};
     use crate::error::AppError;
 
     /// A4 sheet in points — the fallback paper size when the document's
@@ -339,8 +241,9 @@ mod platform {
 
     /// What the print operation ended in. `success` alone cannot tell the
     /// user's cancel from a spool failure — the panel's job disposition
-    /// can (see the delegate).
-    enum PrintOutcome {
+    /// can (see the delegate). The delegate channel carries these; the
+    /// outer API reports the shared [`PrintOutcome`].
+    enum RunOutcome {
         Printed,
         Cancelled,
     }
@@ -350,7 +253,7 @@ mod platform {
     /// operation finishes (printed, saved as PDF from the panel, or
     /// cancelled); the result travels to `print_pdf` through the channel.
     pub struct PrintRunDelegateIvars {
-        sender: mpsc::Sender<Result<PrintOutcome, String>>,
+        sender: mpsc::Sender<Result<RunOutcome, String>>,
     }
 
     define_class!(
@@ -372,7 +275,7 @@ mod platform {
             ) {
                 if success {
                     // Printed, or saved as PDF from the panel.
-                    let _ = self.ivars().sender.send(Ok(PrintOutcome::Printed));
+                    let _ = self.ivars().sender.send(Ok(RunOutcome::Printed));
                     return;
                 }
                 // `success == false` is either the user cancelling or a
@@ -394,7 +297,7 @@ mod platform {
                         .unwrap_or(true)
                 };
                 let _ = self.ivars().sender.send(if cancelled {
-                    Ok(PrintOutcome::Cancelled)
+                    Ok(RunOutcome::Cancelled)
                 } else {
                     Err("the print operation failed".to_string())
                 });
@@ -403,7 +306,7 @@ mod platform {
     );
 
     impl PrintRunDelegate {
-        fn new(sender: mpsc::Sender<Result<PrintOutcome, String>>) -> Retained<Self> {
+        fn new(sender: mpsc::Sender<Result<RunOutcome, String>>) -> Retained<Self> {
             let delegate = Self::alloc().set_ivars(PrintRunDelegateIvars { sender });
             let delegate: Retained<Self> = unsafe { objc2::msg_send![super(delegate), init] };
             // AppKit stores the delegate unretained and the completion
@@ -421,7 +324,7 @@ mod platform {
         app: &tauri::AppHandle,
         parent: &tauri::WebviewWindow,
         path: &str,
-    ) -> Result<String, AppError> {
+    ) -> Result<PrintOutcome, AppError> {
         let outcome = print_pdf_inner(app, parent, path).await;
         // macOS policy (plan §3): no viewer fallback — a failed dialog is
         // an honest warning, and every terminal state removes the preview
@@ -434,10 +337,10 @@ mod platform {
         app: &tauri::AppHandle,
         parent: &tauri::WebviewWindow,
         path: &str,
-    ) -> Result<String, AppError> {
+    ) -> Result<PrintOutcome, AppError> {
         let webview_window = parent.clone();
 
-        let (tx, rx) = mpsc::channel::<Result<PrintOutcome, String>>();
+        let (tx, rx) = mpsc::channel::<Result<RunOutcome, String>>();
         let owned_path = path.to_string();
 
         // AppKit (and the PDFKit print operation) must run on the main
@@ -452,10 +355,10 @@ mod platform {
             .map_err(|_| AppError::Unsupported("print operation never completed".into()))?;
 
         match outcome {
-            Ok(PrintOutcome::Printed) => Ok(OUTCOME_PRINTED.to_string()),
+            Ok(RunOutcome::Printed) => Ok(PrintOutcome::Printed),
             // The user dismissed the panel: no fallback, no viewer — the
             // caller shows nothing.
-            Ok(PrintOutcome::Cancelled) => Ok(OUTCOME_CANCELLED.to_string()),
+            Ok(RunOutcome::Cancelled) => Ok(PrintOutcome::Cancelled),
             // A failed operation is not "dialog unavailable", but on
             // Linux/macOS both are honest failures with no viewer
             // fallback (plan §3) — report the cause either way.
@@ -469,7 +372,7 @@ mod platform {
     fn run_print_operation(
         path: &str,
         webview_window: &tauri::WebviewWindow,
-        tx: mpsc::Sender<Result<PrintOutcome, String>>,
+        tx: mpsc::Sender<Result<RunOutcome, String>>,
     ) {
         unsafe {
             let Some(mtm) = MainThreadMarker::new() else {
@@ -574,7 +477,8 @@ mod platform {
     use webview2_com::{ExecuteScriptCompletedHandler, NavigationCompletedEventHandler};
     use windows::core::{BOOL, PCWSTR, PWSTR};
 
-    use super::{delete_preview, fallback_open, OUTCOME_OPENED};
+    use crate::commands::open_external::fallback_open;
+    use crate::commands::preview::{delete_preview, PrintOutcome};
     use crate::error::AppError;
 
     /// Label of the transient print window. A second webview — the main
@@ -585,7 +489,7 @@ mod platform {
     /// so the system viewer is an in-kind fallback — open it (verified)
     /// and report `"fallback"`; only when that fails too does the error
     /// surface (naming where the PDF is — the preview is kept for it).
-    async fn fail_with_fallback(path: &str, cause: String) -> Result<String, AppError> {
+    async fn fail_with_fallback(path: &str, cause: String) -> Result<PrintOutcome, AppError> {
         match fallback_open(path).await {
             Ok(outcome) => Ok(outcome),
             Err(e) => Err(AppError::Unsupported(format!("{cause}; {e}"))),
@@ -628,7 +532,7 @@ mod platform {
         app: &tauri::AppHandle,
         parent: &tauri::WebviewWindow,
         path: &str,
-    ) -> Result<String, AppError> {
+    ) -> Result<PrintOutcome, AppError> {
         let url = match file_url(path) {
             Ok(url) => url,
             Err(cause) => return fail_with_fallback(path, cause).await,
@@ -683,41 +587,40 @@ mod platform {
         // navigation (Tauri surfaces neither: `on_page_load` fires even for
         // failed loads, and there is no web-message event — plan §7 step 3).
         let (nav_tx, nav_rx) = mpsc::channel::<Result<(), String>>();
-        let guard_registered = window
-            .with_webview(move |wv| unsafe {
-                let Ok(webview) = wv.controller().CoreWebView2() else {
-                    let _ = nav_tx.send(Err("no WebView2".to_string()));
-                    return;
-                };
+        let guard_registered = window.with_webview(move |wv| unsafe {
+            let Ok(webview) = wv.controller().CoreWebView2() else {
+                let _ = nav_tx.send(Err("no WebView2".to_string()));
+                return;
+            };
 
-                // Guard: proceed only when the *PDF* navigation succeeded.
-                // The initial `about:blank` load (and any other document)
-                // must not satisfy the guard — compare the completed
-                // navigation's source against the expected PDF URL.
-                let mut token: i64 = 0;
-                let _ = webview.add_NavigationCompleted(
-                    &NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
-                        let (Some(sender), Some(args)) = (sender, args) else {
-                            return Ok(());
-                        };
-                        let mut source = PWSTR::null();
-                        sender.Source(&mut source)?;
-                        let source = webview2_com::take_pwstr(source);
-                        if !source.eq_ignore_ascii_case(&expected) {
-                            return Ok(());
-                        }
-                        let mut ok = BOOL::from(false);
-                        args.IsSuccess(&mut ok)?;
-                        let _ = nav_tx.send(if ok.as_bool() {
-                            Ok(())
-                        } else {
-                            Err("the PDF failed to load in the print window".to_string())
-                        });
+            // Guard: proceed only when the *PDF* navigation succeeded.
+            // The initial `about:blank` load (and any other document)
+            // must not satisfy the guard — compare the completed
+            // navigation's source against the expected PDF URL.
+            let mut token: i64 = 0;
+            let _ = webview.add_NavigationCompleted(
+                &NavigationCompletedEventHandler::create(Box::new(move |sender, args| {
+                    let (Some(sender), Some(args)) = (sender, args) else {
+                        return Ok(());
+                    };
+                    let mut source = PWSTR::null();
+                    sender.Source(&mut source)?;
+                    let source = webview2_com::take_pwstr(source);
+                    if !source.eq_ignore_ascii_case(&expected) {
+                        return Ok(());
+                    }
+                    let mut ok = BOOL::from(false);
+                    args.IsSuccess(&mut ok)?;
+                    let _ = nav_tx.send(if ok.as_bool() {
                         Ok(())
-                    })),
-                    &mut token,
-                );
-            });
+                    } else {
+                        Err("the PDF failed to load in the print window".to_string())
+                    });
+                    Ok(())
+                })),
+                &mut token,
+            );
+        });
         if let Err(e) = guard_registered {
             let _ = window.destroy();
             return fail_with_fallback(path, format!("print window unavailable: {e}")).await;
@@ -730,8 +633,8 @@ mod platform {
 
         // Wait for the guard off the async workers (the COM event arrives
         // on the UI thread, which keeps running its own loop).
-        let waited = tauri::async_runtime::spawn_blocking(move || nav_rx.recv_timeout(LOAD_TIMEOUT))
-            .await;
+        let waited =
+            tauri::async_runtime::spawn_blocking(move || nav_rx.recv_timeout(LOAD_TIMEOUT)).await;
         let load_result = match waited {
             Ok(Ok(result)) => result,
             // Timeout, or the guard's sender went away (window closed).
@@ -769,7 +672,7 @@ mod platform {
                 delete_preview(&cleanup_path);
             }
         });
-        Ok(OUTCOME_OPENED.to_string())
+        Ok(PrintOutcome::Opened)
     }
 
     /// Issue the print call; resolve once it has been issued. The completion
@@ -828,7 +731,7 @@ mod platform {
 
 #[cfg(not(any(target_os = "linux", target_os = "macos", target_os = "windows")))]
 mod platform {
-    use super::fallback_open;
+    use crate::commands::open_external::fallback_open;
     use crate::error::AppError;
 
     /// Mobile has no print dialog: the viewer fallback is the only path
@@ -837,42 +740,7 @@ mod platform {
         _app: &tauri::AppHandle,
         _parent: &tauri::WebviewWindow,
         path: &str,
-    ) -> Result<String, AppError> {
+    ) -> Result<super::PrintOutcome, AppError> {
         fallback_open(path).await
-    }
-}
-
-#[cfg(all(
-    test,
-    any(target_os = "linux", target_os = "macos", target_os = "windows")
-))]
-mod tests {
-    use std::sync::mpsc::RecvTimeoutError;
-
-    use super::classify_open_wait;
-
-    #[test]
-    fn launcher_reported_success_is_opened() {
-        assert_eq!(classify_open_wait(Ok(Ok(()))), Ok(()));
-    }
-
-    #[test]
-    fn launcher_reported_failure_is_a_failure_with_cause() {
-        let err = std::io::Error::new(std::io::ErrorKind::NotFound, "no handler");
-        let result = classify_open_wait(Ok(Err(err)));
-        assert!(result.unwrap_err().contains("no handler"));
-    }
-
-    #[test]
-    fn launcher_alive_past_the_grace_window_counts_as_opened() {
-        // Launchers fail fast or wait on the viewer (xdg-open may exec it);
-        // survival past the deadline is the "launched" signal.
-        assert_eq!(classify_open_wait(Err(RecvTimeoutError::Timeout)), Ok(()));
-    }
-
-    #[test]
-    fn waiter_died_without_reporting_is_a_failure() {
-        // Silence beats a success claim nothing backs.
-        assert!(classify_open_wait(Err(RecvTimeoutError::Disconnected)).is_err());
     }
 }

@@ -108,6 +108,64 @@ describe("layoutPlugin — block rule", () => {
     expect(html).toContain("hello");
   });
 
+  it("renders containers inside list items (close at the item's indent)", () => {
+    const html = render(lines("- item", "", "  ::: {cols=1}", "  x", "  :::"));
+    expect(count(html, 'class="md-layout-cell"')).toBe(1);
+    expect(html).toContain("x");
+  });
+
+  it("closes containers at deeper indents inside list items", () => {
+    // The close line is indented beyond the raw `^ {0,3}` a top-level rule
+    // would see, but is flush content inside the list item — it must close.
+    const html = render(
+      lines("- item", "", "  ::: {cols=1}", "  x", "    :::"),
+    );
+    expect(count(html, 'class="md-layout-cell"')).toBe(1);
+    expect(html).not.toContain(":::");
+  });
+
+  it("renders containers in multi-digit ordered-list items", () => {
+    // `10. ` items indent their content by 4 raw spaces — beyond the old
+    // raw-indent caps for both the open and the close marker.
+    const html = render(
+      lines("10. item", "", "    ::: {cols=1}", "    x", "    :::"),
+    );
+    expect(count(html, 'class="md-layout-cell"')).toBe(1);
+    expect(html).not.toContain(":::");
+  });
+
+  it("renders containers in nested list items", () => {
+    const html = render(
+      lines("- a", "  - b", "", "    ::: {cols=1}", "    x", "    :::"),
+    );
+    expect(count(html, 'class="md-layout-cell"')).toBe(1);
+    expect(html).not.toContain(":::");
+  });
+
+  it("renders containers in blockquotes", () => {
+    const html = render(lines("> ::: {cols=1}", "> x", "> :::"));
+    expect(count(html, 'class="md-layout-cell"')).toBe(1);
+    expect(html).toContain("x");
+    expect(html).not.toContain(":::");
+  });
+
+  it("treats deeper-indented ||| as cell dividers inside list items", () => {
+    const html = render(
+      lines("- item", "", "  ::: {cols=2}", "  a", "    |||", "  b", "  :::"),
+    );
+    expect(count(html, 'class="md-layout-cell"')).toBe(2);
+  });
+
+  it("treats indented-code :::/||| as literal content", () => {
+    // Four raw spaces at the top level is an indented code block: its
+    // `|||` is not a divider and its `:::` is not a close.
+    const html = render(
+      lines("::: {cols=2}", "a", "    |||", "|||", "b", ":::"),
+    );
+    expect(count(html, 'class="md-layout-cell"')).toBe(2);
+    expect(html).toContain("|||");
+  });
+
   it("treats ||| inside code fences as literal content", () => {
     const html = render(
       lines("::: {cols=1}", "```text", "|||", "```", "after", ":::"),

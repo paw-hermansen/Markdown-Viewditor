@@ -3,7 +3,7 @@ import {
   getExtensionSchema,
   getExtensionSchemaForLanguage,
 } from "$lib/extensions/registry";
-import { extractBraceAttrs } from "$lib/extensions/fence-options";
+import { extractBraceAttrs, RESET } from "$lib/extensions/fence-options";
 
 /**
  * Markdown syntax levels: named presets over a feature set, plus a custom mode
@@ -217,8 +217,11 @@ function hasAttrClass(token: Token, name: string): boolean {
   return false;
 }
 
-/** Iterate inline token children, yielding the precise line number. */
-function* inlineChildren(
+/**
+ * Iterate inline token children, yielding the precise line number.
+ * Exported for the extension detectors' inline walks (math, HTML, …).
+ */
+export function* inlineChildren(
   tokens: Token[],
 ): Iterable<{ child: Token; line: number }> {
   for (const t of tokens) {
@@ -233,6 +236,27 @@ function* inlineChildren(
       }
     }
   }
+}
+
+/**
+ * Lines (1-based) of every fence token whose info-string language is one of
+ * `langs` (case-insensitive; the language is the first info word). The
+ * shared walk behind the extension detectors' "is this my fence language?"
+ * loops.
+ */
+export function fenceLinesByLanguage(
+  tokens: Token[],
+  langs: readonly string[],
+): number[] {
+  const wanted = new Set(langs.map((lang) => lang.toLowerCase()));
+  const lines: number[] = [];
+  for (const t of tokens) {
+    if (t.type === "fence" && t.map) {
+      const lang = (t.info ?? "").trim().split(/\s+/)[0].toLowerCase();
+      if (wanted.has(lang)) lines.push(t.map[0] + 1);
+    }
+  }
+  return lines;
 }
 
 // --- The 7 detectors of this plan ------------------------------------------
@@ -380,7 +404,8 @@ registerFeatureDetectors(
             const schema = getExtensionSchema(namespace);
             if (!schema) continue;
             const hasCustom = Object.entries(state).some(
-              ([key, value]) => schema[key] && value !== schema[key].default,
+              ([key, value]) =>
+                schema[key] && value !== RESET && value !== schema[key].default,
             );
             if (hasCustom) {
               const token = tokens[tokenIdx];

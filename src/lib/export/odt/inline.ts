@@ -118,6 +118,8 @@ export async function renderInline(
           ctx.images,
           ctx.imageCounter,
           ctx.warnings,
+          "Pictures/",
+          ctx.filePath ?? null,
         );
         if (resolvedSrc !== src) {
           const img = ctx.images.get(src);
@@ -345,6 +347,8 @@ export async function renderInline(
               ctx.images,
               ctx.imageCounter,
               ctx.warnings,
+              "Pictures/",
+              ctx.filePath ?? null,
             );
             if (resolvedSrc !== src) {
               const img = ctx.images.get(src);

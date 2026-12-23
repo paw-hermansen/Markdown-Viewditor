@@ -52,6 +52,7 @@ import {
   readViewerSeedTokens,
   resolveFixedDiagramTheme,
   tintedBox,
+  type AppThemeInfo,
   type DiagramScheme,
   type DiagramSeedTokens,
   type FixedDiagramTheme,
@@ -59,17 +60,18 @@ import {
 import { hexToHsl } from "$lib/utils/color";
 
 export { contrastInk };
+export type { AppThemeInfo };
 
 /** Which Mermaid config / cache family a render belongs to (renderer.ts). */
 export type MermaidRenderVariant = "viewer" | "export" | "typst";
 
-/** Light/dark type of the app theme (setTheme's atomic `data-theme`). */
-export type AppTheme = "default" | "dark";
-
-export interface AppThemeInfo {
-  type: AppTheme;
-  themeId: string;
-}
+/**
+ * Light/dark type of the app theme (setTheme's atomic `data-theme`):
+ * `"dark"` for dark app themes, `"default"` otherwise. The type lives in
+ * `utils/diagram-colors` (one app-theme read for every diagram renderer);
+ * this alias keeps Mermaid's vocabulary.
+ */
+export type AppTheme = AppThemeInfo["type"];
 
 /**
  * The two app-derived color schemes (both follow the selected app theme's
@@ -207,10 +209,6 @@ export function isStockMermaidTheme(name: string): name is StockMermaidTheme {
 
 export function isAppScheme(name: unknown): name is AppScheme {
   return isDiagramScheme(name);
-}
-
-export function isMermaidThemeOption(name: string): name is MermaidThemeOption {
-  return (MERMAID_THEME_OPTION_VALUES as readonly string[]).includes(name);
 }
 
 /**

@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MarkdownIt from "markdown-it";
+import { base64ToBytes } from "$lib/utils/base64";
 
 interface CompileArgs {
   main: string;
-  files: [string, number[]][];
+  files: [string, string][];
   savePath: string;
 }
 
@@ -33,7 +34,12 @@ vi.mock("$lib/styles/highlight/printer-friendly.css?raw", () => ({
   default: "#viewer-content { background: #ffffff; color: #1f2328; }",
 }));
 
-import { exportTypstPdf, typstPdfExporter } from "../exporters/typst-pdf";
+import {
+  compileTypstPdfToPath,
+  exportTypstPdf,
+  typstPdfExporter,
+} from "../exporters/typst-pdf";
+import { PRINT_OPTION_IDS } from "../pdf-options";
 import { fileState } from "$lib/stores/file.svelte";
 import { OPTION_SETTING } from "../option-settings";
 import {
@@ -138,7 +144,12 @@ describe("exportTypstPdf", () => {
     const args = invokeArgs(0);
     expect(args.files).toHaveLength(1);
     expect(args.files[0][0]).toBe("image0.png");
-    expect(Array.isArray(args.files[0][1])).toBe(true);
+    // Assets cross IPC as base64 strings (the payload decode lives
+    // Rust-side; assert the exact shape).
+    expect(typeof args.files[0][1]).toBe("string");
+    expect([...base64ToBytes(args.files[0][1]).slice(0, 4)]).toEqual([
+      0x89, 0x50, 0x4e, 0x47,
+    ]);
     expect(result.warnings).toContain("w1");
   });
 
@@ -162,7 +173,9 @@ describe("exportTypstPdf", () => {
     const ids = typstPdfExporter.optionGroups?.(ctxFor("x")) ?? [];
     expect(ids[0].options[0].id).toBe(TYPST_PDF_OPTION_ID);
     expect(typstPdfExporter.id).toBe("typst-pdf");
-    expect(typstPdfExporter.themeCapable).toBe(true);
+    expect(typstPdfExporter.dialogTitle).toBe("Export PDF");
+    expect(typstPdfExporter.themeKind).toBe("viewer");
+    expect(typstPdfExporter.darkBackgroundAware).toBe(true);
   });
 });
 
@@ -303,10 +316,11 @@ describe("Print dialog option ids", () => {
     return invokeArgs(mocks.invoke.mock.calls.length - 1).main;
   }
 
-  it("accepts the Print dialog's ids for all three options", async () => {
-    // The Print dialog's choices are persisted under their own ids —
-    // same value semantics, the compile takes either.
-    await exportTypstPdf(
+  it("reads the option ids its caller names (Print's ids)", async () => {
+    // The Print dialog's choices persist under their own ids — the compile
+    // reads the namespace its caller names (print-preview.ts passes
+    // PRINT_OPTION_IDS), never an alias of the exporter's.
+    await compileTypstPdfToPath(
       ctxFor("body", {
         options: {
           [PRINT_FRONTMATTER_OPTION_ID]: false,
@@ -314,6 +328,8 @@ describe("Print dialog option ids", () => {
           [PRINT_STYLE_OPTION_ID]: "theme",
         },
       }),
+      "/tmp/out.pdf",
+      PRINT_OPTION_IDS,
     );
     const main = lastMain();
     expect(main).not.toContain("radius: 6pt"); // frontmatter card off

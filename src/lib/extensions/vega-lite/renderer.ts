@@ -1,12 +1,15 @@
 import { escapeHtml } from "$lib/utils/escape";
+import { getAppTheme, type AppThemeInfo } from "$lib/utils/diagram-colors";
+
+import { resolveFenceTokenOptions } from "../fence-resolve";
+import { errorBlock } from "../fence-blocks";
 import {
-  extractBraceAttrs,
-  parseAttrString,
-  validateExplicitFenceOptions,
-} from "../fence-options";
-import { getDirectiveState } from "../directives";
-import { mergeOptions } from "../directive-merge";
-import type { FenceOptionSchema } from "../types";
+  appThemeSnapshotFromEnv,
+  createFenceRenderCache,
+  snapshotAppTheme,
+  type FenceRenderTask,
+} from "../fence-render-cache";
+import type { FenceOptionSchema, MarkdownRenderEnv } from "../types";
 import {
   narrowVegaLiteOptions,
   resolveVegaLiteOptions,
@@ -19,13 +22,13 @@ import {
   scaleSvgString,
   type VegaSvgResult,
 } from "./render-core";
-import { getVegaAppTheme, type VegaAppThemeInfo } from "./theme-config";
 
 /**
- * Vega-Lite fence renderer: the mermaid pattern, not the SMILES one.
+ * Vega-Lite fence renderer: the shared fence-render cache
+ * (../fence-render-cache.ts), the same pattern Mermaid uses.
  * `renderFence` must return synchronously but vega rendering is async, so
- * `preRenderVegaLiteBlocks` renders every fence into {@link svgCache} first
- * and the fence renderer is a cache lookup. The cache key carries the
+ * `preRenderVegaLiteBlocks` renders every fence into the cache first and
+ * the fence renderer is a cache lookup. The cache key carries the
  * resolved theme inputs (type + id + `theme=` choice) and the spec text —
  * alignment and `fitToWidth` are wrapper CSS and deliberately outside the
  * key.
@@ -46,18 +49,20 @@ interface VegaLiteFenceToken {
 /** Rendered svg + warnings, or an error entry for a fence that failed. */
 type CacheEntry = { svg: string; warnings: string[] } | { error: string };
 
-const svgCache = new Map<string, CacheEntry>();
-let renderQueue: Promise<void> = Promise.resolve();
+const svgCache = createFenceRenderCache<CacheEntry, void>({
+  logLabel: "[vega-lite]",
+  loadFailureEntry: { error: "vega-lite failed to load" },
+});
 
 export function themeSnapshotFromEnv(
-  env: Record<string, unknown> | undefined,
-): VegaAppThemeInfo | undefined {
-  return env?.[THEME_SNAPSHOT_ENV_KEY] as VegaAppThemeInfo | undefined;
+  env: MarkdownRenderEnv | undefined,
+): AppThemeInfo | undefined {
+  return appThemeSnapshotFromEnv(env, THEME_SNAPSHOT_ENV_KEY);
 }
 
 function cacheKey(
   content: string,
-  appTheme: VegaAppThemeInfo,
+  appTheme: AppThemeInfo,
   options: VegaLiteRenderOptions,
 ): string {
   return JSON.stringify([
@@ -72,24 +77,6 @@ function isVegaLiteFence(token: VegaLiteFenceToken): boolean {
   if (token.type !== "fence") return false;
   const language = (token.info ?? "").trim().split(/\s+/)[0]?.toLowerCase();
   return language === "vega-lite" || language === "vegalite";
-}
-
-/**
- * Resolve a fence token's host options exactly like the synchronous fence
- * renderer does (brace attrs + positional directive state + schema merge),
- * so pre-rendering and renderFence agree on the cache key inputs.
- */
-function resolveFenceOptions(
-  token: VegaLiteFenceToken,
-  env: Record<string, unknown>,
-  idx: number,
-  schema: FenceOptionSchema,
-): Record<string, unknown> {
-  const rawAttrs = extractBraceAttrs((token.info ?? "").trim());
-  const parsed = rawAttrs ? parseAttrString(rawAttrs) : {};
-  const fenceOptions = validateExplicitFenceOptions(parsed, schema);
-  const directiveOptions = getDirectiveState(env, "vega-lite", idx);
-  return mergeOptions(schema, directiveOptions, fenceOptions);
 }
 
 /** Parse fence JSON; map parse-error positions to content line/column. */
@@ -251,75 +238,71 @@ function jsonCompletionSuffixes(prefix: string): string[] {
 /**
  * Async pre-render pass (called via the extension's `preRenderBlocks`):
  * snapshot the app theme into the env once (mid-render theme changes must
- * not scatter cache keys — the mermaid THEME_SNAPSHOT contract), then fill
+ * not scatter cache keys — the shared THEME_SNAPSHOT contract), then fill
  * the cache fence by fence, strictly sequentially. Failures land in the
- * cache as error entries so renderFence degrades per block.
+ * cache as error entries so renderFence degrades per block. Cache-missing
+ * fences are reported through the heavy-work hook before any render runs,
+ * like Mermaid's pass (the viewer raises its "Rendering…" overlay above the
+ * work).
  */
 export function preRenderVegaLiteBlocks(
   tokens: readonly VegaLiteFenceToken[],
-  env: Record<string, unknown>,
+  env: MarkdownRenderEnv,
   schema: FenceOptionSchema,
 ): Promise<void> {
-  const appTheme = getVegaAppTheme();
-  env[THEME_SNAPSHOT_ENV_KEY] = appTheme;
-  const queuedPass = renderQueue.then(() =>
-    preRenderPass(tokens, env, schema, appTheme),
-  );
-  renderQueue = queuedPass.catch(() => undefined);
-  return queuedPass;
+  const appTheme = snapshotAppTheme(env, THEME_SNAPSHOT_ENV_KEY);
+  return svgCache.enqueue(() => preRenderPass(tokens, env, schema, appTheme));
 }
 
 async function preRenderPass(
   tokens: readonly VegaLiteFenceToken[],
-  env: Record<string, unknown>,
+  env: MarkdownRenderEnv,
   schema: FenceOptionSchema,
-  appTheme: VegaAppThemeInfo,
+  appTheme: AppThemeInfo,
 ): Promise<void> {
-  let loaded = false;
-  let loadFailed = false;
-
+  const pending: Array<FenceRenderTask<CacheEntry, void>> = [];
+  /** Keys already queued in THIS pass: identical fences render once. */
+  const queuedKeys = new Set<string>();
   for (let idx = 0; idx < tokens.length; idx++) {
     const token = tokens[idx];
     if (!isVegaLiteFence(token)) continue;
 
     const content = token.content ?? "";
     const options = narrowVegaLiteOptions(
-      resolveFenceOptions(token, env, idx, schema),
+      // The shared resolution path (fence-resolve.ts) — the same one the
+      // fence renderer uses, so pre-render and renderFence agree on the
+      // cache key inputs (cell fallbacks included).
+      resolveFenceTokenOptions(token, env, idx, "vega-lite", schema),
     );
     const key = cacheKey(content, appTheme, options);
+    if (queuedKeys.has(key)) continue;
+    queuedKeys.add(key);
     if (svgCache.has(key)) continue;
 
-    if (loadFailed) {
-      svgCache.set(key, { error: "vega-lite failed to load" });
-      continue;
-    }
-    try {
-      // Load inside the guarded region on purpose: a failed chunk load lands
-      // in the error entry below and poisons the rest of the pass (mermaid's
-      // loadFailed pattern); spec errors stay per-fence.
-      if (!loaded) {
-        await ensureVegaLoaded();
-        loaded = true;
-      }
-      svgCache.set(
-        key,
-        await renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
+    pending.push({
+      key,
+      render: () =>
+        renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
           variant: "viewer",
           baseFile: baseFileFromEnv(env),
         }),
-      );
-    } catch (err) {
-      if (!loaded) {
-        loadFailed = true;
-        console.error("[vega-lite] Load error:", err);
-      }
-      const message = err instanceof Error ? err.message : String(err);
-      svgCache.set(key, { error: message });
-    }
+      // Spec errors stay per-fence and silent (the error entry is the
+      // report); engine load errors are logged by the shared pass.
+      failedEntry: (err) => ({
+        error: err instanceof Error ? err.message : String(err),
+      }),
+    });
   }
+  await svgCache.runPass({
+    env,
+    tasks: pending,
+    load: async () => {
+      await ensureVegaLoaded();
+    },
+  });
 }
 
-function baseFileFromEnv(env: Record<string, unknown>): string | null {
+function baseFileFromEnv(env: MarkdownRenderEnv): string | null {
   const filePath = env?.filePath;
   return typeof filePath === "string" && filePath.length > 0 ? filePath : null;
 }
@@ -334,22 +317,28 @@ function baseFileFromEnv(env: Record<string, unknown>): string | null {
 export function renderVegaLiteFence(
   content: string,
   options: Record<string, unknown>,
-  env?: Record<string, unknown>,
+  env?: MarkdownRenderEnv,
 ): string {
   const typed = resolveVegaLiteOptions(options);
-  const appTheme = themeSnapshotFromEnv(env) ?? getVegaAppTheme();
+  const appTheme = themeSnapshotFromEnv(env) ?? getAppTheme();
   const key = cacheKey(content, appTheme, typed);
   const entry = svgCache.get(key);
 
   if (entry === undefined) {
     return errorBlock(
-      content,
+      "vega-lite",
+      content.trimEnd(),
       typed.align,
-      "block was not pre-rendered (cache miss)",
+      "Vega-Lite rendering failed: block was not pre-rendered (cache miss)",
     );
   }
   if ("error" in entry) {
-    return errorBlock(content, typed.align, entry.error);
+    return errorBlock(
+      "vega-lite",
+      content.trimEnd(),
+      typed.align,
+      `Vega-Lite rendering failed: ${entry.error}`,
+    );
   }
   const fitAttribute = typed.fitToWidth ? "" : ' data-fit-to-width="false"';
   // Display size (scale) is applied at emit time on purpose: the render
@@ -368,38 +357,16 @@ export function renderVegaLiteFence(
   return `<div class="vega-lite-block${warnClass}" data-align="${typed.align}"${fitAttribute}>${body}${warnHtml}</div>`;
 }
 
-function errorBlock(content: string, align: string, message: string): string {
-  return (
-    `<div class="vega-lite-block vega-lite-error-block" data-align="${align}">` +
-    `<pre class="vega-lite-error">${escapeHtml(content.trimEnd())}</pre>` +
-    `<p class="vega-lite-error-msg">Vega-Lite rendering failed: ${escapeHtml(message)}</p>` +
-    `</div>`
-  );
-}
-
 /**
- * Render fence content for export/print pipelines (ODT/DOCX call this).
- * Not cached — exports render fresh so the neutral document theme, export
- * font, and current image bytes apply regardless of the viewer cache.
- * The chart's `scale` (fence × layout-cell) is applied here — a
- * viewBox-fitted vector resize of the root SVG — since the render cache
- * deliberately excludes display-size options.
+ * Export/print variants (`renderVegaLiteSvgForExport` for ODT/DOCX,
+ * `renderVegaLiteSvgForTypst` for the typeset PDF). Not cached — exports
+ * render fresh so the neutral document theme, export font, and current image
+ * bytes apply regardless of the viewer cache. The chart's `scale` (fence ×
+ * layout-cell) is applied here — a viewBox-fitted vector resize of the root
+ * SVG — since the render cache deliberately excludes display-size options.
+ *
+ * Export variant: neutral light look + concrete font stack (plan §7/§10).
  */
-export async function renderVegaLiteSvg(
-  content: string,
-  options: VegaLiteRenderOptions,
-  baseFile: string | null = null,
-): Promise<VegaSvgResult> {
-  return withScale(
-    await renderVegaLiteSpec(parseVegaLiteSpec(content), options, {
-      variant: "viewer",
-      baseFile,
-    }),
-    options,
-  );
-}
-
-/** Export variant: neutral light look + concrete font stack (plan §7/§10). */
 export async function renderVegaLiteSvgForExport(
   content: string,
   options: VegaLiteRenderOptions,

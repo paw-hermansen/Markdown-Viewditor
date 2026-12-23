@@ -10,22 +10,22 @@
 
 import JSZip from "jszip";
 import { invoke } from "@tauri-apps/api/core";
-import { save } from "@tauri-apps/plugin-dialog";
 
 import type {
   Exporter,
   ExportResult,
   ExportContext,
   OptionGroup,
+  SaveFilter,
 } from "../types";
 import { fileState } from "$lib/stores/file.svelte";
-import { defaultSavePath } from "$lib/utils/path";
+import { promptExportSavePath, writeExportFile } from "../save";
 import { isSkill, formatValue, deriveTitle } from "../frontmatter-card";
 import type { Frontmatter } from "$lib/types";
 
 import { escapeXml } from "$lib/utils/escape";
 import type { InvokeImpl } from "../assets";
-import { extractDirectiveStateMap } from "$lib/extensions/directives";
+import { buildDirectiveMaps } from "$lib/extensions/directives";
 import type { ManifestEntry } from "../odt/odf-styles";
 /* ─────────────────────── option ids / helpers ─────────────────────────── */
 
@@ -37,6 +37,7 @@ import {
   OPTION_ODT_DIAGRAM_THEMES,
   readOptions,
 } from "../odt/options";
+import { neutralDocumentOptionGroups } from "../options-copy";
 
 /**
  * Declare the per-export option groups the confirmation dialog renders.
@@ -45,83 +46,28 @@ import {
 export function odtOptionGroups(ctx: ExportContext): OptionGroup[] {
   // We only declare the shape of options today; future per-export logic
   // (e.g. size-aware defaults) can read from `ctx` without an API change.
-  void ctx;
-  return [
-    {
-      id: "frontmatter",
-      label: "Frontmatter",
-      options: [
-        {
-          id: OPTION_ODT_INCLUDE_FRONTMATTER,
-          label: "Include frontmatter card",
-          hint: "Show the frontmatter or skill card at the top of the exported document.",
-          kind: "toggle",
-          value: true,
-          disabledWhen: () => ctx.frontmatter === null,
-        },
-      ],
+  return neutralDocumentOptionGroups({
+    ctx,
+    ids: {
+      includeFrontmatter: OPTION_ODT_INCLUDE_FRONTMATTER,
+      rasterizeMath: OPTION_RASTERIZE_MATH,
+      rasterizeSvg: OPTION_RASTERIZE_SVG,
+      diagramThemes: OPTION_ODT_DIAGRAM_THEMES,
+      rasterResolution: OPTION_RASTER_RESOLUTION,
     },
-    {
-      id: "math",
-      label: "Math formulas",
-      options: [
-        {
-          id: OPTION_RASTERIZE_MATH,
-          label: "Rasterize as PNG images",
-          hint: "Off (default): native MathML, editable in LibreOffice but may not render in all viewers. On: PNG images — smaller file, renders everywhere.",
-          kind: "toggle",
-          value: false,
-        },
-      ],
+    copy: {
+      svgGroupLabel: "SVG images & Mermaid diagrams",
+      mathHint:
+        "Off (default): native MathML, editable in LibreOffice but may not render in all viewers. On: PNG images — smaller file, renders everywhere.",
+      svgHint:
+        "Off (default): SVG vectors, may not render in all viewers. On: PNG images, wider compatibility. Applies to inline <svg>, <img src=*.svg>, markdown ![…](.svg), Mermaid diagrams, and SMILES structures.",
+      svgDefault: false,
+      resolutionHint:
+        "Applies only when math or image/diagram rasterization is on. Higher = sharper print, larger file.",
+      resolutionDisabledWhen: (current) =>
+        !current[OPTION_RASTERIZE_MATH] && !current[OPTION_RASTERIZE_SVG],
     },
-    {
-      id: "svg",
-      label: "SVG images & Mermaid diagrams",
-      options: [
-        {
-          id: OPTION_RASTERIZE_SVG,
-          label: "Rasterize as PNG images",
-          hint: "Off (default): SVG vectors, may not render in all viewers. On: PNG images, wider compatibility. Applies to inline <svg>, <img src=*.svg>, markdown ![…](.svg), Mermaid diagrams, and SMILES structures.",
-          kind: "toggle",
-          value: false,
-        },
-      ],
-    },
-    {
-      id: "diagram-themes",
-      label: "Diagram themes",
-      options: [
-        {
-          id: OPTION_ODT_DIAGRAM_THEMES,
-          label: "Keep the document's diagram themes",
-          hint: "On (default): diagrams export as the document resolves them — pinned themes as pinned, the quiet/tinted schemes in the theme's light form. Off: fully neutral document — Mermaid diagrams render in Mermaid's light default theme, Vega-Lite charts in a neutral light palette.",
-          kind: "toggle",
-          value: true,
-        },
-      ],
-    },
-    {
-      id: "resolution",
-      label: "Image resolution",
-      options: [
-        {
-          id: OPTION_RASTER_RESOLUTION,
-          label: "Resolution",
-          hint: "Applies only when math or image/diagram rasterization is on. Higher = sharper print, larger file.",
-          kind: "select",
-          value: 2,
-          choices: [
-            { value: 1, label: "1× (96 DPI)" },
-            { value: 2, label: "2× (192 DPI) (default)" },
-            { value: 3, label: "3× (288 DPI)" },
-            { value: 4, label: "4× (384 DPI)" },
-          ],
-          disabledWhen: (current) =>
-            !current[OPTION_RASTERIZE_MATH] && !current[OPTION_RASTERIZE_SVG],
-        },
-      ],
-    },
-  ];
+  });
 }
 
 import { S } from "../odt/odf-styles";
@@ -207,34 +153,17 @@ async function exportOdt(ctx: ExportContext): Promise<ExportResult> {
 
   const opts = readOptions(ctx.options);
 
-  // Extract HTML comment directives from the markdown source as
-  // line-based state maps so each math/mermaid/SMILES token can look up
-  // its own state.
-  const directiveStateMap = extractDirectiveStateMap(ctx.markdown, "math");
-  const mermaidDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "mermaid",
-  );
-  const smilesDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "smiles",
-  );
-  const vegaLiteDirectiveStateMap = extractDirectiveStateMap(
-    ctx.markdown,
-    "vega-lite",
-  );
+  // The directive line maps each math/diagram token resolves against.
+  const directives = buildDirectiveMaps(ctx.markdown);
 
-  const { bodyXml, autoStyles, images, mathObjects } = await buildDocument(
-    ctx.tokens,
+  const { bodyXml, autoStyles, images, mathObjects } = await buildDocument({
+    tokens: ctx.tokens,
     invokeImpl,
     warnings,
-    opts,
-    directiveStateMap,
-    mermaidDirectiveStateMap,
-    smilesDirectiveStateMap,
-    vegaLiteDirectiveStateMap,
-    fileState.currentFile ?? null,
-  );
+    options: opts,
+    directives,
+    filePath: ctx.filePath ?? fileState.currentFile ?? null,
+  });
 
   // Prepend frontmatter/skill card if the option is enabled.
   let finalBodyXml = bodyXml;
@@ -297,39 +226,27 @@ ${mathObj.mathml}`;
   const uint8 = new Uint8Array(buffer);
 
   // Suggested name: the document name with .odt, saved next to the source.
-  const savePath = await save({
-    defaultPath: defaultSavePath({
-      dirSource: fileState.currentFile,
-      nameSource: ctx.fileName,
-      extension: "odt",
-    }),
-    filters: [{ name: "ODT", extensions: ["odt"] }],
-  });
+  const savePath = await promptExportSavePath(ctx.fileName, ODT_FILTER);
   if (!savePath) {
     return { warnings: [] };
   }
 
-  await invoke("write_file_binary", {
-    path: savePath,
-    content: Array.from(uint8),
-  });
+  await writeExportFile(savePath, uint8);
 
   return { savedPath: savePath, warnings };
 }
 
 /* ─────────────────────── exporter registration ───────────────────────── */
 
+const ODT_FILTER: SaveFilter = { name: "ODT", extensions: ["odt"] };
+
 export const odtExporter: Exporter = {
   id: "odt",
   label: "Export as ODT",
   description: "OpenDocument format",
-  extension: "odt",
-  /**
-   * ODT always renders in a neutral theme. The confirmation dialog still
-   * appears for this exporter — not for the theme warning, but to surface
-   * the per-export options (math/SVG rasterization, image resolution).
-   */
-  themeCapable: true,
+  dialogTitle: "Export ODT",
+  themeKind: "neutral",
+  filter: ODT_FILTER,
   optionGroups: odtOptionGroups,
   async export(ctx) {
     return exportOdt(ctx);

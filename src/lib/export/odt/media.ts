@@ -3,25 +3,17 @@ import {
   renderMathToPng,
   type MathmlRenderOptions,
 } from "../math-render";
-import { lookupDirectiveState } from "$lib/extensions/directives";
-import { mergeOptions } from "$lib/extensions/directive-merge";
-import { applyCellFallbacks, isExplicit } from "$lib/extensions/cell-fallback";
 import {
-  KATEX_OPTIONS_SCHEMA,
-  resolveMathAlign,
-} from "$lib/extensions/katex/renderer";
+  buildMathRenderOpts as sharedMathOpts,
+  buildMermaidOptions as sharedMermaidOpts,
+  buildSmilesOptions as sharedSmilesOpts,
+  buildVegaLiteOptions as sharedVegaOpts,
+  type FenceOptionSource,
+  type MermaidExportOptions,
+} from "../resolve-options";
 import { rasterizeSvg } from "../svg-rasterize";
-import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
-import { SMILES_OPTIONS_SCHEMA } from "$lib/extensions/smiles/schema";
-import {
-  narrowVegaLiteOptions,
-  VEGA_LITE_OPTIONS_SCHEMA,
-  type VegaLiteRenderOptions,
-} from "$lib/extensions/vega-lite/schema";
-import {
-  resolveSmilesOptions,
-  type SmilesRenderOptions,
-} from "$lib/extensions/smiles/renderer";
+import type { VegaLiteRenderOptions } from "$lib/extensions/vega-lite/schema";
+import type { SmilesRenderOptions } from "$lib/extensions/smiles/renderer";
 import { escapeXml } from "$lib/utils/escape";
 import { S } from "./odf-styles";
 import { fitFrameToPage } from "./dimensions";
@@ -34,70 +26,48 @@ export function uniqueDrawName(ctx: OdtBuildContext, base: string): string {
   return count === 0 ? base : `${base}_${count + 1}`;
 }
 
+/**
+ * The namespace's directive map plus the cell's fallbacks (§6.3) as one
+ * `CellFallback` — the same transport the viewer reads off fence tokens.
+ * (`OdtBuildContext` still carries the scalars; its blocks walker sets
+ * them — `odt/context.ts`/`odt/blocks.ts` are outside this phase's file
+ * set, so they are wrapped here rather than collapsed at the source.)
+ */
+function sourceOf(
+  ctx: OdtBuildContext,
+  directiveStateMap: FenceOptionSource["directiveStateMap"],
+): FenceOptionSource {
+  return {
+    directiveStateMap,
+    cell: ctx.cell,
+  };
+}
+
 export function buildMathRenderOpts(
   ctx: OdtBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
 ): MathmlRenderOptions {
-  const dirState = lookupDirectiveState(ctx.directiveStateMap, sourceLine);
-  const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, dirState, fenceOpts);
-  const opts: MathmlRenderOptions = {};
-  opts.align = resolveMathAlign(merged);
-  // Cell align fallback (§6.3): below fence attrs and directive state
-  // (fleqn counts as explicit — it is the alias of align=left).
-  const alignExplicit =
-    isExplicit(fenceOpts, "align") ||
-    isExplicit(fenceOpts, "fleqn") ||
-    isExplicit(dirState, "align") ||
-    isExplicit(dirState, "fleqn");
-  if (!alignExplicit && ctx.cellAlign) opts.align = ctx.cellAlign;
-  if (merged.leqno !== undefined) opts.leqno = !!merged.leqno;
-  if (merged.fleqn !== undefined) opts.fleqn = !!merged.fleqn;
-  if (typeof merged.fontsize === "number" && merged.fontsize !== 1.0)
-    opts.fontsize = merged.fontsize as number;
-  return opts;
+  return sharedMathOpts(
+    sourceOf(ctx, ctx.directiveStateMap),
+    sourceLine,
+    fenceOpts,
+  );
 }
 
 export function buildMermaidOptions(
   ctx: OdtBuildContext,
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
-): {
-  align: string;
-  maxWidth: number;
-  fitToWidth: boolean;
-  theme: string;
-  documentThemes: boolean;
-} {
-  const dirState = lookupDirectiveState(
-    ctx.mermaidDirectiveStateMap,
+): MermaidExportOptions {
+  return sharedMermaidOpts(
+    sourceOf(ctx, ctx.mermaidDirectiveStateMap),
     sourceLine,
-  );
-  const merged = applyCellFallbacks(
-    MERMAID_OPTIONS_SCHEMA,
-    mergeOptions(MERMAID_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
-    dirState,
-    {
-      align: ctx.cellAlign ?? null,
-      scale: ctx.cellScale ?? null,
-      overflow: ctx.cellOverflow ?? null,
-    },
-  );
-  return {
-    align: typeof merged.align === "string" ? merged.align : "center",
-    maxWidth: typeof merged.maxWidth === "number" ? merged.maxWidth : 800,
-    fitToWidth:
-      typeof merged.fitToWidth === "boolean" ? merged.fitToWidth : true,
-    // The resolved theme option rides to the renderer, which decides the
-    // effective theme together with any native config.theme pin in the
-    // diagram source (theme.ts) — pinned themes are honored in exports.
-    theme: typeof merged.theme === "string" ? merged.theme : "quiet",
     // The export dialog's "keep the document's diagram themes" choice
-    // (option-settings.ts remembers it): schemes export as the document
-    // resolves them or, off, in Mermaid's light default theme.
-    documentThemes: ctx.options[OPTION_ODT_DIAGRAM_THEMES] !== false,
-  };
+    // (option-settings.ts remembers it).
+    ctx.options[OPTION_ODT_DIAGRAM_THEMES] !== false,
+  );
 }
 
 export function buildSmilesOptions(
@@ -105,33 +75,16 @@ export function buildSmilesOptions(
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
 ): SmilesRenderOptions {
-  const dirState = lookupDirectiveState(
-    ctx.smilesDirectiveStateMap,
+  // A neutral document (white page, black text — the same contract as the
+  // hardcoded light hljs palette in highlight.ts and the forced #000 ink in
+  // math-render.ts) pins `theme=auto` to light; an explicitly pinned theme
+  // is the writer's deliberate choice and is honored.
+  return sharedSmilesOpts(
+    sourceOf(ctx, ctx.smilesDirectiveStateMap),
     sourceLine,
-  );
-  const merged = applyCellFallbacks(
-    SMILES_OPTIONS_SCHEMA,
-    mergeOptions(SMILES_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
-    dirState,
-    {
-      align: ctx.cellAlign ?? null,
-      scale: ctx.cellScale ?? null,
-      overflow: ctx.cellOverflow ?? null,
-    },
+    { autoTheme: "light" },
   );
-  const opts = resolveSmilesOptions(merged);
-  // ODT is a neutral document — white page, black text, no theme background
-  // (the same contract as the hardcoded light hljs palette in highlight.ts,
-  // the forced #000 text in math-render.ts, and Mermaid's export variant
-  // pinning its default/light theme). The dark SMILES palettes paint
-  // white strokes and labels on transparency, which would be invisible
-  // there. `theme=auto` means "match the context" and the ODT context is
-  // the neutral document; an explicitly pinned theme is the writer's
-  // deliberate choice and is honored (Mermaid honors frontmatter
-  // `config.theme` pins the same way).
-  if (opts.theme === "auto") opts.theme = "light";
-  return opts;
 }
 
 export function buildVegaLiteOptions(
@@ -139,28 +92,12 @@ export function buildVegaLiteOptions(
   sourceLine: number,
   fenceOpts: Record<string, unknown> = {},
 ): VegaLiteRenderOptions {
-  const dirState = lookupDirectiveState(
-    ctx.vegaLiteDirectiveStateMap,
+  return sharedVegaOpts(
+    sourceOf(ctx, ctx.vegaLiteDirectiveStateMap),
     sourceLine,
-  );
-  const merged = applyCellFallbacks(
-    VEGA_LITE_OPTIONS_SCHEMA,
-    mergeOptions(VEGA_LITE_OPTIONS_SCHEMA, dirState, fenceOpts),
     fenceOpts,
-    dirState,
-    {
-      align: ctx.cellAlign ?? null,
-      scale: ctx.cellScale ?? null,
-      overflow: ctx.cellOverflow ?? null,
-    },
+    ctx.options[OPTION_ODT_DIAGRAM_THEMES] !== false,
   );
-  const opts = narrowVegaLiteOptions(merged);
-  // The export dialog's "keep the document's diagram themes" choice
-  // (option-settings.ts remembers it), shared with Mermaid: on renders the
-  // adaptive voices (quiet/tinted) in the app theme's light form and fixed
-  // themes as pinned; off flattens every chart to the neutral light look.
-  opts.documentThemes = ctx.options[OPTION_ODT_DIAGRAM_THEMES] !== false;
-  return opts;
 }
 
 export function ensureAutoStyle(
@@ -274,7 +211,7 @@ export async function renderMathObject(
         // §7.5: a scaled layout cell folds its scale into the capture
         // target (never a bitmap upscale); line-breaking width is the
         // *unscaled* cell width.
-        targetFontSize: ctx.mathTargetFontSize * (ctx.cellScale ?? 1),
+        targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
         ...(display
           ? { layoutWidthPx: ctx.cellContentWidthPx ?? undefined }
           : {}),
@@ -306,7 +243,7 @@ export async function renderMathObject(
 
   try {
     // §7.5: native formulas scale via the KaTeX base size multiplier.
-    const cellScale = ctx.cellScale ?? 1;
+    const cellScale = ctx.cell?.scale ?? 1;
     const mathmlOpts: MathmlRenderOptions =
       cellScale !== 1
         ? { ...renderOpts, fontsize: (renderOpts.fontsize ?? 1) * cellScale }

@@ -59,6 +59,78 @@ describe("KaTeX directive rendering", () => {
     expect(r.html).toContain("--katex-font-scale: 2");
   });
 
+  it("falls back to the layout cell's align for ```math fences", async () => {
+    const src = '::: {cols=1 col1="align=right"}\n\n```math\nx^2\n```\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain("katex");
+    expect(r.html).toContain('class="katex-block" data-align="right"');
+  });
+
+  it("keeps fleqn above the cell align fallback for ```math fences", async () => {
+    // fleqn is an alias of align=left: the user's explicit choice stays
+    // above the cell fallback (same precedence as the exporters).
+    const src =
+      '::: {cols=1 col1="align=right"}\n\n```math {fleqn}\nx^2\n```\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain('class="katex-block" data-align="left"');
+    expect(r.html).not.toContain('class="katex-block" data-align="right"');
+  });
+
+  it("renders an attributed ```math fence as math even with unusable attrs", async () => {
+    // The bare ```math info is all the default @vscode renderer matches —
+    // anything else on the fence must take the options path or the fence
+    // degrades to a code block.
+    const r = await renderMarkdown("```math {nope=1}\nx^2\n```");
+    expect(r.html).toContain("katex");
+    expect(r.html).not.toContain("language-math");
+  });
+
+  it("renders a reset-only ```math fence as math with defaults", async () => {
+    const src =
+      "<!-- math: fontsize=2.0 -->\n\n```math { !fontsize }\nx^2\n```";
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain("katex");
+    expect(r.html).not.toContain("--katex-font-scale");
+  });
+
+  it("applies the layout cell's align to $$ display math", async () => {
+    // The cell fallbacks govern the cell's content — `$$` blocks included
+    // (§6.3), matching what the export engines have always emitted.
+    const src = '::: {cols=1 col1="align=right"}\n\n$$\nx^2\n$$\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain('class="katex-block" data-align="right"');
+  });
+
+  it("keeps math directives above the cell align for $$ display math", async () => {
+    // The directive tier is above the cell: align=left must survive the
+    // right-aligned cell (align=center would render the default path —
+    // it IS the schema default).
+    const src =
+      '<!-- math: align=left -->\n\n::: {cols=1 col1="align=right"}\n\n$$\nx^2\n$$\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain('class="katex-block" data-align="left"');
+    expect(r.html).not.toContain('class="katex-block" data-align="right"');
+  });
+
+  it("keeps fleqn above the cell align for $$ display math", async () => {
+    const src =
+      '<!-- math: fleqn -->\n\n::: {cols=1 col1="align=right"}\n\n$$\nx^2\n$$\n\n:::';
+    const r = await renderMarkdown(src);
+    // fleqn is the alias of align=left: the display renders left even in
+    // the right-aligned cell.
+    expect(r.html).toContain("fleqn");
+    expect(r.html).toContain('class="katex-block" data-align="left"');
+    expect(r.html).not.toContain('class="katex-block" data-align="right"');
+  });
+
+  it("keeps fence attrs above the cell align fallback for ```math fences", async () => {
+    const src =
+      '::: {cols=1 col1="align=right"}\n\n```math {align=left}\nx^2\n```\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain('class="katex-block" data-align="left"');
+    expect(r.html).not.toContain('class="katex-block" data-align="right"');
+  });
+
   it("directive persists across multiple math blocks", async () => {
     const src = "<!-- math: leqno -->\n\n$$\na\n$$\n\n$$\nb\n$$";
     const r = await renderMarkdown(src);
@@ -227,13 +299,16 @@ describe("KaTeX directive rendering", () => {
     expect(r.html).not.toContain("fleqn");
   });
 
-  it("resets align with !align", async () => {
+  it("resets align with !align (reset-only state renders the default path)", async () => {
     const src =
       "<!-- math: align=right -->\n\n$$\na\n$$\n\n<!-- math: !align -->\n\n$$\nb\n$$";
     const r = await renderMarkdown(src);
     const rights = r.html.match(/data-align="right"/g) || [];
     expect(rights.length).toBe(1);
-    expect(r.html).toContain('data-align="center"');
+    // The reset block carries no custom settings again: it renders through
+    // the plain default renderer (bare `class="katex-block"`, no data-align).
+    expect(r.html).toContain('class="katex-block"');
+    expect(r.html.match(/data-align=/g) ?? []).toHaveLength(1);
   });
 
   it("align=right keeps leqno tag placement", async () => {

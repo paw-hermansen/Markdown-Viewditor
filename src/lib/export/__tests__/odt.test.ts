@@ -1,3 +1,4 @@
+import { base64ToBytes } from "$lib/utils/base64";
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 
 // Mock the rasterization helpers so tests don't need a real DOM/canvas.
@@ -98,12 +99,13 @@ describe("odtExporter", () => {
 
   it("has correct metadata", () => {
     expect(odtExporter.id).toBe("odt");
-    expect(odtExporter.extension).toBe("odt");
-    // ODT now goes through the confirmation dialog to surface its
-    // per-export options (themeCapable = true even though it ignores the
-    // viewer's theme).
-    expect(odtExporter.themeCapable).toBe(true);
     expect(odtExporter.label).toBe("Export as ODT");
+    // ODT renders in a neutral document theme whatever the viewer shows;
+    // the confirmation dialog states that and surfaces the per-export
+    // options (math/SVG rasterization, image resolution).
+    expect(odtExporter.dialogTitle).toBe("Export ODT");
+    expect(odtExporter.themeKind).toBe("neutral");
+    expect(odtExporter.filter.extensions).toEqual(["odt"]);
   });
 
   it("declares the five option groups", () => {
@@ -211,8 +213,8 @@ describe("odtExporter", () => {
     vi.mocked(invoke).mockResolvedValue(undefined);
     const result = await runOdtExport("# Hello World");
     expect(result.savedPath).toBe("/tmp/test.odt");
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     expect(zip.file("mimetype")).not.toBeNull();
     expect(zip.file("content.xml")).not.toBeNull();
     expect(zip.file("styles.xml")).not.toBeNull();
@@ -226,8 +228,8 @@ describe("odtExporter", () => {
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await runOdtExport("hello");
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     expect(await zip.file("mimetype")!.async("text")).toBe(
       "application/vnd.oasis.opendocument.text",
     );
@@ -432,8 +434,8 @@ describe("odtExporter", () => {
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await runOdtExport("# Hello", { fileName: "my-doc" });
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     expect(await zip.file("meta.xml")!.async("text")).toContain("my-doc");
   });
 
@@ -443,8 +445,8 @@ describe("odtExporter", () => {
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await runOdtExport("# Hello", { fileName: "Rendering-All.md" });
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const meta = await zip.file("meta.xml")!.async("text");
     expect(meta).toContain(
       '<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">Rendering-All</dc:title>',
@@ -461,8 +463,8 @@ describe("odtExporter", () => {
       frontmatter: { title: "Render Title" },
       fileName: "my-doc",
     });
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const meta = await zip.file("meta.xml")!.async("text");
     expect(meta).toContain(
       '<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">Render Title</dc:title>',
@@ -479,8 +481,8 @@ describe("odtExporter", () => {
       frontmatter: { name: "Skill Name", title: "Doc Title" },
       fileName: "my-doc",
     });
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const meta = await zip.file("meta.xml")!.async("text");
     expect(meta).toContain(
       '<dc:title xmlns:dc="http://purl.org/dc/elements/1.1/">Skill Name</dc:title>',
@@ -497,8 +499,8 @@ describe("odtExporter", () => {
       frontmatter: { title: "Render Title", author: "Test Suite" },
       fileName: "my-doc",
     });
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const meta = await zip.file("meta.xml")!.async("text");
     expect(meta).toContain(
       '<dc:creator xmlns:dc="http://purl.org/dc/elements/1.1/">Test Suite</dc:creator>',
@@ -511,8 +513,8 @@ describe("odtExporter", () => {
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await runOdtExport("# Hello", { fileName: "my-doc" });
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const meta = await zip.file("meta.xml")!.async("text");
     expect(meta).not.toContain("dc:creator");
   });
@@ -761,8 +763,8 @@ describe("odtExporter", () => {
       tokens,
     };
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     expect(await zip.file("meta.xml")!.async("text")).toContain("My Doc");
   });
 
@@ -855,9 +857,9 @@ After list`;
       '<svg width="128" height="128"><circle cx="64" cy="64" r="40"/></svg>',
     );
     const content = vi.mocked(invoke).mock.calls[0][1] as {
-      content: number[];
+      content: string;
     };
-    const buffer = new Uint8Array(content.content);
+    const buffer = base64ToBytes(content.content);
     const zip = await JSZip.loadAsync(buffer);
     const svgFile = zip.file("Pictures/image1.svg");
     expect(svgFile).not.toBeNull();
@@ -875,9 +877,9 @@ After list`;
       '<svg width="128" height="128"><circle cx="64" cy="64" r="40"/></svg>',
     );
     const content = vi.mocked(invoke).mock.calls[0][1] as {
-      content: number[];
+      content: string;
     };
-    const buffer = new Uint8Array(content.content);
+    const buffer = base64ToBytes(content.content);
     const zip = await JSZip.loadAsync(buffer);
     const manifest = await zip.file("META-INF/manifest.xml")!.async("text");
     expect(manifest).toContain('media-type="image/svg+xml"');
@@ -898,8 +900,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const xml = await zip.file("content.xml")!.async("text");
     expect(xml).toContain("<draw:frame");
     expect(xml).toContain("<draw:object");
@@ -918,8 +920,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const xml = await zip.file("content.xml")!.async("text");
     expect(xml).toContain("<draw:frame");
     expect(xml).toContain("<draw:object");
@@ -938,8 +940,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const xml = await zip.file("content.xml")!.async("text");
     expect(xml).toMatch(/<text:p[^>]*text:style-name="Math_20_Display"/);
     expect(xml).not.toMatch(
@@ -991,8 +993,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const xml = await zip.file("content.xml")!.async("text");
     expect(xml).not.toContain('text:style-name="Math_20_Display"');
     expect(xml).toContain('text:style-name="Text_20_body"');
@@ -1011,8 +1013,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const xml = await zip.file("content.xml")!.async("text");
     expect(xml).toContain('draw:style-name="Formula"');
     expect(xml).toContain("<draw:object");
@@ -1033,8 +1035,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
     expect(mathXml).toContain("<math");
     expect(mathXml).toContain("</math>");
@@ -1054,8 +1056,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const manifest = await zip.file("META-INF/manifest.xml")!.async("text");
     expect(manifest).toContain(
       'media-type="application/vnd.oasis.opendocument.formula"',
@@ -1077,8 +1079,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const xml = await zip.file("content.xml")!.async("text");
     expect(xml).toContain("<draw:frame");
     expect(xml).toContain("<draw:object");
@@ -1100,8 +1102,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const xml = await zip.file("content.xml")!.async("text");
     expect(xml).toMatch(/<text:p[^>]*text:style-name="Math_20_Display"/);
     expect(xml).toContain('draw:style-name="Formula"');
@@ -1121,8 +1123,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
     expect(mathXml).toContain("<math");
     expect(mathXml).toContain("</math>");
@@ -1146,8 +1148,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const xml = await zip.file("content.xml")!.async("text");
     expect(mockRenderMathToPng).toHaveBeenCalled();
     expect(xml).toContain('draw:mime-type="image/png"');
@@ -1167,8 +1169,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
     expect(mathXml).toContain("<math");
     expect(mathXml).toContain("</math>");
@@ -1188,8 +1190,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
     expect(mathXml).toContain("<math");
     expect(mathXml).toContain("</math>");
@@ -1211,8 +1213,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
     expect(mathXml).toContain("<math");
     expect(mathXml).toContain("</math>");
@@ -1237,8 +1239,8 @@ After list`;
     vi.mocked(save).mockResolvedValue("/tmp/test.odt");
     vi.mocked(invoke).mockResolvedValue(undefined);
     await odtExporter.export(ctx);
-    const content = vi.mocked(invoke).mock.calls[0][1] as { content: number[] };
-    const zip = await JSZip.loadAsync(new Uint8Array(content.content));
+    const content = vi.mocked(invoke).mock.calls[0][1] as { content: string };
+    const zip = await JSZip.loadAsync(base64ToBytes(content.content));
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
     expect(mathXml).toContain("<math");
     expect(mathXml).toContain("</math>");
@@ -1882,7 +1884,8 @@ describe("ODT rasterization options", () => {
         .mocked(invoke)
         .mock.calls.find((c) => c[0] === "write_file_binary");
       const zip = await JSZip.loadAsync(
-        new Uint8Array((writeCall![1] as { content: number[] }).content),
+        // Bytes cross IPC as base64 (write_file_binary's payload contract).
+        base64ToBytes((writeCall![1] as { content: string }).content),
       );
       const xml = await zip.file("content.xml")!.async("text");
       expect(xml).toContain('svg:width="2.0000in"');

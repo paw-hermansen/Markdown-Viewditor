@@ -16,11 +16,7 @@
  */
 import type { PdfOutputStyle } from "$lib/types";
 
-export const PDF_STYLE_VALUES = [
-  "theme",
-  "neutral-dark",
-  "neutral-always",
-] as const;
+const PDF_STYLE_VALUES = ["theme", "neutral-dark", "neutral-always"] as const;
 
 export const DEFAULT_PDF_STYLE: PdfOutputStyle = "neutral-dark";
 

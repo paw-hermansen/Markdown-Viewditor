@@ -14,7 +14,7 @@ exporters/typst-pdf.ts          save dialog → invoke("compile_typst_pdf", { ma
        ├─ math.ts               KaTeX → PNG images (theme ink, viewer size)
        ├─ diagrams.ts           Mermaid/SMILES/Vega-Lite → SVG (variant chain) or PNG
        └─ theme.ts              probe-based theme sample → #set rules
-src-tauri/commands/typst_export.rs   font book (OnceLock) → font passes → typst::compile → typst-pdf
+src-tauri/commands/typst/{world,fonts,compile}.rs   font book (shared fontdb) → font passes → typst::compile → typst-pdf
 ```
 
 Pinned crates: `typst`, `typst-pdf`, `typst-assets` at `=0.15.1` (they must
@@ -321,7 +321,7 @@ Raw Mermaid SVG relies on browser leniency that usvg does not share:
 Crumbs pin `=0.15.1` (typst, typst-pdf, typst-assets together). rustc ≥ 1.92
 is required. Before any bump:
 
-1. Re-run the Rust contract tests in `typst_export.rs` (string literals,
+1. Re-run the Rust contract tests in `commands/typst/` (string literals,
    determinism, font-book resolution, serif-fallback guards).
 2. Re-run the visual pass in `testing/TEST-PLAN.md` §S7 typeset rows against
    `testing/MathChemMermaid-All.md` — sizes and wraps can move.

@@ -30,11 +30,17 @@ export interface QuitHost {
   confirmAllUnsaved(message: string): Promise<boolean>;
 }
 
-/** True when any window other than `label` is open. */
+/**
+ * True when any *document* window other than `label` is open. The transient
+ * "print" window is not one — the same rule the Quit All walk below applies.
+ * Counting it here would push the last real window down the
+ * `dropWindowSession()` branch of `handleCloseWindow` and throw away a
+ * session that was supposed to come back at the next launch.
+ */
 export async function otherWindowsExist(label: string): Promise<boolean> {
   try {
     const all = await Window.getAll();
-    return all.some((w) => w.label !== label);
+    return all.some((w) => w.label !== label && w.label !== "print");
   } catch {
     return false;
   }
@@ -94,6 +100,11 @@ export function createQuitProtocol(host: QuitHost) {
         const id = `${host.label}-quit-${Date.now()}-${Math.random().toString(36).slice(2)}`;
         if (!(await requestQuitGate(label, id))) return;
       }
+      // Settle this window's own write LAST. The gate walk is interactive and
+      // this window stays live and usable throughout it, so anything that
+      // changed since the flush above would otherwise die with the webview.
+      // Each other window flushes itself when it answers its own gate.
+      await flushSettings();
       await invoke("quit_app");
     } catch (e) {
       toast.error("Quit failed", String(e));

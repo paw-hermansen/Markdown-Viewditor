@@ -144,7 +144,8 @@
 
   $effect(() => {
     if (!menu) return;
-    const me = ownLabel();
+    // Outside Tauri there is one window and "main" is the truth.
+    const me = ownLabel() ?? "main";
     void invoke<{ label: string; title: string }[]>('list_windows')
       .then((wins) => {
         windowChoices = wins.filter((w) => w.label !== me);

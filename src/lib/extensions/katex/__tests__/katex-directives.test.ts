@@ -93,6 +93,36 @@ describe("KaTeX directive rendering", () => {
     expect(r.html).not.toContain("--katex-font-scale");
   });
 
+  it("applies the layout cell's align to $$ display math", async () => {
+    // The cell fallbacks govern the cell's content — `$$` blocks included
+    // (§6.3), matching what the export engines have always emitted.
+    const src = '::: {cols=1 col1="align=right"}\n\n$$\nx^2\n$$\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain('class="katex-block" data-align="right"');
+  });
+
+  it("keeps math directives above the cell align for $$ display math", async () => {
+    // The directive tier is above the cell: align=left must survive the
+    // right-aligned cell (align=center would render the default path —
+    // it IS the schema default).
+    const src =
+      '<!-- math: align=left -->\n\n::: {cols=1 col1="align=right"}\n\n$$\nx^2\n$$\n\n:::';
+    const r = await renderMarkdown(src);
+    expect(r.html).toContain('class="katex-block" data-align="left"');
+    expect(r.html).not.toContain('class="katex-block" data-align="right"');
+  });
+
+  it("keeps fleqn above the cell align for $$ display math", async () => {
+    const src =
+      '<!-- math: fleqn -->\n\n::: {cols=1 col1="align=right"}\n\n$$\nx^2\n$$\n\n:::';
+    const r = await renderMarkdown(src);
+    // fleqn is the alias of align=left: the display renders left even in
+    // the right-aligned cell.
+    expect(r.html).toContain("fleqn");
+    expect(r.html).toContain('class="katex-block" data-align="left"');
+    expect(r.html).not.toContain('class="katex-block" data-align="right"');
+  });
+
   it("keeps fence attrs above the cell align fallback for ```math fences", async () => {
     const src =
       '::: {cols=1 col1="align=right"}\n\n```math {align=left}\nx^2\n```\n\n:::';

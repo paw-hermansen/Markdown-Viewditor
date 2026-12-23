@@ -40,6 +40,27 @@ would otherwise consume the backslash and hide the delimiter.
   splice math tokens into html_block content with `map: null`, which strips
   `data-line` anchors and breaks scroll-sync.
 
+## Math in Layout Cells
+
+The layout cell's fallbacks (§6.3 of the layout plan, contract in
+`cell-fallback.ts`) govern the cell's **content** — display math included:
+
+- **`align`** is the tier below fence attrs and directive state
+  (`fleqn` is the alias of `align=left` and stays above it). It applies to
+  ` ```math ` fences and `$$…$$` blocks alike; inline math ignores it
+  (it is display-only). The viewer resolves it in `math-anchors.ts` through
+  the shared `fence-resolve.ts`; the export engines resolve the same tier in
+  `export/resolve-options.ts`, so screen and output agree.
+- **`scale`** is a font-size multiplier on the cell
+  (`layout/styles.ts`: `font-size: calc(1em * var(--cell-scale))`), and
+  KaTeX is em-based — math inherits the scale on screen and through DOCX
+  run sizes. The raster captures (ODT/DOCX/Typst math PNGs) and the ODT
+  MathML path multiply at their emit instead (`targetFontSize × cellScale`)
+  because a raster capture has no inheritance to ride. The size-option fold
+  (`scaleDisplayOption`) is therefore **diagram-only** (`scale`/
+  `maxWidth`): folding `fontsize` in as well would double-scale. The unit
+  pin lives in `cell-fallback.test.ts` ("the cell scale's size option").
+
 ## Math Raster Batching (`math-render.ts`)
 
 `renderMathToPng` / `renderMathToPngBatch` share one pipeline

@@ -9,10 +9,16 @@ import { RESET } from "./fence-options";
  *
  *  - `align`: the cell's alignment is the fallback *below* fence attrs and
  *    directive state — a fence that set `align` (either layer) keeps it.
+ *    The tier governs the cell's CONTENT: `$$` display math carries the
+ *    same fallbacks (layout stamps math_block tokens too).
  *  - `scale`: the cell's content scale multiplies the fence's display size
  *    (cell scale × fence scale) through the extension's size option — `scale`,
  *    or `maxWidth` for Mermaid-style hosts — clamped to that option's schema
- *    range (mirroring what the schema merge would do).
+ *    range (mirroring what the schema merge would do). Math is NOT folded
+ *    here: the cell's scale is a font-size multiplier on the cell
+ *    (layout/styles.ts) and KaTeX is em-based, so it inherits the scale on
+ *    screen while the raster and MathML paths multiply at their emit. Folding
+ *    `fontsize` in as well would double-scale.
  *  - `overflow` → `fitToWidth`: the cell's overflow mode is the fallback
  *    for the fences' `fitToWidth` (plan §6.3): `scroll` keeps wide content
  *    at size (the diagram's own scroll wrapper scrolls), `fit` shrinks it

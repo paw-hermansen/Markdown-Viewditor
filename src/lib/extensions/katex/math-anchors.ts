@@ -36,17 +36,37 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
     md.renderer.rules.math_block = function (tokens, idx, options, env, self) {
       const token = tokens[idx];
 
-      // Get directive state at this token's position.
-      const pos = token.meta?._parentStreamIndex as number | undefined;
-      const directiveState = getDirectiveState(env, "math", pos);
-
-      const hasDirectives = hasNonDefaultDirectives(directiveState);
+      // The one shared resolution path (fence-resolve.ts): directive state
+      // at this token's position, with the enclosing layout cell's fallbacks
+      // below it — the cell's align governs the cell's content, `$$` display
+      // math included (§6.3). `fleqn` is the alias of align=left and stays
+      // above the cell fallback.
+      const pos = (token.meta?._parentStreamIndex as number | undefined) ?? idx;
+      const resolution = resolveFenceTokenLayers(
+        token,
+        env,
+        pos,
+        "math",
+        KATEX_OPTIONS_SCHEMA,
+        { alignAliasKeys: ["fleqn"] },
+      );
+      const directiveState = resolution.directiveState;
+      const hasCellAlign =
+        cellAlignFallback(
+          KATEX_OPTIONS_SCHEMA,
+          resolution.fenceOpts,
+          directiveState,
+          resolution.cellFallback,
+          ["fleqn"],
+        ) !== null;
 
       let html: string;
-      if (hasDirectives) {
-        // Merge directives with schema defaults and render directly.
-        const merged = mergeOptions(KATEX_OPTIONS_SCHEMA, directiveState, {});
-        html = renderMathBlockWithOptions(token.content, true, merged);
+      if (hasNonDefaultDirectives(directiveState) || hasCellAlign) {
+        html = renderMathBlockWithOptions(
+          token.content,
+          true,
+          resolution.options,
+        );
       } else {
         // Use the default @vscode renderer.
         html = mathBlockRule(tokens, idx, options, env, self);

@@ -91,6 +91,28 @@ describe("viewer/export fence-option equivalence", () => {
     expect(viewer.align).toBe("center");
   });
 
+  it("math: the cell align fills in below directives on both sides", () => {
+    // The export engines have always aligned $$ math with its cell; the
+    // viewer now matches (katex-directives pins that side).
+    const viewer = resolveFenceTokenOptions(
+      { info: undefined, meta: { _cellAlign: "right" } },
+      streamEnv("math", []),
+      0,
+      "math",
+      KATEX_OPTIONS_SCHEMA,
+      { alignAliasKeys: ["fleqn"] },
+    );
+    const exported = resolveFenceOptions(
+      { directiveStateMap: [], cell: { align: "right" } },
+      KATEX_OPTIONS_SCHEMA,
+      0,
+      {},
+      { alignAliasKeys: ["fleqn"] },
+    );
+    expect(exported).toEqual(viewer);
+    expect(viewer.align).toBe("right");
+  });
+
   it("reset-only states resolve to defaults on both sides", () => {
     const entries: Entries = [[0, { maxWidth: 400 }]];
     const info = "mermaid { !maxWidth }";

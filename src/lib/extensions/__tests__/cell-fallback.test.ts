@@ -124,6 +124,38 @@ describe("isExplicit", () => {
   });
 });
 
+describe("the cell scale's size option", () => {
+  it("folds into schema-declared diagram sizes only (scale/maxWidth)", () => {
+    // Math's `fontsize` is deliberately NOT a cell-scale size option: the
+    // cell's scale is a font-size multiplier on the cell (§6.4) and math is
+    // em-based, so it inherits the scale on screen while the raster and
+    // MathML paths multiply at their emit. Folding here would double-scale.
+    const mathLike: FenceOptionSchema = {
+      fontsize: { type: "number", default: 1, min: 0.3, max: 5 },
+    };
+    const scaled = applyCellFallbacks(
+      mathLike,
+      { fontsize: 1.5 },
+      {},
+      {},
+      { scale: 2 },
+    );
+    expect(scaled.fontsize).toBe(1.5);
+
+    const diagramLike: FenceOptionSchema = {
+      maxWidth: { type: "number", default: 800, min: 200, max: 2000 },
+    };
+    const scaledDiagram = applyCellFallbacks(
+      diagramLike,
+      { maxWidth: 800 },
+      {},
+      {},
+      { scale: 2 },
+    );
+    expect(scaledDiagram.maxWidth).toBe(1600);
+  });
+});
+
 describe("cellAlignFallback", () => {
   it("returns the cell align when neither layer set an alignment", () => {
     expect(cellAlignFallback(schema, {}, {}, { align: "right" })).toBe("right");

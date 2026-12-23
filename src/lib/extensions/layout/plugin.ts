@@ -301,18 +301,35 @@ function layoutResolveRule(state: ResolveStateLike): void {
     } else if (token.type === "layout_close") {
       grid = null;
       cellByIndex = null;
-    } else if (token.type === "fence" && currentCell) {
-      // Fence fallback metadata (§6.3/§6.4): the cell's align is the
+    } else if (
+      (token.type === "fence" || token.type === "math_block") &&
+      currentCell
+    ) {
+      // Cell fallback metadata (§6.3/§6.4): the cell's align is the
       // fallback below fence attrs + directive state, the cell's scale
       // multiplies the fence's display size, and the cell's overflow mode
-      // is the fallback for fitToWidth — fence-plugin.ts applies all three.
-      const meta = (token.meta ?? {}) as LayoutFenceFallbackMeta;
-      meta._cellAlign = currentCell.align;
-      meta._cellScale = currentCell.scale;
-      meta._cellOverflow = currentCell.overflow;
-      token.meta = meta;
+      // is the fallback for fitToWidth. Stamped on fences and `$$` display
+      // math alike — the fallbacks govern the cell's content. `math_inline`
+      // is exempt: align is display-only for inline math, and the scale
+      // rides the cell's font-size (§6.4), not the size option.
+      stampCellFallbacks(token, currentCell);
+    } else if (token.type === "inline" && currentCell && token.children) {
+      // `$$…$$` can also arrive as a math_block child of an inline token
+      // (the bare-block forms) — same fallbacks as the top-level ones.
+      for (const child of token.children) {
+        if (child.type === "math_block") stampCellFallbacks(child, currentCell);
+      }
     }
   }
+}
+
+/** Stamp the cell's fallback metadata (§6.3) onto one content token. */
+function stampCellFallbacks(token: Token, cell: ResolvedLayoutCell): void {
+  const meta = (token.meta ?? {}) as LayoutFenceFallbackMeta;
+  meta._cellAlign = cell.align;
+  meta._cellScale = cell.scale;
+  meta._cellOverflow = cell.overflow;
+  token.meta = meta;
 }
 
 function applyContainerAttrs(token: Token, grid: ResolvedLayoutGrid): void {

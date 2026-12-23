@@ -271,8 +271,12 @@ describe("renderMathToMathml", () => {
 
 describe("renderMathToPng", () => {
   it("rejects invalid scale", async () => {
-    await expect(renderMathToPng("x", false, 0)).rejects.toThrow(/scale/);
-    await expect(renderMathToPng("x", false, -1)).rejects.toThrow(/scale/);
+    await expect(
+      renderMathToPng({ tex: "x", displayMode: false, resolution: 0 }),
+    ).rejects.toThrow(/scale/);
+    await expect(
+      renderMathToPng({ tex: "x", displayMode: false, resolution: -1 }),
+    ).rejects.toThrow(/scale/);
   });
 
   it("rejects invalid resolution in options object", async () => {
@@ -311,9 +315,9 @@ describe("renderMathToPng", () => {
     try {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       delete (globalThis as any).document;
-      await expect(renderMathToPng("x", false, 1)).rejects.toThrow(
-        /no DOM available/,
-      );
+      await expect(
+        renderMathToPng({ tex: "x", displayMode: false, resolution: 1 }),
+      ).rejects.toThrow(/no DOM available/);
     } finally {
       (globalThis as { document?: unknown }).document = originalDocument;
     }
@@ -352,15 +356,27 @@ describe("renderMathToPng", () => {
       // In jsdom, horizontal crop can't work (no getImageData), so the
       // returned width includes the horizontal buffer on both sides.
       const expectedW = FAKE_W + 2 * HORIZONTAL_BUFFER;
-      const r1 = await renderMathToPng("x^2", false, 1);
+      const r1 = await renderMathToPng({
+        tex: "x^2",
+        displayMode: false,
+        resolution: 1,
+      });
       expect(r1.widthPx).toBe(expectedW);
 
       // Same width regardless of scale — `scale` only affects the
       // bitmap inside the PNG, not the CSS layout size.
-      const r2 = await renderMathToPng("x^2", false, 2);
+      const r2 = await renderMathToPng({
+        tex: "x^2",
+        displayMode: false,
+        resolution: 2,
+      });
       expect(r2.widthPx).toBe(expectedW);
 
-      const r3 = await renderMathToPng("x^2", false, 3);
+      const r3 = await renderMathToPng({
+        tex: "x^2",
+        displayMode: false,
+        resolution: 3,
+      });
       expect(r3.widthPx).toBe(expectedW);
     } finally {
       Element.prototype.getBoundingClientRect = origRect;
@@ -394,7 +410,7 @@ describe("renderMathToPng", () => {
       // The mock's call history accumulates across tests in this file —
       // clear it so the assertions below only see this test's calls.
       mockedHtml2Canvas.mockClear();
-      await renderMathToPng("x^2", false, 2);
+      await renderMathToPng({ tex: "x^2", displayMode: false, resolution: 2 });
       expect(mockedHtml2Canvas).toHaveBeenCalled();
       for (const call of mockedHtml2Canvas.mock.calls) {
         expect(call[1]).toBeDefined();
@@ -429,7 +445,7 @@ describe("renderMathToPng", () => {
     const mockedHtml2Canvas = vi.mocked(html2canvas);
     try {
       mockedHtml2Canvas.mockClear();
-      await renderMathToPng("x^2", false, 1);
+      await renderMathToPng({ tex: "x^2", displayMode: false, resolution: 1 });
 
       const el = document.createElement("div");
       document.body.appendChild(el);
@@ -525,7 +541,11 @@ describe("renderMathToPng", () => {
     };
 
     try {
-      await renderMathToPng("a+b=c", false, 1);
+      await renderMathToPng({
+        tex: "a+b=c",
+        displayMode: false,
+        resolution: 1,
+      });
       expect(faceLoad).toHaveBeenCalledTimes(2);
       expect(otherLoad).not.toHaveBeenCalled();
     } finally {
@@ -605,9 +625,9 @@ describe("renderMathToPng", () => {
     });
 
     try {
-      await expect(renderMathToPng("x^2", false, 1)).rejects.toThrow(
-        "capture failed",
-      );
+      await expect(
+        renderMathToPng({ tex: "x^2", displayMode: false, resolution: 1 }),
+      ).rejects.toThrow("capture failed");
 
       expect(parentAtCapture?.id).toBe("katex-raster-host");
       expect(capturedTarget?.parentElement).toBeNull();
@@ -656,7 +676,11 @@ describe("renderMathToPng", () => {
       } as DOMRect;
     };
     try {
-      const r = await renderMathToPng("x^2 \\tag{7.a}", true, 1);
+      const r = await renderMathToPng({
+        tex: "x^2 \\tag{7.a}",
+        displayMode: true,
+        resolution: 1,
+      });
       // Display math keeps its full page-width PNG (no horizontal crop).
       expect(r.widthPx).toBe(HOST_W);
     } finally {
@@ -686,7 +710,11 @@ describe("renderMathToPng", () => {
       } as DOMRect;
     };
     try {
-      const r = await renderMathToPng("x^2", false, 1);
+      const r = await renderMathToPng({
+        tex: "x^2",
+        displayMode: false,
+        resolution: 1,
+      });
       // The inline target is line-box-sized; the mock has no pixels to
       // exercise the vertical crop, so this assertion focuses on width.
       expect(r.widthPx).toBe(FORMULA_W + 2 * HORIZONTAL_BUFFER);
@@ -717,14 +745,23 @@ describe("renderMathToPng", () => {
       } as DOMRect;
     };
     try {
-      const r = await renderMathToPng("x^2", false, 1, 11);
+      const r = await renderMathToPng({
+        tex: "x^2",
+        displayMode: false,
+        resolution: 1,
+        targetFontSize: 11,
+      });
       const expectedScale = 11 / 16;
       // In jsdom, horizontal crop can't work, so width includes buffer.
       const expectedW = (FORMULA_W + 2 * HORIZONTAL_BUFFER) * expectedScale;
       expect(r.widthPx).toBeCloseTo(expectedW, 4);
       // Without targetFontSize, width should be unscaled (but still
       // includes the buffer in jsdom).
-      const r2 = await renderMathToPng("x^2", false, 1);
+      const r2 = await renderMathToPng({
+        tex: "x^2",
+        displayMode: false,
+        resolution: 1,
+      });
       expect(r2.widthPx).toBe(FORMULA_W + 2 * HORIZONTAL_BUFFER);
     } finally {
       Element.prototype.getBoundingClientRect = origRect;

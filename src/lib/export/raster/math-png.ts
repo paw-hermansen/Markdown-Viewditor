@@ -62,22 +62,8 @@ const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex-font-s
  * @returns The PNG bytes and logical dimensions in CSS px.
  */
 export async function renderMathToPng(
-  texOrOptions: string | MathPngOptions,
-  displayMode?: boolean,
-  scale?: number,
-  targetFontSize?: number,
+  opts: MathPngOptions,
 ): Promise<RenderedMathPng> {
-  // Support both the old positional signature and the new options object.
-  const opts: MathPngOptions =
-    typeof texOrOptions === "string"
-      ? {
-          tex: texOrOptions,
-          displayMode: displayMode ?? false,
-          resolution: scale ?? 1,
-          targetFontSize,
-        }
-      : texOrOptions;
-
   // Cross-export cache hit (Phase 5): keyed on the options AND the
   // capture-environment fingerprint, so a hit is exactly the pixels a
   // fresh render would produce — and zoom/theme/DPR drift keys out

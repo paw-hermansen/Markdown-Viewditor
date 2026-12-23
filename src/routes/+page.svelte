@@ -87,8 +87,13 @@ import type { FindMatch } from "$lib/utils/find-matches";
   let unlistenMissingFiles: (() => void) | undefined;
   let unregisterZoomAnchor: (() => void) | undefined;
 
-  /** This window's label ("main", or "doc-N" for a moved/copied tab). */
-  const windowLabel = currentWindowLabel();
+  /**
+   * This window's label ("main", or "doc-N" for a moved/copied tab). It is
+   * only unreadable outside Tauri, where there is one window and "main" is
+   * the truth. Guessing is safe here: the listeners below are scoped to this
+   * label, so a wrong one misses events instead of receiving another window's.
+   */
+  const windowLabel = currentWindowLabel() ?? "main";
 
   // The document/tab session actions (commands/file-ops.ts) need the live
   // pane handles and the scroll-sync driver; everything else is stores.

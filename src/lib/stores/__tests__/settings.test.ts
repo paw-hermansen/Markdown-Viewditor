@@ -6,7 +6,10 @@ const mockStore = {
   save: vi.fn(),
 };
 
-const { mockWindow } = vi.hoisted(() => ({ mockWindow: { label: "main" } }));
+const { mockWindow, mockGetCurrentWindow } = vi.hoisted(() => ({
+  mockWindow: { label: "main" as string },
+  mockGetCurrentWindow: vi.fn(),
+}));
 
 vi.mock("@tauri-apps/plugin-store", () => ({
   Store: {
@@ -15,7 +18,7 @@ vi.mock("@tauri-apps/plugin-store", () => ({
 }));
 
 vi.mock("@tauri-apps/api/window", () => ({
-  getCurrentWindow: () => mockWindow,
+  getCurrentWindow: mockGetCurrentWindow,
 }));
 
 import {
@@ -43,6 +46,8 @@ describe("settings store", () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     mockWindow.label = "main";
+    // Reset per test: the "label cannot be read" cases replace this.
+    mockGetCurrentWindow.mockImplementation(() => mockWindow);
     settingsState.viewMode = "split";
     settingsState.editorFontSize = 14;
     settingsState.editorFontFamily = "'JetBrains Mono', 'Fira Code', monospace";
@@ -340,6 +345,82 @@ describe("settings store", () => {
       // A fresh doc window restores nothing — and must not inherit main's.
       expect(getSessionSnapshot()).toEqual({ openTabs: [], activeTab: 0 });
       expect(settingsState.openTabs).toEqual([]);
+    });
+  });
+
+  describe("a window that cannot name itself", () => {
+    const mainTabs = [{ path: "/main.md", viewMode: "split", splitRatio: 0.5 }];
+    const mainSession = {
+      openTabs: mainTabs,
+      activeTab: 0,
+      theme: "github-dark",
+      zoom: 1,
+    };
+
+    /** Simulate a window whose label cannot be read (utils/window-label.ts). */
+    function unlabeledWindow() {
+      mockGetCurrentWindow.mockImplementation(() => {
+        throw new TypeError("no webview metadata");
+      });
+    }
+
+    it("persists the global settings but claims no session slot", async () => {
+      mockStore.get.mockResolvedValue({
+        openTabs: mainTabs,
+        activeTab: 0,
+        viewerTheme: "github-dark",
+        zoomLevel: 1,
+        windowSessions: { main: mainSession },
+      });
+      unlabeledWindow();
+      await loadSettings();
+
+      // This window is working on its own document. A guessed "main" here is
+      // exactly how that tab ends up in main's session slot.
+      updateSetting("openTabs", [
+        { path: "/mine.md", viewMode: "split", splitRatio: 0.5 },
+      ]);
+      updateSetting("editorFontSize", 18);
+      await flushSettings();
+
+      const written = mockStore.set.mock.calls.at(-1)![1] as Record<
+        string,
+        unknown
+      >;
+      // The global key reaches disk...
+      expect(written.editorFontSize).toBe(18);
+      // ...but main's session and mirrors are untouched, because this window
+      // claimed no slot to write into.
+      expect(written.windowSessions).toEqual({ main: mainSession });
+      expect(written.openTabs).toEqual(mainTabs);
+      expect(written.activeTab).toBe(0);
+    });
+
+    it("does not drop another window's session on close", async () => {
+      mockStore.get.mockResolvedValue({
+        windowSessions: {
+          main: mainSession,
+          "doc-1": {
+            openTabs: [
+              { path: "/mine.md", viewMode: "split", splitRatio: 0.5 },
+            ],
+            activeTab: 0,
+            theme: "nord",
+            zoom: 1,
+          },
+        },
+      });
+      unlabeledWindow();
+      await loadSettings();
+
+      await dropWindowSession();
+
+      // Guessing "main" here would have deleted main's session.
+      expect(mockStore.set).not.toHaveBeenCalled();
+      expect(Object.keys(settingsState.windowSessions).sort()).toEqual([
+        "doc-1",
+        "main",
+      ]);
     });
   });
 

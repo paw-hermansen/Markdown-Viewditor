@@ -53,7 +53,15 @@ export const settingsState = $state<Settings>({ ...DEFAULT_SETTINGS });
 let store: Store | null = null;
 let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
-let windowLabel = "main";
+/**
+ * This window's slot in `settings.windowSessions`. `null` when the label
+ * cannot be read (see utils/window-label.ts): such a window keeps its global
+ * settings but claims no slot at all, so it can never land in `main`'s and
+ * destroy it. Seeded here rather than only in `applyWindowSession`, so a
+ * write that beats `loadSettings` is already right; `applyWindowSession`
+ * re-derives it.
+ */
+let windowLabel: string | null = currentWindowLabel();
 /** Set when this window's session was dropped (closed while others live). */
 let sessionDropped = false;
 
@@ -159,7 +167,9 @@ function applyWindowSession(saved: Partial<Settings> | undefined): void {
   }
 
   settingsState.windowSessions = sessions;
-  const session = sessions[windowLabel];
+  // A window that cannot name itself has no slot to read either: it starts
+  // fresh, exactly like a new "doc-N" window.
+  const session = windowLabel ? sessions[windowLabel] : undefined;
   if (session) {
     settingsState.viewerTheme = session.theme;
     settingsState.openTabs = session.openTabs;
@@ -223,10 +233,15 @@ async function writeSettings(): Promise<void> {
     const sessions = {
       ...((current.windowSessions as Record<string, WindowSession>) ?? {}),
     };
-    if (sessionDropped) {
-      delete sessions[windowLabel];
-    } else {
-      sessions[windowLabel] = session;
+    // No label means no slot: leave `windowSessions` exactly as it is on
+    // disk, because writing under a guess would land in another window's
+    // session. The global keys below still persist.
+    if (windowLabel !== null) {
+      if (sessionDropped) {
+        delete sessions[windowLabel];
+      } else {
+        sessions[windowLabel] = session;
+      }
     }
     const next: Record<string, unknown> = {
       ...current,
@@ -250,7 +265,8 @@ async function writeSettings(): Promise<void> {
         next.zoomLevel = session.zoom;
       }
     } else {
-      // Never overwrite main's mirrors with this window's values.
+      // Never overwrite main's mirrors with this window's values — including
+      // when this window has no label to claim its own slot with.
       next.viewerTheme =
         (current.viewerTheme as string | undefined) ?? session.theme;
       next.openTabs = (current.openTabs as unknown[] | undefined) ?? [];
@@ -295,6 +311,9 @@ export async function flushSettings(): Promise<void> {
  * and write through immediately.
  */
 export async function dropWindowSession(): Promise<void> {
+  // A window that never named itself has nothing to drop — and guessing
+  // "main" here would delete main's session.
+  if (windowLabel === null) return;
   sessionDropped = true;
   const sessions = { ...settingsState.windowSessions };
   delete sessions[windowLabel];

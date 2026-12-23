@@ -122,7 +122,9 @@ export function createFileOps(host: FileOpsHost) {
       .filter((p): p is string => p !== null);
     const active = tabsState.tabs.find((t) => t.id === tabsState.activeId);
     void invoke("report_tabs", {
-      label: currentWindowLabel(),
+      // Outside Tauri there is one window and "main" is the truth; a wrong
+      // entry here only degrades routing, which is best-effort anyway.
+      label: currentWindowLabel() ?? "main",
       title: active ? docName(active) : UNTITLED,
       paths,
     }).catch(() => {});

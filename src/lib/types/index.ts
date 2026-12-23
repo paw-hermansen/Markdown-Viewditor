@@ -54,6 +54,14 @@ export interface WindowSession {
   zoom: number;
 }
 
+/**
+ * The tabs one window restores at startup — the tab half of a
+ * `WindowSession`. Captured from the loaded session the moment settings are
+ * applied, because `Settings.openTabs` is the *live* mirror and does not
+ * survive the first tab-persist write (see `stores/settings.svelte.ts`).
+ */
+export type SessionSnapshot = Pick<WindowSession, "openTabs" | "activeTab">;
+
 export interface Settings {
   viewMode: ViewMode;
   editorFontSize: number;

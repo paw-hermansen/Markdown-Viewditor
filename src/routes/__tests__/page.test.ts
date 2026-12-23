@@ -33,6 +33,7 @@ const {
   mockSetZoom,
   mockToastError,
   mockFlushSettings,
+  mockDropWindowSession,
 } = vi.hoisted(() => {
   const mockFileState = {
     currentFile: null as string | null,
@@ -85,6 +86,7 @@ const {
     mockSetZoom: vi.fn().mockResolvedValue(undefined),
     mockToastError: vi.fn(),
     mockFlushSettings: vi.fn().mockResolvedValue(undefined),
+    mockDropWindowSession: vi.fn().mockResolvedValue(undefined),
   };
 });
 
@@ -217,8 +219,8 @@ vi.mock("$lib/stores/editor.svelte", () => ({
   updateWordCount: vi.fn(),
 }));
 
-vi.mock("$lib/stores/settings.svelte", () => ({
-  settingsState: {
+vi.mock("$lib/stores/settings.svelte", () => {
+  const settingsState = {
     viewMode: "split",
     editorFontSize: 14,
     editorFontFamily: "monospace",
@@ -226,22 +228,35 @@ vi.mock("$lib/stores/settings.svelte", () => ({
     editorWordWrap: false,
     viewerTheme: "github-dark",
     splitRatio: 0.5,
-    lastOpenedFile: null,
+    lastOpenedFile: null as string | null,
     openTabs: [] as { path: string; viewMode: string; splitRatio: number }[],
     activeTab: 0,
     zoomLevel: 1,
     windowSessions: {} as Record<string, unknown>,
-  },
-  loadSettings: vi.fn().mockResolvedValue(undefined),
-  updateViewMode: vi.fn(),
-  updateTheme: vi.fn(),
-  updateLastOpenedFile: vi.fn(),
-  updateSplitRatio: vi.fn(),
-  updateSetting: vi.fn(),
-  saveSettings: vi.fn(),
-  flushSettings: mockFlushSettings,
-  dropWindowSession: vi.fn().mockResolvedValue(undefined),
-}));
+  };
+  return {
+    settingsState,
+    // These tests seed `settingsState.openTabs` directly and never run
+    // `loadSettings`, so there is no load-time snapshot to read: deriving it
+    // from the mirror keeps `restoreSession` seeing what the test set up. The
+    // ordering this shields the tests from — the tab-persist effect rewriting
+    // that mirror before the restore reads it — is pinned for real in
+    // lib/session/__tests__/restore.test.ts.
+    getSessionSnapshot: () => ({
+      openTabs: settingsState.openTabs,
+      activeTab: settingsState.activeTab,
+    }),
+    loadSettings: vi.fn().mockResolvedValue(undefined),
+    updateViewMode: vi.fn(),
+    updateTheme: vi.fn(),
+    updateLastOpenedFile: vi.fn(),
+    updateSplitRatio: vi.fn(),
+    updateSetting: vi.fn(),
+    saveSettings: vi.fn(),
+    flushSettings: mockFlushSettings,
+    dropWindowSession: mockDropWindowSession,
+  };
+});
 
 vi.mock("$lib/stores/viewer.svelte", () => ({
   viewerState: { theme: "github-dark" },
@@ -619,6 +634,18 @@ describe("+page.svelte", () => {
       await capturedHandlers["quit-response"]!({ payload: { id, ok: true } });
 
       await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("quit_app"));
+
+      // The initiator settles its own write AFTER the gate walk, not only
+      // before it: the walk is interactive and this window stays live and
+      // usable throughout, so an earlier-only flush would lose whatever
+      // changed while it was in progress.
+      expect(mockFlushSettings).toHaveBeenCalled();
+      const lastFlush = mockFlushSettings.mock.invocationCallOrder.at(-1)!;
+      const quitAt =
+        mockInvoke.mock.invocationCallOrder[
+          mockInvoke.mock.calls.findIndex((c) => c[0] === "quit_app")
+        ];
+      expect(lastFlush).toBeLessThan(quitAt);
     });
 
     it("aborts the quit when a window cancels", async () => {
@@ -648,6 +675,40 @@ describe("+page.svelte", () => {
       await new Promise((r) => setTimeout(r, 30));
 
       expect(mockInvoke).not.toHaveBeenCalledWith("quit_app");
+    });
+  });
+
+  describe("Close Window", () => {
+    it("keeps the session when only the transient print window is left", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      vi.mocked(Window.getAll).mockResolvedValue([
+        { label: "main" },
+        { label: "print" },
+      ] as never);
+
+      getCommand("window.close")!.run();
+      await waitFor(() => expect(mockFlushSettings).toHaveBeenCalled());
+
+      // The print window is not a document window. This is the last real one,
+      // so its tabs are the "tabs come back next time" session.
+      expect(mockDropWindowSession).not.toHaveBeenCalled();
+    });
+
+    it("drops the session when another document window remains", async () => {
+      stubOpenedUrls([]);
+      render(Page);
+      vi.mocked(Window.getAll).mockResolvedValue([
+        { label: "main" },
+        { label: "doc-1" },
+      ] as never);
+
+      getCommand("window.close")!.run();
+      await waitFor(() => expect(mockDropWindowSession).toHaveBeenCalled());
+
+      // A window explicitly closed while others live must not come back — and
+      // must not flush its tabs into the session on the way out either.
+      expect(mockFlushSettings).not.toHaveBeenCalled();
     });
   });
 

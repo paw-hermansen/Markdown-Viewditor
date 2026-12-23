@@ -1,6 +1,11 @@
 import { Store } from "@tauri-apps/plugin-store";
 import { currentWindowLabel } from "$lib/utils/window-label";
-import type { Settings, ViewMode, WindowSession } from "$lib/types";
+import type {
+  Settings,
+  SessionSnapshot,
+  ViewMode,
+  WindowSession,
+} from "$lib/types";
 import { onDetectorsChanged, presetFor } from "$lib/utils/markdown-levels";
 
 const STORE_FILE = "settings.json";
@@ -51,6 +56,25 @@ let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 let windowLabel = "main";
 /** Set when this window's session was dropped (closed while others live). */
 let sessionDropped = false;
+
+/**
+ * What this launch restores. Taken in {@link applyWindowSession} — at load
+ * time, before the page exists — because `settingsState.openTabs` is a
+ * different thing and does not stay readable for long.
+ *
+ * `settingsState.openTabs` is the WRITE side: "the tabs to persist next",
+ * rewritten by the tab-persist effect in `+page.svelte` on its first flush.
+ * The restore path used to read that field, and the effect's first write —
+ * the still-empty placeholder tab — landed first, so every launch lost its
+ * saved session and collapsed to the `lastOpenedFile` fallback. One field
+ * was serving both roles; this is the read side, owned by the loader.
+ */
+let sessionSnapshot: SessionSnapshot = { openTabs: [], activeTab: 0 };
+
+/** The tabs this window restores at startup (see above). */
+export function getSessionSnapshot(): SessionSnapshot {
+  return sessionSnapshot;
+}
 
 /**
  * Named presets derive their `enabledFeatures` from the detector registry
@@ -116,7 +140,10 @@ function adoptBootstrapSession(sessions: Record<string, WindowSession>): void {
 function applyWindowSession(saved: Partial<Settings> | undefined): void {
   windowLabel = currentWindowLabel();
   sessionDropped = false;
-  const legacy = saved !== undefined && saved.windowSessions === undefined;
+  // `store.get` hands back null for an empty store (first run), and that is
+  // "no settings" — not a pre-multi-window blob. Reading `saved.windowSessions`
+  // on null threw and aborted the load before any session was applied.
+  const legacy = !!saved && saved.windowSessions === undefined;
   const sessions = { ...(saved?.windowSessions ?? {}) };
 
   if (legacy && windowLabel === "main") {
@@ -146,6 +173,14 @@ function applyWindowSession(saved: Partial<Settings> | undefined): void {
     settingsState.openTabs = [];
     settingsState.activeTab = 0;
   }
+
+  // Snapshot the restore copy while it is still the loaded session. The
+  // live mirror above is about to be rewritten by the tab-persist effect;
+  // `restoreSession` reads this instead (see `getSessionSnapshot`).
+  sessionSnapshot = {
+    openTabs: settingsState.openTabs.map((tab) => ({ ...tab })),
+    activeTab: settingsState.activeTab,
+  };
 }
 
 export async function loadSettings(): Promise<void> {

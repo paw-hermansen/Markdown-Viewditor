@@ -1,7 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { DEFAULT_CONTENT } from "$lib/stores/editor.svelte";
 import { closeFile } from "$lib/stores/file.svelte";
-import { settingsState } from "$lib/stores/settings.svelte";
+import { getSessionSnapshot, settingsState } from "$lib/stores/settings.svelte";
 import {
   createTab,
   findTabByPath,
@@ -54,10 +54,15 @@ export function reportMissingFiles(missing: string[]): void {
 
 /** Restore this window's session on mount. */
 export async function restoreSession(host: SessionRestoreHost): Promise<void> {
-  // The session snapshot this launch restores (captured before any tab
-  // mutates the persisted copy).
-  const savedTabs = settingsState.openTabs;
-  const savedActiveTab = settingsState.activeTab;
+  // The session snapshot this launch restores — deliberately NOT
+  // `settingsState.openTabs`. That field is the write side ("the tabs to
+  // persist next") and the tab-persist effect in +page.svelte rewrites it on
+  // its first flush, which lands before this function runs. Reading it there
+  // threw the saved session away and collapsed every launch to the
+  // `lastOpenedFile` fallback below. The loader captured this copy at load
+  // time (see stores/settings.svelte.ts).
+  const { openTabs: savedTabs, activeTab: savedActiveTab } =
+    getSessionSnapshot();
   // Only main drains the startup files: the drain is one-shot and belongs
   // to the window that was launched with them (a child must never steal
   // them). Children start from their own session only.

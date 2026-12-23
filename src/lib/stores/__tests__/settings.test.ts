@@ -29,6 +29,7 @@ import {
   saveSettings,
   flushSettings,
   dropWindowSession,
+  getSessionSnapshot,
 } from "../settings.svelte";
 import {
   presetFor,
@@ -260,6 +261,7 @@ describe("settings store", () => {
     });
 
     it("should keep defaults when no saved settings", async () => {
+      const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
       mockStore.get.mockResolvedValue(null);
 
       await loadSettings();
@@ -267,6 +269,11 @@ describe("settings store", () => {
       expect(settingsState.viewMode).toBe("split");
       expect(settingsState.editorFontSize).toBe(14);
       expect(settingsState.zoomLevel).toBe(1);
+      // An empty store is "no settings", not a pre-multi-window blob. It must
+      // not throw inside the session migration and take the whole load down
+      // with it (which left `windowLabel` unset and skipped the session).
+      expect(errorSpy).not.toHaveBeenCalled();
+      errorSpy.mockRestore();
     });
 
     it("should handle store load error gracefully", async () => {
@@ -278,6 +285,61 @@ describe("settings store", () => {
 
       expect(settingsState.viewMode).toBe("split");
       errorSpy.mockRestore();
+    });
+  });
+
+  describe("getSessionSnapshot", () => {
+    it("returns the loaded session, not the live openTabs mirror", async () => {
+      mockStore.get.mockResolvedValue({
+        windowSessions: {
+          main: {
+            openTabs: [
+              { path: "/a.md", viewMode: "split", splitRatio: 0.5 },
+              { path: "/b.md", viewMode: "viewer", splitRatio: 0.3 },
+            ],
+            activeTab: 1,
+            theme: "github-dark",
+            zoom: 1,
+          },
+        },
+      });
+      await loadSettings();
+
+      // The tab-persist effect rewrites the live mirror on its first flush,
+      // before the startup restore has read it. That write used to eat the
+      // saved session; the snapshot must survive it.
+      updateSetting("openTabs", []);
+      updateSetting("activeTab", 0);
+
+      expect(settingsState.openTabs).toEqual([]);
+      expect(getSessionSnapshot()).toEqual({
+        openTabs: [
+          { path: "/a.md", viewMode: "split", splitRatio: 0.5 },
+          { path: "/b.md", viewMode: "viewer", splitRatio: 0.3 },
+        ],
+        activeTab: 1,
+      });
+    });
+
+    it("is empty in a window that has no session of its own", async () => {
+      mockStore.get.mockResolvedValue({
+        windowSessions: {
+          main: {
+            openTabs: [
+              { path: "/main.md", viewMode: "split", splitRatio: 0.5 },
+            ],
+            activeTab: 0,
+            theme: "github-dark",
+            zoom: 1,
+          },
+        },
+      });
+      mockWindow.label = "doc-1";
+      await loadSettings();
+
+      // A fresh doc window restores nothing — and must not inherit main's.
+      expect(getSessionSnapshot()).toEqual({ openTabs: [], activeTab: 0 });
+      expect(settingsState.openTabs).toEqual([]);
     });
   });
 

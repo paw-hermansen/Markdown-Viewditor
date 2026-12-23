@@ -697,10 +697,52 @@ export function layoutProbe() {
   return out;
 }
 
+/** Math overflow probe — the phantom-scrollbar class, measured in-browser. */
+export function mathOverflowProbe() {
+  const originals = [...document.querySelectorAll(".viewer-content .katex-block")];
+  // Also measure every block right-flushed: edge overhangs (the MathML
+  // static-position box, vlist corrections) only become phantom scroll when
+  // the formula hugs the right edge — the historically broken case.
+  const host = document.createElement("div");
+  host.style.cssText = "position:absolute;left:-9999px;top:0;width:800px;";
+  document.body.appendChild(host);
+  const measured = [];
+  for (const b of originals) {
+    measured.push({ el: b, label: "doc" });
+    const clone = b.cloneNode(true);
+    clone.setAttribute("data-align", "right");
+    host.appendChild(clone);
+    measured.push({ el: clone, label: "right-clone" });
+  }
+  const out = measured.map(({ el, label }) => {
+    const overflow = el.scrollWidth - el.clientWidth;
+    // A block either fits (no scroll) or is genuinely over-wide (a wide
+    // equation scrolls by a real margin). A 1–2px wiggle is the
+    // false-overflow class and must never appear.
+    return {
+      label,
+      align: el.getAttribute("data-align") ?? "center",
+      overflow,
+      phantom: overflow > 0 && overflow <= 2,
+    };
+  });
+  host.remove();
+  return out;
+}
+
 export async function layoutChecks(ctx) {
   const gates = [];
   const { html } = await ctx.render("layout", "atom-one-light");
   const grids = await ctx.probe(html, layoutProbe);
+  const math = await ctx.probe(html, mathOverflowProbe);
+  const phantom = math.filter((m) => m.phantom);
+  gates.push(
+    gate(
+      "2b.3: no phantom math scrollbars (formula that fits never scrolls)",
+      phantom.length === 0,
+      `${phantom.length} phantom / ${math.length} measured`,
+    ),
+  );
   gates.push(
     gate("2b.2: bordered grids found", grids.length >= 1, `${grids.length} grid(s)`),
   );
@@ -714,7 +756,13 @@ export async function layoutChecks(ctx) {
     );
   }
   await ctx.screenshot(html, "renders/layout-geometry");
-  return { gates, notes: [`grids: ${JSON.stringify(grids)}`] };
+  return {
+    gates,
+    notes: [
+      `grids: ${JSON.stringify(grids)}`,
+      `math-overflow: ${JSON.stringify(math)}`,
+    ],
+  };
 }
 
 /* ────────────────────── cross-engine comparison ───────────────────────── */

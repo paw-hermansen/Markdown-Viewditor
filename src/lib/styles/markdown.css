@@ -276,6 +276,21 @@
   left: -2em;
 }
 
+/* KaTeX's MathML (screen-reader) box is absolutely positioned with auto
+   edges, so it keeps its static position — which is flush against the
+   right edge of a right-aligned display, where its 1px width overflows
+   the .katex-block scroll container (overflow-x: auto above) as a phantom
+   scrollbar on a formula that fits. Same false-overflow family as the tag
+   vlist fix below (KaTeX#3254). Anchor it to the formula box and pin it
+   left: the box is clipped to a 1px dot for screen readers and must take
+   no layout space on any side. */
+.viewer-content .katex-display > .katex {
+  position: relative;
+}
+.viewer-content .katex-display > .katex > .katex-mathml {
+  left: 0;
+}
+
 /* align=right display math (data-align on the .katex-block wrapper):
    exact mirror of KaTeX's .fleqn flush-left rule. Over-wide formulas
    overflow to the right (scrollable) the same way centered math already

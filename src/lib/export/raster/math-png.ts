@@ -44,7 +44,9 @@ export { computeDomMatchScale } from "./capture";
 const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
 .katex-display.fleqn.leqno > .katex > .katex-html > .tag { left: -2em; }
 [data-align="right"] .katex-display > .katex { text-align: right; }
-[data-align="right"] .katex-display:not(.leqno) > .katex > .katex-html > .tag { position: static; margin-left: 1em; }`;
+[data-align="right"] .katex-display:not(.leqno) > .katex > .katex-html > .tag { position: static; margin-left: 1em; }
+.katex-display > .katex { position: relative; }
+.katex-display > .katex > .katex-mathml { left: 0; }`;
 
 /**
  * Render a LaTeX expression to a PNG bitmap by mounting KaTeX's HTML

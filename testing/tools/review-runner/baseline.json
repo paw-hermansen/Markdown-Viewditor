@@ -1,15 +1,15 @@
 {
   "entries": {
     "7.2-html-rendering-light": {
-      "digest": "sha256:5d5f2582a6559cc495aa79d46699074f48eaff21bc076fdfd732289217418107",
+      "digest": "sha256:80bbcaa03f5653c8967c9c317cea9d4cf36ab619f594ec7f884c6d6d54ea7b51",
       "file": "7.2-html-rendering-light/Rendering-All.html"
     },
     "7.2-html-rendering-dark": {
-      "digest": "sha256:401c3a4d0f83128fb508b0ad3acb6ebd23b2fbec76ad00d6da0177b637694069",
+      "digest": "sha256:73406bac6c3499923dd12caa93c244848f2c39a26ffeafd334f246dc1972e8a6",
       "file": "7.2-html-rendering-dark/Rendering-All.html"
     },
     "7.3-bundle-rendering": {
-      "digest": "sha256:cd20359df40bdafc3aa834bada0b3443398ad24eebf64dd9ddf8b00ee6febf53",
+      "digest": "sha256:141027cdd4666a87271a83207a11455ddebc2890ecabaf001f042df101409a1b",
       "file": "7.3-bundle-rendering/Rendering-All.zip"
     },
     "7.4-odt-mathchem-default": {
@@ -109,7 +109,7 @@
       "file": "7.14-pdf-header-full/Rendering-All.pdf"
     },
     "7.16-html-layout": {
-      "digest": "sha256:27972acdb057df8c10843916bc1bf542747a768bd6fd0c73e893db7637ed8505",
+      "digest": "sha256:3d4acdcb6e56b0bcb2a47470dc692c48306f8da53c7154c0bc646a74b256ce89",
       "file": "7.16-html-layout/Layout.html"
     },
     "7.16-odt-layout": {

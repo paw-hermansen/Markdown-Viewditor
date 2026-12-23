@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- Fixed a phantom scrollbar on right-aligned display math in layout cells: KaTeX's screen-reader MathML box is absolutely positioned with auto edges, so right-flushed it hung 1px past the math block's scroll box — a formula that fit showed a scrollbar that wiggled a pixel. The box is now anchored out of the overflow (it is a clipped 1px dot for screen readers and takes no layout space). The export capture host mirrors the rule, and the review runner gained a layout gate so the false-overflow class cannot come back.
 - Display math (`$$…$$`) in a layout cell now follows the cell's alignment
   on screen, matching what the exports have always produced. The cell's
   content scale already applied to math everywhere (it is a font-size

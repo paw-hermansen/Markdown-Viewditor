@@ -13,7 +13,7 @@
   import { revealItemInDir } from '@tauri-apps/plugin-opener';
   import TabContextMenu, { type TabMenuEntry } from './TabContextMenu.svelte';
   import { createFlipSprings } from '$lib/utils/flip-springs';
-  import { TabDrag, type TabItem } from './tab-drag.svelte';
+  import { TabDrag, type TabItem } from "$lib/utils/tab-drag.svelte";
 
   interface Props {
     onSelect: (id: number) => void;
@@ -62,7 +62,7 @@
   // ── Drag to reorder ─────────────────────────────────────────────────────
   // Pointer + touch gestures, edge auto-scroll, the yield/hysteresis swap
   // thresholds and the squeeze/tilt decorations live in TabDrag (see
-  // ./tab-drag.svelte.ts). The event attributes stay on the tabs so the
+  // $lib/utils/tab-drag.svelte.ts). The event attributes stay on the tabs so the
   // close button's stopPropagation contract is untouched; reordering is a
   // live `moveTab` splice — it never activates a tab.
   const drag = new TabDrag({
@@ -452,7 +452,7 @@
 
   /* Touch hold progress: the tab lifts into the drag at LONG_PRESS_MS and
      the bar completes at HOLD_MENU_MS (menu). Keep the duration in sync
-     with HOLD_MENU_MS in ./tab-drag.svelte.ts. */
+     with HOLD_MENU_MS in $lib/utils/tab-drag.svelte.ts. */
   .tab.holding::after {
     content: '';
     position: absolute;

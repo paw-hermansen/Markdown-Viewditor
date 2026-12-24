@@ -16,6 +16,11 @@
     type ViewportAnchor
   } from '$lib/utils/zoom-scroll-anchor';
   import { parseTaskMarker } from '$lib/utils/task-toggle';
+  import {
+    observeMathTagFit,
+    updateMathTagFit
+  } from '$lib/extensions/katex/math-tag-fit';
+  import { settingsState } from '$lib/stores/settings.svelte';
   import { openUrl, openPath } from '@tauri-apps/plugin-opener';
   import type { Frontmatter } from '$lib/types';
   import Spinner from '$lib/components/Spinner.svelte';
@@ -414,8 +419,25 @@
       if (viewerContentElement) {
         ensureImageAlt(viewerContentElement);
         enableTaskCheckboxes(viewerContentElement);
+        // Equation-number fit (pair mode) for the fresh DOM, and re-register
+        // the resize watchers on the current math blocks.
+        updateMathTagFit(viewerContentElement);
+        observeMathTagFit(viewerContentElement);
       }
     });
+  });
+
+  // The equation-number fit decision compares content widths in one
+  // coordinate space, so page zoom cancels out — except through the WebKit
+  // zoom floor (see .agents/guides/math-mermaid.md), which can widen
+  // script-heavy formulas below ~85%. Re-check on zoom changes; a zoom does
+  // not re-render the DOM, and CSS px sizes do not change under page zoom
+  // (so the resize watchers never fire for it).
+  $effect(() => {
+    const el = viewerContentElement;
+    void settingsState.zoomLevel;
+    if (!el) return;
+    updateMathTagFit(el);
   });
 
   // A frontmatter block with both `name` and `description` is treated as a

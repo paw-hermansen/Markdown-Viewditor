@@ -145,15 +145,24 @@ Fence attributes are placed in `{...}` after the `math` language identifier. The
 
 Alignment notes:
 
-- `align=left` is an alias for `fleqn` — both flush the display math left.
-  If `align` and `fleqn` disagree, a non-center `align` wins
-  (`align=right` right-aligns even with `fleqn` set).
-- With `align=right`, equation numbers stay on the right unless `leqno`
-  is set: the number sits just after the formula at the right margin.
-  With `align=left`, numbers stay at the right margin (the usual `fleqn`
-  look).
+- `align=left` is an alias for `fleqn` — both flush the display math left,
+  with no reserved indent. If `align` and `fleqn` disagree, a non-center
+  `align` wins (`align=right` right-aligns even with `fleqn` set).
+- Equation numbers reserve space only when a formula has one, with a 1em
+  gap to the formula:
+  - by default (and with `align=left`), the number sits at the right margin
+    when the container has room;
+  - with `align=right`, the number sits just after the formula at the right
+    margin;
+  - with `leqno`, the number is on the left — just before the formula for
+    `align=left`, at the left margin otherwise.
+
+  In tight containers (shrink-wrapped layout cells, very wide formulas) the
+  number moves next to the formula instead of overlapping it: it joins the
+  formula's line, and a centered formula centers with its number as one
+  line.
 - Formulas wider than the column scroll horizontally regardless of
-  alignment.
+  alignment; a numbered formula scrolls with its number after it.
 
 Examples:
 

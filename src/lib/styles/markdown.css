@@ -269,13 +269,6 @@
   margin-right: 0;
 }
 
-/* fleqn+leqno: move tag left outside the 2em padding so it doesn't
-   overlap the formula text. KaTeX CSS treats these as independent
-   modifiers and has no combined rule. */
-.viewer-content .katex-display.fleqn.leqno > .katex > .katex-html > .tag {
-  left: -2em;
-}
-
 /* KaTeX's MathML (screen-reader) box is absolutely positioned with auto
    edges, so it keeps its static position — which is flush against the
    right edge of a right-aligned display, where its 1px width overflows
@@ -291,6 +284,39 @@
   left: 0;
 }
 
+/* ===== Display-math equation-number space contract =====
+   A display formula reserves space for its equation number exactly when it
+   has one — `data-tag="left|right"` on the wrapper (math-tags.ts stamps it)
+   — and the 1em gap between formula and number lives on the number's inner
+   edge in EVERY placement, so the .tag box is exactly (number + gap): the
+   reservation math-tag-fit.ts measures. Three placements exist:
+   - absolute at the container edge (KaTeX stock) — centered math in roomy
+     containers: the formula truly centers, the number sits at the margin
+     like LaTeX;
+   - static in the formula's line box — the number joins the line (and is
+     moved before the formula when leqno puts it on the left);
+   - flex-pinned — the number reaches the far margin when the container has
+     room and hugs the formula when it does not (snug or over-wide: an
+     over-wide formula scrolls with its number after it, never under it).
+   Keep in sync with CAPTURE_HOST_STYLE (export/raster/math-png.ts), which
+   mirrors these rules for the raster capture host (it is outside
+   .viewer-content). Pinned by extensions/katex/__tests__/align-styles.test.ts. */
+.viewer-content .katex-display > .katex > .katex-html > .tag {
+  padding-left: 1em;
+}
+.viewer-content .katex-display.leqno > .katex > .katex-html > .tag {
+  padding-left: 0;
+  padding-right: 1em;
+}
+
+/* align=left: flush left with NO indent. KaTeX's stock .fleqn rule adds a
+   2em mathindent unconditionally (LaTeX's \mathindent, doing double duty
+   as a leqno gutter); the app owns alignment through data-align and
+   reserves number space only when the formula has a number. */
+.viewer-content .katex-block[data-align="left"] .katex-display.fleqn > .katex {
+  padding-left: 0;
+}
+
 /* align=right display math (data-align on the .katex-block wrapper):
    exact mirror of KaTeX's .fleqn flush-left rule. Over-wide formulas
    overflow to the right (scrollable) the same way centered math already
@@ -299,12 +325,11 @@
   text-align: right;
 }
 
-/* align=right keeps the equation tag on the right unless leqno is given.
+/* align=right keeps the equation number on the right unless leqno is given.
    KaTeX absolutely positions .tag at the display's right edge, where a
-   right-flush formula would run under it, so let the tag join the line
-   box: the formula then ends just before it (the tag's strut keeps it
-   baseline-aligned, like the absolute placement). leqno keeps its
-   absolute left-edge placement and needs no rule. */
+   right-flush formula would run under it, so let the number join the line
+   box: the formula then ends just before it (the number's strut keeps it
+   baseline-aligned, like the absolute placement). */
 .viewer-content
   .katex-block[data-align="right"]
   .katex-display:not(.leqno)
@@ -312,7 +337,101 @@
   > .katex-html
   > .tag {
   position: static;
-  margin-left: 1em;
+}
+
+/* align=left keeps the number at the right margin (the usual fleqn look)
+   when the container has room: a flex auto margin pins it there and
+   collapses in snug or over-wide containers so the number hugs the formula
+   instead of painting over it. Multi-line displays skip the flex (their
+   line breaks are inline-flow structure a flex row would collapse) and
+   take the static placement below. */
+.viewer-content
+  .katex-block[data-align="left"][data-tag="right"]:not([data-tag-multiline])
+  .katex-display
+  > .katex
+  > .katex-html {
+  display: flex;
+  align-items: baseline;
+}
+.viewer-content
+  .katex-block[data-align="left"][data-tag="right"]:not([data-tag-multiline])
+  .katex-display
+  > .katex
+  > .katex-html
+  > .tag {
+  position: static;
+  margin-left: auto;
+}
+
+/* align=right + leqno: the exact mirror — the number pins to the left
+   margin when the container has room, hugs the formula when it does not. */
+.viewer-content
+  .katex-block[data-align="right"][data-tag="left"]:not([data-tag-multiline])
+  .katex-display
+  > .katex
+  > .katex-html {
+  display: flex;
+  align-items: baseline;
+}
+.viewer-content
+  .katex-block[data-align="right"][data-tag="left"]:not([data-tag-multiline])
+  .katex-display
+  > .katex
+  > .katex-html
+  > .tag {
+  position: static;
+  margin-right: auto;
+}
+
+/* align=left + leqno: the number joins the line box BEFORE the formula
+   (reorderLeqnoTag moved it first) — the gutter is the number's own width
+   plus the gap, never a fixed indent. */
+.viewer-content
+  .katex-block[data-align="left"][data-tag="left"]
+  .katex-display
+  > .katex
+  > .katex-html
+  > .tag {
+  position: static;
+}
+
+/* Pair mode — centered display math whose container cannot hold the stock
+   margin placement: math-tag-fit.ts adds .katex-pair (a width comparison
+   CSS cannot express), and hug-width layout cells are covered by selector.
+   The number joins the formula's line box and the pair lays out as one
+   line; centered math centers that line, over-wide pairs overflow right
+   and scroll with the number after the formula. Only centered math needs
+   the switch — left/right formulas never move, so their number placement
+   resolves in CSS alone (the rules above). Multi-line displays join the
+   line box unconditionally: it is the only placement that keeps their
+   line breaks intact (see data-tag-multiline). */
+.viewer-content
+  .katex-block.katex-pair
+  .katex-display
+  > .katex
+  > .katex-html
+  > .tag,
+.viewer-content
+  .katex-block[data-tag-multiline]
+  .katex-display
+  > .katex
+  > .katex-html
+  > .tag,
+.viewer-content
+  .md-layout-auto
+  .katex-block[data-tag]
+  .katex-display
+  > .katex
+  > .katex-html
+  > .tag,
+.viewer-content
+  .md-layout-cell[data-col-width="auto"]
+  .katex-block[data-tag]
+  .katex-display
+  > .katex
+  > .katex-html
+  > .tag {
+  position: static;
 }
 
 .viewer-content .katex-error {

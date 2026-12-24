@@ -41,10 +41,28 @@ export { computeDomMatchScale } from "./capture";
  * host lives outside `.viewer-content`, so they are restated here.
  * Shared by the single and batch capture paths.
  */
-const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
-.katex-display.fleqn.leqno > .katex > .katex-html > .tag { left: -2em; }
+/**
+ * Styles for the hidden capture host. Mirrors the display-math rules in
+ * markdown.css ("Display-math equation-number space contract") — the host
+ * sits outside `.viewer-content`, so the viewer's scoped rules never reach
+ * it. Keep the two in sync (pinned by
+ * extensions/katex/__tests__/align-styles.test.ts). Pair mode is absent on
+ * purpose: no JS runs in the host, so tagged captures keep the stock
+ * margin placement (the number at the page edge) that the export engines
+ * place their bitmaps for.
+ */
+export const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
+.katex-display > .katex > .katex-html > .tag { padding-left: 1em; }
+.katex-display.leqno > .katex > .katex-html > .tag { padding-left: 0; padding-right: 1em; }
+[data-align="left"] .katex-display.fleqn > .katex { padding-left: 0; }
 [data-align="right"] .katex-display > .katex { text-align: right; }
-[data-align="right"] .katex-display:not(.leqno) > .katex > .katex-html > .tag { position: static; margin-left: 1em; }
+[data-align="left"][data-tag="right"]:not([data-tag-multiline]) .katex-display > .katex > .katex-html { display: flex; align-items: baseline; }
+[data-align="left"][data-tag="right"]:not([data-tag-multiline]) .katex-display > .katex > .katex-html > .tag { position: static; margin-left: auto; }
+[data-align="right"][data-tag="left"]:not([data-tag-multiline]) .katex-display > .katex > .katex-html { display: flex; align-items: baseline; }
+[data-align="right"][data-tag="left"]:not([data-tag-multiline]) .katex-display > .katex > .katex-html > .tag { position: static; margin-right: auto; }
+[data-align="left"][data-tag="left"] .katex-display > .katex > .katex-html > .tag { position: static; }
+[data-align="right"] .katex-display:not(.leqno) > .katex > .katex-html > .tag { position: static; }
+[data-tag-multiline] .katex-display > .katex > .katex-html > .tag { position: static; }
 .katex-display > .katex { position: relative; }
 .katex-display > .katex > .katex-mathml { left: 0; }`;
 

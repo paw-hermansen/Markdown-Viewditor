@@ -21,6 +21,12 @@ import {
   resolveMathAlign,
   type MathAlign,
 } from "$lib/extensions/katex/renderer";
+import {
+  finalizeMathHtml,
+  hasDisplayTag as htmlHasDisplayTag,
+  hasMathNewline,
+  mathTagSide,
+} from "$lib/extensions/katex/math-tags";
 
 /* ──────────────────── PNG rasterization ─────────────────────────────── */
 
@@ -441,12 +447,12 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
     throw new Error("renderMathToPng: invalid target font scale");
   }
 
-  const katexRenderStart = rasterNow();
   // Alignment is baked into the capture (the formula's position inside the
   // page-like display box): display bitmaps span the layout width so the
   // equation tag lands at the page edge. `fleqn` is the alias for left.
   const align = resolveMathAlign({ align: opts.align, fleqn: opts.fleqn });
-  const katexHtml = katex.renderToString(opts.tex, {
+  const katexRenderStart = rasterNow();
+  const rendered = katex.renderToString(opts.tex, {
     output: "html",
     throwOnError: false,
     displayMode: opts.displayMode,
@@ -454,8 +460,11 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
     fleqn: align === "left",
   });
   const katexRenderMs = rasterNow() - katexRenderStart;
-  const hasDisplayTag =
-    opts.displayMode && /\bclass="[^"]*\btag\b/.test(katexHtml);
+  // The shared equation-number pass (math-tags.ts): leqno numbers move
+  // before the formula exactly as on screen, so captured pixels and the
+  // viewer agree on number placement.
+  const katexHtml = finalizeMathHtml(rendered);
+  const hasDisplayTag = opts.displayMode && htmlHasDisplayTag(katexHtml);
 
   // A tagged display image contains the page-like layout area as well as the
   // formula. When the logical dimensions are scaled to the target font,
@@ -485,9 +494,19 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
   const wrapperStyle = opts.displayMode
     ? `display:block;padding:${BUFFER_PX}px 0;`
     : "display:inline-block;";
-  // `data-align` drives the CAPTURE_HOST_STYLE alignment rules (display
-  // math only — inline math shrink-wraps and is placed by its host text).
+  // `data-align`/`data-tag` drive the CAPTURE_HOST_STYLE alignment rules
+  // (display math only — inline math shrink-wraps and is placed by its host
+  // text). The tag side and the multi-line marker mirror the viewer's
+  // math-tags.ts stamp (the capture host has no <p class="katex-block"> to
+  // annotate, so the wrapper div carries the attributes itself).
+  const tagSide = opts.displayMode ? mathTagSide(katexHtml) : null;
   const alignAttr = opts.displayMode ? ` data-align="${align}"` : "";
+  const tagAttr =
+    tagSide === null
+      ? ""
+      : ` data-tag="${tagSide}"${
+          hasMathNewline(katexHtml) ? " data-tag-multiline" : ""
+        }`;
   const colorStyle = opts.color ? `color:${opts.color};` : "";
   const inlineBaselineProbe = opts.displayMode
     ? ""
@@ -503,7 +522,7 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
     // wrapper a stable baseline even when KaTeX's positioned descendants
     // have no useful line-box rectangle. It is hidden and has no area, so
     // it cannot affect visual-bounds scanning.
-    wrapperHtml: `<div${alignAttr} style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
+    wrapperHtml: `<div${alignAttr}${tagAttr} style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
     katexRenderMs,
   };
 }

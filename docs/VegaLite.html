@@ -81,11 +81,19 @@ button:active:not(:disabled) { translate: 0px 1px; }
 .viewer-content .katex-block { overflow-x: auto; margin: 1em 0px; }
 .viewer-content .katex { color: inherit; }
 .viewer-content .katex-display > .katex > .katex-html > .tag > .vlist-t2 { margin-right: 0px; }
-.viewer-content .katex-display.fleqn.leqno > .katex > .katex-html > .tag { left: -2em; }
 .viewer-content .katex-display > .katex { position: relative; }
 .viewer-content .katex-display > .katex > .katex-mathml { left: 0px; }
+.viewer-content .katex-display > .katex > .katex-html > .tag { padding-left: 1em; }
+.viewer-content .katex-display.leqno > .katex > .katex-html > .tag { padding-left: 0px; padding-right: 1em; }
+.viewer-content .katex-block[data-align="left"] .katex-display.fleqn > .katex { padding-left: 0px; }
 .viewer-content .katex-block[data-align="right"] .katex-display > .katex { text-align: right; }
-.viewer-content .katex-block[data-align="right"] .katex-display:not(.leqno) > .katex > .katex-html > .tag { position: static; margin-left: 1em; }
+.viewer-content .katex-block[data-align="right"] .katex-display:not(.leqno) > .katex > .katex-html > .tag { position: static; }
+.viewer-content .katex-block[data-align="left"][data-tag="right"]:not([data-tag-multiline]) .katex-display > .katex > .katex-html { display: flex; align-items: baseline; }
+.viewer-content .katex-block[data-align="left"][data-tag="right"]:not([data-tag-multiline]) .katex-display > .katex > .katex-html > .tag { position: static; margin-left: auto; }
+.viewer-content .katex-block[data-align="right"][data-tag="left"]:not([data-tag-multiline]) .katex-display > .katex > .katex-html { display: flex; align-items: baseline; }
+.viewer-content .katex-block[data-align="right"][data-tag="left"]:not([data-tag-multiline]) .katex-display > .katex > .katex-html > .tag { position: static; margin-right: auto; }
+.viewer-content .katex-block[data-align="left"][data-tag="left"] .katex-display > .katex > .katex-html > .tag { position: static; }
+.viewer-content .katex-block.katex-pair .katex-display > .katex > .katex-html > .tag, .viewer-content .katex-block[data-tag-multiline] .katex-display > .katex > .katex-html > .tag, .viewer-content .md-layout-auto .katex-block[data-tag] .katex-display > .katex > .katex-html > .tag, .viewer-content .md-layout-cell[data-col-width="auto"] .katex-block[data-tag] .katex-display > .katex > .katex-html > .tag { position: static; }
 .viewer-content .katex-error { display: inline-block; min-height: 1.2em; color: rgb(204, 0, 0); font-family: var(--font-mono); font-size: 0.9em; white-space: pre-wrap; }
 .viewer-content .katex-block.katex-error { display: block; padding: 4px 8px; }
 

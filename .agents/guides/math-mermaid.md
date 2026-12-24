@@ -61,6 +61,75 @@ The layout cell's fallbacks (§6.3 of the layout plan, contract in
   `maxWidth`): folding `fontsize` in as well would double-scale. The unit
   pin lives in `cell-fallback.test.ts` ("the cell scale's size option").
 
+## Display-Math Equation Numbers (tag space)
+
+A display formula reserves space for its `\tag{}` number **exactly when it
+has one** — no unconditional gutters. The contract lives in `markdown.css`
+("Display-math equation-number space contract") and is mirrored rule-for-rule
+in the raster capture host (`export/raster/math-png.ts` `CAPTURE_HOST_STYLE`
+— the two are pinned in sync by `katex/__tests__/align-styles.test.ts`).
+The markup side lives in `extensions/katex/math-tags.ts` and runs **both** in
+the viewer's math renderers and in `prepareMathPng`, so screen and captured
+pixels share one implementation — extend the shared helpers, never a copy:
+
+- **`finalizeMathHtml`** = `reorderLeqnoTag` + `annotateMathTag`. The stamp
+  writes `data-tag="left|right"` (the number's side) on the
+  `<p class="katex-block">` wrapper — the capture host's div carries the same
+  attribute — plus `data-tag-multiline` for displays whose line breaks are
+  inline structure (bare `\\` + `\tag`): a flex row would collapse those
+  breaks, so multi-line displays skip the flex placement and stay static.
+  Untagged math keeps pristine markup (no `:has()` anywhere — the stamp is
+  the feature detection, for the older WebKit the app supports).
+- **`reorderLeqnoTag`** moves a `leqno` number to the front of
+  `.katex-html` (KaTeX emits `.tag` LAST — pinned by
+  `upgrade-contract.test.ts`), so a left-side number that joins the line box
+  flows before the formula. Pure rearrangement of KaTeX's serialized HTML,
+  idempotent, outside the render cache.
+- The 1em formula↔number gap is the `.tag`'s **inner padding** in every
+  placement, so the tag box is exactly (number + gap) — the unit
+  `math-tag-fit.ts` measures. `align=left` carries no indent: the stock
+  `.fleqn` 2em mathindent (LaTeX's `\mathindent`, which upstream doubles as
+  a leqno gutter) is overridden to zero.
+
+Three number placements, all baseline-aligned to the formula (verified:
+flex `align-items: baseline` reproduces the static inline strut alignment
+exactly):
+
+1. **Absolute at the container edge** (KaTeX stock) — centered math in roomy
+   containers: the formula keeps its true center and the number sits at the
+   margin, the LaTeX look. Exports keep this placement too (no JS runs in
+   the capture host), so tagged bitmaps still put the number at the page edge.
+2. **Static in the formula's line box** — `align=right` (unchanged), the
+   `align=left`+`leqno` gutter (number + 1em before the formula, adaptive),
+   and pair mode below. Over-wide formulas overflow right and scroll with
+   the number after the formula.
+3. **Flex-pinned** (`display: flex; align-items: baseline` on `.katex-html`,
+   auto margin on the number) — `align=left`'s number at the right margin
+   and `align=right`+`leqno`'s at the left. A flex auto margin is exactly
+   "margin when roomy, hug the formula when snug or over-wide" — the reason
+   left/right math needs no measurement.
+
+**`math-tag-fit.ts`** is the one JS switch, and centered math is the only
+mode that needs it (its formula position is the one that depends on the
+number's width). When a container cannot hold `formula + 2 × tag box` the
+number would paint over the formula (shrink-wrapped cells, over-wide
+formulas), so the switch adds `katex-pair` and the number joins the line.
+Hug-width layout cells (`md-layout-auto`, `data-col-width="auto"`) are
+covered **by CSS selector**, so the common tight-cell case works before/without
+JS; the JS covers fixed containers and is a plain comparison of widths in one
+coordinate space (page zoom and DPR scale both sides equally — no zoom
+division, no snapping). It re-evaluates per render, on container resize
+(ResizeObserver on each numbered block) and on zoom (the WebKit zoom floor
+can widen script-heavy formulas below ~85%), runs outside the render/cache
+path, and degrades to today's look if it never runs.
+
+Regression: `katex/__tests__/math-tags.test.ts` (markup passes on real KaTeX
+output), `math-tag-fit.test.ts` (the threshold: roomy / snug / over-wide /
+leqno symmetric), `align-styles.test.ts` (the rule contract + the capture
+mirror), `upgrade-contract.test.ts` (KaTeX's `.tag` emission shape). Manual:
+the numbered-math matrix (tight layout cells, over-wide + tag, leqno) on
+WebKit and Blink — TEST-PLAN's equation-numbering checks.
+
 ## Math Raster Batching (`math-render.ts`)
 
 `renderMathToPng` / `renderMathToPngBatch` share one pipeline
@@ -83,14 +152,17 @@ mmlEqnNo` — equation numbers restart per formula exactly as in single
   captures (a shared batch canvas cannot inherit the host reset).
 - **Alignment is baked into the capture.** Display bitmaps span the layout
   width so `\tag{}` lands at the page edge; the formula's flush direction
-  is part of the pixels. `prepareMathPng` stamps `data-align` on the
-  wrapper and `CAPTURE_HOST_STYLE` carries `[data-align="right"]` rules
-  that mirror the viewer's `.katex-block[data-align="right"]` rules in
-  markdown.css (the capture host is outside `.viewer-content`) — keep the
-  two in sync (pinned by `katex/__tests__/align-styles.test.ts`). The
-  right-side tag joins the line box (`position: static`, `:not(.leqno)`)
-  so the right-flush formula ends before it. `mathPngCacheKey` keys on
-  `align` for exactly this reason.
+  is part of the pixels. `prepareMathPng` stamps `data-align`/`data-tag` on
+  the wrapper (the `math-tags.ts` pass — see "Display-Math Equation
+  Numbers") and `CAPTURE_HOST_STYLE` mirrors the viewer's markdown.css
+  rules (the capture host is outside `.viewer-content`) — keep the two in
+  sync (pinned by `katex/__tests__/align-styles.test.ts`). The right-side
+  tag joins the line box (`position: static`, `:not(.leqno)`) so the
+  right-flush formula ends before it, and `align=left`'s number is flex-
+  pinned to the page edge exactly as in the viewer. The pair-mode JS switch
+  is deliberately absent from the host: no JS runs there, so tagged captures
+  keep the stock margin placement the export engines place bitmaps for.
+  `mathPngCacheKey` keys on `align` for exactly this reason.
 - **`warmMathRasterCache(items)`** pre-renders a formula set (batched) so
   sequential per-formula calls hit the cache; entries land in the
   **cross-export PNG cache** (Phase 5): a session LRU keyed on the

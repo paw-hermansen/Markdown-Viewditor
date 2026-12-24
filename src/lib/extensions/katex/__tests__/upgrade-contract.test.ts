@@ -71,4 +71,22 @@ describe("katex upgrade contract (real output)", () => {
       expect(html).toContain("vlist-t");
     });
   }
+
+  it("emits the equation number as the last child of .katex-html", () => {
+    // math-tags.ts's reorderLeqnoTag targets exactly this shape (a single
+    // `<span class="tag">` after the formula's .base runs). If an upgrade
+    // renames the class or changes the emission order, extend the helper —
+    // the tag-space contract in markdown.css depends on it.
+    const html = katex.renderToString(String.raw`E = mc^2 \tag{1}`, {
+      displayMode: true,
+      throwOnError: true,
+      leqno: true,
+    });
+    expect((html.match(/<span class="tag">/g) ?? []).length).toBe(1);
+    const htmlAt = html.indexOf('<span class="katex-html"');
+    expect(htmlAt).toBeGreaterThanOrEqual(0);
+    expect(html.indexOf('<span class="tag">')).toBeGreaterThan(
+      html.indexOf('<span class="base"', htmlAt),
+    );
+  });
 });

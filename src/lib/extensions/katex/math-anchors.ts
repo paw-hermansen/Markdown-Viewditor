@@ -7,6 +7,7 @@ import { RESET } from "../fence-options";
 import { resolveFenceTokenLayers } from "../fence-resolve";
 import { cellAlignFallback } from "../cell-fallback";
 import { KATEX_OPTIONS_SCHEMA, resolveMathAlign } from "./renderer";
+import { finalizeMathHtml } from "./math-tags";
 import { injectDataLine } from "$lib/utils/data-line";
 
 /**
@@ -71,6 +72,9 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
         // Use the default @vscode renderer.
         html = mathBlockRule(tokens, idx, options, env, self);
       }
+      // Equation-number contract (math-tags.ts): leqno numbers move before
+      // the formula and numbered blocks get their data-tag stamp.
+      html = finalizeMathHtml(html);
 
       if (token.map) {
         return injectDataLine(html, token.map[0] + 1);
@@ -139,16 +143,25 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
         const bareMath = token.info.trim().toLowerCase() === "math";
 
         if (hasDirectives || hasCellAlignFallback || !bareMath) {
-          const html = renderMathBlockWithOptions(
-            token.content,
-            true,
-            resolution.options,
+          const html = finalizeMathHtml(
+            renderMathBlockWithOptions(token.content, true, resolution.options),
           );
           if (token.map) {
             return injectDataLine(html, token.map[0] + 1);
           }
           return html;
         }
+        // Bare ```math fence: the default @vscode block renderer. Finalize
+        // here too — the formula source itself may carry \tag{…}, and one
+        // choke point for "math block output" keeps the contract easy to
+        // hold (both passes are idempotent no-ops on untagged math).
+        const bareHtml = finalizeMathHtml(
+          fenceRule(tokens, idx, options, env, self),
+        );
+        if (token.map) {
+          return injectDataLine(bareHtml, token.map[0] + 1);
+        }
+        return bareHtml;
       }
 
       const html = fenceRule(tokens, idx, options, env, self);

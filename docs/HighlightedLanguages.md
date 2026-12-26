@@ -8,8 +8,8 @@
 # Highlighted Languages
 
 Fenced code blocks are syntax-highlighted with
-[highlight.js](https://highlightjs.org). The app registers **103 languages
-under 244 fence IDs** — the table below lists every one of them.
+[highlight.js](https://highlightjs.org). The app registers **104 languages
+under 246 fence IDs** — the table below lists every one of them.
 
 ## How Fence Languages Work
 
@@ -143,6 +143,7 @@ the same theme and export rules as everything else (see the
 | `gptscript` | `gptscript` |
 | `idris` | `idr`, `idris`, `idris2` |
 | `isabelle` | `isabelle`, `isar` |
+| `lean4` | `lean`, `lean4` |
 | `lmql` | `lmql` |
 | `mermaid` | `mermaid` |
 | `metamath` | `metamath` |
@@ -219,6 +220,34 @@ editor-polish track). What it does do for structured text:
 
 Frontmatter is what the Viewer shows as the frontmatter/skill card at the
 top of the page.
+
+## Pretty Symbols
+
+Code blocks can display familiar source forms as their math symbols — `Nat`
+becomes `ℕ`, `->` becomes `→` — while the source and the editor keep the real
+text. The **Pretty Symbols** menu in the viewer toolbar switches it:
+
+| Mode | What changes |
+| ---- | ------------ |
+| **Off** (default) | Nothing — code shows exactly what was written |
+| **Names** | `Nat Int Rat Real Complex` → `ℕ ℤ ℚ ℝ ℂ`; `And Or Not Iff` → `∧ ∨ ¬ ↔` |
+| **Names + operators** | also `-> <= >= !=` → `→ ≤ ≥ ≠` |
+
+Substitution is guided by the highlighter's own token classes, so it is safe
+by construction: names substitute in type/keyword spans, operators in
+operator spans and plain code — **never inside comments or strings**, and
+never inside a longer identifier (`NatExpr` stays `NatExpr`). Lean 4 is the
+first language with a table; Isabelle's `\<…>` symbol escapes are the natural
+next one.
+
+Deliberately *not* substituted (wrong, not pretty): `=>` → `↦` (`=>` is
+mandatory in `match` arms and cannot be told apart from fun-arrows), `fun` →
+`λ` (Mathlib disallows `λ`), and subscript sugar like `x1` → `x₁`.
+
+Copying from the Viewer copies the pretty form (`ℕ`); the saved source and
+the editor keep `Nat`. Find and Replace matches the **source** form and marks
+it over the symbol the Viewer shows — see
+[Find and Replace](FindAndReplace.md).
 
 ## See Also
 

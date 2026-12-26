@@ -142,6 +142,7 @@ export const CUSTOM_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
   // would later flip. It becomes the `dot {source}` implementation of the
   // render extension instead.
   // dot: () => import("./grammars/dot"),
+  lean4: () => import("highlightjs-lean4"),
   mermaid: () => import("./grammars/mermaid"),
   baml: () => import("./grammars/baml"),
   gptscript: () => import("./grammars/gptscript"),
@@ -199,6 +200,7 @@ export const CUSTOM_HLJS_ALIASES: Record<string, string> = {
   smt: "smtlib",
   z3: "smtlib",
   co: "colang",
+  lean: "lean4",
   isar: "isabelle",
   idris2: "idris",
   idr: "idris",

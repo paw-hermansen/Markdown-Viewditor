@@ -18,6 +18,7 @@ const DEFAULT_SETTINGS: Settings = {
   editorLineNumbers: true,
   editorWordWrap: false,
   viewerTheme: "github-dark",
+  prettySymbols: "off",
   splitRatio: 0.5,
   lastOpenedFile: null,
   windowSessions: {},

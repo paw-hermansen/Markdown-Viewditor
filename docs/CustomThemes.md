@@ -1115,6 +1115,7 @@ class from this table and it works in the viewer *and* in the exports.
 | `.hljs-formula`                  | Math spans                | Markdown                                              |
 | `.hljs-addition`                 | Added lines               | Diff                                                  |
 | `.hljs-deletion`                 | Removed lines             | Diff                                                  |
+| `.hljs-sorry`                    | Attention markers (`sorry`, `admit`) | Lean 4 (third-party grammar)             |
 | `.hljs-template-tag`             | Template-language tags    | Handlebars, Twig, Django                              |
 | `.hljs-template-variable`        | Template-language variables | Handlebars, Twig, Django                            |
 

@@ -14,7 +14,8 @@ import {
 } from "../token-analysis";
 import { sniffSvgDimensions } from "../images";
 import { fenceAttrs, renderDiagramFence, roundedFrame } from "../diagram-fence";
-import { highlightToLines } from "../highlight";
+import { HLJS_COLORS, highlightToLines } from "../highlight";
+import { settingsState } from "$lib/stores/settings.svelte";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
 import { renderMermaidSvgForExport } from "$lib/extensions/mermaid/renderer";
@@ -1010,7 +1011,12 @@ export async function renderTokens(
         const code = token.content.replace(/\n$/, "");
         // Block-highlighted once and split per line (highlight.ts) —
         // multi-line constructs keep the colors the screen shows.
-        for (const lineSpans of highlightToLines(code, language)) {
+        for (const lineSpans of highlightToLines(
+          code,
+          language,
+          HLJS_COLORS,
+          settingsState.prettySymbols,
+        )) {
           const pieces: Piece[] = [];
           for (const span of lineSpans) {
             pieces.push(

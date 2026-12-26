@@ -10,7 +10,12 @@ import {
   stripCheckbox,
 } from "../token-analysis";
 import { escWithSpaces } from "./utils";
-import { highlightToLines, renderHighlightedLine } from "./highlight";
+import {
+  HLJS_COLORS,
+  highlightToLines,
+  renderHighlightedLine,
+} from "./highlight";
+import { settingsState } from "$lib/stores/settings.svelte";
 import {
   computeMermaidFrameDims,
   computeVegaLiteFrameDims,
@@ -814,7 +819,12 @@ export async function renderTokens(
         const code = token.content.trimEnd();
         // Block-highlighted once and split per line (highlight.ts) —
         // multi-line constructs keep the colors the screen shows.
-        for (const lineSpans of highlightToLines(code, language)) {
+        for (const lineSpans of highlightToLines(
+          code,
+          language,
+          HLJS_COLORS,
+          settingsState.prettySymbols,
+        )) {
           const line = lineSpans.map((sp) => sp.text).join("");
           const lineXml = renderHighlightedLine(
             line,

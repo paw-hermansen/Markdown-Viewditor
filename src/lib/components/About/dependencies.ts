@@ -230,6 +230,13 @@ export const dependencies: ThirdPartyDependency[] = [
     url: "https://highlightjs.org",
   },
   {
+    name: "highlightjs-lean4",
+    license: "Apache-2.0",
+    copyright:
+      "Copyright 2026 CyberChitta; derived from vscode-lean4 (Copyright the Lean FRO and contributors)",
+    url: "https://github.com/cyberchitta/highlightjs-lean4",
+  },
+  {
     name: "html2canvas-pro",
     license: "MIT",
     copyright:

@@ -585,16 +585,22 @@ there) while the editor marks the full <code>**world**</code>.</li>
 <li data-line="166"><strong>A match with no visible form outlines its block.</strong> A heading’s <code># </code>
 prefix or text inside a math formula exists only in the source, so its
 block is outlined instead of highlighted.</li>
-<li data-line="169"><strong>Footnote bodies, raw HTML blocks and diagram sources match
+<li data-line="169"><strong>Pretty symbols mark the display form.</strong> With pretty symbols on
+(<a href="HighlightedLanguages.md#pretty-symbols" data-href="HighlightedLanguages.md#pretty-symbols">Highlighted Languages</a>), a code
+block may show <code>ℕ</code> where the source says <code>Nat</code>: searching <code>Nat</code> matches and
+the mark lands on the symbol the viewer shows. The symbol itself (<code>ℕ</code>)
+exists only in the display, so it is not searchable. Replace rewrites the
+source form.</li>
+<li data-line="175"><strong>Footnote bodies, raw HTML blocks and diagram sources match
 literally.</strong> The formatting-insensitive search covers the document
 body; inside those regions the query must match the source text
 exactly (or use a regex).</li>
-<li data-line="173"><strong>The dialog scales with the app zoom.</strong> When space runs out its rows
+<li data-line="179"><strong>The dialog scales with the app zoom.</strong> When space runs out its rows
 wrap to extra lines and the bar scrolls inside itself instead of
 spilling out of the window.</li>
-<li data-line="176"><strong>Matches refresh as you type.</strong> Editing the document re-runs the
+<li data-line="182"><strong>Matches refresh as you type.</strong> Editing the document re-runs the
 search; the counter and highlights follow along.</li>
-<li data-line="178"><strong>The search covers the active document only.</strong> Switching tabs keeps
+<li data-line="184"><strong>The search covers the active document only.</strong> Switching tabs keeps
 your query and applies it to the new document.</li>
 </ul>
 

@@ -76,6 +76,9 @@
   // guard can tell "already on screen" from "deferred while the pane was
   // hidden" (see ensureRendered). null = nothing rendered yet.
   let lastRenderedContent: string | null = null;
+  // Non-reactive: the pretty-symbols mode of the last completed render (the
+  // display sugar is applied to the committed DOM; a change rebuilds it).
+  let lastRenderedPretty: string | null = null;
 
   // Ghosted busy overlay ("Rendering…") semantics — major renders
   // only, synchronous raise, drop-on-DOM, per-request ownership — live in
@@ -110,6 +113,15 @@
         onHeavyRenderWork: heavyWorkOverlay(raiseBusy),
       });
       if (!scheduler.isCurrent(generation)) return;
+      // A pretty-symbols change re-renders to REBUILD the DOM: the previous
+      // substitution is display sugar over the rendered spans, and turning
+      // it off needs the original text back (the render effect tracks the
+      // setting for this).
+      const pretty = untrack(() => settingsState.prettySymbols);
+      if (pretty !== lastRenderedPretty) {
+        lastRenderedPretty = pretty;
+        renderKey += 1;
+      }
       html = result.html;
       frontmatter = result.frontmatter;
       lastRenderedContent = currentContent;
@@ -127,6 +139,9 @@
   $effect(() => {
     const currentContent = content;
     const theme = viewerState.theme;
+    // Pretty-symbols display is applied to the committed DOM (see
+    // handleRendered); a settings flip must re-render — tracked here.
+    void settingsState.prettySymbols;
     // A theme change re-renders every Mermaid diagram (the cache is
     // theme-keyed) — the expensive case the busy overlay exists for. The
     // first render of a document counts as major too (lazy extension init).

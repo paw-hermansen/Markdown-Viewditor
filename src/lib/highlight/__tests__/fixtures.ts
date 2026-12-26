@@ -105,6 +105,7 @@ export const FIXTURES: Record<string, string> = {
   django: `{# note #}\n{% for item in items %}\n  <li>{{ item.name }}</li>\n{% endfor %}`,
 
   // [custom]
+  lean4: `theorem t (n : Nat) : n ≤ Nat.succ n := by\n  have h : 1 <= 2 := by sorry\n-- Nat -> Nat comment\n#check "Nat"`,
   mermaid: `flowchart TD\n  %% note\n  start[send end of file] --> check{ok?}\n  check -->|yes| done\n  subgraph group [My Group]\n    done\n  end`,
   modelfile: `# base model\nFROM llama3:8b\nPARAMETER temperature 0.7\nTEMPLATE """{{ .System }}\n{{ .Prompt }}"""\nSYSTEM "be brief"`,
   smtlib: `(set-logic QF_UF)\n; note\n(declare-const x Int)\n(assert (= x 42))\n(define-fun |my const| () Bool true)\n(check-sat)`,

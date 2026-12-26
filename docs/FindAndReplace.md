@@ -166,6 +166,12 @@ Searching `(\d{4})-(\d{2})-(\d{2})` with `.*` on and replacing with
 - **A match with no visible form outlines its block.** A heading's `# `
   prefix or text inside a math formula exists only in the source, so its
   block is outlined instead of highlighted.
+- **Pretty symbols mark the display form.** With pretty symbols on
+  ([Highlighted Languages](HighlightedLanguages.md#pretty-symbols)), a code
+  block may show `ℕ` where the source says `Nat`: searching `Nat` matches and
+  the mark lands on the symbol the viewer shows. The symbol itself (`ℕ`)
+  exists only in the display, so it is not searchable. Replace rewrites the
+  source form.
 - **Footnote bodies, raw HTML blocks and diagram sources match
   literally.** The formatting-insensitive search covers the document
   body; inside those regions the query must match the source text

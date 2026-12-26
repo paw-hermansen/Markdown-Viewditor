@@ -959,6 +959,16 @@ SOFTWARE.
 
 **Website:** https://highlightjs.org
 
+## highlightjs-lean4
+
+**License:** Apache-2.0
+
+**Copyright:** Copyright 2026 CyberChitta. Includes software derived from
+vscode-lean4 (https://github.com/leanprover/vscode-lean4), Copyright the Lean
+FRO and contributors, licensed under the Apache License, Version 2.0.
+
+**Website:** https://github.com/cyberchitta/highlightjs-lean4
+
 **License Text:**
 
 BSD 3-Clause License

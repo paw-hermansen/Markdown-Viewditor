@@ -70,6 +70,7 @@ const DEP_TO_ENTRY: Record<string, string> = {
   "@tauri-apps/plugin-updater": "@tauri-apps/plugin-updater",
   "@vscode/markdown-it-katex": "@vscode/markdown-it-katex",
   "highlight.js": "highlight.js",
+  "highlightjs-lean4": "highlightjs-lean4",
   "html2canvas-pro": "html2canvas-pro",
   "js-yaml": "js-yaml",
   jszip: "jszip",

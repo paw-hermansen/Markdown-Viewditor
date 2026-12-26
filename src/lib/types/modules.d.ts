@@ -4,6 +4,12 @@ declare module "markdown-it-task-lists" {
   export default taskLists;
 }
 
+declare module "highlightjs-lean4" {
+  import type { LanguageFn } from "highlight.js";
+  const lean4: LanguageFn;
+  export default lean4;
+}
+
 declare module "markdown-it-footnote" {
   import type MarkdownIt from "markdown-it";
   const footnote: MarkdownIt.PluginSimple;

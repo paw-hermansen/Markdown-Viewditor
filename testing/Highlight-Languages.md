@@ -941,6 +941,15 @@ wff-1 $a wff p $.
     :effect (and (not (at ?from)) (at ?to))))
 ```
 
+### `lean4`
+
+```lean4
+theorem t (n : Nat) : n ≤ Nat.succ n := by
+  have h : 1 <= 2 := by sorry
+-- Nat -> Nat comment
+#check "Nat"
+```
+
 ### `mermaid`
 
 ```mermaid {source}

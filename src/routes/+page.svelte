@@ -41,6 +41,7 @@ import { buildPageCommands } from "$lib/commands/page-commands";
 import { redo, undo } from "@codemirror/commands";
 import { closeFind, findNext, findPrev, findState, toggleReplace, getFindProjection, getFindSource, openFind, registerFindExecutor, startFindWatcher } from "$lib/stores/find.svelte";
 import { paintViewerFind, revealViewerFind } from "$lib/utils/viewer-find";
+import { applyPrettyToCodeBlocks } from "$lib/highlight/pretty/apply";
 import { createFindReveal } from "$lib/utils/find-reveal";
 import { currentWindowLabel } from "$lib/utils/window-label";
 import { createFileOps } from "$lib/commands/file-ops";
@@ -508,6 +509,12 @@ import type { FindMatch } from "$lib/utils/find-matches";
    *  scroll-sync measurement cache re-measure (utils/scroll-sync.ts). */
   function handleRendered() {
     scrollSync?.invalidateViewerCache();
+    // Pretty-symbol display first: the find marks match the visible text, so
+    // the substituted DOM must be in place before they paint.
+    applyPrettyToCodeBlocks(
+      viewerComponent?.getViewerContentElement() ?? document,
+      settingsState.prettySymbols,
+    );
     repaintViewerFind();
   }
 

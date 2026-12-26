@@ -1,6 +1,5 @@
 import MarkdownIt from "markdown-it";
 import hljs from "highlight.js/lib/core";
-import type { LanguageFn } from "highlight.js";
 import highlightjs from "markdown-it-highlightjs";
 import taskLists from "markdown-it-task-lists";
 import footnote from "markdown-it-footnote";
@@ -8,57 +7,16 @@ import anchor from "markdown-it-anchor";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { resolveLink } from "$lib/utils/path";
 import { withDataLine } from "$lib/utils/data-line";
+import { loadHljsLanguages } from "$lib/highlight/load";
 import mark from "markdown-it-mark";
 
 import { directivePlugin } from "$lib/extensions/directives";
 import { extensionFencePlugin } from "$lib/extensions/fence-plugin";
 import { registerBuiltinExtensions } from "$lib/extensions/builtins";
 
-// Highlight.js languages are loaded lazily inside initMarkdownIt() via
-// dynamic imports so the module itself can be imported without triggering
-// evaluation of all 11 language grammars.
-const HLJS_LANGUAGES: Record<string, () => Promise<{ default: unknown }>> = {
-  javascript: () => import("highlight.js/lib/languages/javascript"),
-  typescript: () => import("highlight.js/lib/languages/typescript"),
-  python: () => import("highlight.js/lib/languages/python"),
-  css: () => import("highlight.js/lib/languages/css"),
-  xml: () => import("highlight.js/lib/languages/xml"),
-  json: () => import("highlight.js/lib/languages/json"),
-  bash: () => import("highlight.js/lib/languages/bash"),
-  markdown: () => import("highlight.js/lib/languages/markdown"),
-  sql: () => import("highlight.js/lib/languages/sql"),
-};
-
-// Aliases that point to an already-loaded language module.
-const HLJS_ALIASES: Record<string, string> = {
-  html: "xml",
-  shell: "bash",
-  shellscript: "bash",
-};
-
-let hljsLanguagesLoaded = false;
-
-// Cache imported language functions so aliases can reuse them.
-const importedLangs = new Map<string, LanguageFn>();
-
-async function loadHljsLanguages(): Promise<void> {
-  if (hljsLanguagesLoaded) return;
-  const imports = Object.entries(HLJS_LANGUAGES).map(
-    async ([name, importFn]) => {
-      const mod = await importFn();
-      importedLangs.set(name, mod.default as LanguageFn);
-    },
-  );
-  await Promise.all(imports);
-  for (const [name, lang] of importedLangs) {
-    hljs.registerLanguage(name, lang);
-  }
-  // Register aliases that point to an already-loaded language function.
-  for (const [alias, base] of Object.entries(HLJS_ALIASES)) {
-    hljs.registerLanguage(alias, importedLangs.get(base)!);
-  }
-  hljsLanguagesLoaded = true;
-}
+// Highlight.js languages live in the shared registry
+// (`$lib/highlight/registry`) and are registered by `loadHljsLanguages()`
+// below — kept out of this module so tests load exactly the same set.
 
 let md: MarkdownIt | null = null;
 let mdInitialization: Promise<MarkdownIt> | null = null;

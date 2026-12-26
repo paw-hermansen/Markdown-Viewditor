@@ -126,11 +126,17 @@ const BUNDLED_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
 // --- custom grammars ------------------------------------------------------
 
 /**
- * Hand-written grammars from `src/lib/highlight/grammars/`. Empty so far —
- * each entry is `name: () => import("./grammars/<name>")`, mirroring the
- * bundled map's shape.
+ * Hand-written grammars from `src/lib/highlight/grammars/`, mirroring the
+ * bundled map's shape. [custom]
  */
-export const CUSTOM_HLJS_LANGUAGES: Record<string, LanguageLoader> = {};
+export const CUSTOM_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
+  // [custom]
+  modelfile: () => import("./grammars/modelfile"),
+  smtlib: () => import("./grammars/smtlib"),
+  metamath: () => import("./grammars/metamath"),
+  pddl: () => import("./grammars/pddl"),
+  dot: () => import("./grammars/dot"),
+};
 
 // --- aliases --------------------------------------------------------------
 
@@ -167,9 +173,17 @@ const BUNDLED_HLJS_ALIASES: Record<string, string> = {
 /**
  * Aliases for custom grammars. Reserved fence IDs of the extension system
  * (`mermaid`, `math`, `smiles`, `smi`, `vega-lite`, `vegalite`) must never
- * appear here — extensions claim those before highlighting runs.
+ * appear here — extensions claim those before highlighting runs. Note the
+ * deliberate absence of `mm` for Metamath: `mm` is highlight.js's built-in
+ * alias for Objective-C++ and the alias policy skips contested tags.
  */
-export const CUSTOM_HLJS_ALIASES: Record<string, string> = {};
+export const CUSTOM_HLJS_ALIASES: Record<string, string> = {
+  ollama: "modelfile",
+  smt: "smtlib",
+  z3: "smtlib",
+  graphviz: "dot",
+  gv: "dot",
+};
 
 // --- merged views ---------------------------------------------------------
 

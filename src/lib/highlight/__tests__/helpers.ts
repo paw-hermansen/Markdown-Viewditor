@@ -6,6 +6,7 @@ import hljs from "highlight.js/lib/core";
 
 import { loadHljsLanguages } from "../load";
 import { HLJS_COLORS } from "$lib/export/highlight";
+import { decodeHtmlEntities } from "$lib/utils/escape";
 
 /** Highlight `code` as `language` using the registered language set. */
 export async function highlightWith(
@@ -14,6 +15,14 @@ export async function highlightWith(
 ): Promise<string> {
   await loadHljsLanguages();
   return hljs.highlight(code, { language, ignoreIllegals: true }).value;
+}
+
+/** Like `highlightWith`, with HTML entities decoded (`->` reads as `->`). */
+export async function highlightText(
+  language: string,
+  code: string,
+): Promise<string> {
+  return decodeHtmlEntities(await highlightWith(language, code));
 }
 
 /**

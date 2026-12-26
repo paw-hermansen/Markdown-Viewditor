@@ -54,7 +54,7 @@ Here they are, trimmed to the essentials:
 * **Diagrams:** flowcharts, sequence, Gantt and more (Mermaid).
 * **Charts:** line, bar, scatter from Vega-Lite JSON.
 * **Molecules:** organic chemistry structures from SMILES.
-* **Code blocks:** syntax highlighting for dozens of languages.
+* **Code blocks:** syntax highlighting for more than 100 languages.
 * **Export:** HTML, ODT, DOCX, PDF and print.
 * **Themes:** eight light and dark themes, plus custom CSS.
 * **Compatibility levels:** editor warnings for your target Markdown spec.
@@ -74,7 +74,7 @@ Math: equations and chemical formulas (KaTeX, mhchem).
 Diagrams: flowcharts, sequence, Gantt and more (Mermaid).
 Charts: line, bar, scatter from Vega-Lite JSON.
 Molecules: organic chemistry structures from SMILES.
-Code blocks: syntax highlighting for dozens of languages.
+Code blocks: syntax highlighting for more than 100 languages.
 Export: HTML, ODT, DOCX, PDF and print.
 Themes: eight light and dark themes, plus custom CSS.
 Compatibility levels: editor warnings for your target Markdown spec.

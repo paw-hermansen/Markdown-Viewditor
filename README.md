@@ -177,6 +177,7 @@ viewers (including GitHub) can't display.
 | [Layout Blocks](https://paw-hermansen.github.io/Markdown-Viewditor/Layout.html)                | Side-by-side cells in rows and grids: widths, borders, scale |
 | [Find and Replace](https://paw-hermansen.github.io/Markdown-Viewditor/FindAndReplace.html)     | Search, highlight and replace in every view mode             |
 | [Custom Themes](https://paw-hermansen.github.io/Markdown-Viewditor/CustomThemes.html)          | Creating and installing custom CSS themes                    |
+| [Languages](https://paw-hermansen.github.io/Markdown-Viewditor/Languages.html)                 | Syntax highlighting: every fence ID and how it works         |
 
 There is also a gallery of **[example documents](https://paw-hermansen.github.io/Markdown-Viewditor/index.html)**
 — lab reports, essays and summaries rendered in the app's themes.

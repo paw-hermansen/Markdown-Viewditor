@@ -1563,187 +1563,269 @@ deliberately target diagram internals (e.g. <code>#viewer-content svg text</code
 there is no way to fully prevent that.</p>
 <h2 id="reference" data-line="1053">Reference</h2>
 <h3 id="highlightjs-token-reference" data-line="1055">Highlight.js Token Reference</h3>
-<p data-line="1057">The following <code>.hljs-*</code> classes are emitted by the app’s registered languages
-(JavaScript, TypeScript, Python, CSS, XML, HTML, JSON, Bash, Markdown, SQL):</p>
-<table data-line="1060">
+<p data-line="1057">Every fenced code block renders as <code>&lt;pre&gt;&lt;code class=&quot;hljs&quot;&gt;</code> and each syntax
+token carries one of the <code>.hljs-*</code> classes below. The app registers more than
+100 languages (<a href="Languages.md" data-href="Languages.md">Languages</a> lists every fence ID);
+which classes a language emits
+varies, so the table lists token <em>kinds</em> with representative languages rather
+than every combination.</p>
+<p data-line="1064">The export palettes key these same classes — <code>HLJS_COLORS</code> in
+<code>src/lib/export/highlight.ts</code> is the authoritative list, and the grammar
+contract test (<code>src/lib/highlight/__tests__/grammars-contract.test.ts</code>)
+guarantees every class any registered language emits is covered there. Style a
+class from this table and it works in the viewer <em>and</em> in the exports.</p>
+<table data-line="1070">
 <thead>
 <tr>
 <th>Class</th>
-<th>Produced by</th>
+<th>Token</th>
+<th>Emitted by (representative)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>.hljs</code></td>
 <td>Base class on every code block</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>.hljs-keyword</code></td>
-<td>JS/TS, Python, CSS, XML, Bash, SQL</td>
-</tr>
-<tr>
-<td><code>.hljs-string</code></td>
-<td>JS/TS, Python, CSS, XML, Bash, Markdown, SQL</td>
-</tr>
-<tr>
-<td><code>.hljs-number</code></td>
-<td>JS/TS, Python, CSS, Bash, SQL</td>
-</tr>
-<tr>
-<td><code>.hljs-comment</code></td>
-<td>JS/TS, Python, SQL, Bash</td>
-</tr>
-<tr>
-<td><code>.hljs-doctag</code></td>
-<td>JS/TS (JSDoc <code>@tags</code>)</td>
-</tr>
-<tr>
-<td><code>.hljs-literal</code></td>
-<td>JSON (<code>true</code>/<code>false</code>/<code>null</code>), Markdown</td>
-</tr>
-<tr>
-<td><code>.hljs-regexp</code></td>
-<td>JS/TS</td>
+<td>Keywords and commands</td>
+<td>most languages</td>
 </tr>
 <tr>
 <td><code>.hljs-built_in</code></td>
+<td>Built-in functions/types</td>
 <td>JS/TS, Python, CSS, SQL</td>
 </tr>
 <tr>
 <td><code>.hljs-type</code></td>
-<td>JS/TS (JSDoc), Python, SQL</td>
+<td>Type names</td>
+<td>JS/TS, Python, Java, Haskell</td>
+</tr>
+<tr>
+<td><code>.hljs-literal</code></td>
+<td><code>true</code>, <code>false</code>, <code>null</code></td>
+<td>JSON, JS, Markdown</td>
+</tr>
+<tr>
+<td><code>.hljs-number</code></td>
+<td>Numeric literals</td>
+<td>most languages</td>
+</tr>
+<tr>
+<td><code>.hljs-string</code></td>
+<td>String literals</td>
+<td>most languages</td>
+</tr>
+<tr>
+<td><code>.hljs-regexp</code></td>
+<td>Regex literals</td>
+<td>JS/TS, Ruby</td>
+</tr>
+<tr>
+<td><code>.hljs-comment</code></td>
+<td>Comments</td>
+<td>most languages</td>
+</tr>
+<tr>
+<td><code>.hljs-doctag</code></td>
+<td><code>@tags</code> in doc comments</td>
+<td>JS/TS (JSDoc)</td>
 </tr>
 <tr>
 <td><code>.hljs-meta</code></td>
-<td>JS/TS, Python, XML, CSS</td>
+<td>Preprocessor/directive lines, shebangs</td>
+<td>C/C++, Python, XML, PHP</td>
+</tr>
+<tr>
+<td><code>.hljs-subst</code></td>
+<td>Template/f-string interpolation</td>
+<td>JS/TS, Python, Ruby</td>
+</tr>
+<tr>
+<td><code>.hljs-variable</code></td>
+<td>Identifiers</td>
+<td>JS/TS, Python, Bash, SQL</td>
+</tr>
+<tr>
+<td><code>.hljs-variable.language_</code></td>
+<td><code>this</code>, <code>self</code></td>
+<td>JS/TS, Python</td>
+</tr>
+<tr>
+<td><code>.hljs-variable.constant_</code></td>
+<td>SCREAMING_CASE constants</td>
+<td>JS/TS</td>
+</tr>
+<tr>
+<td><code>.hljs-params</code></td>
+<td>Function parameter lists</td>
+<td>JS/TS, Python, C, Java</td>
+</tr>
+<tr>
+<td><code>.hljs-property</code></td>
+<td>Object properties</td>
+<td>JS/TS</td>
+</tr>
+<tr>
+<td><code>.hljs-function</code></td>
+<td>Function names at calls/definitions</td>
+<td>C, C++, Go, PHP, Kotlin</td>
+</tr>
+<tr>
+<td><code>.hljs-class</code></td>
+<td>Class declarations</td>
+<td>Dart, Kotlin</td>
 </tr>
 <tr>
 <td><code>.hljs-title</code></td>
+<td>Declared names</td>
+<td>Bash, Python, LaTeX</td>
+</tr>
+<tr>
+<td><code>.hljs-title.function_</code></td>
+<td>Function declarations</td>
 <td>JS/TS, Python, Bash</td>
 </tr>
 <tr>
 <td><code>.hljs-title.class_</code></td>
-<td>JS/TS (class declarations)</td>
-</tr>
-<tr>
-<td><code>.hljs-title.function_</code></td>
-<td>JS/TS, Python, Bash</td>
-</tr>
-<tr>
-<td><code>.hljs-title.class_.inherited__</code></td>
-<td>JS/TS (extends)</td>
-</tr>
-<tr>
-<td><code>.hljs-function</code></td>
-<td>JS/TS (arrow fns), Bash</td>
-</tr>
-<tr>
-<td><code>.hljs-attr</code></td>
-<td>JS/TS, CSS, JSON, XML</td>
-</tr>
-<tr>
-<td><code>.hljs-attribute</code></td>
-<td>CSS (properties, media features)</td>
-</tr>
-<tr>
-<td><code>.hljs-variable</code></td>
-<td>JS/TS, Python, Bash, SQL</td>
-</tr>
-<tr>
-<td><code>.hljs-variable.language</code></td>
-<td>JS/TS (<code>this</code>), Python (<code>self</code>)</td>
-</tr>
-<tr>
-<td><code>.hljs-variable.constant</code></td>
-<td>JS/TS (SCREAMING_CASE)</td>
-</tr>
-<tr>
-<td><code>.hljs-params</code></td>
-<td>JS/TS, Python</td>
-</tr>
-<tr>
-<td><code>.hljs-property</code></td>
+<td>Class declarations</td>
 <td>JS/TS</td>
 </tr>
 <tr>
-<td><code>.hljs-operator</code></td>
-<td>SQL</td>
+<td><code>.hljs-title.class_.inherited__</code></td>
+<td>Superclass names</td>
+<td>JS/TS</td>
 </tr>
 <tr>
-<td><code>.hljs-punctuation</code></td>
-<td>JSON</td>
+<td><code>.hljs-attr</code></td>
+<td>Attribute/field names</td>
+<td>XML, JSON, CSS</td>
 </tr>
 <tr>
-<td><code>.hljs-subst</code></td>
-<td>JS/TS, Python, Bash (template/f-string interpolation)</td>
+<td><code>.hljs-attribute</code></td>
+<td>CSS properties, media features</td>
+<td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-tag</code></td>
+<td>Markup tags and brackets</td>
 <td>XML</td>
 </tr>
 <tr>
 <td><code>.hljs-name</code></td>
+<td>Tag names</td>
 <td>XML</td>
 </tr>
 <tr>
 <td><code>.hljs-symbol</code></td>
-<td>XML (entities), Markdown</td>
+<td>Entities, symbolic names</td>
+<td>XML, Smalltalk</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-tag</code></td>
+<td>Type selectors</td>
 <td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-id</code></td>
+<td>ID selectors</td>
 <td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-class</code></td>
+<td>Class selectors</td>
 <td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-attr</code></td>
+<td>Attribute selectors</td>
 <td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-pseudo</code></td>
+<td>Pseudo-classes</td>
 <td>CSS</td>
 </tr>
 <tr>
+<td><code>.hljs-operator</code></td>
+<td>Operators</td>
+<td>SQL, Rust</td>
+</tr>
+<tr>
+<td><code>.hljs-punctuation</code></td>
+<td>Structural punctuation</td>
+<td>JSON, Rust, most grammars</td>
+</tr>
+<tr>
 <td><code>.hljs-section</code></td>
-<td>Markdown (headings)</td>
+<td>Headings and sections</td>
+<td>Markdown, x86asm, LaTeX</td>
 </tr>
 <tr>
 <td><code>.hljs-bullet</code></td>
-<td>Markdown (list markers)</td>
+<td>List markers</td>
+<td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-quote</code></td>
+<td>Blockquote text</td>
 <td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-link</code></td>
+<td>Link text and URLs</td>
 <td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-strong</code></td>
+<td>Bold</td>
 <td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-emphasis</code></td>
+<td>Italic</td>
 <td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-code</code></td>
+<td>Inline code</td>
 <td>Markdown</td>
+</tr>
+<tr>
+<td><code>.hljs-formula</code></td>
+<td>Math spans</td>
+<td>Markdown</td>
+</tr>
+<tr>
+<td><code>.hljs-addition</code></td>
+<td>Added lines</td>
+<td>Diff</td>
+</tr>
+<tr>
+<td><code>.hljs-deletion</code></td>
+<td>Removed lines</td>
+<td>Diff</td>
+</tr>
+<tr>
+<td><code>.hljs-template-tag</code></td>
+<td>Template-language tags</td>
+<td>Handlebars, Twig, Django</td>
+</tr>
+<tr>
+<td><code>.hljs-template-variable</code></td>
+<td>Template-language variables</td>
+<td>Handlebars, Twig, Django</td>
 </tr>
 </tbody>
 </table>
-<p data-line="1104">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
-<code>hljs-</code> prefix, subsequent parts get trailing underscores).</p>
-<h3 id="markdown-element-reference" data-line="1107">Markdown Element Reference</h3>
-<p data-line="1109">Markdown syntax is converted to HTML elements inside the viewer:</p>
-<table data-line="1111">
+<p data-line="1120">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
+<code>hljs-</code> prefix, subsequent parts get trailing underscores). Compound scopes
+are styled with the dotted selector (<code>.hljs-title.function_</code>); <code>.hljs-meta .hljs-string</code> (with a space) targets strings nested inside meta spans.</p>
+<h3 id="markdown-element-reference" data-line="1125">Markdown Element Reference</h3>
+<p data-line="1127">Markdown syntax is converted to HTML elements inside the viewer:</p>
+<table data-line="1129">
 <thead>
 <tr>
 <th>Markdown</th>
@@ -1817,10 +1899,10 @@ there is no way to fully prevent that.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="raw-html-elements" data-line="1130">Raw HTML Elements</h3>
-<p data-line="1132">The following HTML elements can be used directly in markdown (with raw HTML
+<h3 id="raw-html-elements" data-line="1148">Raw HTML Elements</h3>
+<p data-line="1150">The following HTML elements can be used directly in markdown (with raw HTML
 enabled) and styled with custom themes:</p>
-<table data-line="1135">
+<table data-line="1153">
 <thead>
 <tr>
 <th>HTML</th>
@@ -1854,10 +1936,10 @@ enabled) and styled with custom themes:</p>
 </tr>
 </tbody>
 </table>
-<h3 id="yaml-frontmatter-styling" data-line="1144">YAML Frontmatter Styling</h3>
-<p data-line="1146">When a markdown file has YAML frontmatter, it is rendered as a card above the
+<h3 id="yaml-frontmatter-styling" data-line="1162">YAML Frontmatter Styling</h3>
+<p data-line="1164">When a markdown file has YAML frontmatter, it is rendered as a card above the
 content. Skill files (with <code>name</code> and <code>description</code>) get special treatment:</p>
-<table data-line="1149">
+<table data-line="1167">
 <thead>
 <tr>
 <th>Class</th>
@@ -1891,9 +1973,9 @@ content. Skill files (with <code>name</code> and <code>description</code>) get s
 </tr>
 </tbody>
 </table>
-<h3 id="additional-styling-selectors" data-line="1158">Additional Styling Selectors</h3>
-<p data-line="1160">These CSS selectors can be used for more granular control over viewer elements:</p>
-<table data-line="1162">
+<h3 id="additional-styling-selectors" data-line="1176">Additional Styling Selectors</h3>
+<p data-line="1178">These CSS selectors can be used for more granular control over viewer elements:</p>
+<table data-line="1180">
 <thead>
 <tr>
 <th>Selector</th>

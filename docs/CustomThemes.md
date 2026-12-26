@@ -1055,8 +1055,9 @@ there is no way to fully prevent that.
 ### Highlight.js Token Reference
 
 Every fenced code block renders as `<pre><code class="hljs">` and each syntax
-token carries one of the `.hljs-*` classes below. The app registers ~90
-languages (`src/lib/highlight/registry.ts`); which classes a language emits
+token carries one of the `.hljs-*` classes below. The app registers more than
+100 languages ([Languages](Languages.md) lists every fence ID);
+which classes a language emits
 varies, so the table lists token *kinds* with representative languages rather
 than every combination.
 

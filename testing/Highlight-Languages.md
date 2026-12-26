@@ -990,3 +990,68 @@ def q():
   from "openai/text-davinci-003"
   where STOPS_AT(WHO, "\n")
 ```
+
+### `isabelle`
+
+```isabelle
+theory T
+imports Main
+begin
+(* outer (* inner *) *)
+theorem t: "P ⟹ P"
+  sorry
+end
+```
+
+### `agda`
+
+```agda
+{-# OPTIONS --safe #-}
+-- note
+{- outer {- inner -} -}
+data Bool : Set where
+  true false : Bool
+hole : {!!}
+```
+
+### `idris`
+
+```idris
+||| doc
+module A
+%default total
+{- nested {- x -} -}
+interface Show a where
+  show : a -> String
+```
+
+### `fstar`
+
+```fstar
+module A
+#set-options "--fuel 2"
+(* outer (* inner *) *)
+/// doc
+val f : x:int -> Lemma (x >= 0)
+```
+
+### `tla`
+
+```tla
+---- MODULE T ----
+EXTENDS Naturals
+(* nested (* x *) *)
+\* line comment
+THEOREM Spec => []Inv
+====
+```
+
+### `clingo`
+
+```clingo
+#show a/1.
+% note
+a :- not b.
+{ c } :- #count { X : d(X) } = 1.
+p(1..3).
+```

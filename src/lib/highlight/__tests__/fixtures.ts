@@ -113,4 +113,10 @@ export const FIXTURES: Record<string, string> = {
   gptscript: `name: demo\n# note\n---\n#( block note )#\ntemperature: 0.7\nGreet \${env.USER} now\n!echo done\n\nProse stays plain.`,
   colang: `# note\ndefine flow hello\n  user express greeting\n  bot say "define flow"\n  ...\n  when not known`,
   lmql: `# note\n@lmql.query\ndef q():\n  """Q: hi [WHO]\n  A: [GEN(max_tokens=5)]"""\n  select WHO\n  from "openai/text-davinci-003"\n  where STOPS_AT(WHO, "\\n")`,
+  isabelle: `theory T\nimports Main\nbegin\n(* outer (* inner *) *)\ntheorem t: "P ⟹ P"\n  sorry\nend`,
+  agda: `{-# OPTIONS --safe #-}\n-- note\n{- outer {- inner -} -}\ndata Bool : Set where\n  true false : Bool\nhole : {!!}`,
+  idris: `||| doc\nmodule A\n%default total\n{- nested {- x -} -}\ninterface Show a where\n  show : a -> String`,
+  fstar: `module A\n#set-options "--fuel 2"\n(* outer (* inner *) *)\n/// doc\nval f : x:int -> Lemma (x >= 0)`,
+  tla: `---- MODULE T ----\nEXTENDS Naturals\n(* nested (* x *) *)\n\\* line comment\nTHEOREM Spec => []Inv\n====`,
+  clingo: `#show a/1.\n% note\na :- not b.\n{ c } :- #count { X : d(X) } = 1.\np(1..3).`,
 };

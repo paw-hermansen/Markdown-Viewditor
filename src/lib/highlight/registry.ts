@@ -146,6 +146,12 @@ export const CUSTOM_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
   gptscript: () => import("./grammars/gptscript"),
   colang: () => import("./grammars/colang"),
   lmql: () => import("./grammars/lmql"),
+  isabelle: () => import("./grammars/isabelle"),
+  agda: () => import("./grammars/agda"),
+  idris: () => import("./grammars/idris"),
+  fstar: () => import("./grammars/fstar"),
+  tla: () => import("./grammars/tla"),
+  clingo: () => import("./grammars/clingo"),
 };
 
 // --- aliases --------------------------------------------------------------
@@ -192,6 +198,14 @@ export const CUSTOM_HLJS_ALIASES: Record<string, string> = {
   smt: "smtlib",
   z3: "smtlib",
   co: "colang",
+  isar: "isabelle",
+  idris2: "idris",
+  idr: "idris",
+  fst: "fstar",
+  fsti: "fstar",
+  tlaplus: "tla",
+  asp: "clingo",
+  dlv: "clingo",
   // Held back with the `dot` grammar (Appendix A display-policy contract).
   // graphviz: "dot",
   // gv: "dot",

@@ -1,5 +1,6 @@
 import { Store } from "@tauri-apps/plugin-store";
 import { currentWindowLabel } from "$lib/utils/window-label";
+import { setPrettyMode } from "$lib/highlight/pretty/mode";
 import type {
   Settings,
   SessionSnapshot,
@@ -202,6 +203,9 @@ export async function loadSettings(): Promise<void> {
       Object.assign(settingsState, { ...DEFAULT_SETTINGS, ...saved });
     }
     applyWindowSession(saved);
+    // Keep the non-reactive pretty-symbols mirror (used by the export
+    // pipelines, which cannot load this runes store) in step.
+    setPrettyMode(settingsState.prettySymbols);
     // Heal a stale saved (or default) preset set now that saved settings
     // have been applied — late detector registrations heal it via
     // onDetectorsChanged above.
@@ -327,6 +331,8 @@ export function updateSetting<K extends keyof Settings>(
   value: Settings[K],
 ): void {
   (settingsState as Settings)[key] = value;
+  if (key === "prettySymbols")
+    setPrettyMode(value as Settings["prettySymbols"]);
   saveSettings();
 }
 

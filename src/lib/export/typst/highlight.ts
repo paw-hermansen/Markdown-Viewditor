@@ -19,7 +19,7 @@
  * inherit the theme's code ink.
  */
 import { HLJS_COLORS, highlightToLines } from "../highlight";
-import { settingsState } from "$lib/stores/settings.svelte";
+import { getPrettyMode } from "$lib/highlight/pretty/mode";
 import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import { cssColorToTypst, isTransparent } from "./inline";
@@ -50,7 +50,7 @@ export function renderCodeBlock(
     code,
     language,
     ctx.hljsColors,
-    settingsState.prettySymbols,
+    getPrettyMode(),
   );
 
   const body = lines

@@ -15,7 +15,7 @@ import {
   highlightToLines,
   renderHighlightedLine,
 } from "./highlight";
-import { settingsState } from "$lib/stores/settings.svelte";
+import { getPrettyMode } from "$lib/highlight/pretty/mode";
 import {
   computeMermaidFrameDims,
   computeVegaLiteFrameDims,
@@ -823,7 +823,7 @@ export async function renderTokens(
           code,
           language,
           HLJS_COLORS,
-          settingsState.prettySymbols,
+          getPrettyMode(),
         )) {
           const line = lineSpans.map((sp) => sp.text).join("");
           const lineXml = renderHighlightedLine(

@@ -15,7 +15,7 @@ import {
 import { sniffSvgDimensions } from "../images";
 import { fenceAttrs, renderDiagramFence, roundedFrame } from "../diagram-fence";
 import { HLJS_COLORS, highlightToLines } from "../highlight";
-import { settingsState } from "$lib/stores/settings.svelte";
+import { getPrettyMode } from "$lib/highlight/pretty/mode";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
 import { renderMermaidSvgForExport } from "$lib/extensions/mermaid/renderer";
@@ -1015,7 +1015,7 @@ export async function renderTokens(
           code,
           language,
           HLJS_COLORS,
-          settingsState.prettySymbols,
+          getPrettyMode(),
         )) {
           const pieces: Piece[] = [];
           for (const span of lineSpans) {

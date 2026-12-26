@@ -8,15 +8,17 @@
 # Highlighted Languages
 
 Fenced code blocks are syntax-highlighted with
-[highlight.js](https://highlightjs.org). The app registers **102 languages
-under 243 fence IDs** — the table below lists every one of them.
+[highlight.js](https://highlightjs.org). The app registers **103 languages
+under 244 fence IDs** — the table below lists every one of them.
 
 ## How Fence Languages Work
 
 - The language of a fence is the **first whitespace-separated token** of its
-  info string: in ` ```python {title} `, the language is `python`. (The
-  `{...}` attribute syntax belongs to the extension fences below — ordinary
-  code fences ignore it.)
+  info string: in ` ```python {title} `, the language is `python`. The
+  `{...}` attribute syntax belongs to the extension fences below — except
+  for the plugin-level `{source}` attribute, which every fence understands
+  ([Showing the Source](#showing-the-source)); ordinary code fences otherwise
+  ignore attributes.
 - A fence with an **unknown language tag renders as plain code**. Nothing
   breaks; the block simply is not highlighted.
 - A fence with **no language tag is auto-detected** among the registered
@@ -142,6 +144,7 @@ the same theme and export rules as everything else (see the
 | `idris` | `idr`, `idris`, `idris2` |
 | `isabelle` | `isabelle`, `isar` |
 | `lmql` | `lmql` |
+| `mermaid` | `mermaid` |
 | `metamath` | `metamath` |
 | `modelfile` | `modelfile`, `ollama` |
 | `pddl` | `pddl` |
@@ -161,6 +164,30 @@ instead. These IDs are reserved: a highlight grammar never sees them.
 | `smiles`, `smi` | Molecular structures | [Molecular Structures](Smiles.md) |
 | `vega-lite`, `vegalite` | Vega-Lite charts | [Vega-Lite Charts](VegaLite.md) |
 | `:::` containers | Layout grids and cells | [Layout Blocks](Layout.md) |
+
+### Showing the Source
+
+To display an extension fence's **source** instead of rendering it, add the
+`{source}` attribute after the language:
+
+```math {source}
+\frac{1}{2}
+```
+
+The source is highlighted wherever a grammar exists: `math` shows LaTeX,
+`vega-lite` shows JSON, and `mermaid` shows diagram source with the Mermaid
+source grammar (the `mermaid` block in [Custom DSLs](#custom-dsls) above is
+exactly that). `smiles` source has no grammar and shows as plain code. `:::`
+layout blocks are directive containers and have no source form.
+
+`{source}` is plugin-level: it never reaches extension options, and a fence
+carrying it behaves as an ordinary code block everywhere — find and replace,
+compatibility-level warnings included.
+
+Two older workarounds still work: wrap the fence in a longer outer fence
+(four backticks — what the [Math guide](Math.md) does to show its examples),
+or tag the block with a plain language instead (` ```latex ` for formulas,
+` ```json ` for charts).
 
 ## Tags We Deliberately Do Not Claim
 

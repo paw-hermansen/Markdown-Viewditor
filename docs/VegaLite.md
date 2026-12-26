@@ -1441,6 +1441,18 @@ One broken block never affects the rest of the document.
 }
 ```
 
+## Showing the Source
+
+Add the `{source}` attribute to show a chart's **specification** instead of
+rendering it — highlighted as JSON:
+
+```vega-lite {source}
+{ "mark": "point", "title": "My chart" }
+```
+
+Without the attribute the fence renders as usual; a plain ` ```json ` fence
+or a four-backtick outer fence does the same thing.
+
 ## Export
 
 Charts export everywhere as vector SVG: HTML and PDF inline them

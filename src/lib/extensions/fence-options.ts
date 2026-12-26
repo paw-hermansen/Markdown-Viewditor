@@ -137,6 +137,18 @@ export function extractBraceAttrs(info: string): string | null {
 }
 
 /**
+ * Whether a fence carries the plugin-level `{source}` attribute: show the
+ * fence's source instead of rendering it. Handled before extension dispatch
+ * (`fence-plugin.ts`), so it never leaks into extension option schemas, and
+ * consulted by the level warnings and the find/replace projection — a
+ * source-shown fence is an ordinary code block everywhere.
+ */
+export function isSourceOnlyFence(info: string): boolean {
+  const raw = extractBraceAttrs(info);
+  return raw !== null && parseAttrString(raw).source === true;
+}
+
+/**
  * Validate only explicitly-provided fence attributes against a schema.
  * This does NOT fill defaults for missing keys (the schema merge does that).
  * Used when merging fence attrs with directive state, so that missing keys

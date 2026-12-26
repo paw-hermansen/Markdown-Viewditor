@@ -12,7 +12,9 @@ import { FIXTURES } from "./fixtures";
 describe("testing/Highlight-Languages.md", () => {
   const md = readFileSync("testing/Highlight-Languages.md", "utf8");
   const blocks = new Map<string, string>();
-  for (const m of md.matchAll(/^```(\w+)\n([\s\S]*?)\n```$/gm)) {
+  for (const m of md.matchAll(
+    /^```(\w+)(?:[ \t]+\{[^}\n]*\})?\n([\s\S]*?)\n```$/gm,
+  )) {
     blocks.set(m[1], m[2]);
   }
 

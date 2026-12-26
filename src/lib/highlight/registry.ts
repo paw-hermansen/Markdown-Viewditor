@@ -142,6 +142,7 @@ export const CUSTOM_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
   // would later flip. It becomes the `dot {source}` implementation of the
   // render extension instead.
   // dot: () => import("./grammars/dot"),
+  mermaid: () => import("./grammars/mermaid"),
   baml: () => import("./grammars/baml"),
   gptscript: () => import("./grammars/gptscript"),
   colang: () => import("./grammars/colang"),

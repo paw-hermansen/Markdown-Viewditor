@@ -38,6 +38,7 @@ import {
   listExtensions,
   loadExtensionsForContent,
 } from "$lib/extensions/registry";
+import { isSourceOnlyFence } from "$lib/extensions/fence-options";
 import {
   initMarkdownIt,
   normalizeFootnoteLineMaps,
@@ -650,7 +651,15 @@ export function buildVisibleProjection(
       appendSegment(buildInlineSegment(token, source, starts, state));
     } else if (token.type === "fence" || token.type === "code_block") {
       const lang = token.info.trim().split(/\s+/)[0].toLowerCase();
-      if (token.type === "fence" && lang && isGeneratedFence(lang)) continue;
+      // `{source}` fences render their content as code — visible text, so
+      // never "generated".
+      if (
+        token.type === "fence" &&
+        lang &&
+        !isSourceOnlyFence(token.info) &&
+        isGeneratedFence(lang)
+      )
+        continue;
       appendSegment(buildCodeSegment(token, source, starts, state));
     }
   }

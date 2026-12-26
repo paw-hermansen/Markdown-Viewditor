@@ -941,6 +941,18 @@ wff-1 $a wff p $.
     :effect (and (not (at ?from)) (at ?to))))
 ```
 
+### `mermaid`
+
+```mermaid {source}
+flowchart TD
+  %% note
+  start[send end of file] --> check{ok?}
+  check -->|yes| done
+  subgraph group [My Group]
+    done
+  end
+```
+
 ### `baml`
 
 ```baml

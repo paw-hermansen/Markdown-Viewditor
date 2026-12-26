@@ -375,6 +375,8 @@ code.hljs { padding: 3px 5px; }
 #viewer-content .frontmatter-card { background: rgb(240, 240, 241); border-color: rgb(229, 229, 230); }
 #viewer-content .skill-badge { background: rgb(64, 120, 242); color: rgb(255, 255, 255); }
 #viewer-content img { border-color: rgb(229, 229, 230); }
+.katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
+.katex .vlist-s { font-size: 2px !important; }
 html, body { height: auto; background: rgb(250, 250, 250); }
 body { padding: 32px 16px; }
 /* Printing from a browser adds its own page margins — don't stack ours. */
@@ -385,30 +387,32 @@ body { padding: 32px 16px; }
 <div class="viewer-content" id="viewer-content">
 <div data-line="6"></div><h1 id="highlighted-languages" data-line="8">Highlighted Languages</h1>
 <p data-line="10">Fenced code blocks are syntax-highlighted with
-<a href="https://highlightjs.org" data-href="https://highlightjs.org">highlight.js</a>. The app registers <strong>102 languages
-under 243 fence IDs</strong> — the table below lists every one of them.</p>
+<a href="https://highlightjs.org" data-href="https://highlightjs.org">highlight.js</a>. The app registers <strong>103 languages
+under 244 fence IDs</strong> — the table below lists every one of them.</p>
 <h2 id="how-fence-languages-work" data-line="14">How Fence Languages Work</h2>
 <ul data-line="16">
 <li data-line="16">The language of a fence is the <strong>first whitespace-separated token</strong> of its
-info string: in <code>```python {title}</code>, the language is <code>python</code>. (The
-<code>{...}</code> attribute syntax belongs to the extension fences below — ordinary
-code fences ignore it.)</li>
-<li data-line="20">A fence with an <strong>unknown language tag renders as plain code</strong>. Nothing
+info string: in <code>```python {title}</code>, the language is <code>python</code>. The
+<code>{...}</code> attribute syntax belongs to the extension fences below — except
+for the plugin-level <code>{source}</code> attribute, which every fence understands
+(<a href="#showing-the-source" data-href="#showing-the-source">Showing the Source</a>); ordinary code fences otherwise
+ignore attributes.</li>
+<li data-line="22">A fence with an <strong>unknown language tag renders as plain code</strong>. Nothing
 breaks; the block simply is not highlighted.</li>
-<li data-line="22">A fence with <strong>no language tag is auto-detected</strong> among the registered
+<li data-line="24">A fence with <strong>no language tag is auto-detected</strong> among the registered
 languages. The hand-written grammars in <a href="#custom-dsls" data-href="#custom-dsls">Custom DSLs</a> opt out
 of auto-detection (<code>disableAutodetect</code>) so they never claim a stray prose
 or <code>text</code> block — tag those fences explicitly and they highlight fine.</li>
-<li data-line="26">Inline code can be tagged too: <code>`code`{:.python}</code> highlights as Python
+<li data-line="28">Inline code can be tagged too: <code>`code`{:.python}</code> highlights as Python
 inside a sentence.</li>
-<li data-line="28">The authoritative list is the registry,
+<li data-line="30">The authoritative list is the registry,
 <code>src/lib/highlight/registry.ts</code>; <code>testing/Highlight-Languages.md</code> holds one
 sample block per language for a visual pass.</li>
 </ul>
-<h2 id="bundled-languages" data-line="32">Bundled Languages</h2>
-<p data-line="34">These ship inside highlight.js itself. Most have shorter aliases — the
+<h2 id="bundled-languages" data-line="34">Bundled Languages</h2>
+<p data-line="36">These ship inside highlight.js itself. Most have shorter aliases — the
 full list of accepted fence IDs is in the second column.</p>
-<table data-line="37">
+<table data-line="39">
 <thead>
 <tr>
 <th>Language</th>
@@ -770,11 +774,11 @@ full list of accepted fence IDs is in the second column.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="custom-dsls" data-line="128">Custom DSLs</h2>
-<p data-line="130">Hand-written grammars for languages highlight.js does not ship. They follow
+<h2 id="custom-dsls" data-line="130">Custom DSLs</h2>
+<p data-line="132">Hand-written grammars for languages highlight.js does not ship. They follow
 the same theme and export rules as everything else (see the
 <a href="CustomThemes.md#highlightjs-token-reference" data-href="CustomThemes.md#highlightjs-token-reference">Custom Themes token reference</a>).</p>
-<table data-line="134">
+<table data-line="136">
 <thead>
 <tr>
 <th>Language</th>
@@ -819,6 +823,10 @@ the same theme and export rules as everything else (see the
 <td><code>lmql</code></td>
 </tr>
 <tr>
+<td><code>mermaid</code></td>
+<td><code>mermaid</code></td>
+</tr>
+<tr>
 <td><code>metamath</code></td>
 <td><code>metamath</code></td>
 </tr>
@@ -840,11 +848,11 @@ the same theme and export rules as everything else (see the
 </tr>
 </tbody>
 </table>
-<h2 id="extension-fences-not-highlighted" data-line="151">Extension Fences (Not Highlighted)</h2>
-<p data-line="153">Some fence IDs belong to the extension system and are <strong>rendered, not
+<h2 id="extension-fences-not-highlighted" data-line="154">Extension Fences (Not Highlighted)</h2>
+<p data-line="156">Some fence IDs belong to the extension system and are <strong>rendered, not
 highlighted</strong> — the code block becomes a diagram, formula or structure
 instead. These IDs are reserved: a highlight grammar never sees them.</p>
-<table data-line="157">
+<table data-line="160">
 <thead>
 <tr>
 <th>Fence IDs</th>
@@ -880,39 +888,56 @@ instead. These IDs are reserved: a highlight grammar never sees them.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="tags-we-deliberately-do-not-claim" data-line="165">Tags We Deliberately Do Not Claim</h2>
-<p data-line="167">Fence tags that mean different things to different people are avoided or
+<h3 id="showing-the-source" data-line="168">Showing the Source</h3>
+<p data-line="170">To display an extension fence’s <strong>source</strong> instead of rendering it, add the
+<code>{source}</code> attribute after the language:</p>
+<pre data-line="173"><code class="hljs language-latex"><span class="hljs-keyword">\frac</span>{1}{2}
+</code></pre>
+<p data-line="177">The source is highlighted wherever a grammar exists: <code>math</code> shows LaTeX,
+<code>vega-lite</code> shows JSON, and <code>mermaid</code> shows diagram source with the Mermaid
+source grammar (the <code>mermaid</code> block in <a href="#custom-dsls" data-href="#custom-dsls">Custom DSLs</a> above is
+exactly that). <code>smiles</code> source has no grammar and shows as plain code. <code>:::</code>
+layout blocks are directive containers and have no source form.</p>
+<p data-line="183"><code>{source}</code> is plugin-level: it never reaches extension options, and a fence
+carrying it behaves as an ordinary code block everywhere — find and replace,
+compatibility-level warnings included.</p>
+<p data-line="187">Two older workarounds still work: wrap the fence in a longer outer fence
+(four backticks — what the <a href="Math.md" data-href="Math.md">Math guide</a> does to show its examples),
+or tag the block with a plain language instead (<code>```latex</code> for formulas,
+<code>```json</code> for charts).</p>
+<h2 id="tags-we-deliberately-do-not-claim" data-line="192">Tags We Deliberately Do Not Claim</h2>
+<p data-line="194">Fence tags that mean different things to different people are avoided or
 pinned so their meaning never depends on registration order:</p>
-<ul data-line="170">
-<li data-line="170"><code>mm</code> stays <strong>Objective-C++</strong> (highlight.js’s own alias) — Metamath uses
+<ul data-line="197">
+<li data-line="197"><code>mm</code> stays <strong>Objective-C++</strong> (highlight.js’s own alias) — Metamath uses
 only <code>metamath</code>.</li>
-<li data-line="172"><code>gpt</code> is <em>not</em> a GPTScript alias — people use it for chat transcripts.
+<li data-line="199"><code>gpt</code> is <em>not</em> a GPTScript alias — people use it for chat transcripts.
 Use <code>gptscript</code>.</li>
-<li data-line="174"><code>asp</code> is an <strong>alias</strong>, not the primary: answer set programming is
+<li data-line="201"><code>asp</code> is an <strong>alias</strong>, not the primary: answer set programming is
 <code>clingo</code> (or <code>dlv</code>), so Active Server Pages readers are never surprised
 by a primary tag.</li>
-<li data-line="177"><code>js</code>/<code>jsx</code>/<code>mjs</code>/<code>cjs</code> and <code>ml</code> are pinned (<code>javascript</code> and <code>ocaml</code>
+<li data-line="204"><code>js</code>/<code>jsx</code>/<code>mjs</code>/<code>cjs</code> and <code>ml</code> are pinned (<code>javascript</code> and <code>ocaml</code>
 respectively) because two grammars claim them each — the pin decides, not
 the loading order.</li>
 </ul>
-<h2 id="in-the-editor" data-line="181">In the Editor</h2>
-<p data-line="183">The editor pane does <strong>not</strong> syntax-highlight source yet (a future
+<h2 id="in-the-editor" data-line="208">In the Editor</h2>
+<p data-line="210">The editor pane does <strong>not</strong> syntax-highlight source yet (a future
 editor-polish track). What it does do for structured text:</p>
-<ul data-line="186">
-<li data-line="186"><strong>Frontmatter zone</strong> — YAML frontmatter between <code>---</code> delimiters at the
+<ul data-line="213">
+<li data-line="213"><strong>Frontmatter zone</strong> — YAML frontmatter between <code>---</code> delimiters at the
 very top of a document is tinted as a metadata block.</li>
-<li data-line="188"><strong>YAML lint</strong> — malformed frontmatter YAML is underlined at the offending
+<li data-line="215"><strong>YAML lint</strong> — malformed frontmatter YAML is underlined at the offending
 line, because broken YAML silently corrupts the frontmatter/skill card,
 the derived document title and export options. An empty frontmatter body
 is fine.</li>
 </ul>
-<p data-line="193">Frontmatter is what the Viewer shows as the frontmatter/skill card at the
+<p data-line="220">Frontmatter is what the Viewer shows as the frontmatter/skill card at the
 top of the page.</p>
-<h2 id="see-also" data-line="196">See Also</h2>
-<ul data-line="198">
-<li data-line="198"><a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> — styling <code>.hljs-*</code> tokens</li>
-<li data-line="199"><a href="Examples/Examples.md" data-href="Examples/Examples.md">Markdown Examples</a> — code blocks in context</li>
-<li data-line="200"><code>testing/Highlight-Languages.md</code> — a sample block per language</li>
+<h2 id="see-also" data-line="223">See Also</h2>
+<ul data-line="225">
+<li data-line="225"><a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> — styling <code>.hljs-*</code> tokens</li>
+<li data-line="226"><a href="Examples/Examples.md" data-href="Examples/Examples.md">Markdown Examples</a> — code blocks in context</li>
+<li data-line="227"><code>testing/Highlight-Languages.md</code> — a sample block per language</li>
 </ul>
 
 </div>

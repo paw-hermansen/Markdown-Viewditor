@@ -3,7 +3,7 @@ import katex from "katex";
 import { memoizedKatex } from "./katex-cache";
 import { mergeOptions } from "../directive-merge";
 import { getDirectiveState } from "../directives";
-import { RESET } from "../fence-options";
+import { RESET, isSourceOnlyFence } from "../fence-options";
 import { resolveFenceTokenLayers } from "../fence-resolve";
 import { cellAlignFallback } from "../cell-fallback";
 import { KATEX_OPTIONS_SCHEMA, resolveMathAlign } from "./renderer";
@@ -109,6 +109,13 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
       const token = tokens[idx];
       const info = token.info.trim();
       const lang = info.split(/\s+/)[0].toLowerCase();
+
+      // `{source}` is plugin-level: show the source instead of typesetting.
+      // Delegate to the wrapped rule — fence-plugin.ts renders it as
+      // highlighted code and never resolves math options for it.
+      if (isSourceOnlyFence(info)) {
+        return fenceRule(tokens, idx, options, env, self);
+      }
 
       // For ```math fences, check for directives, fence attrs, and the
       // enclosing layout cell's align fallback, and apply them.

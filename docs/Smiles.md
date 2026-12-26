@@ -431,6 +431,19 @@ dark palettes draw white lines on transparency and would be invisible there.
 Explicitly pinned themes are honored in every export. PDF and HTML carry the
 theme background, so `theme=auto` keeps following the app there.
 
+## Showing the Source
+
+Add the `{source}` attribute to show a structure's **SMILES string**
+instead of rendering it. There is no SMILES grammar, so the source shows as
+plain code:
+
+```smiles {source}
+CC(=O)OC1=CC=CC=C1C(=O)O
+```
+
+Without the attribute the fence renders as usual; a four-backtick outer
+fence does the same thing.
+
 ## Invalid SMILES
 
 Unparseable SMILES renders as the source with an error message instead of

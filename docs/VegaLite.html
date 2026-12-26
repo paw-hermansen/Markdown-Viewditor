@@ -1236,12 +1236,19 @@ One broken block never affects the rest of the document.</p>
   &quot;data&quot;: { &quot;values&quot;: [{&quot;x&quot;: 1, &quot;y&quot;: 2}] },
   &quot;mark&quot;: &quot;line&quot;
   &quot;encoding&quot;: { ... }
-}</pre><p class="vega-lite-error-msg">Vega-Lite rendering failed: Invalid JSON: Expected ',' or '}' after property value (line 4, column 3)</p></div><h2 id="export" data-line="1444">Export</h2>
-<p data-line="1446">Charts export everywhere as vector SVG: HTML and PDF inline them
+}</pre><p class="vega-lite-error-msg">Vega-Lite rendering failed: Invalid JSON: Expected ',' or '}' after property value (line 4, column 3)</p></div><h2 id="showing-the-source" data-line="1444">Showing the Source</h2>
+<p data-line="1446">Add the <code>{source}</code> attribute to show a chart’s <strong>specification</strong> instead of
+rendering it — highlighted as JSON:</p>
+<pre data-line="1449"><code class="hljs language-json"><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;mark&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;point&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;My chart&quot;</span> <span class="hljs-punctuation">}</span>
+</code></pre>
+<p data-line="1453">Without the attribute the fence renders as usual; a plain <code>```json</code> fence
+or a four-backtick outer fence does the same thing.</p>
+<h2 id="export" data-line="1456">Export</h2>
+<p data-line="1458">Charts export everywhere as vector SVG: HTML and PDF inline them
 directly; ODT and DOCX embed them as images. Exports use a neutral
 light look unless a theme is explicitly pinned. Local images inside
 charts are embedded, so exported files have no external dependencies.</p>
-<table data-line="1451">
+<table data-line="1463">
 <thead>
 <tr>
 <th>Format</th>
@@ -1267,12 +1274,12 @@ charts are embedded, so exported files have no external dependencies.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="reference" data-line="1458">Reference</h2>
-<ul data-line="1460">
-<li data-line="1460"><a href="https://vega.github.io/vega-lite/docs/" data-href="https://vega.github.io/vega-lite/docs/">Vega-Lite documentation</a></li>
-<li data-line="1461"><a href="https://vega.github.io/vega-lite/examples/" data-href="https://vega.github.io/vega-lite/examples/">Example gallery</a> — every
+<h2 id="reference" data-line="1470">Reference</h2>
+<ul data-line="1472">
+<li data-line="1472"><a href="https://vega.github.io/vega-lite/docs/" data-href="https://vega.github.io/vega-lite/docs/">Vega-Lite documentation</a></li>
+<li data-line="1473"><a href="https://vega.github.io/vega-lite/examples/" data-href="https://vega.github.io/vega-lite/examples/">Example gallery</a> — every
 chart there can be pasted into a <code>vega-lite</code> fence as-is</li>
-<li data-line="1463"><a href="https://vega.github.io/vega-editor/" data-href="https://vega.github.io/vega-editor/">Online editor</a> for experimenting
+<li data-line="1475"><a href="https://vega.github.io/vega-editor/" data-href="https://vega.github.io/vega-editor/">Online editor</a> for experimenting
 with specs</li>
 </ul>
 

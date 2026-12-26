@@ -3,7 +3,11 @@ import {
   getExtensionSchema,
   getExtensionSchemaForLanguage,
 } from "$lib/extensions/registry";
-import { extractBraceAttrs, RESET } from "$lib/extensions/fence-options";
+import {
+  extractBraceAttrs,
+  isSourceOnlyFence,
+  RESET,
+} from "$lib/extensions/fence-options";
 
 /**
  * Markdown syntax levels: named presets over a feature set, plus a custom mode
@@ -252,6 +256,9 @@ export function fenceLinesByLanguage(
   const lines: number[] = [];
   for (const t of tokens) {
     if (t.type === "fence" && t.map) {
+      // A `{source}` fence is an ordinary code block — the extension never
+      // runs, so its compatibility-level warning must not fire either.
+      if (isSourceOnlyFence(t.info ?? "")) continue;
       const lang = (t.info ?? "").trim().split(/\s+/)[0].toLowerCase();
       if (wanted.has(lang)) lines.push(t.map[0] + 1);
     }

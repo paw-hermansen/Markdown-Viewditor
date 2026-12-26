@@ -2,9 +2,9 @@
 
 One sample block per language in the highlight.js registry
 (`src/lib/highlight/registry.ts`) — the human-review corpus for syntax
-highlighting. Blocks are generated from the grammar contract fixtures
-(`src/lib/highlight/__tests__/fixtures.ts`) so the two never drift; edit them
-together. `plaintext` is the only block that stays plain on purpose.
+highlighting. Blocks mirror the grammar contract fixtures
+(`src/lib/highlight/__tests__/fixtures.ts`) exactly; the corpus test fails on
+any drift. `plaintext` is the only block that stays plain on purpose.
 
 Auto-detected fences (no language tag) are covered separately in
 `Rendering-All.md`.
@@ -893,4 +893,62 @@ server {
 {% for item in items %}
   <li>{{ item.name }}</li>
 {% endfor %}
+```
+
+## Custom grammars
+
+### `modelfile`
+
+```modelfile
+# base model
+FROM llama3:8b
+PARAMETER temperature 0.7
+TEMPLATE """{{ .System }}
+{{ .Prompt }}"""
+SYSTEM "be brief"
+```
+
+### `smtlib`
+
+```smtlib
+(set-logic QF_UF)
+; note
+(declare-const x Int)
+(assert (= x 42))
+(define-fun |my const| () Bool true)
+(check-sat)
+```
+
+### `metamath`
+
+```metamath
+$c ( ) wff |- $.
+$v p q $.
+wp $f wff p $.
+$( comment with $c and wff $)
+wff-1 $a wff p $.
+```
+
+### `pddl`
+
+```pddl
+(define (domain d)
+  (:requirements :strips :typing)
+  (:types loc)
+  (:action move
+    :parameters (?from ?to - loc)
+    :precondition (at ?from)
+    :effect (and (not (at ?from)) (at ?to))))
+```
+
+### `dot`
+
+```dot
+digraph G {
+  // note
+  rankdir=LR;
+  node [shape=box];
+  start -> end [label="go\nnow"];
+  subgraph cluster_0 { label = "group"; }
+}
 ```

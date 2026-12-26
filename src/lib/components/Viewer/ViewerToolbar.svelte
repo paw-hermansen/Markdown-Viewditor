@@ -1,6 +1,5 @@
 <script lang="ts">
   import ThemeSelector from './ThemeSelector.svelte';
-  import PrettySymbolsSelector from './PrettySymbolsSelector.svelte';
   import DropdownButton from '$lib/components/DropdownButton.svelte';
   import { getThemeLabel } from '$lib/utils/themes';
   import { viewerState } from '$lib/stores/viewer.svelte';
@@ -84,7 +83,6 @@
     {/if}
 
     <ThemeSelector />
-    <PrettySymbolsSelector />
   </div>
 </div>
 

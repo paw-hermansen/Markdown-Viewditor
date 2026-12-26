@@ -37,6 +37,7 @@ function makeHandlers() {
     handleFormatDocument: vi.fn(),
     handleFormatParagraph: vi.fn(),
     handleAbout: vi.fn(),
+    handleSettings: vi.fn(),
     handleFind: vi.fn(),
     handleReplace: vi.fn(),
     handleFindNext: vi.fn(),
@@ -89,6 +90,7 @@ describe("keyboard matrix", () => {
       "handleReload",
     ],
     ["file.save-as", "KeyS", { ctrlKey: true, shiftKey: true }, "handleSaveAs"],
+    ["settings.open", "Comma", { ctrlKey: true }, "handleSettings"],
   ] as const)("%s fires", (_label, code, mods, handler) => {
     const h = setup();
     press({ code, ...mods } as KeyboardEventInit);
@@ -308,6 +310,17 @@ describe("keyboard matrix", () => {
     expect(h.handleAbout).toHaveBeenCalledTimes(1);
     press({ code: "F1", ctrlKey: true });
     expect(h.handleAbout).toHaveBeenCalledTimes(1);
+  });
+
+  it("settings.open fires on Ctrl+, only, without Shift or Alt", () => {
+    const h = setup();
+    press({ code: "Comma", ctrlKey: true });
+    expect(h.handleSettings).toHaveBeenCalledTimes(1);
+    // Bare Comma, Ctrl+Shift+, and Ctrl+Alt+, are all pinned off.
+    press({ code: "Comma" });
+    press({ code: "Comma", ctrlKey: true, shiftKey: true });
+    press({ code: "Comma", ctrlKey: true, altKey: true });
+    expect(h.handleSettings).toHaveBeenCalledTimes(1);
   });
 
   it("matchable:false editor commands never fire from the matcher", () => {

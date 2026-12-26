@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+import { render, screen, fireEvent } from "@testing-library/svelte";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import SettingsDialog from "../SettingsDialog.svelte";
+import { checkA11y } from "$lib/utils/__tests__/a11y-helper";
+import type { PrettyMode } from "$lib/types";
+
+const { mockSettingsState, mockUpdateSetting } = vi.hoisted(() => {
+  type Mode = "off" | "names" | "names+operators";
+  const state: { prettySymbols: Mode } = { prettySymbols: "off" };
+  const updateSetting = vi.fn((_key: string, value: Mode) => {
+    state.prettySymbols = value;
+  });
+  return { mockSettingsState: state, mockUpdateSetting: updateSetting };
+});
+
+vi.mock("$lib/stores/settings.svelte", () => ({
+  settingsState: mockSettingsState,
+  updateSetting: mockUpdateSetting,
+}));
+
+function radio(mode: PrettyMode): HTMLInputElement {
+  const value = screen
+    .getAllByRole("radio")
+    .find((el) => (el as HTMLInputElement).value === mode);
+  if (!value) throw new Error(`no radio for ${mode}`);
+  return value as HTMLInputElement;
+}
+
+describe("SettingsDialog", () => {
+  beforeEach(() => {
+    mockSettingsState.prettySymbols = "off";
+    mockUpdateSetting.mockClear();
+  });
+
+  it("renders nothing when closed", () => {
+    render(SettingsDialog, { props: { open: false, onClose: vi.fn() } });
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("renders heading, scope note and three radio options with descriptions", () => {
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+    expect(
+      screen.getByRole("heading", { name: "Settings" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { name: "Code blocks" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("group", { name: "Pretty symbols" }),
+    ).toBeInTheDocument();
+
+    const radios = screen.getAllByRole("radio");
+    expect(radios).toHaveLength(3);
+    expect(
+      screen.getByText("Code shows the source exactly as written"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Nat → ℕ, Real → ℝ, And → ∧ …"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText("Also -> → →, <= → ≤, != → ≠ …"),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByText(/supported languages \(Lean 4 today\)/),
+    ).toBeInTheDocument();
+  });
+
+  it("checks the current prettySymbols value", () => {
+    mockSettingsState.prettySymbols = "names";
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+    expect(radio("names").checked).toBe(true);
+    expect(radio("off").checked).toBe(false);
+    expect(radio("names+operators").checked).toBe(false);
+  });
+
+  it("updates the setting and reflects each selected mode", async () => {
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+
+    await fireEvent.click(radio("names"));
+    expect(mockUpdateSetting).toHaveBeenCalledWith("prettySymbols", "names");
+    expect(radio("names").checked).toBe(true);
+
+    await fireEvent.click(radio("names+operators"));
+    expect(mockUpdateSetting).toHaveBeenCalledWith(
+      "prettySymbols",
+      "names+operators",
+    );
+    expect(radio("names+operators").checked).toBe(true);
+
+    await fireEvent.click(radio("off"));
+    expect(mockUpdateSetting).toHaveBeenCalledWith("prettySymbols", "off");
+    expect(radio("off").checked).toBe(true);
+  });
+
+  it("calls onClose on close button click", async () => {
+    const onClose = vi.fn();
+    render(SettingsDialog, { props: { open: true, onClose } });
+    await fireEvent.click(screen.getByLabelText("Close"));
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("calls onClose on Escape key", async () => {
+    const onClose = vi.fn();
+    render(SettingsDialog, { props: { open: true, onClose } });
+    const dialog = screen.getByRole("dialog");
+    await fireEvent.keyDown(dialog, { key: "Escape" });
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("calls onClose on backdrop click", async () => {
+    const onClose = vi.fn();
+    render(SettingsDialog, { props: { open: true, onClose } });
+    const backdrop = screen.getByRole("presentation");
+    await fireEvent.click(backdrop);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("does not call onClose on dialog content click", async () => {
+    const onClose = vi.fn();
+    render(SettingsDialog, { props: { open: true, onClose } });
+    await fireEvent.click(screen.getByRole("dialog"));
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("has no accessibility violations", async () => {
+    const { container } = render(SettingsDialog, {
+      props: { open: true, onClose: vi.fn() },
+    });
+    await checkA11y(container);
+  });
+});

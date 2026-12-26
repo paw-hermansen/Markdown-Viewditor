@@ -111,6 +111,13 @@ describe("AppLayout", () => {
         shortcut: { code: "F1", mod: false, shift: false },
         run: vi.fn(),
       },
+      {
+        id: "settings.open",
+        title: "Settings",
+        category: "File",
+        shortcut: { code: "Comma", mod: true, shift: false, alt: false },
+        run: vi.fn(),
+      },
     ]);
     mockSettingsState.splitRatio = 0.5;
   });
@@ -122,6 +129,7 @@ describe("AppLayout", () => {
     expect(screen.getByTitle("New File (Ctrl+N)")).toBeInTheDocument();
     expect(screen.getByTitle("Open File (Ctrl+O)")).toBeInTheDocument();
     expect(screen.getByTitle("Save (Ctrl+S)")).toBeInTheDocument();
+    expect(screen.getByTitle("Settings (Ctrl+,)")).toBeInTheDocument();
     expect(screen.getByTitle("About (F1)")).toBeInTheDocument();
   });
 
@@ -198,6 +206,19 @@ describe("AppLayout", () => {
     await fireEvent.click(screen.getByTitle("About (F1)"));
     const cmd = (await import("$lib/commands/registry.svelte")).getCommand(
       "help.about",
+    );
+    expect(cmd?.run).toHaveBeenCalled();
+  });
+
+  it("renders the Settings button and calls settings.open on click", async () => {
+    render(AppLayout, {
+      props: { ...defaultProps, children: snippet() },
+    });
+    const button = screen.getByTitle("Settings (Ctrl+,)");
+    expect(button).toHaveAttribute("aria-label", "Settings");
+    await fireEvent.click(button);
+    const cmd = (await import("$lib/commands/registry.svelte")).getCommand(
+      "settings.open",
     );
     expect(cmd?.run).toHaveBeenCalled();
   });

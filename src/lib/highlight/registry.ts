@@ -135,7 +135,13 @@ export const CUSTOM_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
   smtlib: () => import("./grammars/smtlib"),
   metamath: () => import("./grammars/metamath"),
   pddl: () => import("./grammars/pddl"),
-  dot: () => import("./grammars/dot"),
+  // Held back until the Graphviz render extension decides `dot`'s display
+  // policy (plan: Appendix A display-policy contract). The grammar is built
+  // and CI-verified — `grammars/__tests__/dot.test.ts` self-registers it — but
+  // registering it here would establish a source display that rendering
+  // would later flip. It becomes the `dot {source}` implementation of the
+  // render extension instead.
+  // dot: () => import("./grammars/dot"),
 };
 
 // --- aliases --------------------------------------------------------------
@@ -181,8 +187,9 @@ export const CUSTOM_HLJS_ALIASES: Record<string, string> = {
   ollama: "modelfile",
   smt: "smtlib",
   z3: "smtlib",
-  graphviz: "dot",
-  gv: "dot",
+  // Held back with the `dot` grammar (Appendix A display-policy contract).
+  // graphviz: "dot",
+  // gv: "dot",
 };
 
 // --- merged views ---------------------------------------------------------

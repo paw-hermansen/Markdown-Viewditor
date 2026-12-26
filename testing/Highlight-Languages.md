@@ -940,15 +940,3 @@ wff-1 $a wff p $.
     :precondition (at ?from)
     :effect (and (not (at ?from)) (at ?to))))
 ```
-
-### `dot`
-
-```dot
-digraph G {
-  // note
-  rankdir=LR;
-  node [shape=box];
-  start -> end [label="go\nnow"];
-  subgraph cluster_0 { label = "group"; }
-}
-```

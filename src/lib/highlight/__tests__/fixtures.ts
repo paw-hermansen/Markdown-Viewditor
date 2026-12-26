@@ -109,5 +109,4 @@ export const FIXTURES: Record<string, string> = {
   smtlib: `(set-logic QF_UF)\n; note\n(declare-const x Int)\n(assert (= x 42))\n(define-fun |my const| () Bool true)\n(check-sat)`,
   metamath: `$c ( ) wff |- $.\n$v p q $.\nwp $f wff p $.\n$( comment with $c and wff $)\nwff-1 $a wff p $.`,
   pddl: `(define (domain d)\n  (:requirements :strips :typing)\n  (:types loc)\n  (:action move\n    :parameters (?from ?to - loc)\n    :precondition (at ?from)\n    :effect (and (not (at ?from)) (at ?to))))`,
-  dot: `digraph G {\n  // note\n  rankdir=LR;\n  node [shape=box];\n  start -> end [label="go\\nnow"];\n  subgraph cluster_0 { label = "group"; }\n}`,
 };

@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
+import hljs from "highlight.js/lib/core";
 
 import { highlightText } from "../../__tests__/helpers";
 import { hljsToSpans, HLJS_COLORS } from "$lib/export/highlight";
+import dotGrammar from "../dot";
+
+// The DOT grammar is held back from the app registry (display-policy
+// contract — the future Graphviz render extension owns the `dot` fence ID),
+// so this test registers it directly: the grammar must stay healthy while
+// the app does not expose it.
+hljs.registerLanguage("dot", dotGrammar);
 
 describe("dot grammar", () => {
   it("colors graph keywords, attribute names, ids and edges", async () => {

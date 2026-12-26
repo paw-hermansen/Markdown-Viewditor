@@ -7,6 +7,7 @@ import anchor from "markdown-it-anchor";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { resolveLink } from "$lib/utils/path";
 import { withDataLine } from "$lib/utils/data-line";
+import { frontmatterRegion } from "$lib/utils/frontmatter";
 import { loadHljsLanguages } from "$lib/highlight/load";
 import mark from "markdown-it-mark";
 
@@ -20,7 +21,6 @@ import { registerBuiltinExtensions } from "$lib/extensions/builtins";
 
 let md: MarkdownIt | null = null;
 let mdInitialization: Promise<MarkdownIt> | null = null;
-const FRONTMATTER_DELIMITER = "---";
 
 function createFrontmatterPlugin() {
   return function frontmatterPlugin(md: MarkdownIt) {
@@ -28,48 +28,20 @@ function createFrontmatterPlugin() {
       "hr",
       "front_matter",
       function frontMatterRule(state, startLine, _endLine, silent) {
-        // Allow blank / whitespace-only lines before the opening delimiter.
-        // Walk backward from startLine; if any non-blank line exists before it,
-        // the delimiter is not at the document start.
-        for (let i = startLine - 1; i >= 0; i--) {
-          const ls = state.bMarks[i] + state.tShift[i];
-          const le = state.eMarks[i];
-          if (ls < le) return false;
-        }
-
-        // Opening line must be exactly "---" (no leading whitespace allowed).
-        if (state.tShift[startLine] !== 0) return false;
-        const openStart = state.bMarks[startLine];
-        const openEnd = state.eMarks[startLine];
-        if (
-          state.src.slice(openStart, openEnd).trim() !== FRONTMATTER_DELIMITER
-        )
-          return false;
-
-        // Scan for a closing "---" line.
-        let closeLine = -1;
-        for (let i = startLine + 1; i < state.lineMax; i++) {
-          const ls = state.bMarks[i] + state.tShift[i];
-          const le = state.eMarks[i];
-          if (state.src.slice(ls, le).trim() === FRONTMATTER_DELIMITER) {
-            closeLine = i;
-            break;
-          }
-        }
-        if (closeLine === -1) return false;
+        // Shared detection with the editor's zone/lint extensions
+        // (`$lib/utils/frontmatter`): blank lines before the opener are
+        // allowed, the opener is `---` at column 0, the closer is the first
+        // later line whose trimmed content is `---`.
+        const region = frontmatterRegion(state.src);
+        if (!region || region.firstLine !== startLine) return false;
 
         if (silent) return true;
 
-        // Extract the YAML body (between the opening and closing delimiters).
-        const bodyStart = state.eMarks[startLine] + 1;
-        const bodyEnd = state.bMarks[closeLine];
-        state.env.frontmatter = state.src
-          .slice(bodyStart, bodyEnd)
-          .replace(/\s+$/, "");
+        state.env.frontmatter = region.yaml;
 
         // Consume the frontmatter lines without emitting any token, so the
         // body HTML starts at the line after the closing delimiter.
-        state.line = closeLine + 1;
+        state.line = region.lastLine + 1;
         return true;
       },
       { alt: [] },

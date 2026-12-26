@@ -37,6 +37,7 @@
   import { viewerState } from '$lib/stores/viewer.svelte';
   import { levelState } from '$lib/stores/markdown-levels.svelte';
   import { violationMessage } from '$lib/utils/markdown-levels';
+  import { frontmatterZone, frontmatterYamlLinter } from '$lib/utils/editor-frontmatter';
   import { formatMarkdown, formatParagraphAt } from '$lib/utils/markdown-formatter';
   import {
     applyInsertFormatting,
@@ -162,6 +163,8 @@
         baseExtensions,
         markdown(),
         levelLinter,
+        frontmatterYamlLinter,
+        frontmatterZone,
         findHighlighter,
         themeCompartment.of(getThemeExtension()),
         lineNumbersCompartment.of(settingsState.editorLineNumbers ? lineNumbers() : []),
@@ -646,5 +649,14 @@
 
   .editor-container :global(.cm-scroller) {
     overflow: auto;
+  }
+
+  /* Frontmatter zone (utils/editor-frontmatter.ts): a quiet metadata block,
+     echoing the viewer's frontmatter card. Theme variables only, so it reads
+     in both skins and under custom themes; the left rail is an inset shadow
+     so the text does not shift away from the gutter. */
+  .editor-container :global(.cm-line.mv-frontmatter-zone) {
+    background: var(--bg-secondary);
+    box-shadow: inset 0.2em 0 0 var(--accent);
   }
 </style>

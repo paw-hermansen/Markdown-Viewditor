@@ -142,6 +142,10 @@ export const CUSTOM_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
   // would later flip. It becomes the `dot {source}` implementation of the
   // render extension instead.
   // dot: () => import("./grammars/dot"),
+  baml: () => import("./grammars/baml"),
+  gptscript: () => import("./grammars/gptscript"),
+  colang: () => import("./grammars/colang"),
+  lmql: () => import("./grammars/lmql"),
 };
 
 // --- aliases --------------------------------------------------------------
@@ -187,6 +191,7 @@ export const CUSTOM_HLJS_ALIASES: Record<string, string> = {
   ollama: "modelfile",
   smt: "smtlib",
   z3: "smtlib",
+  co: "colang",
   // Held back with the `dot` grammar (Appendix A display-policy contract).
   // graphviz: "dot",
   // gv: "dot",

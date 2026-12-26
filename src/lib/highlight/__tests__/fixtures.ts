@@ -109,4 +109,8 @@ export const FIXTURES: Record<string, string> = {
   smtlib: `(set-logic QF_UF)\n; note\n(declare-const x Int)\n(assert (= x 42))\n(define-fun |my const| () Bool true)\n(check-sat)`,
   metamath: `$c ( ) wff |- $.\n$v p q $.\nwp $f wff p $.\n$( comment with $c and wff $)\nwff-1 $a wff p $.`,
   pddl: `(define (domain d)\n  (:requirements :strips :typing)\n  (:types loc)\n  (:action move\n    :parameters (?from ?to - loc)\n    :precondition (at ?from)\n    :effect (and (not (at ?from)) (at ?to))))`,
+  baml: `// note\nfunction Classify(text: string) -> Category {\n  prompt #"{{ ctx.output_format }}\n{{ text }}"#\n}\n@@dynamic\ntype Category { A B }`,
+  gptscript: `name: demo\n# note\n---\n#( block note )#\ntemperature: 0.7\nGreet \${env.USER} now\n!echo done\n\nProse stays plain.`,
+  colang: `# note\ndefine flow hello\n  user express greeting\n  bot say "define flow"\n  ...\n  when not known`,
+  lmql: `# note\n@lmql.query\ndef q():\n  """Q: hi [WHO]\n  A: [GEN(max_tokens=5)]"""\n  select WHO\n  from "openai/text-davinci-003"\n  where STOPS_AT(WHO, "\\n")`,
 };

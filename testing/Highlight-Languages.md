@@ -940,3 +940,53 @@ wff-1 $a wff p $.
     :precondition (at ?from)
     :effect (and (not (at ?from)) (at ?to))))
 ```
+
+### `baml`
+
+```baml
+// note
+function Classify(text: string) -> Category {
+  prompt #"{{ ctx.output_format }}
+{{ text }}"#
+}
+@@dynamic
+type Category { A B }
+```
+
+### `gptscript`
+
+```gptscript
+name: demo
+# note
+---
+#( block note )#
+temperature: 0.7
+Greet ${env.USER} now
+!echo done
+
+Prose stays plain.
+```
+
+### `colang`
+
+```colang
+# note
+define flow hello
+  user express greeting
+  bot say "define flow"
+  ...
+  when not known
+```
+
+### `lmql`
+
+```lmql
+# note
+@lmql.query
+def q():
+  """Q: hi [WHO]
+  A: [GEN(max_tokens=5)]"""
+  select WHO
+  from "openai/text-davinci-003"
+  where STOPS_AT(WHO, "\n")
+```

@@ -116,6 +116,19 @@ const STRUCTURE_EXPECT = {
     errorBlocks: 0,
     imagesBroken: 0,
   },
+  languages: {
+    // One block per registered language (grows with the registry).
+    min: { h2: 5, codeBlocks: 104, hljs: 104 },
+    errorBlocks: 0,
+    imagesBroken: 0,
+    // Nothing renders here: the corpus is source display. The mermaid block
+    // carries `{source}`, so it must NOT become a diagram.
+    katex: 0,
+    katexWithDollar: 0,
+    mermaidSvg: 0,
+    vegaSvg: 0,
+    smilesSvg: 0,
+  },
 };
 
 /* ─────────────────────── color probe (in page) ────────────────────────── */

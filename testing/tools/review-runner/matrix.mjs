@@ -55,6 +55,7 @@ export const FIXTURES = {
   layout: "docs/Layout.md",
   smiles: "docs/Smiles.md",
   skill: "testing/SKILL.md",
+  languages: "testing/Highlight-Languages.md",
 };
 
 /**
@@ -376,6 +377,12 @@ export const RENDERS = [
   { id: "2.6-vega", plan: "2.6", fixture: "vega", theme: "atom-one-light" },
   { id: "2.6-vega-dark", plan: "2.6", fixture: "vega", theme: "atom-one-dark" },
   { id: "2b.1-layout", plan: "2b.1", fixture: "layout", theme: "atom-one-light" },
+  // S0 "Language highlighting": the full fence corpus, in both skins and one
+  // custom theme — the review sheet's pages for "every block shows token
+  // colours".
+  { id: "s0-languages", plan: "S0", fixture: "languages", theme: "atom-one-light" },
+  { id: "s0-languages-dark", plan: "S0", fixture: "languages", theme: "atom-one-dark" },
+  { id: "s0-languages-winter", plan: "S0", fixture: "languages", theme: "winter" },
 ];
 
 /**

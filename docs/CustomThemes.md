@@ -1054,55 +1054,72 @@ there is no way to fully prevent that.
 
 ### Highlight.js Token Reference
 
-The following `.hljs-*` classes are emitted by the app's registered languages
-(JavaScript, TypeScript, Python, CSS, XML, HTML, JSON, Bash, Markdown, SQL):
+Every fenced code block renders as `<pre><code class="hljs">` and each syntax
+token carries one of the `.hljs-*` classes below. The app registers ~90
+languages (`src/lib/highlight/registry.ts`); which classes a language emits
+varies, so the table lists token *kinds* with representative languages rather
+than every combination.
 
-| Class                            | Produced by                                           |
-| -------------------------------- | ----------------------------------------------------- |
-| `.hljs`                          | Base class on every code block                        |
-| `.hljs-keyword`                  | JS/TS, Python, CSS, XML, Bash, SQL                    |
-| `.hljs-string`                   | JS/TS, Python, CSS, XML, Bash, Markdown, SQL          |
-| `.hljs-number`                   | JS/TS, Python, CSS, Bash, SQL                         |
-| `.hljs-comment`                  | JS/TS, Python, SQL, Bash                              |
-| `.hljs-doctag`                   | JS/TS (JSDoc `@tags`)                                 |
-| `.hljs-literal`                  | JSON (`true`/`false`/`null`), Markdown                |
-| `.hljs-regexp`                   | JS/TS                                                 |
-| `.hljs-built_in`                 | JS/TS, Python, CSS, SQL                               |
-| `.hljs-type`                     | JS/TS (JSDoc), Python, SQL                            |
-| `.hljs-meta`                     | JS/TS, Python, XML, CSS                               |
-| `.hljs-title`                    | JS/TS, Python, Bash                                   |
-| `.hljs-title.class_`             | JS/TS (class declarations)                            |
-| `.hljs-title.function_`          | JS/TS, Python, Bash                                   |
-| `.hljs-title.class_.inherited__` | JS/TS (extends)                                       |
-| `.hljs-function`                 | JS/TS (arrow fns), Bash                               |
-| `.hljs-attr`                     | JS/TS, CSS, JSON, XML                                 |
-| `.hljs-attribute`                | CSS (properties, media features)                      |
-| `.hljs-variable`                 | JS/TS, Python, Bash, SQL                              |
-| `.hljs-variable.language`        | JS/TS (`this`), Python (`self`)                       |
-| `.hljs-variable.constant`        | JS/TS (SCREAMING_CASE)                                |
-| `.hljs-params`                   | JS/TS, Python                                         |
-| `.hljs-property`                 | JS/TS                                                 |
-| `.hljs-operator`                 | SQL                                                   |
-| `.hljs-punctuation`              | JSON                                                  |
-| `.hljs-subst`                    | JS/TS, Python, Bash (template/f-string interpolation) |
-| `.hljs-tag`                      | XML                                                   |
-| `.hljs-name`                     | XML                                                   |
-| `.hljs-symbol`                   | XML (entities), Markdown                              |
-| `.hljs-selector-tag`             | CSS                                                   |
-| `.hljs-selector-id`              | CSS                                                   |
-| `.hljs-selector-class`           | CSS                                                   |
-| `.hljs-selector-attr`            | CSS                                                   |
-| `.hljs-selector-pseudo`          | CSS                                                   |
-| `.hljs-section`                  | Markdown (headings)                                   |
-| `.hljs-bullet`                   | Markdown (list markers)                               |
-| `.hljs-quote`                    | Markdown                                              |
-| `.hljs-link`                     | Markdown                                              |
-| `.hljs-strong`                   | Markdown                                              |
-| `.hljs-emphasis`                 | Markdown                                              |
-| `.hljs-code`                     | Markdown                                              |
+The export palettes key these same classes — `HLJS_COLORS` in
+`src/lib/export/highlight.ts` is the authoritative list, and the grammar
+contract test (`src/lib/highlight/__tests__/grammars-contract.test.ts`)
+guarantees every class any registered language emits is covered there. Style a
+class from this table and it works in the viewer *and* in the exports.
+
+| Class                            | Token                     | Emitted by (representative)                           |
+| -------------------------------- | ------------------------- | ----------------------------------------------------- |
+| `.hljs`                          | Base class on every code block | —                                                |
+| `.hljs-keyword`                  | Keywords and commands     | most languages                                        |
+| `.hljs-built_in`                 | Built-in functions/types  | JS/TS, Python, CSS, SQL                               |
+| `.hljs-type`                     | Type names                | JS/TS, Python, Java, Haskell                          |
+| `.hljs-literal`                  | `true`, `false`, `null`   | JSON, JS, Markdown                                    |
+| `.hljs-number`                   | Numeric literals          | most languages                                        |
+| `.hljs-string`                   | String literals           | most languages                                        |
+| `.hljs-regexp`                   | Regex literals            | JS/TS, Ruby                                           |
+| `.hljs-comment`                  | Comments                  | most languages                                        |
+| `.hljs-doctag`                   | `@tags` in doc comments   | JS/TS (JSDoc)                                         |
+| `.hljs-meta`                     | Preprocessor/directive lines, shebangs | C/C++, Python, XML, PHP               |
+| `.hljs-subst`                    | Template/f-string interpolation | JS/TS, Python, Ruby                           |
+| `.hljs-variable`                 | Identifiers               | JS/TS, Python, Bash, SQL                              |
+| `.hljs-variable.language_`       | `this`, `self`            | JS/TS, Python                                         |
+| `.hljs-variable.constant_`       | SCREAMING_CASE constants  | JS/TS                                                 |
+| `.hljs-params`                   | Function parameter lists  | JS/TS, Python, C, Java                                |
+| `.hljs-property`                 | Object properties         | JS/TS                                                 |
+| `.hljs-function`                 | Function names at calls/definitions | C, C++, Go, PHP, Kotlin                   |
+| `.hljs-class`                    | Class declarations        | Dart, Kotlin                                          |
+| `.hljs-title`                    | Declared names            | Bash, Python, LaTeX                                   |
+| `.hljs-title.function_`          | Function declarations     | JS/TS, Python, Bash                                   |
+| `.hljs-title.class_`             | Class declarations        | JS/TS                                                 |
+| `.hljs-title.class_.inherited__` | Superclass names          | JS/TS                                                 |
+| `.hljs-attr`                     | Attribute/field names     | XML, JSON, CSS                                        |
+| `.hljs-attribute`                | CSS properties, media features | CSS                                             |
+| `.hljs-tag`                      | Markup tags and brackets  | XML                                                   |
+| `.hljs-name`                     | Tag names                 | XML                                                   |
+| `.hljs-symbol`                   | Entities, symbolic names  | XML, Smalltalk                                        |
+| `.hljs-selector-tag`             | Type selectors            | CSS                                                   |
+| `.hljs-selector-id`              | ID selectors              | CSS                                                   |
+| `.hljs-selector-class`           | Class selectors            | CSS                                                   |
+| `.hljs-selector-attr`            | Attribute selectors        | CSS                                                   |
+| `.hljs-selector-pseudo`          | Pseudo-classes             | CSS                                                   |
+| `.hljs-operator`                 | Operators                 | SQL, Rust                                             |
+| `.hljs-punctuation`              | Structural punctuation    | JSON, Rust, most grammars                             |
+| `.hljs-section`                  | Headings and sections     | Markdown, x86asm, LaTeX                               |
+| `.hljs-bullet`                   | List markers              | Markdown                                              |
+| `.hljs-quote`                    | Blockquote text           | Markdown                                              |
+| `.hljs-link`                     | Link text and URLs        | Markdown                                              |
+| `.hljs-strong`                   | Bold                      | Markdown                                              |
+| `.hljs-emphasis`                 | Italic                    | Markdown                                              |
+| `.hljs-code`                     | Inline code               | Markdown                                              |
+| `.hljs-formula`                  | Math spans                | Markdown                                              |
+| `.hljs-addition`                 | Added lines               | Diff                                                  |
+| `.hljs-deletion`                 | Removed lines             | Diff                                                  |
+| `.hljs-template-tag`             | Template-language tags    | Handlebars, Twig, Django                              |
+| `.hljs-template-variable`        | Template-language variables | Handlebars, Twig, Django                            |
 
 Tiered scopes like `title.class` become `.hljs-title.class_` (first part gets
-`hljs-` prefix, subsequent parts get trailing underscores).
+`hljs-` prefix, subsequent parts get trailing underscores). Compound scopes
+are styled with the dotted selector (`.hljs-title.function_`); `.hljs-meta
+.hljs-string` (with a space) targets strings nested inside meta spans.
 
 ### Markdown Element Reference
 

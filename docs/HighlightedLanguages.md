@@ -1,11 +1,11 @@
 <!-- export: skip -->
 > **Note** — this documentation uses Markdown extensions (math, chemistry,
 > diagrams, layouts) that not every Markdown viewer renders correctly. Read
-> this page rendered in your browser: [Languages](https://paw-hermansen.github.io/Markdown-Viewditor/Languages.html)
-> — or open `Languages.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
+> this page rendered in your browser: [Highlighted Languages](https://paw-hermansen.github.io/Markdown-Viewditor/HighlightedLanguages.html)
+> — or open `HighlightedLanguages.md` in [Markdown Viewditor](https://github.com/paw-hermansen/Markdown-Viewditor).
 <!-- export: !skip -->
 
-# Languages
+# Highlighted Languages
 
 Fenced code blocks are syntax-highlighted with
 [highlight.js](https://highlightjs.org). The app registers **102 languages

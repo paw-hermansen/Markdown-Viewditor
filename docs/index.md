@@ -47,7 +47,7 @@ the markdown changes.
 | [Chemical Formulas](Chemistry.html)       | mhchem equations and physical units                  |
 | [Custom Themes](CustomThemes.html)        | Creating and installing custom CSS themes            |
 | [Find and Replace](FindAndReplace.html)   | Search, highlight and replace in every view mode     |
-| [Languages](Languages.html)               | Syntax highlighting: every fence ID and how it works |
+| [Highlighted Languages](HighlightedLanguages.html)               | Syntax highlighting: every fence ID and how it works |
 | [Layout Blocks](Layout.html)              | Side-by-side cells in rows and grids: widths, borders, scale |
 | [Math Formulas](Math.html)                | KaTeX math rendering and delimiter syntax            |
 | [Mermaid Diagrams](Mermaid.html)          | Diagram types, host options and export behavior      |

@@ -1565,16 +1565,17 @@ there is no way to fully prevent that.</p>
 <h3 id="highlightjs-token-reference" data-line="1055">Highlight.js Token Reference</h3>
 <p data-line="1057">Every fenced code block renders as <code>&lt;pre&gt;&lt;code class=&quot;hljs&quot;&gt;</code> and each syntax
 token carries one of the <code>.hljs-*</code> classes below. The app registers more than
-100 languages (<a href="Languages.md" data-href="Languages.md">Languages</a> lists every fence ID);
+100 languages (<a href="HighlightedLanguages.md" data-href="HighlightedLanguages.md">Highlighted Languages</a> lists every
+fence ID);
 which classes a language emits
 varies, so the table lists token <em>kinds</em> with representative languages rather
 than every combination.</p>
-<p data-line="1064">The export palettes key these same classes — <code>HLJS_COLORS</code> in
+<p data-line="1065">The export palettes key these same classes — <code>HLJS_COLORS</code> in
 <code>src/lib/export/highlight.ts</code> is the authoritative list, and the grammar
 contract test (<code>src/lib/highlight/__tests__/grammars-contract.test.ts</code>)
 guarantees every class any registered language emits is covered there. Style a
 class from this table and it works in the viewer <em>and</em> in the exports.</p>
-<table data-line="1070">
+<table data-line="1071">
 <thead>
 <tr>
 <th>Class</th>
@@ -1820,12 +1821,12 @@ class from this table and it works in the viewer <em>and</em> in the exports.</p
 </tr>
 </tbody>
 </table>
-<p data-line="1120">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
+<p data-line="1121">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
 <code>hljs-</code> prefix, subsequent parts get trailing underscores). Compound scopes
 are styled with the dotted selector (<code>.hljs-title.function_</code>); <code>.hljs-meta .hljs-string</code> (with a space) targets strings nested inside meta spans.</p>
-<h3 id="markdown-element-reference" data-line="1125">Markdown Element Reference</h3>
-<p data-line="1127">Markdown syntax is converted to HTML elements inside the viewer:</p>
-<table data-line="1129">
+<h3 id="markdown-element-reference" data-line="1126">Markdown Element Reference</h3>
+<p data-line="1128">Markdown syntax is converted to HTML elements inside the viewer:</p>
+<table data-line="1130">
 <thead>
 <tr>
 <th>Markdown</th>
@@ -1899,10 +1900,10 @@ are styled with the dotted selector (<code>.hljs-title.function_</code>); <code>
 </tr>
 </tbody>
 </table>
-<h3 id="raw-html-elements" data-line="1148">Raw HTML Elements</h3>
-<p data-line="1150">The following HTML elements can be used directly in markdown (with raw HTML
+<h3 id="raw-html-elements" data-line="1149">Raw HTML Elements</h3>
+<p data-line="1151">The following HTML elements can be used directly in markdown (with raw HTML
 enabled) and styled with custom themes:</p>
-<table data-line="1153">
+<table data-line="1154">
 <thead>
 <tr>
 <th>HTML</th>
@@ -1936,10 +1937,10 @@ enabled) and styled with custom themes:</p>
 </tr>
 </tbody>
 </table>
-<h3 id="yaml-frontmatter-styling" data-line="1162">YAML Frontmatter Styling</h3>
-<p data-line="1164">When a markdown file has YAML frontmatter, it is rendered as a card above the
+<h3 id="yaml-frontmatter-styling" data-line="1163">YAML Frontmatter Styling</h3>
+<p data-line="1165">When a markdown file has YAML frontmatter, it is rendered as a card above the
 content. Skill files (with <code>name</code> and <code>description</code>) get special treatment:</p>
-<table data-line="1167">
+<table data-line="1168">
 <thead>
 <tr>
 <th>Class</th>
@@ -1973,9 +1974,9 @@ content. Skill files (with <code>name</code> and <code>description</code>) get s
 </tr>
 </tbody>
 </table>
-<h3 id="additional-styling-selectors" data-line="1176">Additional Styling Selectors</h3>
-<p data-line="1178">These CSS selectors can be used for more granular control over viewer elements:</p>
-<table data-line="1180">
+<h3 id="additional-styling-selectors" data-line="1177">Additional Styling Selectors</h3>
+<p data-line="1179">These CSS selectors can be used for more granular control over viewer elements:</p>
+<table data-line="1181">
 <thead>
 <tr>
 <th>Selector</th>

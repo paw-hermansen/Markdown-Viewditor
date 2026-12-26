@@ -92,8 +92,8 @@ export const RISK_AREAS = [
   },
   {
     id: "palette-about",
-    rows: ["8.1–8.3 (command palette & About)"],
-    paths: ["src/lib/components/CommandPalette/", "src/lib/components/About/"],
+    rows: ["8.1–8.3 (command palette & About)", "8.6 (Settings dialog)"],
+    paths: ["src/lib/components/CommandPalette/", "src/lib/components/About/", "src/lib/components/Settings/"],
   },
   {
     id: "app-persist",

@@ -225,7 +225,9 @@ top of the page.
 
 Code blocks can display familiar source forms as their math symbols — `Nat`
 becomes `ℕ`, `->` becomes `→` — while the source and the editor keep the real
-text. The **Pretty Symbols** menu in the viewer toolbar switches it:
+text. Open **Settings** from the gear icon at the top right of the app toolbar
+(between the update indicator and About), with `Ctrl+,` (`Cmd+,` on macOS), or
+from the command palette. Under **Code blocks → Pretty symbols** choose:
 
 | Mode | What changes |
 | ---- | ------------ |

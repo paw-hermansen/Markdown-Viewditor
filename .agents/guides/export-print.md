@@ -242,7 +242,7 @@ and entries survive a restart until they age out — `panelOpen` is the
 only window-local part.
 
 The ⚠ indicator in the main toolbar (`Layout/WarningsIndicator.svelte`,
-left of the update-ready/About icons, hidden while empty, count badge)
+left of the update-ready, Settings and About icons, hidden while empty, count badge)
 opens the entry list (datetime · file · action · preview); a row opens
 the shared `WarningDialog` with the entry's context header — the dialog
 doubles as the log's detail view. A row's dismiss button drops just that

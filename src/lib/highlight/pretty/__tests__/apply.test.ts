@@ -1,10 +1,9 @@
-// @vitest-environment jsdom
 import { beforeAll, describe, expect, it } from "vitest";
 
 import {
   applyPrettyText,
-  applyPrettyToCodeBlocks,
   classedRuns,
+  prettyHighlightedHtml,
   prettyRulesFor,
 } from "../apply";
 import { hljsToSpans, HLJS_COLORS } from "$lib/export/highlight";
@@ -107,21 +106,57 @@ describe("pretty symbols (class-guided substitution)", () => {
     expect(comment.find((s) => s.text === "ℕ")).toBeUndefined();
   });
 
-  it("substitutes the rendered code blocks in the DOM", () => {
-    const root = document.createElement("div");
-    root.innerHTML =
-      '<pre><code class="hljs language-lean4">' +
+  it("substitutes rendered highlight markup at the string level", () => {
+    const html =
       '<span class="hljs-type">Nat</span>' +
       '<span class="hljs-comment">-- Nat</span>' +
-      ' <span class="hljs-operator">-></span> <span class="hljs-type">Nat</span>' +
-      "</code></pre>";
-    applyPrettyToCodeBlocks(root, "names+operators");
-    const code = root.querySelector("code")!;
-    expect(code.textContent).toBe("ℕ-- Nat → ℕ");
-    const off = document.createElement("div");
-    off.innerHTML =
-      '<pre><code class="hljs language-lean4"><span class="hljs-type">Nat</span></code></pre>';
-    applyPrettyToCodeBlocks(off, "off");
-    expect(off.querySelector("code")!.textContent).toBe("Nat");
+      ' <span class="hljs-operator">-></span> <span class="hljs-type">Nat</span>';
+    const out = prettyHighlightedHtml(html, "lean4", "names+operators");
+    expect(out).toBe(
+      '<span class="hljs-type">ℕ</span>' +
+        '<span class="hljs-comment">-- Nat</span>' +
+        ' <span class="hljs-operator">→</span> <span class="hljs-type">ℕ</span>',
+    );
+    expect(prettyHighlightedHtml(html, "lean4", "off")).toBe(html);
+    // Idempotent: running again over substituted markup changes nothing.
+    expect(prettyHighlightedHtml(out, "lean4", "names+operators")).toBe(out);
+  });
+
+  it("preserves entities in unchanged text nodes byte-identically", () => {
+    const html = '<span class="hljs-type">Nat</span> &lt; &amp; &quot; &#x27;';
+    const out = prettyHighlightedHtml(html, "lean4", "names");
+    expect(out).toBe(
+      '<span class="hljs-type">ℕ</span> &lt; &amp; &quot; &#x27;',
+    );
+    // A changed text node is re-escaped (entities round-trip).
+    const mixed =
+      '<span class="hljs-keyword">Nat</span> &amp; <span class="hljs-keyword">Nat</span>';
+    const changed = prettyHighlightedHtml(mixed, "lean4", "names");
+    expect(changed).toBe(
+      '<span class="hljs-keyword">ℕ</span> &amp; <span class="hljs-keyword">ℕ</span>',
+    );
+  });
+
+  it("handles multi-class and nested spans with the full class stack", () => {
+    const html =
+      '<span class="hljs-type built_in">Nat</span>' +
+      '<span class="hljs-keyword"><span class="hljs-title">And</span></span>' +
+      '<span class="hljs-meta"><span class="hljs-string">Nat</span></span>' +
+      '<span class="hljs-string">"Nat"</span>';
+    const out = prettyHighlightedHtml(html, "lean4", "names");
+    expect(out).toBe(
+      '<span class="hljs-type built_in">ℕ</span>' +
+        '<span class="hljs-keyword"><span class="hljs-title">∧</span></span>' +
+        '<span class="hljs-meta"><span class="hljs-string">Nat</span></span>' +
+        '<span class="hljs-string">"Nat"</span>',
+    );
+  });
+
+  it("leaves languages without pretty rules untouched", () => {
+    const html = '<span class="hljs-type">Nat</span>';
+    expect(prettyHighlightedHtml(html, "python", "names")).toBe(html);
+    expect(prettyHighlightedHtml(html, "lean", "names")).toBe(
+      '<span class="hljs-type">ℕ</span>',
+    );
   });
 });

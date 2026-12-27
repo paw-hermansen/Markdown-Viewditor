@@ -14,6 +14,8 @@ import mark from "markdown-it-mark";
 import { directivePlugin } from "$lib/extensions/directives";
 import { extensionFencePlugin } from "$lib/extensions/fence-plugin";
 import { registerBuiltinExtensions } from "$lib/extensions/builtins";
+import { prettyHighlightedHtml } from "$lib/highlight/pretty/apply";
+import { getPrettyMode } from "$lib/highlight/pretty/mode";
 
 // Highlight.js languages live in the shared registry
 // (`$lib/highlight/registry`) and are registered by `loadHljsLanguages()`
@@ -344,6 +346,19 @@ export async function initMarkdownIt(): Promise<MarkdownIt> {
         .use(mark)
         .use(highlightjs, { hljs, auto: true, ignoreIllegals: true })
         .use(extensionFencePlugin);
+      // Pretty-symbol display applies to every rendered code fence/block
+      // (Viewer and HTML/HTML-bundle exports serialize the same markup).
+      const baseHighlight = parser.options.highlight;
+      if (baseHighlight) {
+        parser.options.highlight = (code, language, attrs) => {
+          const normalized = language.trim().toLowerCase();
+          return prettyHighlightedHtml(
+            baseHighlight(code, normalized, attrs),
+            normalized,
+            getPrettyMode(),
+          );
+        };
+      }
       md = parser;
       return parser;
     })();

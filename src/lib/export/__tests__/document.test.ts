@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { tauriCoreMock } = await import("../../../test/mocks/tauri-core");
@@ -6,11 +6,36 @@ vi.mock("@tauri-apps/api/core", async () => {
 });
 
 import { buildStandaloneHtml } from "../document";
+import { renderMarkdown } from "$lib/utils/markdown";
+import { setPrettyMode } from "$lib/highlight/pretty/mode";
 
 describe("buildStandaloneHtml", () => {
   beforeEach(() => {
     // jsdom-less test: document.styleSheets is unavailable; the builder
     // falls back to the cssText option.
+  });
+
+  afterEach(() => {
+    setPrettyMode("off");
+  });
+
+  it("exports prettified Lean code and {source} fences as code", async () => {
+    setPrettyMode("names+operators");
+    const markdown =
+      "```lean4\nx : Nat -> Nat\n```\n\n```mermaid {source}\nflowchart TD\n```";
+    const rendered = await renderMarkdown(markdown);
+    const { html } = await buildStandaloneHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    const visible = html.replace(/<[^>]+>/g, "");
+    expect(html).toContain("language-lean4");
+    expect(html).toContain('<span class="hljs-type">ℕ</span>');
+    expect(html).toContain("→");
+    expect(visible).not.toContain("Nat -> Nat");
+    // Source-only fence stays source code, not a rendered diagram.
+    expect(html).toContain("language-mermaid");
+    expect(visible).toContain("flowchart");
+    expect(html).not.toContain("mermaid-block");
   });
 
   it("produces a doctype, <title>, and an inlined <style>", async () => {

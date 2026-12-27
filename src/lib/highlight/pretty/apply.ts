@@ -8,9 +8,10 @@
  * boundaries come from the highlighter, so `Nat` inside `NatExpr` or a
  * comment is safe by construction.
  *
- * The same rules drive both surfaces — the Viewer's rendered DOM and the
- * export span pipelines — and the find/replace projection, so a source match
- * for `Nat` highlights the visible `ℕ`.
+ * The same rules drive every surface — the Viewer/HTML export markup
+ * (`prettyHighlightedHtml`), the document export span pipelines
+ * (`hljsToSpans`/`highlightToLines`) and the find/replace projection — so a
+ * source match for `Nat` highlights the visible `ℕ`.
  */
 import hljs from "highlight.js/lib/core";
 
@@ -170,46 +171,56 @@ export function applyPrettyToChars<
   return out;
 }
 
-/**
- * Substitute the rendered code blocks under `root` in place. Runs after the
- * Viewer commits a render; spans carry the same classes the exports resolve,
- * so both surfaces show identical text.
- */
-export function applyPrettyToCodeBlocks(
-  root: ParentNode,
-  mode: PrettyMode,
-): void {
-  if (mode === "off") return;
-  for (const code of root.querySelectorAll("code")) {
-    const language = Array.from(code.classList)
-      .find((c) => c.startsWith("language-"))
-      ?.slice("language-".length);
-    if (!language || !prettyRulesFor(language)) continue;
-    applyPrettyInElement(code, [], language, mode);
-  }
+/** Re-escape changed text nodes the way highlight.js escapes its output. */
+function escapeHighlightedText(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#x27;");
 }
 
-function applyPrettyInElement(
-  element: Element,
-  parentClasses: readonly string[],
+/**
+ * Apply pretty-symbol substitution to highlight.js HTML output at the
+ * string level. Unchanged text nodes are copied byte-identically (entities
+ * and all), so the `off` mode and non-Lean languages are never rewritten.
+ * This is the HTML/HTML-bundle and live Viewer path: the markdown-it
+ * highlight function wraps its output with it after rendering.
+ */
+export function prettyHighlightedHtml(
+  html: string,
   language: string,
   mode: PrettyMode,
-): void {
-  const own = Array.from(element.classList).filter(
-    (c) => c.startsWith("hljs") && c !== "hljs",
-  );
-  const classes = own.length > 0 ? own : parentClasses;
-  for (const node of Array.from(element.childNodes)) {
-    if (node.nodeType === Node.TEXT_NODE) {
-      const replaced = applyPrettyText(
-        language,
-        node.textContent ?? "",
-        classes,
-        mode,
-      );
-      if (replaced !== node.textContent) node.textContent = replaced;
-    } else if (node.nodeType === Node.ELEMENT_NODE) {
-      applyPrettyInElement(node as Element, classes, language, mode);
+): string {
+  if (mode === "off" || !prettyRulesFor(language)) return html;
+  const tagRe = /<span class="([^"]+)">|<\/span>|([^<]+)/g;
+  const stack: string[] = [];
+  let out = "";
+  let lastIndex = 0;
+  let changed = false;
+  let m: RegExpExecArray | null;
+  while ((m = tagRe.exec(html)) !== null) {
+    out += html.slice(lastIndex, m.index);
+    lastIndex = tagRe.lastIndex;
+    if (m[2] !== undefined) {
+      const classes = stack
+        .flatMap((entry) => entry.trim().split(/\s+/))
+        .filter(Boolean);
+      const decoded = decodeHtmlEntities(m[2]);
+      const substituted = applyPrettyText(language, decoded, classes, mode);
+      if (substituted === decoded) {
+        out += m[2];
+      } else {
+        out += escapeHighlightedText(substituted);
+        changed = true;
+      }
+    } else {
+      out += m[0];
+      if (m[0] === "</span>") stack.pop();
+      else if (m[1]) stack.push(m[1]);
     }
   }
+  out += html.slice(lastIndex);
+  return changed ? out : html;
 }

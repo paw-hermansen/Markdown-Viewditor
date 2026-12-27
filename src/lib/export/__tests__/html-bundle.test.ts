@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { tauriCoreMock } = await import("../../../test/mocks/tauri-core");
@@ -20,6 +20,42 @@ import {
   stripKatexFontFaces,
 } from "../exporters/html-bundle";
 import { ensureExporters, getExporter } from "../registry.svelte";
+import { renderMarkdown } from "$lib/utils/markdown";
+import { setPrettyMode } from "$lib/highlight/pretty/mode";
+
+describe("html bundle code rendering", () => {
+  afterEach(() => {
+    setPrettyMode("off");
+  });
+
+  it("keeps prettified Lean spans and {source} fences as source code", async () => {
+    setPrettyMode("names+operators");
+    const beforeStyles = new Set(document.querySelectorAll("style"));
+    try {
+      const rendered = await renderMarkdown(
+        "```lean4\nx : Nat -> Nat\n```\n\n```mermaid {source}\nflowchart TD\n```",
+      );
+      const result = await buildBundleHtml(rendered.html, null, "Doc", {
+        cssText: "",
+      });
+      const visible = result.html.replace(/<[^>]+>/g, "");
+      expect(result.html).toContain("language-lean4");
+      expect(result.html).toContain('<span class="hljs-type">ℕ</span>');
+      expect(result.html).toContain("→");
+      expect(visible).not.toContain("Nat -> Nat");
+      expect(result.html).toContain("language-mermaid");
+      expect(visible).toContain("flowchart");
+      expect(result.html).not.toContain('<div class="mermaid-block');
+      expect(result.html).not.toContain("<svg");
+    } finally {
+      // renderMarkdown loads extensions that inject stylesheets into the
+      // jsdom document; later buildBundleHtml tests rely on cssText.
+      for (const style of Array.from(document.querySelectorAll("style"))) {
+        if (!beforeStyles.has(style)) style.remove();
+      }
+    }
+  });
+});
 
 describe("extractFonts", () => {
   it("extracts same-origin font url() references and rewrites CSS", async () => {

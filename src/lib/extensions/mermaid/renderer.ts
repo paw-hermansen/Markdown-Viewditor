@@ -1,5 +1,6 @@
 import type { MermaidConfig } from "mermaid";
 import { resolveFenceTokenOptions } from "../fence-resolve";
+import { isSourceOnlyFence } from "../fence-options";
 import {
   createFenceRenderCache,
   snapshotAppTheme,
@@ -682,7 +683,9 @@ interface MermaidFenceToken {
 
 function isMermaidFence(token: MermaidFenceToken): boolean {
   if (token.type !== "fence") return false;
-  const language = (token.info ?? "").trim().split(/\s+/)[0]?.toLowerCase();
+  const info = token.info ?? "";
+  if (isSourceOnlyFence(info)) return false;
+  const language = info.trim().split(/\s+/)[0]?.toLowerCase();
   return language === "mermaid";
 }
 

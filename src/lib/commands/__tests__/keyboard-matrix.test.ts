@@ -36,6 +36,7 @@ function makeHandlers() {
     resetZoom: vi.fn(),
     handleFormatDocument: vi.fn(),
     handleFormatParagraph: vi.fn(),
+    handleToggleWordWrap: vi.fn(),
     handleAbout: vi.fn(),
     handleSettings: vi.fn(),
     handleFind: vi.fn(),
@@ -302,6 +303,17 @@ describe("keyboard matrix", () => {
     press({ code: "KeyP", shiftKey: true, altKey: true });
     expect(h.handleFormatParagraph).toHaveBeenCalledTimes(1);
     expect(h.handleFormatDocument).not.toHaveBeenCalled();
+  });
+
+  it("view.toggle-word-wrap fires on Alt+Z only, without mod or shift", () => {
+    const h = setup();
+    press({ code: "KeyZ", altKey: true });
+    expect(h.handleToggleWordWrap).toHaveBeenCalledTimes(1);
+    // Ctrl+Alt+Z, Alt+Shift+Z, and bare Z are all pinned off.
+    press({ code: "KeyZ", altKey: true, ctrlKey: true });
+    press({ code: "KeyZ", altKey: true, shiftKey: true });
+    press({ code: "KeyZ" });
+    expect(h.handleToggleWordWrap).toHaveBeenCalledTimes(1);
   });
 
   it("help.about fires on F1, not with mod", () => {

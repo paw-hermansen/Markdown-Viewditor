@@ -325,17 +325,27 @@
     });
   });
 
+  // Read the reactive settings BEFORE the `editorView` guard. The first
+  // effect run can happen before onMount's createEditor, and `editorView` is
+  // plain (non-reactive): returning early without reading the settings would
+  // leave them untracked, so toggling them at runtime would never re-run
+  // this effect (initial creation and tab swaps still read the settings
+  // directly, hiding the bug until someone flips a switch mid-session).
+  // Read the reactive settings BEFORE the `editorView` guard: the first effect
+  // run can happen before onMount's createEditor, and `editorView` is plain
+  // (non-reactive). Returning early without reading them would leave the
+  // settings untracked, so toggling at runtime would never re-run the effect.
   $effect(() => {
-    if (!editorView) return;
     const showLineNumbers = settingsState.editorLineNumbers;
+    if (!editorView) return;
     editorView.dispatch({
       effects: lineNumbersCompartment.reconfigure(showLineNumbers ? lineNumbers() : [])
     });
   });
 
   $effect(() => {
-    if (!editorView) return;
     const wordWrap = settingsState.editorWordWrap;
+    if (!editorView) return;
     editorView.dispatch({
       effects: wordWrapCompartment.reconfigure(wordWrap ? EditorView.lineWrapping : [])
     });

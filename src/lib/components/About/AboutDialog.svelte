@@ -346,6 +346,7 @@
               <thead><tr><th>Action</th><th>Shortcut</th></tr></thead>
               <tbody>
                 <tr><td>Cycle View Mode</td><td>{@render keys('view.cycle')}</td></tr>
+                <tr><td>Toggle Word Wrap</td><td>{@render keys('view.toggle-word-wrap')}</td></tr>
                 <tr><td>Zoom In</td><td>{@render keys('view.zoom-in')} (or <kbd class="shortcut-key">=</kbd>)</td></tr>
                 <tr><td>Zoom Out</td><td>{@render keys('view.zoom-out')}</td></tr>
                 <tr><td>Reset Zoom</td><td>{@render keys('view.zoom-reset')}</td></tr>

@@ -6,6 +6,7 @@
   import Dialog from '$lib/components/Dialog.svelte';
   import { settingsState, updateSetting } from '$lib/stores/settings.svelte';
   import type { PrettyMode } from '$lib/types';
+  import { modLabel } from '$lib/utils/keyboard';
 
   interface Props {
     open: boolean;
@@ -39,6 +40,10 @@
   function handleSelect(mode: PrettyMode) {
     updateSetting('prettySymbols', mode);
   }
+
+  function handleToggleWordWrap(checked: boolean) {
+    updateSetting('editorWordWrap', checked);
+  }
 </script>
 
 {#if open}
@@ -52,6 +57,23 @@
     maxWidth="520px"
   >
     <h1 class="title">Settings</h1>
+    <section class="section">
+      <h2 class="section-title">Editor</h2>
+      <label class="choice">
+        <input
+          type="checkbox"
+          checked={settingsState.editorWordWrap}
+          onchange={(e) => handleToggleWordWrap(e.currentTarget.checked)}
+        />
+        <span class="choice-text">
+          <span class="choice-label">Word wrap</span>
+          <span class="choice-description">
+            Wrap long lines at the right edge of the editor. Visual only — no
+            line breaks are added. {modLabel('Alt+Z')} toggles this.
+          </span>
+        </span>
+      </label>
+    </section>
     <section class="section">
       <h2 class="section-title">Code blocks</h2>
       <fieldset class="pretty-group">
@@ -127,7 +149,8 @@
     background: var(--bg-hover);
   }
 
-  .choice input[type='radio'] {
+  .choice input[type='radio'],
+  .choice input[type='checkbox'] {
     margin: 2px 0 0;
     accent-color: var(--accent);
     cursor: pointer;

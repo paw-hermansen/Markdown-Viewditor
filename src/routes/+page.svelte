@@ -560,6 +560,9 @@ import type { FindMatch } from "$lib/utils/find-matches";
         resetZoom: () => void resetZoom(),
         handleFormatDocument: () => { void handleFormatDocument(); },
         handleFormatParagraph: () => { void handleFormatParagraph(); },
+        handleToggleWordWrap: () => {
+          updateSetting("editorWordWrap", !settingsState.editorWordWrap);
+        },
         handleAbout: () => { void handleAbout(); },
         handleSettings: () => { void handleSettings(); },
         handleFind: () => handleFind(false),

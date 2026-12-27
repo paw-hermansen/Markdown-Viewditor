@@ -33,6 +33,8 @@ export interface PageCommandHandlers {
   resetZoom: () => void;
   handleFormatDocument: () => void;
   handleFormatParagraph: () => void;
+  /** Toggle soft word wrap in the editor (Alt+Z). */
+  handleToggleWordWrap: () => void;
   handleAbout: () => void;
   handleSettings: () => void;
   /** Find & replace in the active document (any view mode). */
@@ -150,6 +152,15 @@ export function buildPageCommands(
       category: "View",
       shortcut: { code: "KeyV", mod: true, shift: true },
       run: h.cycleViewMode,
+    },
+    {
+      id: "view.toggle-word-wrap",
+      title: "Toggle Word Wrap",
+      category: "View",
+      // Alt+Z (the VS Code convention). mod/shift pinned off so
+      // Ctrl+Alt+Z and Alt+Shift+Z do not toggle too.
+      shortcut: { code: "KeyZ", alt: true, mod: false, shift: false },
+      run: h.handleToggleWordWrap,
     },
     {
       id: "tab.next",

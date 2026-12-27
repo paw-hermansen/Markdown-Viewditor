@@ -1,40 +1,31 @@
 // @vitest-environment jsdom
 import { render } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { setDiagnostics } from "@codemirror/lint";
 import type { EditorView } from "codemirror";
 import { updateContent } from "$lib/stores/editor.svelte";
+import { settingsState as mockSettingsState } from "$lib/stores/settings.svelte";
 import Editor from "../Editor.svelte";
-const {
-  mockEditorState,
-  mockSettingsState,
-  mockViewerState,
-  mockGetThemeType,
-  mockLevelState,
-} = vi.hoisted(() => ({
-  mockEditorState: {
-    content: "",
-    cursorLine: 1,
-    cursorCol: 1,
-    wordCount: 0,
-  },
-  mockSettingsState: {
-    editorLineNumbers: true,
-    editorWordWrap: false,
-    markdownLevel: "basic",
-    enabledFeatures: [] as string[],
-  },
-  mockViewerState: { theme: "github-dark" },
-  mockGetThemeType: vi.fn().mockReturnValue("dark"),
-  mockLevelState: {
-    violations: [] as Array<{
-      id: string;
-      label: string;
-      presets: { github?: boolean; advanced: boolean };
-      lines: number[];
-    }>,
-  },
-}));
+const { mockEditorState, mockViewerState, mockGetThemeType, mockLevelState } =
+  vi.hoisted(() => ({
+    mockEditorState: {
+      content: "",
+      cursorLine: 1,
+      cursorCol: 1,
+      wordCount: 0,
+    },
+    mockViewerState: { theme: "github-dark" },
+    mockGetThemeType: vi.fn().mockReturnValue("dark"),
+    mockLevelState: {
+      violations: [] as Array<{
+        id: string;
+        label: string;
+        presets: { github?: boolean; advanced: boolean };
+        lines: number[];
+      }>,
+    },
+  }));
 
 vi.mock("$lib/stores/editor.svelte", () => ({
   editorState: mockEditorState,
@@ -42,9 +33,10 @@ vi.mock("$lib/stores/editor.svelte", () => ({
   updateCursorPosition: vi.fn(),
 }));
 
-vi.mock("$lib/stores/settings.svelte", () => ({
-  settingsState: mockSettingsState,
-}));
+vi.mock(
+  "$lib/stores/settings.svelte",
+  () => import("./settings-state-mock.svelte"),
+);
 
 vi.mock("$lib/stores/viewer.svelte", () => ({
   viewerState: mockViewerState,
@@ -149,6 +141,53 @@ describe("Editor", () => {
   it("renders CodeMirror editor container", () => {
     render(Editor, { props: { content: "# Hello" } });
     expect(document.querySelector(".editor-container")).toBeInTheDocument();
+  });
+
+  it("applies soft wrap at creation when editorWordWrap is enabled", () => {
+    mockSettingsState.editorWordWrap = true;
+    const { component } = render(Editor, { props: { content: "hello" } });
+    const editorView = component.getEditorView()!;
+    expect(editorView.contentDOM.classList.contains("cm-lineWrapping")).toBe(
+      true,
+    );
+  });
+
+  it("does not enable soft wrap when editorWordWrap is off", () => {
+    const { component } = render(Editor, { props: { content: "hello" } });
+    const editorView = component.getEditorView()!;
+    expect(editorView.contentDOM.classList.contains("cm-lineWrapping")).toBe(
+      false,
+    );
+  });
+
+  it("reconfigures soft wrap when editorWordWrap changes at runtime", async () => {
+    const { component } = render(Editor, { props: { content: "hello" } });
+    const editorView = component.getEditorView()!;
+    expect(editorView.contentDOM.classList.contains("cm-lineWrapping")).toBe(
+      false,
+    );
+
+    mockSettingsState.editorWordWrap = true;
+    await tick();
+    expect(editorView.contentDOM.classList.contains("cm-lineWrapping")).toBe(
+      true,
+    );
+
+    mockSettingsState.editorWordWrap = false;
+    await tick();
+    expect(editorView.contentDOM.classList.contains("cm-lineWrapping")).toBe(
+      false,
+    );
+  });
+
+  it("reconfigures line numbers when editorLineNumbers changes at runtime", async () => {
+    const { component } = render(Editor, { props: { content: "hello" } });
+    const editorView = component.getEditorView()!;
+    expect(editorView.dom.querySelector(".cm-lineNumbers")).not.toBeNull();
+
+    mockSettingsState.editorLineNumbers = false;
+    await tick();
+    expect(editorView.dom.querySelector(".cm-lineNumbers")).toBeNull();
   });
 
   it("renders a div element for CodeMirror mount", () => {

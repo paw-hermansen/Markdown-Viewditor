@@ -258,6 +258,7 @@ describe("AboutDialog", () => {
         resetZoom: vi.fn(),
         handleFormatDocument: vi.fn(),
         handleFormatParagraph: vi.fn(),
+        handleToggleWordWrap: vi.fn(),
         handleAbout: vi.fn(),
         handleSettings: vi.fn(),
         handleFind: vi.fn(),
@@ -312,6 +313,12 @@ describe("AboutDialog", () => {
     expect(viewSection.closest("section")!.textContent).not.toContain(
       "Format Current Paragraph",
     );
+    // Toggle Word Wrap lives under View and shows Alt + Z.
+    const wrapRow = screen.getByText("Toggle Word Wrap").closest("tr")!;
+    expect(
+      Array.from(wrapRow.querySelectorAll("kbd")).map((k) => k.textContent),
+    ).toEqual(["Alt", "Z"]);
+    expect(sectionOf(wrapRow)).toBe("View");
   });
 
   it("switches to Dependencies tab on click", async () => {

@@ -7,9 +7,13 @@ import type { PrettyMode } from "$lib/types";
 
 const { mockSettingsState, mockUpdateSetting } = vi.hoisted(() => {
   type Mode = "off" | "names" | "names+operators";
-  const state: { prettySymbols: Mode } = { prettySymbols: "off" };
-  const updateSetting = vi.fn((_key: string, value: Mode) => {
-    state.prettySymbols = value;
+  const state: { prettySymbols: Mode; editorWordWrap: boolean } = {
+    prettySymbols: "off",
+    editorWordWrap: false,
+  };
+  const updateSetting = vi.fn((key: string, value: unknown) => {
+    if (key === "editorWordWrap") state.editorWordWrap = value as boolean;
+    else state.prettySymbols = value as Mode;
   });
   return { mockSettingsState: state, mockUpdateSetting: updateSetting };
 });
@@ -30,6 +34,7 @@ function radio(mode: PrettyMode): HTMLInputElement {
 describe("SettingsDialog", () => {
   beforeEach(() => {
     mockSettingsState.prettySymbols = "off";
+    mockSettingsState.editorWordWrap = false;
     mockUpdateSetting.mockClear();
   });
 
@@ -91,6 +96,28 @@ describe("SettingsDialog", () => {
     await fireEvent.click(radio("off"));
     expect(mockUpdateSetting).toHaveBeenCalledWith("prettySymbols", "off");
     expect(radio("off").checked).toBe(true);
+  });
+
+  it("renders the Editor word wrap checkbox unchecked by default", () => {
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+    expect(screen.getByRole("heading", { name: "Editor" })).toBeInTheDocument();
+    const checkbox = screen.getByRole("checkbox", { name: /Word wrap/ });
+    expect(checkbox).not.toBeChecked();
+  });
+
+  it("reflects editorWordWrap and updates it on toggle", async () => {
+    mockSettingsState.editorWordWrap = true;
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+    const checkbox = screen.getByRole("checkbox", { name: /Word wrap/ });
+    expect(checkbox).toBeChecked();
+
+    await fireEvent.click(checkbox);
+    expect(mockUpdateSetting).toHaveBeenCalledWith("editorWordWrap", false);
+    expect(checkbox).not.toBeChecked();
+
+    await fireEvent.click(checkbox);
+    expect(mockUpdateSetting).toHaveBeenLastCalledWith("editorWordWrap", true);
+    expect(checkbox).toBeChecked();
   });
 
   it("calls onClose on close button click", async () => {

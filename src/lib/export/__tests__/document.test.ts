@@ -104,6 +104,21 @@ describe("buildStandaloneHtml", () => {
     expect(html).not.toContain("<title><script>");
   });
 
+  it("does not prettify lean4 {source} in exported HTML", async () => {
+    setPrettyMode("names+operators");
+    const rendered = await renderMarkdown(
+      "```lean4 {source}\nx : Nat -> Nat\n```",
+    );
+    const { html } = await buildStandaloneHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    expect(html).toContain("language-lean4");
+    expect(html).toContain("Nat");
+    expect(html).toContain("-&gt;");
+    expect(html).not.toContain("ℕ");
+    expect(html).not.toContain("→");
+  });
+
   it("preserves code block classes, language attrs, highlight spans and entities", async () => {
     const rendered = await renderMarkdown(
       '```html\n<div class="x">&amp;</div>\n```',

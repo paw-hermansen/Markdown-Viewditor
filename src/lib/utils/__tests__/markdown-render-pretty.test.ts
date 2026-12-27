@@ -86,6 +86,23 @@ describe("pretty symbols in rendered HTML", () => {
     expect(text).not.toContain("→");
   });
 
+  it("leaves lean4 {source} unprettified regardless of global mode", async () => {
+    setPrettyMode("names+operators");
+    const sourceOnly = await renderMarkdown(
+      "```lean4 {source}\nx : Nat -> Nat\n```",
+    );
+    expect(sourceOnly.html).toContain("language-lean4");
+    const sourceText = visibleText(sourceOnly.html);
+    expect(sourceText).toContain("x : Nat -> Nat");
+    expect(sourceText).not.toContain("ℕ");
+    expect(sourceText).not.toContain("→");
+
+    const normal = await renderMarkdown("```lean4\nx : Nat -> Nat\n```");
+    const normalText = visibleText(normal.html);
+    expect(normalText).toContain("ℕ");
+    expect(normalText).toContain("→");
+  });
+
   it("keeps {source} fences as source code in rendered HTML", async () => {
     setPrettyMode("names+operators");
     const { html } = await renderMarkdown(

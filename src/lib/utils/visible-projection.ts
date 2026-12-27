@@ -525,7 +525,7 @@ function buildCodeSegment(
   // to chars carrying the full source extent — so a source match for `Nat`
   // highlights the visible `ℕ` and Replace still rewrites the source.
   const chars =
-    pretty !== "off" && token.type === "fence"
+    pretty !== "off" && token.type === "fence" && !isSourceOnlyFence(token.info)
       ? applyPrettyToChars(
           scanned,
           token.info.trim().split(/\s+/)[0].toLowerCase(),

@@ -28,11 +28,13 @@ export function extensionFencePlugin(md: MarkdownIt): void {
       const sourceLang = sourceHighlightLanguage(info);
       if (!sourceLang) return defaultFence(tokens, idx, options, env, self);
       // Temporarily swap in the source grammar for the synchronous default
-      // fence render, then restore the original info: `renderMarkdown`
-      // returns these same tokens to the exporters, and `mermaid {source}`
-      // must not arrive there looking like a real `mermaid` fence.
+      // fence render, keeping the original attrs (`{source}`) so the
+      // highlight wrapper still sees the source-only opt-out; restore the
+      // original info afterwards because `renderMarkdown` returns these
+      // same tokens to the exporters.
       const originalInfo = token.info;
-      token.info = sourceLang;
+      const attrs = info.slice(info.indexOf("{"));
+      token.info = `${sourceLang} ${attrs}`;
       try {
         return defaultFence(tokens, idx, options, env, self);
       } finally {

@@ -983,15 +983,18 @@ DejaVu Sans Mono subset covering the app’s generated symbols, including
 <code>ℕ ℤ ℚ ℝ ℂ</code>, <code>∧ ∨ ¬ ↔</code>, <code>→ ≤ ≥ ≠</code>, checkboxes and list markers) so those
 glyphs render identically on every machine; DOCX/ODT leave the same glyphs
 to the word processor’s font fallback.</p>
-<p data-line="257">Copying from the Viewer copies the pretty form (<code>ℕ</code>); the saved source and
+<p data-line="257">A <code>{source}</code> fence opts out: <code>lean4 {source}</code> always shows the raw source
+(it still gets syntax highlighting, but <code>Nat</code> / <code>-&gt;</code> stay as written) even
+when a pretty mode is selected. DOCX/ODT/Typst exports behave the same way.</p>
+<p data-line="261">Copying from the Viewer copies the pretty form (<code>ℕ</code>); the saved source and
 the editor keep <code>Nat</code>. Find and Replace matches the <strong>source</strong> form and marks
 it over the symbol the Viewer shows — see
 <a href="FindAndReplace.md" data-href="FindAndReplace.md">Find and Replace</a>.</p>
-<h2 id="see-also" data-line="262">See Also</h2>
-<ul data-line="264">
-<li data-line="264"><a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> — styling <code>.hljs-*</code> tokens</li>
-<li data-line="265"><a href="Examples/Examples.md" data-href="Examples/Examples.md">Markdown Examples</a> — code blocks in context</li>
-<li data-line="266"><code>testing/Highlight-Languages.md</code> — a sample block per language</li>
+<h2 id="see-also" data-line="266">See Also</h2>
+<ul data-line="268">
+<li data-line="268"><a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> — styling <code>.hljs-*</code> tokens</li>
+<li data-line="269"><a href="Examples/Examples.md" data-href="Examples/Examples.md">Markdown Examples</a> — code blocks in context</li>
+<li data-line="270"><code>testing/Highlight-Languages.md</code> — a sample block per language</li>
 </ul>
 
 </div>

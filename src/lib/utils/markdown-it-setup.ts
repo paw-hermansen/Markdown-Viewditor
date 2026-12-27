@@ -13,6 +13,7 @@ import mark from "markdown-it-mark";
 
 import { directivePlugin } from "$lib/extensions/directives";
 import { extensionFencePlugin } from "$lib/extensions/fence-plugin";
+import { isSourceOnlyFence } from "$lib/extensions/fence-options";
 import { registerBuiltinExtensions } from "$lib/extensions/builtins";
 import { prettyHighlightedHtml } from "$lib/highlight/pretty/apply";
 import { getPrettyMode } from "$lib/highlight/pretty/mode";
@@ -352,10 +353,13 @@ export async function initMarkdownIt(): Promise<MarkdownIt> {
       if (baseHighlight) {
         parser.options.highlight = (code, language, attrs) => {
           const normalized = language.trim().toLowerCase();
+          // `{source}` fences always display raw source — never pretty
+          // symbols, regardless of the global setting.
+          const mode = isSourceOnlyFence(attrs) ? "off" : getPrettyMode();
           return prettyHighlightedHtml(
             baseHighlight(code, normalized, attrs),
             normalized,
-            getPrettyMode(),
+            mode,
           );
         };
       }

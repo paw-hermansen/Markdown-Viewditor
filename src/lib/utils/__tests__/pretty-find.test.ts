@@ -52,6 +52,18 @@ describe("pretty symbols in the find/replace projection", () => {
     expect(proj.text).not.toContain("ℕ");
   });
 
+  it("keeps source-only fences unprettified in the projection", () => {
+    const src = "```lean4 {source}\nexample : Nat -> Nat\n```";
+    const proj = buildVisibleProjection(src, md.parse(src, {}), {
+      pretty: "names+operators",
+    });
+    expect(proj.text).toContain("Nat -> Nat");
+    expect(proj.text).not.toContain("ℕ");
+    expect(proj.text).not.toContain("→");
+    const { matches } = findMatches(src, proj, "Nat");
+    expect(matches.length).toBeGreaterThan(0);
+  });
+
   it("still replaces through the source form", () => {
     const proj = buildVisibleProjection(DOC, md.parse(DOC, {}), {
       pretty: "names",

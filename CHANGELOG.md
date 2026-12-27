@@ -6,6 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+- fix(highlight): `{source}` fences such as `lean4 {source}` now opt out of Pretty symbols in the Viewer and HTML/HTML-bundle exports (and the find/replace projection), matching the DOCX/ODT/Typst exports; normal `lean4` fences still prettify.
 - fix(export): `{source}` fences (`mermaid {source}`, `math {source}`, `vega-lite {source}`, `smiles {source}`) now render their source code, highlighted with the same mapped grammar as HTML, in DOCX, ODT and Typst PDF exports instead of diagrams/formulas; source-only fences also skip the Mermaid/Vega-Lite pre-render passes and never enter the Typst math warm-up. Ordinary fenced code with attributes now normalizes its highlight language to the fence language.
 - fix(export): blank-line-separated code fences stay visually separate in DOCX and ODT — every code block is followed by an unshaded `CodeBlockGap` spacer paragraph matching the viewer's `pre { margin-bottom: 1em }` (spacing on the shaded code paragraph itself painted the gap with the block background), and fenced code inside list items is rendered by the DOCX/ODT list walkers.
 - fix(highlight): pretty symbols now apply to rendered HTML, so HTML and HTML-bundle exports prettify Lean 4 code blocks exactly like the Viewer and PDF/DOCX/ODT (while `{source}` fences still show their source and comments/strings stay untouched).

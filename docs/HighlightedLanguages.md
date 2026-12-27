@@ -254,6 +254,10 @@ DejaVu Sans Mono subset covering the app's generated symbols, including
 glyphs render identically on every machine; DOCX/ODT leave the same glyphs
 to the word processor's font fallback.
 
+A `{source}` fence opts out: `lean4 {source}` always shows the raw source
+(it still gets syntax highlighting, but `Nat` / `->` stay as written) even
+when a pretty mode is selected. DOCX/ODT/Typst exports behave the same way.
+
 Copying from the Viewer copies the pretty form (`ℕ`); the saved source and
 the editor keep `Nat`. Find and Replace matches the **source** form and marks
 it over the symbol the Viewer shows — see

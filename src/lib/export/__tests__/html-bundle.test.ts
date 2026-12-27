@@ -246,6 +246,21 @@ describe("buildBundleHtml", () => {
     expect(result.imageEntries).toHaveLength(1);
   });
 
+  it("does not prettify lean4 {source} in the HTML bundle", async () => {
+    setPrettyMode("names+operators");
+    const rendered = await renderMarkdown(
+      "```lean4 {source}\nx : Nat -> Nat\n```",
+    );
+    const result = await buildBundleHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    expect(result.html).toContain("language-lean4");
+    expect(result.html).toContain("Nat");
+    expect(result.html).toContain("-&gt;");
+    expect(result.html).not.toContain("ℕ");
+    expect(result.html).not.toContain("→");
+  });
+
   it("keeps code classes, language attrs, spans and entities in the bundle", async () => {
     const rendered = await renderMarkdown(
       '```html\n<div class="x">&amp;</div>\n```',

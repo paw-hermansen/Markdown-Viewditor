@@ -30,6 +30,11 @@ export type DocxPlugin = "mark" | "math" | "layout";
 export interface DocxExportOptions {
   /** Extra markdown-it plugins. Defaults to none. */
   plugins?: DocxPlugin[];
+  /**
+   * Tokens already rendered through the app pipeline (`renderMarkdown`),
+   * used to exercise the real Viewer-render → exporter flow.
+   */
+  preRendered?: { tokens: Token[]; html: string };
   frontmatter?: Record<string, unknown> | null;
   fileName?: string;
   /** Per-export options (`docx.rasterizeMath`, …). */
@@ -84,10 +89,11 @@ async function runExport(
   // Mirror the export pipeline's render: drop <!-- export: skip --> regions
   // and render the HTML from the filtered stream.
   const env: Record<string, unknown> = {};
-  const tokens = filterExportSkipped(md.parse(src, env), env);
+  const tokens =
+    opts.preRendered?.tokens ?? filterExportSkipped(md.parse(src, env), env);
   const ctx: ExportContext = {
     markdown: src,
-    html: md.renderer.render(tokens, md.options, env),
+    html: opts.preRendered?.html ?? md.renderer.render(tokens, md.options, env),
     frontmatter: opts.frontmatter ?? null,
     fileName: opts.fileName ?? "test",
     tokens,

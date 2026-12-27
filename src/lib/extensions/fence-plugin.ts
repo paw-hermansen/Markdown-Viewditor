@@ -26,8 +26,18 @@ export function extensionFencePlugin(md: MarkdownIt): void {
     // grammar language.
     if (isSourceOnlyFence(info)) {
       const sourceLang = sourceHighlightLanguage(info);
-      if (sourceLang) token.info = sourceLang;
-      return defaultFence(tokens, idx, options, env, self);
+      if (!sourceLang) return defaultFence(tokens, idx, options, env, self);
+      // Temporarily swap in the source grammar for the synchronous default
+      // fence render, then restore the original info: `renderMarkdown`
+      // returns these same tokens to the exporters, and `mermaid {source}`
+      // must not arrive there looking like a real `mermaid` fence.
+      const originalInfo = token.info;
+      token.info = sourceLang;
+      try {
+        return defaultFence(tokens, idx, options, env, self);
+      } finally {
+        token.info = originalInfo;
+      }
     }
 
     // Check loaded extensions for a fence renderer.

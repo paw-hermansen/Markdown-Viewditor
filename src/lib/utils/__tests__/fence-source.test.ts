@@ -75,6 +75,19 @@ describe("fence {source} attribute", () => {
     expect(smilesAttrs.html).not.toContain('<span class="hljs-');
   });
 
+  it("leaves fence token info intact after HTML rendering for exporters", async () => {
+    for (const info of [
+      "mermaid {source}",
+      "math {source}",
+      "vega-lite {source}",
+      "smiles {source}",
+    ]) {
+      const rendered = await renderMarkdown(`\`\`\`${info}\ngraph LR\n\`\`\``);
+      const fence = rendered.tokens.find((token) => token.type === "fence");
+      expect(fence?.info).toBe(info);
+    }
+  });
+
   it("treats a {source} fence as visible text in the find/replace projection", () => {
     const shown =
       "```mermaid {source}\nflowchart TD\n  a[send end of file]\n```";

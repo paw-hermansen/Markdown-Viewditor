@@ -246,6 +246,14 @@ Deliberately *not* substituted (wrong, not pretty): `=>` → `↦` (`=>` is
 mandatory in `match` arms and cannot be told apart from fun-arrows), `fun` →
 `λ` (Mathlib disallows `λ`), and subscript sugar like `x1` → `x₁`.
 
+Pretty symbols work in every rendered surface: the live Viewer, HTML and
+HTML-bundle exports, DOCX/ODT, and the Typst PDF. The webview/HTML surfaces
+and the PDF use the bundled `Viewditor Symbols` subset font (a renamed
+DejaVu Sans Mono subset covering the app's generated symbols, including
+`ℕ ℤ ℚ ℝ ℂ`, `∧ ∨ ¬ ↔`, `→ ≤ ≥ ≠`, checkboxes and list markers) so those
+glyphs render identically on every machine; DOCX/ODT leave the same glyphs
+to the word processor's font fallback.
+
 Copying from the Viewer copies the pretty form (`ℕ`); the saved source and
 the editor keep `Nat`. Find and Replace matches the **source** form and marks
 it over the symbol the Viewer shows — see

@@ -104,6 +104,20 @@ describe("buildStandaloneHtml", () => {
     expect(html).not.toContain("<title><script>");
   });
 
+  it("preserves code block classes, language attrs, highlight spans and entities", async () => {
+    const rendered = await renderMarkdown(
+      '```html\n<div class="x">&amp;</div>\n```',
+    );
+    const { html } = await buildStandaloneHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    expect(html).toContain('class="hljs language-html"');
+    expect(html).toContain('<span class="hljs-tag">');
+    expect(html).toContain('&lt;<span class="hljs-name">div</span>');
+    expect(html).toContain("&amp;amp;");
+    expect(html).not.toContain("&amp;lt;");
+  });
+
   it("inlines the Viewditor Symbols TTF into standalone HTML", async () => {
     const fontBytes = new Uint8Array([1, 2, 3, 4]);
     const fetchImpl = vi.fn(async () => ({

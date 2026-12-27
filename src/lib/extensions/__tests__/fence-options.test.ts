@@ -3,6 +3,8 @@ import {
   parseAttrString,
   validateExplicitFenceOptions,
   extractBraceAttrs,
+  isSourceOnlyFence,
+  sourceHighlightLanguage,
   RESET,
 } from "../fence-options";
 import type { FenceOptionSchema } from "../types";
@@ -157,5 +159,23 @@ describe("validateExplicitFenceOptions", () => {
     );
     expect(r.unknown).toBeUndefined();
     expect(r.leqno).toBe(true);
+  });
+});
+
+describe("source-only fence mapping", () => {
+  it("maps extension fence languages to their source highlight grammar", () => {
+    expect(sourceHighlightLanguage("math {source}")).toBe("latex");
+    expect(sourceHighlightLanguage("mermaid {source}")).toBe("mermaid");
+    expect(sourceHighlightLanguage("vega-lite {source}")).toBe("json");
+    expect(sourceHighlightLanguage("vegalite {source}")).toBe("json");
+  });
+
+  it("returns null for plain source fences and ordinary languages", () => {
+    expect(sourceHighlightLanguage("smiles {source}")).toBeNull();
+    expect(sourceHighlightLanguage("smi {source}")).toBeNull();
+    expect(sourceHighlightLanguage("js {source}")).toBeNull();
+    expect(sourceHighlightLanguage("python")).toBeNull();
+    expect(isSourceOnlyFence("mermaid {source}")).toBe(true);
+    expect(isSourceOnlyFence("mermaid")).toBe(false);
   });
 });

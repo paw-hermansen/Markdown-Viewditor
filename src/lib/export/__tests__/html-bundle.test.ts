@@ -246,6 +246,20 @@ describe("buildBundleHtml", () => {
     expect(result.imageEntries).toHaveLength(1);
   });
 
+  it("keeps code classes, language attrs, spans and entities in the bundle", async () => {
+    const rendered = await renderMarkdown(
+      '```html\n<div class="x">&amp;</div>\n```',
+    );
+    const result = await buildBundleHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    expect(result.html).toContain('class="hljs language-html"');
+    expect(result.html).toContain('<span class="hljs-tag">');
+    expect(result.html).toContain('&lt;<span class="hljs-name">div</span>');
+    expect(result.html).toContain("&amp;amp;");
+    expect(result.html).not.toContain("&amp;lt;");
+  });
+
   it("extracts the Viewditor Symbols TTF into the bundle", async () => {
     const fontBytes = new Uint8Array([7, 8, 9]);
     const fetchImpl = vi.fn(async () => ({

@@ -14,6 +14,10 @@ import {
 } from "../token-analysis";
 import { sniffSvgDimensions } from "../images";
 import { fenceAttrs, renderDiagramFence, roundedFrame } from "../diagram-fence";
+import {
+  isSourceOnlyFence,
+  sourceHighlightLanguage,
+} from "$lib/extensions/fence-options";
 import { HLJS_COLORS, highlightToLines } from "../highlight";
 import { getPrettyMode } from "$lib/highlight/pretty/mode";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
@@ -64,7 +68,7 @@ import {
   type TextRun,
   type WidthMetrics,
 } from "../table-widths";
-import { S } from "./styles";
+import { CODE_BLOCK_LAST_SPACING, S } from "./styles";
 
 export function paragraphStyle(ctx: DocxBuildContext): string {
   if (ctx.inFootnote) return S.footnoteText;
@@ -825,11 +829,13 @@ export async function renderTokens(
       // ── Code block (indented) ──
       case "code_block": {
         const lines = token.content.replace(/\n$/, "").split("\n");
-        for (const line of lines) {
+        lines.forEach((line, index) => {
+          const spacing =
+            index === lines.length - 1 ? CODE_BLOCK_LAST_SPACING : "";
           parts.push(
-            paragraphXml(S.codeBlock, "", `<w:r>${wText(line)}</w:r>`),
+            paragraphXml(S.codeBlock, spacing, `<w:r>${wText(line)}</w:r>`),
           );
-        }
+        });
         i++;
         break;
       }
@@ -838,8 +844,9 @@ export async function renderTokens(
       case "fence": {
         const language = token.info.trim();
         const fenceLang = language.split(/\s+/)[0].toLowerCase();
+        const sourceOnly = isSourceOnlyFence(language);
         // Fenced math blocks route to math rendering (ODT parity).
-        if (fenceLang === "math") {
+        if (!sourceOnly && fenceLang === "math") {
           const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);
           parts.push(
             await renderMath(
@@ -857,7 +864,7 @@ export async function renderTokens(
         // itself — attrs → options → SVG → sniffed dims → frame — is shared
         // with the other engines (../diagram-fence.ts). On render failure we
         // fall through and keep the source as a preformatted code block.
-        if (fenceLang === "mermaid") {
+        if (!sourceOnly && fenceLang === "mermaid") {
           const rendered = await renderDiagramFence({
             family: "Mermaid",
             label: `mermaid(token@${i})`,
@@ -900,7 +907,7 @@ export async function renderTokens(
             break;
           }
         }
-        if (fenceLang === "smiles" || fenceLang === "smi") {
+        if (!sourceOnly && (fenceLang === "smiles" || fenceLang === "smi")) {
           const rendered = await renderDiagramFence({
             family: "SMILES",
             label: `smiles(token@${i})`,
@@ -948,7 +955,10 @@ export async function renderTokens(
         // The export render resolves `theme=auto` to the neutral light look,
         // and localimg image hrefs are inlined to data: URIs so the vector
         // blip stands alone outside the webview.
-        if (fenceLang === "vega-lite" || fenceLang === "vegalite") {
+        if (
+          !sourceOnly &&
+          (fenceLang === "vega-lite" || fenceLang === "vegalite")
+        ) {
           const rendered = await renderDiagramFence({
             family: "Vega-Lite",
             label: `vega-lite(token@${i})`,
@@ -1009,22 +1019,33 @@ export async function renderTokens(
         // Syntax-highlighted code, one paragraph per line (never a `\n`
         // inside a run — rule 7).
         const code = token.content.replace(/\n$/, "");
+        // Source-shown extension fences highlight with their mapped grammar
+        // (plain for unknown extensions); ordinary fences use their fence
+        // language, not the full info string with attrs.
+        const codeLanguage = sourceOnly
+          ? (sourceHighlightLanguage(language) ?? "")
+          : fenceLang;
         // Block-highlighted once and split per line (highlight.ts) —
         // multi-line constructs keep the colors the screen shows.
-        for (const lineSpans of highlightToLines(
+        const codeLines = highlightToLines(
           code,
-          language,
+          codeLanguage,
           HLJS_COLORS,
           getPrettyMode(),
-        )) {
+        );
+        codeLines.forEach((lineSpans, index) => {
           const pieces: Piece[] = [];
           for (const span of lineSpans) {
             pieces.push(
               textPiece(span.text, span.color ? { color: span.color } : {}),
             );
           }
-          parts.push(paragraphXml(S.codeBlock, "", piecesToRunsXml(pieces)));
-        }
+          const spacing =
+            index === codeLines.length - 1 ? CODE_BLOCK_LAST_SPACING : "";
+          parts.push(
+            paragraphXml(S.codeBlock, spacing, piecesToRunsXml(pieces)),
+          );
+        });
         i++;
         break;
       }

@@ -284,6 +284,19 @@ describe("ODT Mermaid diagram export", () => {
     expect(mockRenderMermaidSvgForExport).not.toHaveBeenCalled();
   });
 
+  it("renders mermaid {source} as code without rendering the diagram", async () => {
+    const zip = await exportBaseZip(
+      `\`\`\`mermaid {source}\n${MERMAID_SRC}\n\`\`\``,
+    );
+    const xml = await zip.file("content.xml")!.async("text");
+    expect(xml).toContain("Preformatted_20_Text");
+    expect(xml).toContain("graph LR");
+    expect(xml).not.toContain("<draw:frame");
+    expect(xml).not.toContain("<draw:image");
+    expect(mockRenderMermaidSvgForExport).not.toHaveBeenCalled();
+    expect(mockRasterizeSvg).not.toHaveBeenCalled();
+  });
+
   it("embeds each mermaid fence as its own image", async () => {
     const src = `\`\`\`mermaid\n${MERMAID_SRC}\n\`\`\`\n\n\`\`\`mermaid\ngraph TB\n    C-->D\n\`\`\``;
     mockRenderMermaidSvgForExport.mockResolvedValue(MERMAID_SVG);

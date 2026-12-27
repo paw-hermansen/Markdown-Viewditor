@@ -415,6 +415,78 @@ describe("docxExporter content mapping", () => {
     expect(xml).toContain('xml:space="preserve"');
   });
 
+  it("renders mermaid {source} as code, not a diagram, with highlight runs", async () => {
+    vi.mocked(hljs.highlight).mockReturnValueOnce({
+      value: '<span class="hljs-keyword">flowchart</span> TD',
+    } as never);
+    const xml = await getDocumentXml("```mermaid {source}\nflowchart TD\n```");
+    expect(xml).toContain('<w:pStyle w:val="CodeBlock"/>');
+    expect(xml).not.toContain("<w:drawing");
+    expect(xml).toContain("flowchart");
+    expect(xml).toContain("TD");
+    expect(xml).toContain('<w:color w:val="d73a49"/>');
+    expect(vi.mocked(hljs.highlight)).toHaveBeenLastCalledWith("flowchart TD", {
+      language: "mermaid",
+    });
+  });
+
+  it.each([
+    ["math", "\\frac{1}{2}", "latex"],
+    ["vega-lite", '{"mark": "point"}', "json"],
+    ["smiles", "CCO", null],
+  ] as const)(
+    "renders %s {source} as source code",
+    async (lang, body, grammar) => {
+      vi.mocked(hljs.highlight).mockClear();
+      vi.mocked(hljs.highlightAuto).mockClear();
+      const xml = await getDocumentXml(
+        `\`\`\`${lang} {source}\n${body}\n\`\`\``,
+      );
+      expect(xml).toContain('<w:pStyle w:val="CodeBlock"/>');
+      expect(xml).not.toContain("<w:drawing");
+      if (grammar) {
+        expect(vi.mocked(hljs.highlight)).toHaveBeenCalledWith(body, {
+          language: grammar,
+        });
+      } else {
+        expect(vi.mocked(hljs.highlightAuto)).toHaveBeenCalledWith(body);
+        expect(xml).toContain("CCO");
+      }
+    },
+  );
+
+  it("adds a trailing gap only on each code block's last paragraph", async () => {
+    const xml = await getDocumentXml(
+      "```js\nlet a = 1;\nlet b = 2;\n```\n\n```js\nlet c = 3;\n```",
+    );
+    const spacing =
+      '<w:spacing w:after="240" w:line="240" w:lineRule="atLeast"/>';
+    expect(count(xml, '<w:pStyle w:val="CodeBlock"/>')).toBe(3);
+    expect(count(xml, spacing)).toBe(2);
+    expect(xml.indexOf("let a")).toBeLessThan(xml.indexOf("let b"));
+    expect(xml.indexOf("let b")).toBeLessThan(xml.indexOf("let c"));
+    const codeParas = (xml.match(/<w:p>[\s\S]*?<\/w:p>/g) ?? []).filter((p) =>
+      p.includes('<w:pStyle w:val="CodeBlock"/>'),
+    );
+    expect(codeParas).toHaveLength(3);
+    expect(codeParas[0]).not.toContain(spacing);
+    expect(codeParas[1]).toContain(spacing);
+    expect(codeParas[2]).toContain(spacing);
+  });
+
+  it("adds a trailing gap to indented code blocks", async () => {
+    const xml = await getDocumentXml("    line one\n    line two");
+    const spacing =
+      '<w:spacing w:after="240" w:line="240" w:lineRule="atLeast"/>';
+    const codeParas = (xml.match(/<w:p>[\s\S]*?<\/w:p>/g) ?? []).filter((p) =>
+      p.includes('<w:pStyle w:val="CodeBlock"/>'),
+    );
+    expect(codeParas).toHaveLength(2);
+    expect(codeParas[0]).not.toContain(spacing);
+    expect(codeParas[1]).toContain(spacing);
+    expect(count(xml, spacing)).toBe(1);
+  });
+
   it("styles code with a cross-viewer font and pinned line spacing", async () => {
     // Regression: code styles named `Consolas`, which no LibreOffice
     // installs have. Its substitute is an *arbitrary* font (observed:

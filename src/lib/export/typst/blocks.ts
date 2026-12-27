@@ -39,6 +39,10 @@ import { renderDiagramFence } from "./diagrams";
 import { renderCodeBlock } from "./highlight";
 import { barStrokeTypst } from "./theme";
 import {
+  isSourceOnlyFence,
+  sourceHighlightLanguage,
+} from "$lib/extensions/fence-options";
+import {
   renderMathBlock,
   resolveTokenMathOptions,
   type MathRenderOptions,
@@ -785,11 +789,12 @@ export async function renderTokens(
         const language = token.info.trim();
         const fenceLang = language.split(/\s+/)[0].toLowerCase();
         const sourceLine = token.map?.[0] ?? 0;
+        const sourceOnly = isSourceOnlyFence(language);
 
         // ```math fences stay fence tokens (the katex plugin overrides
         // only the HTML renderer) — route them to math rendering, like the
         // ODT exporter does.
-        if (fenceLang === "math") {
+        if (!sourceOnly && fenceLang === "math") {
           blocks.push({
             text: await renderMathBlock(
               token.content,
@@ -805,20 +810,25 @@ export async function renderTokens(
         // Diagram languages render to SVG (PNG via the fallback valve);
         // on render failure the hook warns and returns null — the fence's
         // source is exported as code below (the ODT contract).
-        const diagram = await renderDiagramFence(
-          language,
-          token.content,
-          sourceLine,
-          ctx,
-        );
-        if (diagram) {
-          blocks.push({ text: diagram, flow: false });
-          i++;
-          break;
+        if (!sourceOnly) {
+          const diagram = await renderDiagramFence(
+            language,
+            token.content,
+            sourceLine,
+            ctx,
+          );
+          if (diagram) {
+            blocks.push({ text: diagram, flow: false });
+            i++;
+            break;
+          }
         }
 
+        const codeLanguage = sourceOnly
+          ? (sourceHighlightLanguage(language) ?? "")
+          : fenceLang;
         blocks.push({
-          text: renderCodeBlock(token.content, fenceLang, ctx),
+          text: renderCodeBlock(token.content, codeLanguage, ctx),
           flow: false,
         });
         i++;

@@ -245,6 +245,22 @@ describe("renderTokens — code", () => {
     expect(await render("```py\nif x:\n    y\n```")).toContain('#"    y"');
   });
 
+  it("renders {source} fences as code blocks, never math or diagrams", async () => {
+    for (const [lang, body, needle] of [
+      ["math", "\\frac{1}{2}", "frac"],
+      ["vega-lite", '{"mark": "point"}', "point"],
+      ["smiles", "CCO", "CCO"],
+      ["mermaid", "graph LR", "graph LR"],
+    ] as const) {
+      const out = await render(`\`\`\`${lang} {source}\n${body}\n\`\`\``);
+      expect(out).toContain("#block(inset: 8pt, radius: 4pt, width: 100%)");
+      expect(out).toContain(needle);
+      expect(out).not.toContain("#align(");
+      expect(out).not.toContain('#image("math');
+      expect(out).not.toContain("rendering failed");
+    }
+  });
+
   it("styles the code pane from the theme's pre chrome", async () => {
     // Winter.css: frosted pane — border, 12px radius, 16px padding.
     const doc = await generateTypst(md.parse("```\nx\n```", {}), {

@@ -44,6 +44,16 @@ export const S = {
  */
 export const CODE_FONT = "Courier New";
 
+/**
+ * Trailing gap after a code block, in twips: matches the viewer's
+ * `pre { margin-bottom: 1em }` so blank-line-separated fences stay visually
+ * separate. Emitted as direct `w:spacing` on each block's last line.
+ */
+export const CODE_BLOCK_GAP_TWIPS = 240;
+
+/** Direct paragraph spacing for a code block's last line (line height kept). */
+export const CODE_BLOCK_LAST_SPACING = `<w:spacing w:after="${CODE_BLOCK_GAP_TWIPS}" w:line="240" w:lineRule="atLeast"/>`;
+
 const HEADING_SIZES: Record<number, number> = {
   1: 32,
   2: 28,

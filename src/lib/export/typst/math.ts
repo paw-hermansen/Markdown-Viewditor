@@ -25,6 +25,7 @@
  */
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex";
 import { type MathAlign } from "$lib/extensions/katex/renderer";
+import { isSourceOnlyFence } from "$lib/extensions/fence-options";
 import type Token from "markdown-it/lib/token.mjs";
 import { buildMathRenderOpts as sharedMathOpts } from "../resolve-options";
 import { fitFrameToPage, inlineMathShiftPx } from "../dimensions";
@@ -156,7 +157,8 @@ export function collectMathRasterItems(
         );
       } else if (
         token.type === "fence" &&
-        token.info.trim().split(/\s+/)[0].toLowerCase() === "math"
+        token.info.trim().split(/\s+/)[0].toLowerCase() === "math" &&
+        !isSourceOnlyFence(token.info)
       ) {
         items.push(
           toMathPngOptions(

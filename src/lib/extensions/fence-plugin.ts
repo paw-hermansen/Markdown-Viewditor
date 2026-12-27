@@ -1,21 +1,8 @@
 import type MarkdownIt from "markdown-it";
 import { resolveFenceTokenOptions } from "./fence-resolve";
-import { isSourceOnlyFence } from "./fence-options";
+import { isSourceOnlyFence, sourceHighlightLanguage } from "./fence-options";
 import { listExtensions } from "./registry";
 import { injectDataLine } from "$lib/utils/data-line";
-
-/**
- * Plugin-level `{source}` mapping: which highlight.js grammar colours the
- * fence source when the attribute is set (absent → plain code). `smiles` has
- * no grammar and stays plain; `dot` gets an entry when its display policy
- * ships with the Graphviz render extension.
- */
-const SOURCE_HLJS_LANGUAGES: Record<string, string> = {
-  math: "latex",
-  mermaid: "mermaid",
-  "vega-lite": "json",
-  vegalite: "json",
-};
 
 /**
  * Extension-aware fence renderer plugin. Always registered on the base md
@@ -38,7 +25,7 @@ export function extensionFencePlugin(md: MarkdownIt): void {
     // option schemas) and fall through to the code renderer with the mapped
     // grammar language.
     if (isSourceOnlyFence(info)) {
-      const sourceLang = SOURCE_HLJS_LANGUAGES[lang];
+      const sourceLang = sourceHighlightLanguage(info);
       if (sourceLang) token.info = sourceLang;
       return defaultFence(tokens, idx, options, env, self);
     }

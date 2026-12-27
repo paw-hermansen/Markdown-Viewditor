@@ -367,10 +367,61 @@ describe("odtExporter", () => {
     expect(xml).toContain("1");
   });
 
-  it("code blocks use Preformatted_20_Text style", async () => {
-    const xml = await getContentXml("```js\nconst x = 1;\n```");
+  it("code blocks use Preformatted_20_Text styles", async () => {
+    const xml = await getContentXml("```js\nconst x = 1;\nconst y = 2;\n```");
     expect(xml).toContain('text:style-name="Preformatted_20_Text"');
+    expect(xml).toContain('text:style-name="Preformatted_20_Text_Last"');
     expect(xml).toContain("const x = 1");
+  });
+
+  it.each([
+    ["math", "\\frac{1}{2}"],
+    ["vega-lite", '{"mark": "point"}'],
+    ["smiles", "CCO"],
+    ["mermaid", "graph LR"],
+  ] as const)("renders %s {source} as source code", async (lang, body) => {
+    const xml = await getContentXml(`\`\`\`${lang} {source}\n${body}\n\`\`\``);
+    expect(xml).toContain("Preformatted_20_Text");
+    expect(xml).not.toContain("<draw:frame");
+    expect(xml).not.toContain("<draw:image");
+    if (lang === "smiles") expect(xml).toContain("CCO");
+    if (lang === "mermaid") expect(xml).toContain("graph LR");
+  });
+
+  it("separates adjacent code blocks with a trailing-gap paragraph style", async () => {
+    const xml = await getContentXml(
+      "```js\nlet a = 1;\nlet b = 2;\n```\n\n```js\nlet c = 3;\n```",
+    );
+    const paras = [
+      ...xml.matchAll(
+        /<text:p text:style-name="(Preformatted_20_Text(?:_Last)?)">([\s\S]*?)<\/text:p>/g,
+      ),
+    ];
+    expect(paras.map((m) => m[1])).toEqual([
+      "Preformatted_20_Text",
+      "Preformatted_20_Text_Last",
+      "Preformatted_20_Text_Last",
+    ]);
+    const full = paras.map((m) => m[2]).join("\n");
+    expect(full.indexOf("let a")).toBeLessThan(full.indexOf("let b"));
+    expect(full.indexOf("let b")).toBeLessThan(full.indexOf("let c"));
+    const styles = await getStylesXml("# Hello");
+    expect(styles).toMatch(
+      /<style:style[^>]*style:name="Preformatted_20_Text_Last"[^>]*style:parent-style-name="Preformatted_20_Text"[\s\S]*?fo:margin-bottom="0\.1667in"/,
+    );
+  });
+
+  it("uses Preformatted_20_Text_Last on indented code blocks", async () => {
+    const xml = await getContentXml("    line one\n    line two");
+    const paras = [
+      ...xml.matchAll(
+        /<text:p text:style-name="(Preformatted_20_Text(?:_Last)?)">([\s\S]*?)<\/text:p>/g,
+      ),
+    ];
+    expect(paras.map((m) => m[1])).toEqual([
+      "Preformatted_20_Text",
+      "Preformatted_20_Text_Last",
+    ]);
   });
 
   it("fenced code blocks preserve leading indentation", async () => {

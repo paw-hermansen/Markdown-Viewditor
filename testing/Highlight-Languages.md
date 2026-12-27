@@ -895,6 +895,65 @@ server {
 {% endfor %}
 ```
 
+## AI, statistics and proof
+
+### `julia`
+
+```julia
+# note
+function greet(name::String)
+  return "hi $name"
+end
+result = 42
+```
+
+### `stan`
+
+```stan
+// note
+data {
+  int<lower=1> N;
+  array[N] real y;
+}
+model {
+  y ~ normal(0, 1.5);
+}
+```
+
+### `coq`
+
+```coq
+(* note *)
+Definition square (x : nat) : nat := x * x.
+Theorem add_zero : forall n : nat, n + 0 = n.
+Proof.
+  intro n. reflexivity.
+Qed.
+```
+
+### `sas`
+
+```sas
+/* note */
+data work.scores;
+  input name $ score;
+  total = score + 10;
+  if total > 50 then status = "pass";
+run;
+```
+
+### `stata`
+
+```stata
+* note
+use "data.dta", clear
+gen total = score + 10
+if total > 50 {
+  display "pass"
+}
+regress y x1 x2
+```
+
 ## Custom grammars
 
 ### `modelfile`

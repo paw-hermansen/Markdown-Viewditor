@@ -38,4 +38,10 @@ describe("highlight.js grammar contract", () => {
       expect(alias).not.toBeOneOf(Object.keys(HLJS_LANGUAGES));
     }
   });
+
+  it("cuda highlights through the cpp grammar", async () => {
+    expect(await highlightWith("cuda", FIXTURES.cpp)).toBe(
+      await highlightWith("cpp", FIXTURES.cpp),
+    );
+  });
 });

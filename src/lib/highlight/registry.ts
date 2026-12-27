@@ -11,7 +11,8 @@
  *   [popular]  selected from hljs's "common" build ∩ Stack Overflow survey ∩
  *              GitHub Octoverse usage,
  *   [round2]   further languages worth having for technical documents,
- *   [technical] config/build/wire formats around them.
+ *   [technical] config/build/wire formats around them,
+ *   [ai-stats] AI, statistics and formal-reasoning coverage.
  * - `CUSTOM_HLJS_LANGUAGES` — hand-written grammars from
  *   `src/lib/highlight/grammars/` (none yet; the DSL grammars are added there
  *   and listed here).
@@ -121,6 +122,13 @@ const BUNDLED_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
   handlebars: () => import("highlight.js/lib/languages/handlebars"),
   twig: () => import("highlight.js/lib/languages/twig"),
   django: () => import("highlight.js/lib/languages/django"),
+
+  // [ai-stats]
+  julia: () => import("highlight.js/lib/languages/julia"),
+  stan: () => import("highlight.js/lib/languages/stan"),
+  coq: () => import("highlight.js/lib/languages/coq"),
+  sas: () => import("highlight.js/lib/languages/sas"),
+  stata: () => import("highlight.js/lib/languages/stata"),
 };
 
 // --- custom grammars ------------------------------------------------------
@@ -186,6 +194,7 @@ const BUNDLED_HLJS_ALIASES: Record<string, string> = {
   vimscript: "vim",
   jinja2: "django",
   octave: "matlab",
+  cuda: "cpp",
 };
 
 /**

@@ -104,6 +104,13 @@ export const FIXTURES: Record<string, string> = {
   twig: `{# note #}\n{% for item in items %}\n  <li>{{ item.name }}</li>\n{% endfor %}`,
   django: `{# note #}\n{% for item in items %}\n  <li>{{ item.name }}</li>\n{% endfor %}`,
 
+  // [ai-stats]
+  julia: `# note\nfunction greet(name::String)\n  return "hi $name"\nend\nresult = 42`,
+  stan: `// note\ndata {\n  int<lower=1> N;\n  array[N] real y;\n}\nmodel {\n  y ~ normal(0, 1.5);\n}`,
+  coq: `(* note *)\nDefinition square (x : nat) : nat := x * x.\nTheorem add_zero : forall n : nat, n + 0 = n.\nProof.\n  intro n. reflexivity.\nQed.`,
+  sas: `/* note */\ndata work.scores;\n  input name $ score;\n  total = score + 10;\n  if total > 50 then status = "pass";\nrun;`,
+  stata: `* note\nuse "data.dta", clear\ngen total = score + 10\nif total > 50 {\n  display "pass"\n}\nregress y x1 x2`,
+
   // [custom]
   lean4: `theorem t (n : Nat) : n ≤ Nat.succ n := by\n  have h : 1 <= 2 := by sorry\n-- Nat -> Nat comment\n#check "Nat"`,
   mermaid: `flowchart TD\n  %% note\n  start[send end of file] --> check{ok?}\n  check -->|yes| done\n  subgraph group [My Group]\n    done\n  end`,

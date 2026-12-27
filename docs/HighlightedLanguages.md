@@ -8,49 +8,199 @@
 # Highlighted Languages
 
 Fenced code blocks are syntax-highlighted with
-[highlight.js](https://highlightjs.org). The app registers **104 languages
-under 246 fence IDs** — the table below lists every one of them.
+[highlight.js](https://highlightjs.org). The app includes **109 languages
+under 255 fence IDs** — the full list is in the
+[Language Reference](#language-reference).
 
-## How Fence Languages Work
+## Writing Highlighted Code
 
-- The language of a fence is the **first whitespace-separated token** of its
-  info string: in ` ```python {title} `, the language is `python`. The
-  `{...}` attribute syntax belongs to the extension fences below — except
-  for the plugin-level `{source}` attribute, which every fence understands
-  ([Showing the Source](#showing-the-source)); ordinary code fences otherwise
-  ignore attributes.
-- A fence with an **unknown language tag renders as plain code**. Nothing
-  breaks; the block simply is not highlighted.
-- A fence with **no language tag is auto-detected** among the registered
-  languages. The hand-written grammars in [Custom DSLs](#custom-dsls) opt out
-  of auto-detection (`disableAutodetect`) so they never claim a stray prose
-  or `text` block — tag those fences explicitly and they highlight fine.
+Put a language tag after the opening backticks of a fence. The code on the
+right is written with the Markdown on the left:
+
+::: {cols=2 border}
+````markdown
+```python
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+
+print(greet("Ada"))  # Hello, Ada!
+```
+````
+|||
+```python
+def greet(name: str) -> str:
+    return f"Hello, {name}!"
+
+print(greet("Ada"))  # Hello, Ada!
+```
+:::
+
+### Language Tags and Aliases
+
+- The language is the **first word** after the opening backticks. Extra text
+  after it is ignored (except the `{source}` attribute described under
+  [Showing the Source](#showing-the-source)).
+- Most languages accept short aliases: `py` for Python, `js` and `jsx` for
+  JavaScript, `ts` and `tsx` for TypeScript, `sh` for Bash, `yml` for YAML,
+  `rs` for Rust. The [Language Reference](#language-reference) lists every
+  accepted tag.
+- A fence with an **unknown tag renders as plain code** — nothing breaks; the
+  block simply is not highlighted.
+- A fence with **no tag is auto-detected**. A few specialized languages are
+  not considered by auto-detection; tag those explicitly.
 - Inline code can be tagged too: `` `code`{:.python} `` highlights as Python
   inside a sentence.
-- The authoritative list is the registry,
-  `src/lib/highlight/registry.ts`; `testing/Highlight-Languages.md` holds one
-  sample block per language for a visual pass.
 
-## Bundled Languages
+### Examples
 
-These ship inside highlight.js itself. Most have shorter aliases — the
-full list of accepted fence IDs is in the second column.
+A few examples of highlighted code blocks.
+
+**Python** (`python`, `py`)
+
+```python
+from dataclasses import dataclass
+
+@dataclass
+class Point:
+    x: float
+    y: float
+
+    def distance_to(self, other: "Point") -> float:
+        """Euclidean distance between two points."""
+        return ((self.x - other.x) ** 2 + (self.y - other.y) ** 2) ** 0.5
+```
+
+**JavaScript and TypeScript** (`javascript`/`js`, `typescript`/`ts`)
+
+```typescript
+type Point = { x: number; y: number };
+
+function distance(a: Point, b: Point): number {
+  // Pythagorean theorem
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+console.log(distance({ x: 0, y: 0 }, { x: 3, y: 4 })); // 5
+```
+
+**Rust** (`rust`, `rs`)
+
+```rust
+fn main() {
+    let numbers = vec![1, 2, 3, 4];
+    let sum: i32 = numbers.iter().sum();
+    println!("sum = {sum}"); // sum = 10
+}
+```
+
+**Diff** (`diff`, `patch`)
+
+```diff
+--- a/greet.py
++++ b/greet.py
+@@ -1,3 +1,3 @@
+ def greet(name: str) -> str:
+-    return f"Hello, {name}!"
++    return f"Hello, {name}! Welcome!"
+```
+
+## Blocks That Render Instead of Highlighting
+
+Some fence IDs belong to the extension system. They are **rendered, not
+highlighted** — the block becomes a diagram, formula, chart or layout rather
+than code. These IDs are reserved: the syntax highlighter never sees them.
+
+| Fence IDs | Renders as | Guide |
+| --- | --- | --- |
+| `mermaid` | Diagrams and charts | [Mermaid Diagrams](Mermaid.md) |
+| `math` | KaTeX formulas | [Math Formulas](Math.md) |
+| `smiles`, `smi` | Molecular structures | [Molecular Structures](Smiles.md) |
+| `vega-lite`, `vegalite` | Vega-Lite charts | [Vega-Lite Charts](VegaLite.md) |
+| `:::` containers | Layout grids and cells | [Layout Blocks](Layout.md) |
+
+### Showing the Source
+
+To display an extension block's source instead of rendering it, add the
+`{source}` attribute after the language:
+
+````markdown
+```math {source}
+\frac{1}{2}
+```
+````
+
+It renders as syntax-highlighted LaTeX:
+
+```math {source}
+\frac{1}{2}
+```
+
+The source is highlighted wherever a grammar exists: `math` as LaTeX,
+`vega-lite` as JSON, and `mermaid` with the Mermaid source grammar. `smiles`
+has no source grammar and appears as plain code; `:::` layout blocks have no
+source form.
+
+A `{source}` fence behaves like an ordinary code block everywhere, including
+find and replace. As shortcuts, you can also tag the block with a plain
+language instead (`latex` for formulas, `json` for charts) or wrap the fence
+in a longer outer fence.
+
+## Lean4 Pretty Symbols
+
+Code blocks can display familiar source forms as their math symbols — `Nat`
+becomes `ℕ` and `->` becomes `→` — while the source and the editor keep the
+real text.
+
+Open **Settings** from the gear icon at the top right of the app toolbar
+(between the update indicator and About), with `Ctrl+,` (`Cmd+,` on macOS), or
+from the command palette. Under **Code blocks → Pretty symbols** choose:
+
+| Mode | What changes |
+| ---- | ------------ |
+| **Off** (default) | Nothing — code shows exactly what was written |
+| **Names** | `Nat Int Rat Real Complex` → `ℕ ℤ ℚ ℝ ℂ`; `And Or Not Iff` → `∧ ∨ ¬ ↔` |
+| **Names + operators** | also `-> <= >= !=` → `→ ≤ ≥ ≠` |
+
+- Substitution follows the highlighter's tokens, so it never changes comments
+  or strings, or part of a longer name (`NatExpr` stays `NatExpr`). Lean 4 is
+  currently the only language with a symbol table. Not every symbol is
+  rewritten: for example `=>` and `fun` are left alone because they have other
+  meanings in Lean.
+- Pretty symbols appear in the live Viewer and in HTML, DOCX/ODT and Typst PDF
+  exports.
+- A `{source}` fence opts out: `lean4 {source}` always shows the raw source,
+  still syntax-highlighted, even when a pretty mode is selected (exports
+  included).
+- Copying from the Viewer copies the pretty form (`ℕ`); the saved file and the
+  editor keep `Nat`. Find and Replace matches the **source** form and marks it
+  over the symbol the Viewer shows — see
+  [Find and Replace](FindAndReplace.md).
+
+## Language Reference
+
+Every supported language and the fence IDs that select it. The first column is
+the language name; the second lists every accepted fence ID, aliases included.
 
 | Language | Fence IDs |
-| -------- | -------- |
+| -------- | --------- |
 | `ada` | `ada` |
+| `agda` | `agda` |
 | `apache` | `apache`, `apacheconf` |
 | `applescript` | `applescript`, `osascript` |
 | `arduino` | `arduino`, `ino` |
 | `armasm` | `arm`, `armasm` |
 | `autohotkey` | `ahk`, `autohotkey` |
 | `awk` | `awk` |
+| `baml` | `baml` |
 | `bash` | `bash`, `sh`, `shell`, `shellscript`, `zsh` |
 | `c` | `c`, `h` |
+| `clingo` | `asp`, `clingo`, `dlv` |
 | `clojure` | `clj`, `clojure`, `edn` |
 | `cmake` | `cmake`, `cmake.in` |
 | `coffeescript` | `coffee`, `coffeescript`, `cson`, `iced` |
-| `cpp` | `c++`, `cc`, `cpp`, `cxx`, `h++`, `hh`, `hpp`, `hxx` |
+| `colang` | `co`, `colang` |
+| `coq` | `coq` |
+| `cpp` | `c++`, `cc`, `cpp`, `cuda`, `cxx`, `h++`, `hh`, `hpp`, `hxx` |
 | `crystal` | `cr`, `crystal` |
 | `csharp` | `c#`, `cs`, `csharp` |
 | `css` | `css` |
@@ -65,33 +215,44 @@ full list of accepted fence IDs is in the second column.
 | `erlang` | `erl`, `erlang` |
 | `fortran` | `f90`, `f95`, `fortran` |
 | `fsharp` | `f#`, `fs`, `fsharp` |
+| `fstar` | `fst`, `fstar`, `fsti` |
 | `glsl` | `glsl` |
 | `go` | `go`, `golang` |
+| `gptscript` | `gptscript` |
 | `graphql` | `gql`, `graphql` |
 | `groovy` | `groovy` |
 | `handlebars` | `handlebars`, `hbs`, `html.handlebars`, `html.hbs`, `htmlbars` |
 | `haskell` | `haskell`, `hs` |
 | `haxe` | `haxe`, `hx` |
 | `http` | `http`, `https` |
+| `idris` | `idr`, `idris`, `idris2` |
 | `ini` | `ini`, `toml` |
+| `isabelle` | `isabelle`, `isar` |
 | `java` | `java`, `jsp` |
 | `javascript` | `cjs`, `javascript`, `js`, `jsx`, `mjs` |
 | `json` | `json`, `json5`, `jsonc` |
+| `julia` | `julia` |
 | `kotlin` | `kotlin`, `kt`, `ktm`, `kts`, `ktx` |
 | `latex` | `latex`, `tex` |
+| `lean4` | `lean`, `lean4` |
 | `less` | `less` |
 | `lisp` | `lisp` |
 | `livescript` | `livescript`, `ls` |
 | `llvm` | `llvm` |
+| `lmql` | `lmql` |
 | `lua` | `lua`, `pluto` |
 | `makefile` | `mak`, `make`, `makefile`, `mk` |
 | `markdown` | `markdown`, `md`, `mkd`, `mkdown` |
 | `matlab` | `matlab`, `octave` |
+| `mermaid` | `mermaid` |
+| `metamath` | `metamath` |
+| `modelfile` | `modelfile`, `ollama` |
 | `nginx` | `nginx`, `nginxconf` |
 | `nim` | `nim` |
 | `nix` | `nix`, `nixos` |
 | `objectivec` | `mm`, `obj-c`, `obj-c++`, `objc`, `objective-c++`, `objectivec` |
 | `ocaml` | `ml`, `ocaml` |
+| `pddl` | `pddl` |
 | `perl` | `perl`, `pl`, `pm` |
 | `php` | `php` |
 | `plaintext` | `plaintext`, `text`, `txt` |
@@ -102,18 +263,23 @@ full list of accepted fence IDs is in the second column.
 | `properties` | `properties` |
 | `protobuf` | `proto`, `protobuf` |
 | `python` | `gyp`, `ipython`, `py`, `python` |
-| `r` | `r` |
+| R | `r` |
 | `ruby` | `gemspec`, `irb`, `podspec`, `rb`, `ruby`, `thor` |
 | `rust` | `rs`, `rust` |
+| `sas` | `sas` |
 | `scala` | `scala` |
 | `scheme` | `scheme`, `scm` |
 | `scss` | `scss` |
 | `smalltalk` | `smalltalk`, `st` |
 | `sml` | `sml` |
+| `smtlib` | `smt`, `smtlib`, `z3` |
 | `sql` | `sql` |
+| `stan` | `stan`, `stanfuncs` |
+| `stata` | `ado`, `do`, `stata` |
 | `swift` | `swift` |
 | `tcl` | `tcl`, `tk` |
 | `thrift` | `thrift` |
+| `tla` | `tla`, `tlaplus` |
 | `twig` | `craftcms`, `twig` |
 | `typescript` | `cts`, `mts`, `ts`, `tsx`, `typescript` |
 | `vbnet` | `vb`, `vbnet` |
@@ -127,144 +293,10 @@ full list of accepted fence IDs is in the second column.
 | `xquery` | `xpath`, `xq`, `xqm`, `xquery` |
 | `yaml` | `yaml`, `yml` |
 
-## Custom DSLs
-
-Hand-written grammars for languages highlight.js does not ship. They follow
-the same theme and export rules as everything else (see the
-[Custom Themes token reference](CustomThemes.md#highlightjs-token-reference)).
-
-| Language | Fence IDs |
-| -------- | -------- |
-| `agda` | `agda` |
-| `baml` | `baml` |
-| `clingo` | `asp`, `clingo`, `dlv` |
-| `colang` | `co`, `colang` |
-| `fstar` | `fst`, `fstar`, `fsti` |
-| `gptscript` | `gptscript` |
-| `idris` | `idr`, `idris`, `idris2` |
-| `isabelle` | `isabelle`, `isar` |
-| `lean4` | `lean`, `lean4` |
-| `lmql` | `lmql` |
-| `mermaid` | `mermaid` |
-| `metamath` | `metamath` |
-| `modelfile` | `modelfile`, `ollama` |
-| `pddl` | `pddl` |
-| `smtlib` | `smt`, `smtlib`, `z3` |
-| `tla` | `tla`, `tlaplus` |
-
-## Extension Fences (Not Highlighted)
-
-Some fence IDs belong to the extension system and are **rendered, not
-highlighted** — the code block becomes a diagram, formula or structure
-instead. These IDs are reserved: a highlight grammar never sees them.
-
-| Fence IDs | Renders as | Guide |
-| --- | --- | --- |
-| `mermaid` | Diagrams and charts | [Mermaid Diagrams](Mermaid.md) |
-| `math` | KaTeX formulas | [Math Formulas](Math.md) |
-| `smiles`, `smi` | Molecular structures | [Molecular Structures](Smiles.md) |
-| `vega-lite`, `vegalite` | Vega-Lite charts | [Vega-Lite Charts](VegaLite.md) |
-| `:::` containers | Layout grids and cells | [Layout Blocks](Layout.md) |
-
-### Showing the Source
-
-To display an extension fence's **source** instead of rendering it, add the
-`{source}` attribute after the language:
-
-```math {source}
-\frac{1}{2}
-```
-
-The source is highlighted wherever a grammar exists: `math` shows LaTeX,
-`vega-lite` shows JSON, and `mermaid` shows diagram source with the Mermaid
-source grammar (the `mermaid` block in [Custom DSLs](#custom-dsls) above is
-exactly that). `smiles` source has no grammar and shows as plain code. `:::`
-layout blocks are directive containers and have no source form.
-
-`{source}` is plugin-level: it never reaches extension options, and a fence
-carrying it behaves as an ordinary code block everywhere — find and replace,
-compatibility-level warnings included.
-
-Two older workarounds still work: wrap the fence in a longer outer fence
-(four backticks — what the [Math guide](Math.md) does to show its examples),
-or tag the block with a plain language instead (` ```latex ` for formulas,
-` ```json ` for charts).
-
-## Tags We Deliberately Do Not Claim
-
-Fence tags that mean different things to different people are avoided or
-pinned so their meaning never depends on registration order:
-
-- `mm` stays **Objective-C++** (highlight.js's own alias) — Metamath uses
-  only `metamath`.
-- `gpt` is *not* a GPTScript alias — people use it for chat transcripts.
-  Use `gptscript`.
-- `asp` is an **alias**, not the primary: answer set programming is
-  `clingo` (or `dlv`), so Active Server Pages readers are never surprised
-  by a primary tag.
-- `js`/`jsx`/`mjs`/`cjs` and `ml` are pinned (`javascript` and `ocaml`
-  respectively) because two grammars claim them each — the pin decides, not
-  the loading order.
-
-## In the Editor
-
-The editor pane does **not** syntax-highlight source yet (a future
-editor-polish track). What it does do for structured text:
-
-- **Frontmatter zone** — YAML frontmatter between `---` delimiters at the
-  very top of a document is tinted as a metadata block.
-- **YAML lint** — malformed frontmatter YAML is underlined at the offending
-  line, because broken YAML silently corrupts the frontmatter/skill card,
-  the derived document title and export options. An empty frontmatter body
-  is fine.
-
-Frontmatter is what the Viewer shows as the frontmatter/skill card at the
-top of the page.
-
-## Pretty Symbols
-
-Code blocks can display familiar source forms as their math symbols — `Nat`
-becomes `ℕ`, `->` becomes `→` — while the source and the editor keep the real
-text. Open **Settings** from the gear icon at the top right of the app toolbar
-(between the update indicator and About), with `Ctrl+,` (`Cmd+,` on macOS), or
-from the command palette. Under **Code blocks → Pretty symbols** choose:
-
-| Mode | What changes |
-| ---- | ------------ |
-| **Off** (default) | Nothing — code shows exactly what was written |
-| **Names** | `Nat Int Rat Real Complex` → `ℕ ℤ ℚ ℝ ℂ`; `And Or Not Iff` → `∧ ∨ ¬ ↔` |
-| **Names + operators** | also `-> <= >= !=` → `→ ≤ ≥ ≠` |
-
-Substitution is guided by the highlighter's own token classes, so it is safe
-by construction: names substitute in type/keyword spans, operators in
-operator spans and plain code — **never inside comments or strings**, and
-never inside a longer identifier (`NatExpr` stays `NatExpr`). Lean 4 is the
-first language with a table; Isabelle's `\<…>` symbol escapes are the natural
-next one.
-
-Deliberately *not* substituted (wrong, not pretty): `=>` → `↦` (`=>` is
-mandatory in `match` arms and cannot be told apart from fun-arrows), `fun` →
-`λ` (Mathlib disallows `λ`), and subscript sugar like `x1` → `x₁`.
-
-Pretty symbols work in every rendered surface: the live Viewer, HTML and
-HTML-bundle exports, DOCX/ODT, and the Typst PDF. The webview/HTML surfaces
-and the PDF use the bundled `Viewditor Symbols` subset font (a renamed
-DejaVu Sans Mono subset covering the app's generated symbols, including
-`ℕ ℤ ℚ ℝ ℂ`, `∧ ∨ ¬ ↔`, `→ ≤ ≥ ≠`, checkboxes and list markers) so those
-glyphs render identically on every machine; DOCX/ODT leave the same glyphs
-to the word processor's font fallback.
-
-A `{source}` fence opts out: `lean4 {source}` always shows the raw source
-(it still gets syntax highlighting, but `Nat` / `->` stay as written) even
-when a pretty mode is selected. DOCX/ODT/Typst exports behave the same way.
-
-Copying from the Viewer copies the pretty form (`ℕ`); the saved source and
-the editor keep `Nat`. Find and Replace matches the **source** form and marks
-it over the symbol the Viewer shows — see
-[Find and Replace](FindAndReplace.md).
-
 ## See Also
 
 - [Custom Themes](CustomThemes.md) — styling `.hljs-*` tokens
+- [Math Formulas](Math.md), [Mermaid Diagrams](Mermaid.md),
+  [Molecular Structures](Smiles.md), [Vega-Lite Charts](VegaLite.md),
+  [Layout Blocks](Layout.md) — blocks that render instead of highlighting
 - [Markdown Examples](Examples/Examples.md) — code blocks in context
-- `testing/Highlight-Languages.md` — a sample block per language

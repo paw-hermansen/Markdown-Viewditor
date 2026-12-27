@@ -379,6 +379,38 @@ code.hljs { padding: 3px 5px; }
 #viewer-content img { border-color: rgb(229, 229, 230); }
 .katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
 .katex .vlist-s { font-size: 2px !important; }
+.viewer-content .md-layout { box-sizing: border-box; width: 100%; margin: 1em 0px; gap: var(--layout-gap, 16px); }
+.viewer-content .md-layout-grid { display: grid; grid-template-columns: var(--layout-cols, repeat(2, minmax(0, 1fr))); }
+.viewer-content .md-layout-auto { display: flex; flex-wrap: nowrap; align-items: flex-start; }
+.viewer-content .md-layout-auto[data-align="left"] { justify-content: flex-start; }
+.viewer-content .md-layout-auto[data-align="center"] { justify-content: center; }
+.viewer-content .md-layout-auto[data-align="right"] { justify-content: flex-end; }
+.viewer-content .md-layout-auto[data-overflow="wrap"] { flex-wrap: wrap; }
+.viewer-content .md-layout[data-overflow="scroll"] { overflow: auto hidden; }
+.viewer-content .md-layout-cell { box-sizing: border-box; min-width: 0px; font-size: calc(1em * var(--cell-scale, 1)); }
+.viewer-content .md-layout-auto > .md-layout-cell { flex: 0 1 auto; width: auto; }
+.viewer-content .md-layout[data-overflow="scroll"] > .md-layout-cell, .viewer-content .md-layout-cell[data-overflow="scroll"] { flex: 0 0 auto; }
+.viewer-content .md-layout-cell[data-overflow="scroll"] { overflow: auto hidden; }
+.viewer-content .md-layout-cell > :first-child { margin-top: 0px; }
+.viewer-content .md-layout-cell > :last-child { margin-bottom: 0px; }
+.viewer-content .md-layout-auto .smiles-block, .viewer-content .md-layout-auto .mermaid-block, .viewer-content .md-layout-auto .vega-lite-block, .viewer-content .md-layout-auto .katex-block, .viewer-content .md-layout-cell[data-col-width="auto"] .smiles-block, .viewer-content .md-layout-cell[data-col-width="auto"] .mermaid-block, .viewer-content .md-layout-cell[data-col-width="auto"] .vega-lite-block, .viewer-content .md-layout-cell[data-col-width="auto"] .katex-block { width: auto; }
+.viewer-content .md-layout-grid > .md-layout-cell { align-self: stretch; }
+.viewer-content .md-layout-grid > .md-layout-cell[data-valign="center"], .viewer-content .md-layout-grid > .md-layout-cell[data-valign="bottom"] { display: flex; flex-direction: column; }
+.viewer-content .md-layout-grid > .md-layout-cell[data-valign="center"] > :first-child { margin-top: auto; }
+.viewer-content .md-layout-grid > .md-layout-cell[data-valign="center"] > :last-child { margin-bottom: auto; }
+.viewer-content .md-layout-grid > .md-layout-cell[data-valign="bottom"] > :first-child { margin-top: auto; }
+.viewer-content .md-layout-auto[data-valign="top"] { align-items: flex-start; }
+.viewer-content .md-layout-auto[data-valign="center"] { align-items: center; }
+.viewer-content .md-layout-auto[data-valign="bottom"] { align-items: flex-end; }
+.viewer-content .md-layout-auto > .md-layout-cell[data-valign="top"] { align-self: flex-start; }
+.viewer-content .md-layout-auto > .md-layout-cell[data-valign="center"] { align-self: center; }
+.viewer-content .md-layout-auto > .md-layout-cell[data-valign="bottom"] { align-self: flex-end; }
+.viewer-content .md-layout-cell[data-align="left"] { text-align: left; }
+.viewer-content .md-layout-cell[data-align="center"] { text-align: center; }
+.viewer-content .md-layout-cell[data-align="right"] { text-align: right; }
+.viewer-content .md-layout[data-border="true"] { gap: 0px; }
+.viewer-content .md-layout[data-border="true"] > .md-layout-cell { padding: calc(var(--layout-gap, 16px) / 2); margin: 0px -1px -1px 0px; border-radius: 0px; }
+.viewer-content .md-layout-cell[data-border="true"] { border: 1px solid var(--border); }
 html, body { height: auto; background: rgb(250, 250, 250); }
 body { padding: 32px 16px; }
 /* Printing from a browser adds its own page margins — don't stack ours. */
@@ -389,32 +421,192 @@ body { padding: 32px 16px; }
 <div class="viewer-content" id="viewer-content">
 <div data-line="6"></div><h1 id="highlighted-languages" data-line="8">Highlighted Languages</h1>
 <p data-line="10">Fenced code blocks are syntax-highlighted with
-<a href="https://highlightjs.org" data-href="https://highlightjs.org">highlight.js</a>. The app registers <strong>104 languages
-under 246 fence IDs</strong> — the table below lists every one of them.</p>
-<h2 id="how-fence-languages-work" data-line="14">How Fence Languages Work</h2>
-<ul data-line="16">
-<li data-line="16">The language of a fence is the <strong>first whitespace-separated token</strong> of its
-info string: in <code>```python {title}</code>, the language is <code>python</code>. The
-<code>{...}</code> attribute syntax belongs to the extension fences below — except
-for the plugin-level <code>{source}</code> attribute, which every fence understands
-(<a href="#showing-the-source" data-href="#showing-the-source">Showing the Source</a>); ordinary code fences otherwise
-ignore attributes.</li>
-<li data-line="22">A fence with an <strong>unknown language tag renders as plain code</strong>. Nothing
-breaks; the block simply is not highlighted.</li>
-<li data-line="24">A fence with <strong>no language tag is auto-detected</strong> among the registered
-languages. The hand-written grammars in <a href="#custom-dsls" data-href="#custom-dsls">Custom DSLs</a> opt out
-of auto-detection (<code>disableAutodetect</code>) so they never claim a stray prose
-or <code>text</code> block — tag those fences explicitly and they highlight fine.</li>
-<li data-line="28">Inline code can be tagged too: <code>`code`{:.python}</code> highlights as Python
+<a href="https://highlightjs.org" data-href="https://highlightjs.org">highlight.js</a>. The app includes <strong>109 languages
+under 255 fence IDs</strong> — the full list is in the
+<a href="#language-reference" data-href="#language-reference">Language Reference</a>.</p>
+<h2 id="writing-highlighted-code" data-line="15">Writing Highlighted Code</h2>
+<p data-line="17">Put a language tag after the opening backticks of a fence. The code on the
+right is written with the Markdown on the left:</p>
+<div class="md-layout md-layout-grid" data-cols="2" data-valign="top" data-align="left" data-overflow="fit" data-border="true" style="--layout-cols: repeat(2, minmax(0, 1fr)); --layout-gap: 16px" data-line="20">
+<div class="md-layout-cell" data-col="1" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="21">
+<pre data-line="21"><code class="hljs language-markdown"><span class="hljs-code">```python
+def greet(name: str) -&gt; str:
+    return f&quot;Hello, {name}!&quot;
+
+print(greet(&quot;Ada&quot;))  # Hello, Ada!
+```</span>
+</code></pre>
+</div>
+<div class="md-layout-cell" data-col="2" data-row="1" data-span="1" data-align="left" data-valign="top" data-overflow="fit" data-border="true" data-line="30">
+<pre data-line="30"><code class="hljs language-python"><span class="hljs-keyword">def</span> <span class="hljs-title function_">greet</span>(<span class="hljs-params">name: <span class="hljs-built_in">str</span></span>) -&gt; <span class="hljs-built_in">str</span>:
+    <span class="hljs-keyword">return</span> <span class="hljs-string">f&quot;Hello, <span class="hljs-subst">{name}</span>!&quot;</span>
+
+<span class="hljs-built_in">print</span>(greet(<span class="hljs-string">&quot;Ada&quot;</span>))  <span class="hljs-comment"># Hello, Ada!</span>
+</code></pre>
+</div>
+</div>
+<h3 id="language-tags-and-aliases" data-line="38">Language Tags and Aliases</h3>
+<ul data-line="40">
+<li data-line="40">The language is the <strong>first word</strong> after the opening backticks. Extra text
+after it is ignored (except the <code>{source}</code> attribute described under
+<a href="#showing-the-source" data-href="#showing-the-source">Showing the Source</a>).</li>
+<li data-line="43">Most languages accept short aliases: <code>py</code> for Python, <code>js</code> and <code>jsx</code> for
+JavaScript, <code>ts</code> and <code>tsx</code> for TypeScript, <code>sh</code> for Bash, <code>yml</code> for YAML,
+<code>rs</code> for Rust. The <a href="#language-reference" data-href="#language-reference">Language Reference</a> lists every
+accepted tag.</li>
+<li data-line="47">A fence with an <strong>unknown tag renders as plain code</strong> — nothing breaks; the
+block simply is not highlighted.</li>
+<li data-line="49">A fence with <strong>no tag is auto-detected</strong>. A few specialized languages are
+not considered by auto-detection; tag those explicitly.</li>
+<li data-line="51">Inline code can be tagged too: <code>`code`{:.python}</code> highlights as Python
 inside a sentence.</li>
-<li data-line="30">The authoritative list is the registry,
-<code>src/lib/highlight/registry.ts</code>; <code>testing/Highlight-Languages.md</code> holds one
-sample block per language for a visual pass.</li>
 </ul>
-<h2 id="bundled-languages" data-line="34">Bundled Languages</h2>
-<p data-line="36">These ship inside highlight.js itself. Most have shorter aliases — the
-full list of accepted fence IDs is in the second column.</p>
-<table data-line="39">
+<h3 id="examples" data-line="54">Examples</h3>
+<p data-line="56">A few examples of highlighted code blocks.</p>
+<p data-line="58"><strong>Python</strong> (<code>python</code>, <code>py</code>)</p>
+<pre data-line="60"><code class="hljs language-python"><span class="hljs-keyword">from</span> dataclasses <span class="hljs-keyword">import</span> dataclass
+
+<span class="hljs-meta">@dataclass</span>
+<span class="hljs-keyword">class</span> <span class="hljs-title class_">Point</span>:
+    x: <span class="hljs-built_in">float</span>
+    y: <span class="hljs-built_in">float</span>
+
+    <span class="hljs-keyword">def</span> <span class="hljs-title function_">distance_to</span>(<span class="hljs-params">self, other: <span class="hljs-string">&quot;Point&quot;</span></span>) -&gt; <span class="hljs-built_in">float</span>:
+        <span class="hljs-string">&quot;&quot;&quot;Euclidean distance between two points.&quot;&quot;&quot;</span>
+        <span class="hljs-keyword">return</span> ((<span class="hljs-variable language_">self</span>.x - other.x) ** <span class="hljs-number">2</span> + (<span class="hljs-variable language_">self</span>.y - other.y) ** <span class="hljs-number">2</span>) ** <span class="hljs-number">0.5</span>
+</code></pre>
+<p data-line="73"><strong>JavaScript and TypeScript</strong> (<code>javascript</code>/<code>js</code>, <code>typescript</code>/<code>ts</code>)</p>
+<pre data-line="75"><code class="hljs language-typescript"><span class="hljs-keyword">type</span> <span class="hljs-title class_">Point</span> = { <span class="hljs-attr">x</span>: <span class="hljs-built_in">number</span>; <span class="hljs-attr">y</span>: <span class="hljs-built_in">number</span> };
+
+<span class="hljs-keyword">function</span> <span class="hljs-title function_">distance</span>(<span class="hljs-params"><span class="hljs-attr">a</span>: <span class="hljs-title class_">Point</span>, <span class="hljs-attr">b</span>: <span class="hljs-title class_">Point</span></span>): <span class="hljs-built_in">number</span> {
+  <span class="hljs-comment">// Pythagorean theorem</span>
+  <span class="hljs-keyword">return</span> <span class="hljs-title class_">Math</span>.<span class="hljs-title function_">hypot</span>(b.<span class="hljs-property">x</span> - a.<span class="hljs-property">x</span>, b.<span class="hljs-property">y</span> - a.<span class="hljs-property">y</span>);
+}
+
+<span class="hljs-variable language_">console</span>.<span class="hljs-title function_">log</span>(<span class="hljs-title function_">distance</span>({ <span class="hljs-attr">x</span>: <span class="hljs-number">0</span>, <span class="hljs-attr">y</span>: <span class="hljs-number">0</span> }, { <span class="hljs-attr">x</span>: <span class="hljs-number">3</span>, <span class="hljs-attr">y</span>: <span class="hljs-number">4</span> })); <span class="hljs-comment">// 5</span>
+</code></pre>
+<p data-line="86"><strong>Rust</strong> (<code>rust</code>, <code>rs</code>)</p>
+<pre data-line="88"><code class="hljs language-rust"><span class="hljs-keyword">fn</span> <span class="hljs-title function_">main</span>() {
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">numbers</span> = <span class="hljs-built_in">vec!</span>[<span class="hljs-number">1</span>, <span class="hljs-number">2</span>, <span class="hljs-number">3</span>, <span class="hljs-number">4</span>];
+    <span class="hljs-keyword">let</span> <span class="hljs-variable">sum</span>: <span class="hljs-type">i32</span> = numbers.<span class="hljs-title function_ invoke__">iter</span>().<span class="hljs-title function_ invoke__">sum</span>();
+    <span class="hljs-built_in">println!</span>(<span class="hljs-string">&quot;sum = {sum}&quot;</span>); <span class="hljs-comment">// sum = 10</span>
+}
+</code></pre>
+<p data-line="96"><strong>Diff</strong> (<code>diff</code>, <code>patch</code>)</p>
+<pre data-line="98"><code class="hljs language-diff"><span class="hljs-comment">--- a/greet.py</span>
+<span class="hljs-comment">+++ b/greet.py</span>
+<span class="hljs-meta">@@ -1,3 +1,3 @@</span>
+ def greet(name: str) -&gt; str:
+<span class="hljs-deletion">-    return f&quot;Hello, {name}!&quot;</span>
+<span class="hljs-addition">+    return f&quot;Hello, {name}! Welcome!&quot;</span>
+</code></pre>
+<h2 id="blocks-that-render-instead-of-highlighting" data-line="107">Blocks That Render Instead of Highlighting</h2>
+<p data-line="109">Some fence IDs belong to the extension system. They are <strong>rendered, not
+highlighted</strong> — the block becomes a diagram, formula, chart or layout rather
+than code. These IDs are reserved: the syntax highlighter never sees them.</p>
+<table data-line="113">
+<thead>
+<tr>
+<th>Fence IDs</th>
+<th>Renders as</th>
+<th>Guide</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>mermaid</code></td>
+<td>Diagrams and charts</td>
+<td><a href="Mermaid.md" data-href="Mermaid.md">Mermaid Diagrams</a></td>
+</tr>
+<tr>
+<td><code>math</code></td>
+<td>KaTeX formulas</td>
+<td><a href="Math.md" data-href="Math.md">Math Formulas</a></td>
+</tr>
+<tr>
+<td><code>smiles</code>, <code>smi</code></td>
+<td>Molecular structures</td>
+<td><a href="Smiles.md" data-href="Smiles.md">Molecular Structures</a></td>
+</tr>
+<tr>
+<td><code>vega-lite</code>, <code>vegalite</code></td>
+<td>Vega-Lite charts</td>
+<td><a href="VegaLite.md" data-href="VegaLite.md">Vega-Lite Charts</a></td>
+</tr>
+<tr>
+<td><code>:::</code> containers</td>
+<td>Layout grids and cells</td>
+<td><a href="Layout.md" data-href="Layout.md">Layout Blocks</a></td>
+</tr>
+</tbody>
+</table>
+<h3 id="showing-the-source" data-line="121">Showing the Source</h3>
+<p data-line="123">To display an extension block’s source instead of rendering it, add the
+<code>{source}</code> attribute after the language:</p>
+<pre data-line="126"><code class="hljs language-markdown"><span class="hljs-code">```math {source}
+\frac{1}{2}
+```</span>
+</code></pre>
+<p data-line="132">It renders as syntax-highlighted LaTeX:</p>
+<pre data-line="134"><code class="hljs language-latex"><span class="hljs-keyword">\frac</span>{1}{2}
+</code></pre>
+<p data-line="138">The source is highlighted wherever a grammar exists: <code>math</code> as LaTeX,
+<code>vega-lite</code> as JSON, and <code>mermaid</code> with the Mermaid source grammar. <code>smiles</code>
+has no source grammar and appears as plain code; <code>:::</code> layout blocks have no
+source form.</p>
+<p data-line="143">A <code>{source}</code> fence behaves like an ordinary code block everywhere, including
+find and replace. As shortcuts, you can also tag the block with a plain
+language instead (<code>latex</code> for formulas, <code>json</code> for charts) or wrap the fence
+in a longer outer fence.</p>
+<h2 id="lean4-pretty-symbols" data-line="148">Lean4 Pretty Symbols</h2>
+<p data-line="150">Code blocks can display familiar source forms as their math symbols — <code>Nat</code>
+becomes <code>ℕ</code> and <code>-&gt;</code> becomes <code>→</code> — while the source and the editor keep the
+real text.</p>
+<p data-line="154">Open <strong>Settings</strong> from the gear icon at the top right of the app toolbar
+(between the update indicator and About), with <code>Ctrl+,</code> (<code>Cmd+,</code> on macOS), or
+from the command palette. Under <strong>Code blocks → Pretty symbols</strong> choose:</p>
+<table data-line="158">
+<thead>
+<tr>
+<th>Mode</th>
+<th>What changes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><strong>Off</strong> (default)</td>
+<td>Nothing — code shows exactly what was written</td>
+</tr>
+<tr>
+<td><strong>Names</strong></td>
+<td><code>Nat Int Rat Real Complex</code> → <code>ℕ ℤ ℚ ℝ ℂ</code>; <code>And Or Not Iff</code> → <code>∧ ∨ ¬ ↔</code></td>
+</tr>
+<tr>
+<td><strong>Names + operators</strong></td>
+<td>also <code>-&gt; &lt;= &gt;= !=</code> → <code>→ ≤ ≥ ≠</code></td>
+</tr>
+</tbody>
+</table>
+<ul data-line="164">
+<li data-line="164">Substitution follows the highlighter’s tokens, so it never changes comments
+or strings, or part of a longer name (<code>NatExpr</code> stays <code>NatExpr</code>). Lean 4 is
+currently the only language with a symbol table. Not every symbol is
+rewritten: for example <code>=&gt;</code> and <code>fun</code> are left alone because they have other
+meanings in Lean.</li>
+<li data-line="169">Pretty symbols appear in the live Viewer and in HTML, DOCX/ODT and Typst PDF
+exports.</li>
+<li data-line="171">A <code>{source}</code> fence opts out: <code>lean4 {source}</code> always shows the raw source,
+still syntax-highlighted, even when a pretty mode is selected (exports
+included).</li>
+<li data-line="174">Copying from the Viewer copies the pretty form (<code>ℕ</code>); the saved file and the
+editor keep <code>Nat</code>. Find and Replace matches the <strong>source</strong> form and marks it
+over the symbol the Viewer shows — see
+<a href="FindAndReplace.md" data-href="FindAndReplace.md">Find and Replace</a>.</li>
+</ul>
+<h2 id="language-reference" data-line="179">Language Reference</h2>
+<p data-line="181">Every supported language and the fence IDs that select it. The first column is
+the language name; the second lists every accepted fence ID, aliases included.</p>
+<table data-line="184">
 <thead>
 <tr>
 <th>Language</th>
@@ -425,6 +617,10 @@ full list of accepted fence IDs is in the second column.</p>
 <tr>
 <td><code>ada</code></td>
 <td><code>ada</code></td>
+</tr>
+<tr>
+<td><code>agda</code></td>
+<td><code>agda</code></td>
 </tr>
 <tr>
 <td><code>apache</code></td>
@@ -451,12 +647,20 @@ full list of accepted fence IDs is in the second column.</p>
 <td><code>awk</code></td>
 </tr>
 <tr>
+<td><code>baml</code></td>
+<td><code>baml</code></td>
+</tr>
+<tr>
 <td><code>bash</code></td>
 <td><code>bash</code>, <code>sh</code>, <code>shell</code>, <code>shellscript</code>, <code>zsh</code></td>
 </tr>
 <tr>
 <td><code>c</code></td>
 <td><code>c</code>, <code>h</code></td>
+</tr>
+<tr>
+<td><code>clingo</code></td>
+<td><code>asp</code>, <code>clingo</code>, <code>dlv</code></td>
 </tr>
 <tr>
 <td><code>clojure</code></td>
@@ -471,8 +675,16 @@ full list of accepted fence IDs is in the second column.</p>
 <td><code>coffee</code>, <code>coffeescript</code>, <code>cson</code>, <code>iced</code></td>
 </tr>
 <tr>
+<td><code>colang</code></td>
+<td><code>co</code>, <code>colang</code></td>
+</tr>
+<tr>
+<td><code>coq</code></td>
+<td><code>coq</code></td>
+</tr>
+<tr>
 <td><code>cpp</code></td>
-<td><code>c++</code>, <code>cc</code>, <code>cpp</code>, <code>cxx</code>, <code>h++</code>, <code>hh</code>, <code>hpp</code>, <code>hxx</code></td>
+<td><code>c++</code>, <code>cc</code>, <code>cpp</code>, <code>cuda</code>, <code>cxx</code>, <code>h++</code>, <code>hh</code>, <code>hpp</code>, <code>hxx</code></td>
 </tr>
 <tr>
 <td><code>crystal</code></td>
@@ -531,12 +743,20 @@ full list of accepted fence IDs is in the second column.</p>
 <td><code>f#</code>, <code>fs</code>, <code>fsharp</code></td>
 </tr>
 <tr>
+<td><code>fstar</code></td>
+<td><code>fst</code>, <code>fstar</code>, <code>fsti</code></td>
+</tr>
+<tr>
 <td><code>glsl</code></td>
 <td><code>glsl</code></td>
 </tr>
 <tr>
 <td><code>go</code></td>
 <td><code>go</code>, <code>golang</code></td>
+</tr>
+<tr>
+<td><code>gptscript</code></td>
+<td><code>gptscript</code></td>
 </tr>
 <tr>
 <td><code>graphql</code></td>
@@ -563,8 +783,16 @@ full list of accepted fence IDs is in the second column.</p>
 <td><code>http</code>, <code>https</code></td>
 </tr>
 <tr>
+<td><code>idris</code></td>
+<td><code>idr</code>, <code>idris</code>, <code>idris2</code></td>
+</tr>
+<tr>
 <td><code>ini</code></td>
 <td><code>ini</code>, <code>toml</code></td>
+</tr>
+<tr>
+<td><code>isabelle</code></td>
+<td><code>isabelle</code>, <code>isar</code></td>
 </tr>
 <tr>
 <td><code>java</code></td>
@@ -579,12 +807,20 @@ full list of accepted fence IDs is in the second column.</p>
 <td><code>json</code>, <code>json5</code>, <code>jsonc</code></td>
 </tr>
 <tr>
+<td><code>julia</code></td>
+<td><code>julia</code></td>
+</tr>
+<tr>
 <td><code>kotlin</code></td>
 <td><code>kotlin</code>, <code>kt</code>, <code>ktm</code>, <code>kts</code>, <code>ktx</code></td>
 </tr>
 <tr>
 <td><code>latex</code></td>
 <td><code>latex</code>, <code>tex</code></td>
+</tr>
+<tr>
+<td><code>lean4</code></td>
+<td><code>lean</code>, <code>lean4</code></td>
 </tr>
 <tr>
 <td><code>less</code></td>
@@ -603,6 +839,10 @@ full list of accepted fence IDs is in the second column.</p>
 <td><code>llvm</code></td>
 </tr>
 <tr>
+<td><code>lmql</code></td>
+<td><code>lmql</code></td>
+</tr>
+<tr>
 <td><code>lua</code></td>
 <td><code>lua</code>, <code>pluto</code></td>
 </tr>
@@ -617,6 +857,18 @@ full list of accepted fence IDs is in the second column.</p>
 <tr>
 <td><code>matlab</code></td>
 <td><code>matlab</code>, <code>octave</code></td>
+</tr>
+<tr>
+<td><code>mermaid</code></td>
+<td><code>mermaid</code></td>
+</tr>
+<tr>
+<td><code>metamath</code></td>
+<td><code>metamath</code></td>
+</tr>
+<tr>
+<td><code>modelfile</code></td>
+<td><code>modelfile</code>, <code>ollama</code></td>
 </tr>
 <tr>
 <td><code>nginx</code></td>
@@ -637,6 +889,10 @@ full list of accepted fence IDs is in the second column.</p>
 <tr>
 <td><code>ocaml</code></td>
 <td><code>ml</code>, <code>ocaml</code></td>
+</tr>
+<tr>
+<td><code>pddl</code></td>
+<td><code>pddl</code></td>
 </tr>
 <tr>
 <td><code>perl</code></td>
@@ -679,7 +935,7 @@ full list of accepted fence IDs is in the second column.</p>
 <td><code>gyp</code>, <code>ipython</code>, <code>py</code>, <code>python</code></td>
 </tr>
 <tr>
-<td><code>r</code></td>
+<td>R</td>
 <td><code>r</code></td>
 </tr>
 <tr>
@@ -689,6 +945,10 @@ full list of accepted fence IDs is in the second column.</p>
 <tr>
 <td><code>rust</code></td>
 <td><code>rs</code>, <code>rust</code></td>
+</tr>
+<tr>
+<td><code>sas</code></td>
+<td><code>sas</code></td>
 </tr>
 <tr>
 <td><code>scala</code></td>
@@ -711,8 +971,20 @@ full list of accepted fence IDs is in the second column.</p>
 <td><code>sml</code></td>
 </tr>
 <tr>
+<td><code>smtlib</code></td>
+<td><code>smt</code>, <code>smtlib</code>, <code>z3</code></td>
+</tr>
+<tr>
 <td><code>sql</code></td>
 <td><code>sql</code></td>
+</tr>
+<tr>
+<td><code>stan</code></td>
+<td><code>stan</code>, <code>stanfuncs</code></td>
+</tr>
+<tr>
+<td><code>stata</code></td>
+<td><code>ado</code>, <code>do</code>, <code>stata</code></td>
 </tr>
 <tr>
 <td><code>swift</code></td>
@@ -725,6 +997,10 @@ full list of accepted fence IDs is in the second column.</p>
 <tr>
 <td><code>thrift</code></td>
 <td><code>thrift</code></td>
+</tr>
+<tr>
+<td><code>tla</code></td>
+<td><code>tla</code>, <code>tlaplus</code></td>
 </tr>
 <tr>
 <td><code>twig</code></td>
@@ -776,225 +1052,13 @@ full list of accepted fence IDs is in the second column.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="custom-dsls" data-line="130">Custom DSLs</h2>
-<p data-line="132">Hand-written grammars for languages highlight.js does not ship. They follow
-the same theme and export rules as everything else (see the
-<a href="CustomThemes.md#highlightjs-token-reference" data-href="CustomThemes.md#highlightjs-token-reference">Custom Themes token reference</a>).</p>
-<table data-line="136">
-<thead>
-<tr>
-<th>Language</th>
-<th>Fence IDs</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>agda</code></td>
-<td><code>agda</code></td>
-</tr>
-<tr>
-<td><code>baml</code></td>
-<td><code>baml</code></td>
-</tr>
-<tr>
-<td><code>clingo</code></td>
-<td><code>asp</code>, <code>clingo</code>, <code>dlv</code></td>
-</tr>
-<tr>
-<td><code>colang</code></td>
-<td><code>co</code>, <code>colang</code></td>
-</tr>
-<tr>
-<td><code>fstar</code></td>
-<td><code>fst</code>, <code>fstar</code>, <code>fsti</code></td>
-</tr>
-<tr>
-<td><code>gptscript</code></td>
-<td><code>gptscript</code></td>
-</tr>
-<tr>
-<td><code>idris</code></td>
-<td><code>idr</code>, <code>idris</code>, <code>idris2</code></td>
-</tr>
-<tr>
-<td><code>isabelle</code></td>
-<td><code>isabelle</code>, <code>isar</code></td>
-</tr>
-<tr>
-<td><code>lean4</code></td>
-<td><code>lean</code>, <code>lean4</code></td>
-</tr>
-<tr>
-<td><code>lmql</code></td>
-<td><code>lmql</code></td>
-</tr>
-<tr>
-<td><code>mermaid</code></td>
-<td><code>mermaid</code></td>
-</tr>
-<tr>
-<td><code>metamath</code></td>
-<td><code>metamath</code></td>
-</tr>
-<tr>
-<td><code>modelfile</code></td>
-<td><code>modelfile</code>, <code>ollama</code></td>
-</tr>
-<tr>
-<td><code>pddl</code></td>
-<td><code>pddl</code></td>
-</tr>
-<tr>
-<td><code>smtlib</code></td>
-<td><code>smt</code>, <code>smtlib</code>, <code>z3</code></td>
-</tr>
-<tr>
-<td><code>tla</code></td>
-<td><code>tla</code>, <code>tlaplus</code></td>
-</tr>
-</tbody>
-</table>
-<h2 id="extension-fences-not-highlighted" data-line="155">Extension Fences (Not Highlighted)</h2>
-<p data-line="157">Some fence IDs belong to the extension system and are <strong>rendered, not
-highlighted</strong> — the code block becomes a diagram, formula or structure
-instead. These IDs are reserved: a highlight grammar never sees them.</p>
-<table data-line="161">
-<thead>
-<tr>
-<th>Fence IDs</th>
-<th>Renders as</th>
-<th>Guide</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><code>mermaid</code></td>
-<td>Diagrams and charts</td>
-<td><a href="Mermaid.md" data-href="Mermaid.md">Mermaid Diagrams</a></td>
-</tr>
-<tr>
-<td><code>math</code></td>
-<td>KaTeX formulas</td>
-<td><a href="Math.md" data-href="Math.md">Math Formulas</a></td>
-</tr>
-<tr>
-<td><code>smiles</code>, <code>smi</code></td>
-<td>Molecular structures</td>
-<td><a href="Smiles.md" data-href="Smiles.md">Molecular Structures</a></td>
-</tr>
-<tr>
-<td><code>vega-lite</code>, <code>vegalite</code></td>
-<td>Vega-Lite charts</td>
-<td><a href="VegaLite.md" data-href="VegaLite.md">Vega-Lite Charts</a></td>
-</tr>
-<tr>
-<td><code>:::</code> containers</td>
-<td>Layout grids and cells</td>
-<td><a href="Layout.md" data-href="Layout.md">Layout Blocks</a></td>
-</tr>
-</tbody>
-</table>
-<h3 id="showing-the-source" data-line="169">Showing the Source</h3>
-<p data-line="171">To display an extension fence’s <strong>source</strong> instead of rendering it, add the
-<code>{source}</code> attribute after the language:</p>
-<pre data-line="174"><code class="hljs language-latex"><span class="hljs-keyword">\frac</span>{1}{2}
-</code></pre>
-<p data-line="178">The source is highlighted wherever a grammar exists: <code>math</code> shows LaTeX,
-<code>vega-lite</code> shows JSON, and <code>mermaid</code> shows diagram source with the Mermaid
-source grammar (the <code>mermaid</code> block in <a href="#custom-dsls" data-href="#custom-dsls">Custom DSLs</a> above is
-exactly that). <code>smiles</code> source has no grammar and shows as plain code. <code>:::</code>
-layout blocks are directive containers and have no source form.</p>
-<p data-line="184"><code>{source}</code> is plugin-level: it never reaches extension options, and a fence
-carrying it behaves as an ordinary code block everywhere — find and replace,
-compatibility-level warnings included.</p>
-<p data-line="188">Two older workarounds still work: wrap the fence in a longer outer fence
-(four backticks — what the <a href="Math.md" data-href="Math.md">Math guide</a> does to show its examples),
-or tag the block with a plain language instead (<code>```latex</code> for formulas,
-<code>```json</code> for charts).</p>
-<h2 id="tags-we-deliberately-do-not-claim" data-line="193">Tags We Deliberately Do Not Claim</h2>
-<p data-line="195">Fence tags that mean different things to different people are avoided or
-pinned so their meaning never depends on registration order:</p>
-<ul data-line="198">
-<li data-line="198"><code>mm</code> stays <strong>Objective-C++</strong> (highlight.js’s own alias) — Metamath uses
-only <code>metamath</code>.</li>
-<li data-line="200"><code>gpt</code> is <em>not</em> a GPTScript alias — people use it for chat transcripts.
-Use <code>gptscript</code>.</li>
-<li data-line="202"><code>asp</code> is an <strong>alias</strong>, not the primary: answer set programming is
-<code>clingo</code> (or <code>dlv</code>), so Active Server Pages readers are never surprised
-by a primary tag.</li>
-<li data-line="205"><code>js</code>/<code>jsx</code>/<code>mjs</code>/<code>cjs</code> and <code>ml</code> are pinned (<code>javascript</code> and <code>ocaml</code>
-respectively) because two grammars claim them each — the pin decides, not
-the loading order.</li>
-</ul>
-<h2 id="in-the-editor" data-line="209">In the Editor</h2>
-<p data-line="211">The editor pane does <strong>not</strong> syntax-highlight source yet (a future
-editor-polish track). What it does do for structured text:</p>
-<ul data-line="214">
-<li data-line="214"><strong>Frontmatter zone</strong> — YAML frontmatter between <code>---</code> delimiters at the
-very top of a document is tinted as a metadata block.</li>
-<li data-line="216"><strong>YAML lint</strong> — malformed frontmatter YAML is underlined at the offending
-line, because broken YAML silently corrupts the frontmatter/skill card,
-the derived document title and export options. An empty frontmatter body
-is fine.</li>
-</ul>
-<p data-line="221">Frontmatter is what the Viewer shows as the frontmatter/skill card at the
-top of the page.</p>
-<h2 id="pretty-symbols" data-line="224">Pretty Symbols</h2>
-<p data-line="226">Code blocks can display familiar source forms as their math symbols — <code>Nat</code>
-becomes <code>ℕ</code>, <code>-&gt;</code> becomes <code>→</code> — while the source and the editor keep the real
-text. Open <strong>Settings</strong> from the gear icon at the top right of the app toolbar
-(between the update indicator and About), with <code>Ctrl+,</code> (<code>Cmd+,</code> on macOS), or
-from the command palette. Under <strong>Code blocks → Pretty symbols</strong> choose:</p>
-<table data-line="232">
-<thead>
-<tr>
-<th>Mode</th>
-<th>What changes</th>
-</tr>
-</thead>
-<tbody>
-<tr>
-<td><strong>Off</strong> (default)</td>
-<td>Nothing — code shows exactly what was written</td>
-</tr>
-<tr>
-<td><strong>Names</strong></td>
-<td><code>Nat Int Rat Real Complex</code> → <code>ℕ ℤ ℚ ℝ ℂ</code>; <code>And Or Not Iff</code> → <code>∧ ∨ ¬ ↔</code></td>
-</tr>
-<tr>
-<td><strong>Names + operators</strong></td>
-<td>also <code>-&gt; &lt;= &gt;= !=</code> → <code>→ ≤ ≥ ≠</code></td>
-</tr>
-</tbody>
-</table>
-<p data-line="238">Substitution is guided by the highlighter’s own token classes, so it is safe
-by construction: names substitute in type/keyword spans, operators in
-operator spans and plain code — <strong>never inside comments or strings</strong>, and
-never inside a longer identifier (<code>NatExpr</code> stays <code>NatExpr</code>). Lean 4 is the
-first language with a table; Isabelle’s <code>\&lt;…&gt;</code> symbol escapes are the natural
-next one.</p>
-<p data-line="245">Deliberately <em>not</em> substituted (wrong, not pretty): <code>=&gt;</code> → <code>↦</code> (<code>=&gt;</code> is
-mandatory in <code>match</code> arms and cannot be told apart from fun-arrows), <code>fun</code> →
-<code>λ</code> (Mathlib disallows <code>λ</code>), and subscript sugar like <code>x1</code> → <code>x₁</code>.</p>
-<p data-line="249">Pretty symbols work in every rendered surface: the live Viewer, HTML and
-HTML-bundle exports, DOCX/ODT, and the Typst PDF. The webview/HTML surfaces
-and the PDF use the bundled <code>Viewditor Symbols</code> subset font (a renamed
-DejaVu Sans Mono subset covering the app’s generated symbols, including
-<code>ℕ ℤ ℚ ℝ ℂ</code>, <code>∧ ∨ ¬ ↔</code>, <code>→ ≤ ≥ ≠</code>, checkboxes and list markers) so those
-glyphs render identically on every machine; DOCX/ODT leave the same glyphs
-to the word processor’s font fallback.</p>
-<p data-line="257">A <code>{source}</code> fence opts out: <code>lean4 {source}</code> always shows the raw source
-(it still gets syntax highlighting, but <code>Nat</code> / <code>-&gt;</code> stay as written) even
-when a pretty mode is selected. DOCX/ODT/Typst exports behave the same way.</p>
-<p data-line="261">Copying from the Viewer copies the pretty form (<code>ℕ</code>); the saved source and
-the editor keep <code>Nat</code>. Find and Replace matches the <strong>source</strong> form and marks
-it over the symbol the Viewer shows — see
-<a href="FindAndReplace.md" data-href="FindAndReplace.md">Find and Replace</a>.</p>
-<h2 id="see-also" data-line="266">See Also</h2>
-<ul data-line="268">
-<li data-line="268"><a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> — styling <code>.hljs-*</code> tokens</li>
-<li data-line="269"><a href="Examples/Examples.md" data-href="Examples/Examples.md">Markdown Examples</a> — code blocks in context</li>
-<li data-line="270"><code>testing/Highlight-Languages.md</code> — a sample block per language</li>
+<h2 id="see-also" data-line="296">See Also</h2>
+<ul data-line="298">
+<li data-line="298"><a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> — styling <code>.hljs-*</code> tokens</li>
+<li data-line="299"><a href="Math.md" data-href="Math.md">Math Formulas</a>, <a href="Mermaid.md" data-href="Mermaid.md">Mermaid Diagrams</a>,
+<a href="Smiles.md" data-href="Smiles.md">Molecular Structures</a>, <a href="VegaLite.md" data-href="VegaLite.md">Vega-Lite Charts</a>,
+<a href="Layout.md" data-href="Layout.md">Layout Blocks</a> — blocks that render instead of highlighting</li>
+<li data-line="302"><a href="Examples/Examples.md" data-href="Examples/Examples.md">Markdown Examples</a> — code blocks in context</li>
 </ul>
 
 </div>

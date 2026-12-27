@@ -56,6 +56,26 @@ describe("pretty symbols in rendered HTML", () => {
     expect(text).not.toContain('"ℕ');
   });
 
+  it("removes Nat from simple lean4 code in names mode", async () => {
+    setPrettyMode("names");
+    const { html } = await renderMarkdown("```lean4\nx : Nat\n```");
+    const text = visibleText(html);
+    expect(text).toContain("ℕ");
+    expect(text).not.toContain("Nat");
+  });
+
+  it("substitutes the full operator set only in names+operators mode", async () => {
+    setPrettyMode("names+operators");
+    const { html } = await renderMarkdown(
+      "```lean4\na -> b\n1 <= 2\n3 >= 4\nx != y\n```",
+    );
+    const text = visibleText(html);
+    expect(text).toContain("→");
+    expect(text).toContain("≤");
+    expect(text).toContain("≥");
+    expect(text).toContain("≠");
+  });
+
   it("emits source code unchanged when pretty mode is off", async () => {
     setPrettyMode("off");
     const { html } = await renderMarkdown(LEAN);

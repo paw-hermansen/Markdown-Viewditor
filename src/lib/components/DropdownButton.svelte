@@ -24,7 +24,6 @@
      */
     onBeforeOpen?: () => void | Promise<void>;
     leadingIcon?: Snippet;
-    footer?: Snippet;
     formatLabel?: (choice: Choice<T>) => string;
     title?: string;
     header?: string;
@@ -40,7 +39,6 @@
     onSelect,
     onBeforeOpen,
     leadingIcon,
-    footer,
     formatLabel,
     title,
     header,
@@ -202,11 +200,6 @@
           {/if}
         </button>
       {/each}
-      {#if footer}
-        <div class="dropdown-footer">
-          {@render footer()}
-        </div>
-      {/if}
     </div>
   {/if}
 </div>
@@ -348,31 +341,6 @@
     color: var(--text-muted);
     text-transform: uppercase;
     letter-spacing: 0.5px;
-  }
-
-  /* Sticky so the footer (e.g. "Show export confirmation") stays reachable
-     while the menu scrolls; bleeds over the .dropdown padding to mask
-     scrolled items. */
-  .dropdown-footer {
-    position: sticky;
-    bottom: -4px;
-    margin: 0 -4px -4px;
-    padding: 12px 16px;
-    border-top: 1px solid var(--border);
-    background: var(--bg-secondary);
-    font-size: 12px;
-    color: var(--text-secondary);
-  }
-
-  .dropdown-footer :global(label) {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    cursor: pointer;
-  }
-
-  .dropdown-footer :global(input[type="checkbox"]) {
-    cursor: pointer;
   }
 
   .dropdown-item {

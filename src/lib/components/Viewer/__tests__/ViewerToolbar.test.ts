@@ -117,14 +117,6 @@ describe("ViewerToolbar", () => {
       expect(screen.getByText("PDF document")).toBeInTheDocument();
     });
 
-    it("shows footer toggle in dropdown", async () => {
-      render(ViewerToolbar, { props: { onExport: vi.fn() } });
-      await fireEvent.click(screen.getByTitle("Export document"));
-      expect(
-        await screen.findByText("Show export and print confirmation"),
-      ).toBeInTheDocument();
-    });
-
     it("lists exporters alphabetically by label", async () => {
       // Registered last, but sorts first.
       registerExporter({

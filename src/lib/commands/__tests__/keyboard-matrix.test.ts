@@ -4,6 +4,8 @@ import {
   clearCommands,
   registerCommands,
   handleGlobalKeydown,
+  getCommand,
+  runCommand,
 } from "../registry.svelte";
 import { buildPageCommands, type PageCommandHandlers } from "../page-commands";
 
@@ -37,6 +39,7 @@ function makeHandlers() {
     handleFormatDocument: vi.fn(),
     handleFormatParagraph: vi.fn(),
     handleToggleWordWrap: vi.fn(),
+    handleToggleLineNumbers: vi.fn(),
     handleAbout: vi.fn(),
     handleSettings: vi.fn(),
     handleFind: vi.fn(),
@@ -314,6 +317,16 @@ describe("keyboard matrix", () => {
     press({ code: "KeyZ", altKey: true, shiftKey: true });
     press({ code: "KeyZ" });
     expect(h.handleToggleWordWrap).toHaveBeenCalledTimes(1);
+  });
+
+  it("view.toggle-line-numbers is a palette command with no shortcut", async () => {
+    const h = setup();
+    const cmd = getCommand("view.toggle-line-numbers");
+    expect(cmd?.title).toBe("Toggle Line Numbers");
+    expect(cmd?.category).toBe("View");
+    expect(cmd?.shortcut).toBeUndefined();
+    await runCommand("view.toggle-line-numbers");
+    expect(h.handleToggleLineNumbers).toHaveBeenCalledTimes(1);
   });
 
   it("help.about fires on F1, not with mod", () => {

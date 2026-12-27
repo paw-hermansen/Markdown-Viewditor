@@ -46,7 +46,6 @@ export interface ExportConfirmRequest {
   title: string;
   themeKind: "viewer" | "neutral";
   actionLabel: string;
-  exportOnly: boolean;
   optionGroups: OptionGroup[];
   darkBackground: boolean;
 }

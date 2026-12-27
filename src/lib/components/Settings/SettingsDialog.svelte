@@ -1,10 +1,14 @@
 <script lang="ts">
   /**
    * App-level Settings dialog. Section-based so future global settings append
-   * here; the first (and currently only) section is Pretty Symbols.
+   * here.
    */
   import Dialog from '$lib/components/Dialog.svelte';
-  import { settingsState, updateSetting } from '$lib/stores/settings.svelte';
+  import {
+    settingsState,
+    updateSetting,
+    exportConfirmSettingLabel,
+  } from '$lib/stores/settings.svelte';
   import type { PrettyMode } from '$lib/types';
   import { modLabel } from '$lib/utils/keyboard';
 
@@ -44,6 +48,14 @@
   function handleToggleWordWrap(checked: boolean) {
     updateSetting('editorWordWrap', checked);
   }
+
+  function handleToggleLineNumbers(checked: boolean) {
+    updateSetting('editorLineNumbers', checked);
+  }
+
+  function handleToggleExportConfirm(checked: boolean) {
+    updateSetting('exportConfirmDismissed', !checked);
+  }
 </script>
 
 {#if open}
@@ -73,6 +85,19 @@
           </span>
         </span>
       </label>
+      <label class="choice">
+        <input
+          type="checkbox"
+          checked={settingsState.editorLineNumbers}
+          onchange={(e) => handleToggleLineNumbers(e.currentTarget.checked)}
+        />
+        <span class="choice-text">
+          <span class="choice-label">Line numbers</span>
+          <span class="choice-description">
+            Show line numbers in the editor gutter.
+          </span>
+        </span>
+      </label>
     </section>
     <section class="section">
       <h2 class="section-title">Code blocks</h2>
@@ -98,6 +123,24 @@
         Applies to supported languages (Lean 4 today) in rendered code blocks,
         find, and export output. Edit and source text is unchanged.
       </p>
+    </section>
+    <section class="section">
+      <h2 class="section-title">Export &amp; print</h2>
+      <label class="choice">
+        <input
+          type="checkbox"
+          checked={!settingsState.exportConfirmDismissed}
+          onchange={(e) => handleToggleExportConfirm(e.currentTarget.checked)}
+        />
+        <span class="choice-text">
+          <span class="choice-label">{exportConfirmSettingLabel()}</span>
+          <span class="choice-description">
+            Ask before exporting or printing so you can review the output
+            theme and options. When off, your last-used options are applied
+            without asking.
+          </span>
+        </span>
+      </label>
     </section>
   </Dialog>
 {/if}

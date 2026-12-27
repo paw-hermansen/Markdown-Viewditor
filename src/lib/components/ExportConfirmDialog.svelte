@@ -171,8 +171,8 @@
       {/if}
 
       <p class="setting-hint">
-        You can turn this confirmation off with the "{exportConfirmSettingLabel(req.exportOnly)}"
-        checkbox in the Export as… menu.
+        You can turn this confirmation off with the "{exportConfirmSettingLabel()}"
+        checkbox in Settings.
       </p>
 
       <div class="actions">

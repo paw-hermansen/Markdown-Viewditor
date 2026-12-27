@@ -27,7 +27,6 @@ describe("export-confirm-dialog store", () => {
       themeKind: "viewer",
       themeLabel: "GitHub Dark",
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups: [],
       currentOptions: {},
     });
@@ -36,7 +35,6 @@ describe("export-confirm-dialog store", () => {
     expect(exportConfirmState.current!.title).toBe("Export HTML");
     expect(exportConfirmState.current!.themeLabel).toBe("GitHub Dark");
     expect(exportConfirmState.current!.actionLabel).toBe("Export");
-    expect(exportConfirmState.current!.exportOnly).toBe(true);
     expect(exportConfirmState.current!.themeKind).toBe("viewer");
     expect(exportConfirmState.current!.optionGroups).toEqual([]);
 
@@ -50,7 +48,6 @@ describe("export-confirm-dialog store", () => {
       themeKind: "viewer",
       themeLabel: "Monokai",
       actionLabel: "Print",
-      exportOnly: false,
       optionGroups: [],
       currentOptions: {},
     });
@@ -66,7 +63,6 @@ describe("export-confirm-dialog store", () => {
       themeKind: "viewer",
       themeLabel: "GitHub Dark",
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups: [],
       currentOptions: {},
     });
@@ -82,7 +78,6 @@ describe("export-confirm-dialog store", () => {
       themeKind: "viewer",
       themeLabel: "GitHub Dark",
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups: [],
       currentOptions: {},
     });
@@ -98,7 +93,6 @@ describe("export-confirm-dialog store", () => {
       themeKind: "viewer",
       themeLabel: "GitHub Dark",
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups: [],
       currentOptions: {},
     });
@@ -107,7 +101,6 @@ describe("export-confirm-dialog store", () => {
       themeKind: "viewer",
       themeLabel: "Monokai",
       actionLabel: "Print",
-      exportOnly: false,
       optionGroups: [],
       currentOptions: {},
     });
@@ -130,13 +123,11 @@ describe("export-confirm-dialog store", () => {
       themeKind: "viewer",
       themeLabel: "Nord",
       actionLabel: "Print",
-      exportOnly: false,
       optionGroups: [],
       currentOptions: {},
     });
 
     expect(exportConfirmState.current!.actionLabel).toBe("Print");
-    expect(exportConfirmState.current!.exportOnly).toBe(false);
 
     resolveExportConfirm({ confirmed: true });
     await promise;
@@ -148,7 +139,6 @@ describe("export-confirm-dialog store", () => {
       themeKind: "neutral",
       themeLabel: "",
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups: [],
       currentOptions: { "odt.rasterizeMath": false },
     });
@@ -170,7 +160,6 @@ describe("export-confirm-dialog store", () => {
       themeKind: "viewer",
       themeLabel: "GitHub Dark",
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups: [],
       currentOptions: {},
       resolve: () => {},
@@ -186,46 +175,33 @@ describe("export-confirm-dialog setting hint", () => {
     exportConfirmState.current = null;
   });
 
-  function openHintDialog(exportOnly: boolean) {
+  function openHintDialog() {
     return showExportConfirmDialog({
-      title: exportOnly ? "Export PDF" : "Print / PDF",
+      title: "Export PDF",
       themeKind: "viewer",
       themeLabel: "GitHub Dark",
       actionLabel: "Export",
-      exportOnly,
       optionGroups: [],
       currentOptions: {},
     });
   }
 
-  it("names the Export as… menu setting (non-macOS)", async () => {
-    const promise = openHintDialog(false);
+  it("points to the Settings checkbox", async () => {
+    const promise = openHintDialog();
     render(ExportConfirmDialog);
     await tick();
 
     const hint = screen.getByText(/turn this confirmation off/);
     expect(hint).toHaveTextContent("Show export and print confirmation");
-    expect(hint).toHaveTextContent("Export as…");
-
-    resolveExportConfirm({ confirmed: false });
-    await promise;
-  });
-
-  it("names the Export as… menu setting (macOS)", async () => {
-    const promise = openHintDialog(true);
-    render(ExportConfirmDialog);
-    await tick();
-
-    const hint = screen.getByText(/turn this confirmation off/);
-    expect(hint).toHaveTextContent("Show export confirmation");
-    expect(hint).not.toHaveTextContent("Show export and print confirmation");
+    expect(hint).toHaveTextContent("Settings");
+    expect(hint).not.toHaveTextContent("Export as…");
 
     resolveExportConfirm({ confirmed: false });
     await promise;
   });
 
   it("no longer offers a 'do not show again' checkbox", async () => {
-    const promise = openHintDialog(false);
+    const promise = openHintDialog();
     render(ExportConfirmDialog);
     await tick();
 
@@ -266,7 +242,6 @@ describe("export-confirm-dialog select options", () => {
       themeKind: "neutral",
       themeLabel: "",
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups,
       currentOptions,
     });
@@ -327,7 +302,6 @@ describe("export-confirm-dialog select options", () => {
       themeKind: "neutral",
       themeLabel: "",
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups,
       currentOptions: { "odt.rasterResolution": 2 },
       resolve: () => {},
@@ -399,7 +373,6 @@ describe("export-confirm-dialog output theme line", () => {
       themeKind: "viewer",
       themeLabel: "GitHub Dark",
       actionLabel: "Print",
-      exportOnly: false,
       optionGroups: [],
       currentOptions: {},
       ...overrides,
@@ -422,7 +395,7 @@ describe("export-confirm-dialog output theme line", () => {
   });
 
   it("names the viewer theme for viewer-theme exporters (HTML)", async () => {
-    const promise = open({ title: "Export HTML", exportOnly: true });
+    const promise = open({ title: "Export HTML" });
     render(ExportConfirmDialog);
     await tick();
     expect(screen.getByText(/Output theme:/)).toHaveTextContent(
@@ -557,7 +530,6 @@ describe("export-confirm-dialog Theme option ids", () => {
       themeKind: "viewer",
       themeLabel: "GitHub Dark",
       actionLabel: "Print",
-      exportOnly: false,
       optionGroups: styleGroupFor(PRINT_STYLE_OPTION_ID),
       currentOptions: { [PRINT_STYLE_OPTION_ID]: "theme" },
       darkBackground: true,

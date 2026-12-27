@@ -217,10 +217,9 @@ import type { FindMatch } from "$lib/utils/find-matches";
 
   async function handlePrintBody() {
     // Bail out before any dialog in editor-only mode — there is nothing to
-    // print, and the confirmation dialog's hint points at the Export as…
-    // menu, which is only rendered alongside the viewer. Mirrors
-    // handleExport's up-front guard. (The panes are always mounted, so the
-    // presence of the viewer element says nothing about the view mode.)
+    // print. Mirrors handleExport's up-front guard. (The panes are always
+    // mounted, so the presence of the viewer element says nothing about the
+    // view mode.)
     if (viewMode === "editor") {
       // Still loud, not silent: the keyboard shortcut and command palette
       // reach here in editor-only mode where there is nothing to print.
@@ -243,7 +242,6 @@ import type { FindMatch } from "$lib/utils/find-matches";
       title: "Print",
       themeKind: "viewer",
       actionLabel: "Print",
-      exportOnly: false,
       optionGroups: pdfOptionGroups(PRINT_OPTION_IDS, frontmatter !== null),
       // Same dark-background ink check as the Export dialog (the PDF is
       // usually printed — the ink risk is identical).
@@ -335,7 +333,6 @@ import type { FindMatch } from "$lib/utils/find-matches";
       title: exporter.dialogTitle,
       themeKind: exporter.themeKind,
       actionLabel: "Export",
-      exportOnly: true,
       optionGroups,
       // Same dark-background ink check as the Print dialog (the PDF is
       // usually printed — the ink risk is identical).
@@ -562,6 +559,9 @@ import type { FindMatch } from "$lib/utils/find-matches";
         handleFormatParagraph: () => { void handleFormatParagraph(); },
         handleToggleWordWrap: () => {
           updateSetting("editorWordWrap", !settingsState.editorWordWrap);
+        },
+        handleToggleLineNumbers: () => {
+          updateSetting("editorLineNumbers", !settingsState.editorLineNumbers);
         },
         handleAbout: () => { void handleAbout(); },
         handleSettings: () => { void handleSettings(); },

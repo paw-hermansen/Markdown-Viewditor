@@ -259,6 +259,7 @@ describe("AboutDialog", () => {
         handleFormatDocument: vi.fn(),
         handleFormatParagraph: vi.fn(),
         handleToggleWordWrap: vi.fn(),
+        handleToggleLineNumbers: vi.fn(),
         handleAbout: vi.fn(),
         handleSettings: vi.fn(),
         handleFind: vi.fn(),

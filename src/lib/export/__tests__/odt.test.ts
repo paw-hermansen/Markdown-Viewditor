@@ -86,6 +86,10 @@ import {
   zipText,
 } from "./odt-harness";
 
+function countOccurrences(haystack: string, needle: string): number {
+  return haystack.split(needle).length - 1;
+}
+
 describe("odtExporter", () => {
   beforeAll(() => {
     // Directive parsing needs the extension schema registered (production
@@ -367,10 +371,11 @@ describe("odtExporter", () => {
     expect(xml).toContain("1");
   });
 
-  it("code blocks use Preformatted_20_Text styles", async () => {
+  it("code blocks use Preformatted_20_Text style", async () => {
     const xml = await getContentXml("```js\nconst x = 1;\nconst y = 2;\n```");
     expect(xml).toContain('text:style-name="Preformatted_20_Text"');
-    expect(xml).toContain('text:style-name="Preformatted_20_Text_Last"');
+    expect(xml).toContain('<text:p text:style-name="CodeBlockGap"/>');
+    expect(xml).not.toContain("Preformatted_20_Text_Last");
     expect(xml).toContain("const x = 1");
   });
 
@@ -388,40 +393,47 @@ describe("odtExporter", () => {
     if (lang === "mermaid") expect(xml).toContain("graph LR");
   });
 
-  it("separates adjacent code blocks with a trailing-gap paragraph style", async () => {
+  it("separates adjacent code blocks with an unshaded CodeBlockGap paragraph", async () => {
     const xml = await getContentXml(
       "```js\nlet a = 1;\nlet b = 2;\n```\n\n```js\nlet c = 3;\n```",
     );
-    const paras = [
-      ...xml.matchAll(
-        /<text:p text:style-name="(Preformatted_20_Text(?:_Last)?)">([\s\S]*?)<\/text:p>/g,
-      ),
+    expect(xml).not.toContain("Preformatted_20_Text_Last");
+    expect(
+      countOccurrences(xml, 'text:style-name="Preformatted_20_Text"'),
+    ).toBe(3);
+    expect(
+      countOccurrences(xml, '<text:p text:style-name="CodeBlockGap"/>'),
+    ).toBe(2);
+    const gaps = [
+      ...xml.matchAll(/<text:p text:style-name="CodeBlockGap"\/>/g),
     ];
-    expect(paras.map((m) => m[1])).toEqual([
-      "Preformatted_20_Text",
-      "Preformatted_20_Text_Last",
-      "Preformatted_20_Text_Last",
-    ]);
-    const full = paras.map((m) => m[2]).join("\n");
-    expect(full.indexOf("let a")).toBeLessThan(full.indexOf("let b"));
-    expect(full.indexOf("let b")).toBeLessThan(full.indexOf("let c"));
+    expect(gaps).toHaveLength(2);
+    const gapBetween = xml.indexOf('<text:p text:style-name="CodeBlockGap"/>');
+    expect(xml.indexOf("let b")).toBeLessThan(gapBetween);
+    expect(gapBetween).toBeLessThan(xml.indexOf("let c"));
+
     const styles = await getStylesXml("# Hello");
-    expect(styles).toMatch(
-      /<style:style[^>]*style:name="Preformatted_20_Text_Last"[^>]*style:parent-style-name="Preformatted_20_Text"[\s\S]*?fo:margin-bottom="0\.1667in"/,
-    );
+    expect(styles).not.toContain("Preformatted_20_Text_Last");
+    const gapStyle =
+      /<style:style[^>]*style:name="CodeBlockGap"[^>]*>[\s\S]*?<\/style:style>/.exec(
+        styles,
+      )?.[0];
+    expect(gapStyle).toBeDefined();
+    expect(gapStyle).not.toContain("fo:background-color");
+    expect(gapStyle).toContain('fo:margin-bottom="0.1667in"');
   });
 
-  it("uses Preformatted_20_Text_Last on indented code blocks", async () => {
+  it("uses CodeBlockGap after indented code blocks", async () => {
     const xml = await getContentXml("    line one\n    line two");
-    const paras = [
-      ...xml.matchAll(
-        /<text:p text:style-name="(Preformatted_20_Text(?:_Last)?)">([\s\S]*?)<\/text:p>/g,
-      ),
-    ];
-    expect(paras.map((m) => m[1])).toEqual([
-      "Preformatted_20_Text",
-      "Preformatted_20_Text_Last",
-    ]);
+    expect(
+      countOccurrences(xml, 'text:style-name="Preformatted_20_Text"'),
+    ).toBe(2);
+    expect(
+      countOccurrences(xml, '<text:p text:style-name="CodeBlockGap"/>'),
+    ).toBe(1);
+    expect(xml.indexOf("line two")).toBeLessThan(
+      xml.indexOf('<text:p text:style-name="CodeBlockGap"/>'),
+    );
   });
 
   it("fenced code blocks preserve leading indentation", async () => {

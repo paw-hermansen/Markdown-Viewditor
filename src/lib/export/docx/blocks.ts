@@ -68,7 +68,7 @@ import {
   type TextRun,
   type WidthMetrics,
 } from "../table-widths";
-import { CODE_BLOCK_LAST_SPACING, S } from "./styles";
+import { S } from "./styles";
 
 export function paragraphStyle(ctx: DocxBuildContext): string {
   if (ctx.inFootnote) return S.footnoteText;
@@ -96,6 +96,11 @@ export function paragraphXml(
     styleId && styleId !== S.normal ? `<w:pStyle w:val="${styleId}"/>` : "";
   const pPr = style || extraPPr ? `<w:pPr>${style}${extraPPr}</w:pPr>` : "";
   return `<w:p>${pPr}${runsXml}</w:p>`;
+}
+
+/** Unshaded spacer paragraph separating a code block from what follows. */
+function codeBlockGapXml(): string {
+  return paragraphXml(S.codeBlockGap, "", "");
 }
 
 interface ListCtx {
@@ -836,13 +841,12 @@ export async function renderTokens(
       // ── Code block (indented) ──
       case "code_block": {
         const lines = token.content.replace(/\n$/, "").split("\n");
-        lines.forEach((line, index) => {
-          const spacing =
-            index === lines.length - 1 ? CODE_BLOCK_LAST_SPACING : "";
+        for (const line of lines) {
           parts.push(
-            paragraphXml(S.codeBlock, spacing, `<w:r>${wText(line)}</w:r>`),
+            paragraphXml(S.codeBlock, "", `<w:r>${wText(line)}</w:r>`),
           );
-        });
+        }
+        parts.push(codeBlockGapXml());
         i++;
         break;
       }
@@ -1040,19 +1044,16 @@ export async function renderTokens(
           HLJS_COLORS,
           getPrettyMode(),
         );
-        codeLines.forEach((lineSpans, index) => {
+        for (const lineSpans of codeLines) {
           const pieces: Piece[] = [];
           for (const span of lineSpans) {
             pieces.push(
               textPiece(span.text, span.color ? { color: span.color } : {}),
             );
           }
-          const spacing =
-            index === codeLines.length - 1 ? CODE_BLOCK_LAST_SPACING : "";
-          parts.push(
-            paragraphXml(S.codeBlock, spacing, piecesToRunsXml(pieces)),
-          );
-        });
+          parts.push(paragraphXml(S.codeBlock, "", piecesToRunsXml(pieces)));
+        }
+        parts.push(codeBlockGapXml());
         i++;
         break;
       }

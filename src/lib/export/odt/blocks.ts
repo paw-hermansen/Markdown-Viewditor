@@ -632,12 +632,12 @@ export async function renderTokens(
       // ── Code block (indented) ──
       case "code_block": {
         const lines = token.content.trimEnd().split("\n");
-        lines.forEach((line, index) => {
-          const style = index === lines.length - 1 ? S.preLast : S.pre;
+        for (const line of lines) {
           parts.push(
-            `      <text:p text:style-name="${style}">${escWithSpaces(line)}</text:p>`,
+            `      <text:p text:style-name="${S.pre}">${escWithSpaces(line)}</text:p>`,
           );
-        });
+        }
+        parts.push(`      <text:p text:style-name="${S.preGap}"/>`);
         i++;
         break;
       }
@@ -844,18 +844,18 @@ export async function renderTokens(
           HLJS_COLORS,
           getPrettyMode(),
         );
-        codeLines.forEach((lineSpans, index) => {
+        for (const lineSpans of codeLines) {
           const line = lineSpans.map((sp) => sp.text).join("");
           const lineXml = renderHighlightedLine(
             line,
             lineSpans,
             ctx.autoStyles,
           );
-          const style = index === codeLines.length - 1 ? S.preLast : S.pre;
           parts.push(
-            `      <text:p text:style-name="${style}">${lineXml}</text:p>`,
+            `      <text:p text:style-name="${S.pre}">${lineXml}</text:p>`,
           );
-        });
+        }
+        parts.push(`      <text:p text:style-name="${S.preGap}"/>`);
         i++;
         break;
       }

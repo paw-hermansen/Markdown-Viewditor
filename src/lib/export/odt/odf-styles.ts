@@ -6,7 +6,7 @@ export const S = {
   heading: (level: number) => `Heading_20_${level}`,
   body: "Text_20_body",
   pre: "Preformatted_20_Text",
-  preLast: "Preformatted_20_Text_Last",
+  preGap: "CodeBlockGap",
   quote: (level: number) => `Blockquote_20_${level}`,
   listBullet: "BulletList",
   listNumber: "NumberList",
@@ -242,8 +242,9 @@ export function generateStylesXml(): string {
         fo:font-size="9pt"
         style:font-family-generic="modern"/>
     </style:style>
-    <style:style style:name="${S.preLast}" style:family="paragraph" style:parent-style-name="${S.pre}" style:class="text">
-      <style:paragraph-properties fo:margin-bottom="0.1667in"/>
+    <style:style style:name="${S.preGap}" style:family="paragraph" style:class="text">
+      <style:paragraph-properties fo:margin-top="0" fo:margin-bottom="0.1667in"/>
+      <style:text-properties fo:font-size="1pt"/>
     </style:style>
 ${Array.from({ length: 9 }, (_, i) => {
   const lvl = i + 1;

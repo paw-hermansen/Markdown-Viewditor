@@ -21,6 +21,7 @@ export const S = {
   quote: "Quote",
   list: "ListParagraph",
   codeBlock: "CodeBlock",
+  codeBlockGap: "CodeBlockGap",
   code: "Code",
   hyperlink: "Hyperlink",
   footnoteText: "FootnoteText",
@@ -43,16 +44,6 @@ export const S = {
  * `Consolas` → `monospace` alias is the case that broke).
  */
 export const CODE_FONT = "Courier New";
-
-/**
- * Trailing gap after a code block, in twips: matches the viewer's
- * `pre { margin-bottom: 1em }` so blank-line-separated fences stay visually
- * separate. Emitted as direct `w:spacing` on each block's last line.
- */
-export const CODE_BLOCK_GAP_TWIPS = 240;
-
-/** Direct paragraph spacing for a code block's last line (line height kept). */
-export const CODE_BLOCK_LAST_SPACING = `<w:spacing w:after="${CODE_BLOCK_GAP_TWIPS}" w:line="240" w:lineRule="atLeast"/>`;
 
 const HEADING_SIZES: Record<number, number> = {
   1: 32,
@@ -152,6 +143,13 @@ export function generateStylesXml(extraStyles = ""): string {
     '<w:spacing w:after="0" w:line="240" w:lineRule="atLeast"/></w:pPr>' +
     `<w:rPr><w:rFonts w:ascii="${CODE_FONT}" w:hAnsi="${CODE_FONT}"/>` +
     '<w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>' +
+    // Unshaded gap paragraph after each code block: spacing on the shaded
+    // CodeBlock paragraph itself paints as part of the block background in
+    // Word/LibreOffice, merging adjacent code blocks visually.
+    `<w:style w:type="paragraph" w:styleId="${S.codeBlockGap}">` +
+    '<w:name w:val="Code Block Gap"/><w:basedOn w:val="Normal"/>' +
+    '<w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="atLeast"/></w:pPr>' +
+    '<w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:style>' +
     `<w:style w:type="character" w:styleId="${S.code}">` +
     '<w:name w:val="Code"/><w:rPr>' +
     `<w:rFonts w:ascii="${CODE_FONT}" w:hAnsi="${CODE_FONT}"/>` +

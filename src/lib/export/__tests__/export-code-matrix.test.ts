@@ -185,8 +185,7 @@ describe("exported-code parity matrix", () => {
     expect(xml).toContain('<w:color w:val="6a737d"/>');
     expect(xml).toContain('<w:color w:val="032f62"/>');
     expect(
-      xml.split('<w:spacing w:after="240" w:line="240" w:lineRule="atLeast"/>')
-        .length - 1,
+      xml.split('<w:pStyle w:val="CodeBlockGap"/>').length - 1,
     ).toBeGreaterThanOrEqual(10);
   });
 
@@ -220,9 +219,10 @@ describe("exported-code parity matrix", () => {
     expect(xml).toContain('fo:color="#005cc5"');
     expect(xml).toContain('fo:color="#6a737d"');
     expect(xml).toContain('fo:color="#032f62"');
-    expect(styles).toContain('style:name="Preformatted_20_Text_Last"');
+    expect(styles).toContain('style:name="CodeBlockGap"');
+    expect(styles).not.toContain("Preformatted_20_Text_Last");
     expect(
-      xml.split('text:style-name="Preformatted_20_Text_Last"').length - 1,
+      xml.split('<text:p text:style-name="CodeBlockGap"/>').length - 1,
     ).toBeGreaterThanOrEqual(10);
   });
 

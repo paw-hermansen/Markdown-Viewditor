@@ -455,36 +455,48 @@ describe("docxExporter content mapping", () => {
     },
   );
 
-  it("adds a trailing gap only on each code block's last paragraph", async () => {
+  it("separates adjacent code blocks with an unshaded CodeBlockGap paragraph", async () => {
     const xml = await getDocumentXml(
       "```js\nlet a = 1;\nlet b = 2;\n```\n\n```js\nlet c = 3;\n```",
     );
-    const spacing =
-      '<w:spacing w:after="240" w:line="240" w:lineRule="atLeast"/>';
     expect(count(xml, '<w:pStyle w:val="CodeBlock"/>')).toBe(3);
-    expect(count(xml, spacing)).toBe(2);
+    expect(count(xml, '<w:pStyle w:val="CodeBlockGap"/>')).toBe(2);
     expect(xml.indexOf("let a")).toBeLessThan(xml.indexOf("let b"));
-    expect(xml.indexOf("let b")).toBeLessThan(xml.indexOf("let c"));
-    const codeParas = (xml.match(/<w:p>[\s\S]*?<\/w:p>/g) ?? []).filter((p) =>
+    expect(xml.indexOf("let b")).toBeLessThan(
+      xml.indexOf('<w:pStyle w:val="CodeBlockGap"/>'),
+    );
+    expect(xml.indexOf('<w:pStyle w:val="CodeBlockGap"/>')).toBeLessThan(
+      xml.indexOf("let c"),
+    );
+    const paras = xml.match(/<w:p>[\s\S]*?<\/w:p>/g) ?? [];
+    const codeParas = paras.filter((p) =>
       p.includes('<w:pStyle w:val="CodeBlock"/>'),
+    );
+    const gapParas = paras.filter((p) =>
+      p.includes('<w:pStyle w:val="CodeBlockGap"/>'),
     );
     expect(codeParas).toHaveLength(3);
-    expect(codeParas[0]).not.toContain(spacing);
-    expect(codeParas[1]).toContain(spacing);
-    expect(codeParas[2]).toContain(spacing);
+    expect(gapParas).toHaveLength(2);
+    for (const p of codeParas) expect(p).not.toContain('w:after="240"');
+    for (const p of gapParas) expect(p).not.toContain("<w:shd");
+
+    const styles = await getStylesXml("```js\nlet x = 1;\n```");
+    const gapStyle =
+      /<w:style w:type="paragraph" w:styleId="CodeBlockGap">[\s\S]*?<\/w:style>/.exec(
+        styles,
+      )?.[0];
+    expect(gapStyle).toBeDefined();
+    expect(gapStyle).not.toContain("<w:shd");
+    expect(gapStyle).toContain('w:line="240"');
   });
 
-  it("adds a trailing gap to indented code blocks", async () => {
+  it("separates indented code blocks with a CodeBlockGap paragraph", async () => {
     const xml = await getDocumentXml("    line one\n    line two");
-    const spacing =
-      '<w:spacing w:after="240" w:line="240" w:lineRule="atLeast"/>';
-    const codeParas = (xml.match(/<w:p>[\s\S]*?<\/w:p>/g) ?? []).filter((p) =>
-      p.includes('<w:pStyle w:val="CodeBlock"/>'),
+    expect(count(xml, '<w:pStyle w:val="CodeBlock"/>')).toBe(2);
+    expect(count(xml, '<w:pStyle w:val="CodeBlockGap"/>')).toBe(1);
+    expect(xml.indexOf("line two")).toBeLessThan(
+      xml.indexOf('<w:pStyle w:val="CodeBlockGap"/>'),
     );
-    expect(codeParas).toHaveLength(2);
-    expect(codeParas[0]).not.toContain(spacing);
-    expect(codeParas[1]).toContain(spacing);
-    expect(count(xml, spacing)).toBe(1);
   });
 
   it("styles code with a cross-viewer font and pinned line spacing", async () => {

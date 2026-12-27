@@ -35,6 +35,8 @@ export interface PageCommandHandlers {
   handleFormatParagraph: () => void;
   /** Toggle soft word wrap in the editor (Alt+Z). */
   handleToggleWordWrap: () => void;
+  /** Toggle editor gutter line numbers. */
+  handleToggleLineNumbers: () => void;
   handleAbout: () => void;
   handleSettings: () => void;
   /** Find & replace in the active document (any view mode). */
@@ -161,6 +163,12 @@ export function buildPageCommands(
       // Ctrl+Alt+Z and Alt+Shift+Z do not toggle too.
       shortcut: { code: "KeyZ", alt: true, mod: false, shift: false },
       run: h.handleToggleWordWrap,
+    },
+    {
+      id: "view.toggle-line-numbers",
+      title: "Toggle Line Numbers",
+      category: "View",
+      run: h.handleToggleLineNumbers,
     },
     {
       id: "tab.next",

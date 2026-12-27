@@ -7,12 +7,23 @@ import type { PrettyMode } from "$lib/types";
 
 const { mockSettingsState, mockUpdateSetting } = vi.hoisted(() => {
   type Mode = "off" | "names" | "names+operators";
-  const state: { prettySymbols: Mode; editorWordWrap: boolean } = {
+  const state: {
+    prettySymbols: Mode;
+    editorWordWrap: boolean;
+    editorLineNumbers: boolean;
+    exportConfirmDismissed: boolean;
+  } = {
     prettySymbols: "off",
     editorWordWrap: false,
+    editorLineNumbers: true,
+    exportConfirmDismissed: false,
   };
   const updateSetting = vi.fn((key: string, value: unknown) => {
     if (key === "editorWordWrap") state.editorWordWrap = value as boolean;
+    else if (key === "editorLineNumbers")
+      state.editorLineNumbers = value as boolean;
+    else if (key === "exportConfirmDismissed")
+      state.exportConfirmDismissed = value as boolean;
     else state.prettySymbols = value as Mode;
   });
   return { mockSettingsState: state, mockUpdateSetting: updateSetting };
@@ -21,6 +32,7 @@ const { mockSettingsState, mockUpdateSetting } = vi.hoisted(() => {
 vi.mock("$lib/stores/settings.svelte", () => ({
   settingsState: mockSettingsState,
   updateSetting: mockUpdateSetting,
+  exportConfirmSettingLabel: () => "Show export and print confirmation",
 }));
 
 function radio(mode: PrettyMode): HTMLInputElement {
@@ -35,6 +47,8 @@ describe("SettingsDialog", () => {
   beforeEach(() => {
     mockSettingsState.prettySymbols = "off";
     mockSettingsState.editorWordWrap = false;
+    mockSettingsState.editorLineNumbers = true;
+    mockSettingsState.exportConfirmDismissed = false;
     mockUpdateSetting.mockClear();
   });
 
@@ -118,6 +132,64 @@ describe("SettingsDialog", () => {
     await fireEvent.click(checkbox);
     expect(mockUpdateSetting).toHaveBeenLastCalledWith("editorWordWrap", true);
     expect(checkbox).toBeChecked();
+  });
+
+  it("renders the Editor line numbers checkbox checked by default", () => {
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+    const checkbox = screen.getByRole("checkbox", { name: /Line numbers/ });
+    expect(checkbox).toBeChecked();
+  });
+
+  it("reflects editorLineNumbers and updates it on toggle", async () => {
+    mockSettingsState.editorLineNumbers = false;
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+    const checkbox = screen.getByRole("checkbox", { name: /Line numbers/ });
+    expect(checkbox).not.toBeChecked();
+
+    await fireEvent.click(checkbox);
+    expect(mockUpdateSetting).toHaveBeenCalledWith("editorLineNumbers", true);
+    expect(checkbox).toBeChecked();
+
+    await fireEvent.click(checkbox);
+    expect(mockUpdateSetting).toHaveBeenLastCalledWith(
+      "editorLineNumbers",
+      false,
+    );
+    expect(checkbox).not.toBeChecked();
+  });
+
+  it("renders the Export & print confirmation checkbox checked by default", () => {
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+    expect(
+      screen.getByRole("heading", { name: "Export & print" }),
+    ).toBeInTheDocument();
+    const checkbox = screen.getByRole("checkbox", {
+      name: /Show export and print confirmation/,
+    });
+    expect(checkbox).toBeChecked();
+  });
+
+  it("reflects exportConfirmDismissed inverted and updates it on toggle", async () => {
+    mockSettingsState.exportConfirmDismissed = true;
+    render(SettingsDialog, { props: { open: true, onClose: vi.fn() } });
+    const checkbox = screen.getByRole("checkbox", {
+      name: /Show export and print confirmation/,
+    });
+    expect(checkbox).not.toBeChecked();
+
+    await fireEvent.click(checkbox);
+    expect(mockUpdateSetting).toHaveBeenCalledWith(
+      "exportConfirmDismissed",
+      false,
+    );
+    expect(checkbox).toBeChecked();
+
+    await fireEvent.click(checkbox);
+    expect(mockUpdateSetting).toHaveBeenLastCalledWith(
+      "exportConfirmDismissed",
+      true,
+    );
+    expect(checkbox).not.toBeChecked();
   });
 
   it("calls onClose on close button click", async () => {

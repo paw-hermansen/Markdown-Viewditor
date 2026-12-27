@@ -3,7 +3,6 @@
   import DropdownButton from '$lib/components/DropdownButton.svelte';
   import { getThemeLabel } from '$lib/utils/themes';
   import { viewerState } from '$lib/stores/viewer.svelte';
-  import { settingsState, updateSetting, exportConfirmSettingLabel } from '$lib/stores/settings.svelte';
   import { modLabel } from '$lib/utils/keyboard';
   import { listExporters, ensureExporters } from '$lib/export/registry.svelte';
   import { tooltip } from '$lib/utils/tooltip';
@@ -15,8 +14,6 @@
   }
 
   let { onPrint, onExport }: Props = $props();
-
-  const confirmSettingLabel = exportConfirmSettingLabel(false);
 
   const themeLabel = $derived(getThemeLabel(viewerState.theme));
 
@@ -60,16 +57,6 @@
         >
           {#snippet leadingIcon()}
             <Icon name="download" size={14} />
-          {/snippet}
-          {#snippet footer()}
-            <label>
-              <input
-                type="checkbox"
-                checked={!settingsState.exportConfirmDismissed}
-                onchange={() => updateSetting('exportConfirmDismissed', !settingsState.exportConfirmDismissed)}
-              />
-              {confirmSettingLabel}
-            </label>
           {/snippet}
         </DropdownButton>
       </div>

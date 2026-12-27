@@ -187,6 +187,13 @@ export async function renderListItemContent(
       i++;
       continue;
     }
+    // Nested code blocks inside a list item render through the normal
+    // fence/code-block paths (lists may hold fenced code).
+    if (t.type === "fence" || t.type === "code_block") {
+      result += `${await renderTokens(ctx, [t])}\n`;
+      i++;
+      continue;
+    }
     i++;
   }
   return result;

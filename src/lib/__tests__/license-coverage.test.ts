@@ -141,6 +141,8 @@ const EXTRA_ENTRIES: Record<string, string> = {
   "chroma-js": "transitive runtime dependency of smiles-drawer",
   "objc2-web-kit": "transitive via wry — linked into macOS builds",
   block2: "transitive via objc2 — linked into macOS builds",
+  "Viewditor Symbols (DejaVu Sans Mono subset)":
+    "bundled renamed DejaVu Sans Mono symbol subset font (src/lib/styles/fonts/ViewditorSymbols.ttf)",
 };
 
 /** Every dependency that must be attributed in both lists. */

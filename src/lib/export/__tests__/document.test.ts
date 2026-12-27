@@ -104,6 +104,28 @@ describe("buildStandaloneHtml", () => {
     expect(html).not.toContain("<title><script>");
   });
 
+  it("inlines the Viewditor Symbols TTF into standalone HTML", async () => {
+    const fontBytes = new Uint8Array([1, 2, 3, 4]);
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Map([["content-type", "font/ttf"]]),
+      arrayBuffer: async () => fontBytes.buffer,
+    })) as unknown as typeof fetch;
+    const cssText =
+      '@font-face{font-family:"Viewditor Symbols";src:url(/assets/ViewditorSymbols.ttf) format("truetype")}';
+    const { html, warnings } = await buildStandaloneHtml(
+      "<p>x</p>",
+      null,
+      "d",
+      { cssText, fetchImpl },
+    );
+    expect(warnings).toEqual([]);
+    expect(html).toContain('font-family:"Viewditor Symbols"');
+    expect(html).toContain("data:font/ttf;base64,");
+    expect(html).not.toContain("ViewditorSymbols.ttf");
+  });
+
   it("inlines url() font assets from the collected CSS", async () => {
     const cssText = '@font-face{src:url(fonts/F.woff2) format("woff2")}';
     const fontBytes = new Uint8Array([1, 2, 3, 4]);

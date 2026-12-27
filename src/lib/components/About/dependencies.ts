@@ -412,4 +412,11 @@ export const dependencies: ThirdPartyDependency[] = [
     copyright: "Cole Bemis",
     url: "https://feathericons.com",
   },
+  {
+    name: "Viewditor Symbols (DejaVu Sans Mono subset)",
+    license: "Bitstream Vera / DejaVu (public domain changes)",
+    copyright:
+      "Copyright (c) 2003 by Bitstream, Inc. All Rights Reserved.; DejaVu changes are in public domain",
+    url: "https://dejavu-fonts.github.io/",
+  },
 ];

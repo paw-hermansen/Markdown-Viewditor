@@ -62,6 +62,15 @@ interface Block {
   flow: boolean;
 }
 
+/**
+ * A generated marker glyph that must come from one deterministic family.
+ * The Rust font-book pass expands `__symbols__` to the embedded
+ * `Viewditor Symbols` subset (which covers the whole app glyph manifest).
+ */
+function symbolGlyph(glyph: string): string {
+  return `#text(font: ("__symbols__"))[${textLiteral(glyph)}]`;
+}
+
 function joinBlocks(blocks: Block[]): string {
   let out = "";
   let prevFlow = false;
@@ -163,13 +172,11 @@ async function renderListItemContent(
 ): Promise<{ text: string; task: boolean }> {
   const { prefix, tokens: inner } = stripTaskCheckbox(tokens);
   const content = await renderTokens(inner, ctx);
-  // The ballot-box glyphs must come from ONE family: font fallback picks
-  // per glyph, and ☑ arrived from a much larger font than ☐. The Rust
-  // book pass expands `__checkmarks__` to a family covering both.
+  // The ballot-box glyphs must come from ONE deterministic family: the
+  // Rust book pass expands `__symbols__` to the embedded subset covering
+  // the whole app glyph manifest.
   return {
-    text: prefix
-      ? `#text(font: ("__checkmarks__"))[${textLiteral(prefix)}]${content}`
-      : content,
+    text: prefix ? `${symbolGlyph(prefix)}${content}` : content,
     task: prefix !== "",
   };
 }
@@ -913,9 +920,10 @@ export async function renderTokens(
             : rawText
               ? textLiteral(rawText)
               : "";
-          const inner = [label ? textLiteral(`▼ ${label}`) : "", body]
-            .filter(Boolean)
-            .join("\n\n");
+          const labelMarkup = label
+            ? `${symbolGlyph("▼ ")}${textLiteral(label)}`
+            : "";
+          const inner = [labelMarkup, body].filter(Boolean).join("\n\n");
 
           if (opensDetails && closesDetails) {
             // Whole `<details>…</details>` in one html block.
@@ -927,7 +935,10 @@ export async function renderTokens(
             // block until the matching `</details>`.
             const start = blocks.length;
             if (label) {
-              blocks.push({ text: textLiteral(`▼ ${label}`), flow: false });
+              blocks.push({
+                text: `${symbolGlyph("▼ ")}${textLiteral(label)}`,
+                flow: false,
+              });
             }
             if (body) blocks.push({ text: body, flow: false });
             detailsStack.push(start);

@@ -246,6 +246,27 @@ describe("buildBundleHtml", () => {
     expect(result.imageEntries).toHaveLength(1);
   });
 
+  it("extracts the Viewditor Symbols TTF into the bundle", async () => {
+    const fontBytes = new Uint8Array([7, 8, 9]);
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Map([["content-type", "font/ttf"]]),
+      arrayBuffer: async () => fontBytes.buffer,
+    })) as unknown as typeof fetch;
+    const css =
+      '@font-face{font-family:"Viewditor Symbols";src:url(fonts/ViewditorSymbols.ttf) format("truetype")}';
+    const result = await buildBundleHtml("<p>x</p>", null, "d", {
+      cssText: css,
+      fetchImpl,
+    });
+    expect(result.warnings).toEqual([]);
+    expect(result.fontEntries).toHaveLength(1);
+    expect(result.fontEntries[0].zipPath).toBe("fonts/ViewditorSymbols.ttf");
+    expect(result.fontEntries[0].mime).toBe("font/ttf");
+    expect(result.html).toContain("url(fonts/ViewditorSymbols.ttf)");
+  });
+
   it("mirrors alt text into a title tooltip on exported images", async () => {
     const htmlBody =
       '<img src="https://example.com/photo.jpg" alt="a photo">' +

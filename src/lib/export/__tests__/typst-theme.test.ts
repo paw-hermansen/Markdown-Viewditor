@@ -497,7 +497,7 @@ describe("buildPreamble", () => {
       bulletMarkerFill: "rgb(43, 127, 191)",
     };
     expect(buildPreamble(sample)).toContain(
-      '#set list(marker: text(fill: rgb(43, 127, 191))[#"❄"])',
+      '#set list(marker: text(fill: rgb(43, 127, 191), font: ("__symbols__"))[#"❄"])',
     );
     expect(buildPreamble(DEFAULT_THEME)).not.toContain("#set list(marker:");
   });

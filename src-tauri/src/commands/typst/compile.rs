@@ -208,9 +208,65 @@ mod tests {
 
     #[test]
     fn checkmark_sentinel_resolves_in_compile() {
-        let main = format!("{A4_PREAMBLE}#text(font: (\"__checkmarks__\"))[\"\u{2610} \u{2611}\"]");
+        let main = format!("{A4_PREAMBLE}#text(font: (\"__symbols__\"))[\"\u{2610} \u{2611}\"]");
         let (pdf, _) = compile_typst_to_bytes(&main, &[]).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
+
+        // Legacy alias during migration.
+        let legacy =
+            format!("{A4_PREAMBLE}#text(font: (\"__checkmarks__\"))[\"\u{2610} \u{2611}\"]");
+        let (pdf, _) = compile_typst_to_bytes(&legacy, &[]).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+    }
+
+    /// Every generated glyph in the manifest compiles through the embedded
+    /// `Viewditor Symbols` subset, and the PDF actually embeds that font.
+    #[test]
+    fn symbol_glyphs_use_the_embedded_subset_font() {
+        use super::super::fonts::APP_SYMBOL_GLYPHS;
+        let glyphs: String = APP_SYMBOL_GLYPHS.iter().collect();
+        let main = format!(
+            "{A4_PREAMBLE}#text(font: (\"__symbols__\"))[#\"{glyphs}\"]\n#list([\"a\"], [\"b\"])"
+        );
+        let (pdf, warnings) = compile_typst_to_bytes(&main, &[]).unwrap();
+        assert!(warnings.is_empty(), "clean fixture: {warnings:?}");
+        let doc = lopdf::Document::load_mem(&pdf).unwrap();
+        let mut fonts = vec![];
+        for obj in doc.objects.values() {
+            if let Ok(dict) = obj.as_dict() {
+                if let Ok(lopdf::Object::Name(n)) = dict.get(b"BaseFont") {
+                    fonts.push(String::from_utf8_lossy(n).to_string());
+                }
+            }
+        }
+        assert!(
+            fonts.iter().any(|f| f.contains("ViewditorSymbols")),
+            "the embedded ViewditorSymbols subset must be in the PDF: {fonts:?}"
+        );
+    }
+
+    /// The custom-theme marker fixture (`❄`) routes through `__symbols__`
+    /// and resolves to the embedded subset at compile time.
+    #[test]
+    fn custom_theme_marker_uses_symbol_font() {
+        let main = format!(
+            "{A4_PREAMBLE}#set list(marker: text(fill: rgb(43, 127, 191), font: (\"__symbols__\"))[#\"❄\"])\n#list([\"one\"], [\"two\"])"
+        );
+        let (pdf, warnings) = compile_typst_to_bytes(&main, &[]).unwrap();
+        assert!(warnings.is_empty(), "clean fixture: {warnings:?}");
+        let doc = lopdf::Document::load_mem(&pdf).unwrap();
+        let mut fonts = vec![];
+        for obj in doc.objects.values() {
+            if let Ok(dict) = obj.as_dict() {
+                if let Ok(lopdf::Object::Name(n)) = dict.get(b"BaseFont") {
+                    fonts.push(String::from_utf8_lossy(n).to_string());
+                }
+            }
+        }
+        assert!(
+            fonts.iter().any(|f| f.contains("ViewditorSymbols")),
+            "the custom marker must embed ViewditorSymbols: {fonts:?}"
+        );
     }
 
     /// Adjacent boxed images must lay out *inline* (same baseline, side by
@@ -378,7 +434,7 @@ mod tests {
 #show heading.where(level: 1): set text(size: 24.00pt, font: ("DejaVu Serif"), tracking: 0.60pt)
 #show heading.where(level: 1): it => [#it#v(0.35em)#line(length: 100%, stroke: 2.25pt + gradient.linear((rgb("#f2f8fb"), 0.00%), (rgb("#2b7fbf"), 100.00%), angle: 0.00deg))]
 #show raw.where(block: true): it => block(width: 100%, fill: rgb("#161b22"), stroke: 0.75pt + rgb("#d3e3ee"), inset: 12.00pt, radius: 9.00pt, it)
-#set list(marker: text(fill: rgb(43, 127, 191))[#"❄"])
+#set list(marker: text(fill: rgb(43, 127, 191), font: ("__symbols__"))[#"❄"])
 
 = #"Winter"
 
@@ -392,7 +448,7 @@ mod tests {
   tight: true,
   spacing: 4.80pt,
   marker: [],
-  [#text(font: ("__checkmarks__"))[#"☐ "]#"todo"],
+  [#text(font: ("__symbols__"))[#"☐ "]#"todo"],
 )
 
 #list(
@@ -405,7 +461,7 @@ mod tests {
   tight: true,
   spacing: 4.80pt,
   numbering: n => [],
-  [#text(font: ("__checkmarks__"))[#"☑ "]#"done"],
+  [#text(font: ("__symbols__"))[#"☑ "]#"done"],
 )
 
 #line(length: 100%, stroke: 2.25pt + gradient.linear((rgb(242, 248, 251), 0.00%), (rgb(43, 127, 191), 25.00%), (rgb(242, 248, 251), 100.00%), angle: 0.00deg))
@@ -480,7 +536,7 @@ mod tests {
       [#"child"],
     )
   ],
-  [#text(font: ("__checkmarks__"))[#"☐ "]#"task"],
+  [#text(font: ("__symbols__"))[#"☐ "]#"task"],
 )
 
 #enum(
@@ -525,6 +581,16 @@ mod tests {
         ];
         let (pdf, _warnings) = compile_typst_to_bytes(main, &files).unwrap();
         assert!(pdf.starts_with(b"%PDF"));
+    }
+
+    /// The generated details marker emission (`#text(font:
+    /// ("__symbols__"))[#"▼ "]`) compiles against the pinned Typst.
+    #[test]
+    fn details_marker_emission_compiles() {
+        let main = format!("{A4_PREAMBLE}#text(font: (\"__symbols__\"))[#\"▼ \"]#\"Open\"");
+        let (pdf, warnings) = compile_typst_to_bytes(&main, &[]).unwrap();
+        assert!(pdf.starts_with(b"%PDF"));
+        assert!(warnings.is_empty(), "clean fixture: {warnings:?}");
     }
 
     /// The generator emits code tokens as string literals — that is only

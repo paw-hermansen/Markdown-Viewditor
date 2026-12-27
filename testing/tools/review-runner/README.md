@@ -18,6 +18,7 @@ npm install
 npx playwright install chromium     # one-time browser install
 npx playwright install webkit       # for the second-engine pass
 bash testing/tools/review-runner/setup-webkit-libs.sh   # webkit only; rootless fix for missing libs
+python3 -m pip install defusedxml lxml   # DOCX schema gate (8.13)
 
 npm run test:review                 # full matrix + checks + review sheet
 node testing/tools/review-runner/run.mjs --list          # matrix ids

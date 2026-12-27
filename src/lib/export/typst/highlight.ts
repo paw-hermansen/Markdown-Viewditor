@@ -19,6 +19,7 @@
  * inherit the theme's code ink.
  */
 import { HLJS_COLORS, highlightToLines } from "../highlight";
+import { getPrettyMode } from "$lib/highlight/pretty/mode";
 import type { TypstBuildContext } from "./context";
 import { textLiteral } from "./esc";
 import { cssColorToTypst, isTransparent } from "./inline";
@@ -45,7 +46,12 @@ export function renderCodeBlock(
   // Block-highlighted once and split per line (highlight.ts) — multi-line
   // constructs keep the colors the screen shows; fences carry trailing
   // newlines that would render as blank lines.
-  const lines = highlightToLines(code, language, ctx.hljsColors);
+  const lines = highlightToLines(
+    code,
+    language,
+    ctx.hljsColors,
+    getPrettyMode(),
+  );
 
   const body = lines
     .map((parts) =>

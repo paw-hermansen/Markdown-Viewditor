@@ -310,6 +310,9 @@ vi.mock("$lib/components/CommandPalette/CommandPalette.svelte", () => ({
 vi.mock("$lib/components/About/AboutDialog.svelte", () => ({
   default: () => "AboutDialog",
 }));
+vi.mock("$lib/components/Settings/SettingsDialog.svelte", async () => ({
+  default: (await import("./SettingsDialogStub.svelte")).default,
+}));
 vi.mock("$lib/components/ConfirmDialog.svelte", () => ({
   default: () => "ConfirmDialog",
 }));
@@ -830,6 +833,57 @@ describe("+page.svelte", () => {
 
     await waitFor(() => expect(tabsState.tabs).toHaveLength(2));
     expect(mockConfirmSaveDiscardCancel).not.toHaveBeenCalled();
+  });
+
+  it("opens the Settings dialog from settings.open and closes it", async () => {
+    render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    expect(screen.queryByTestId("settings-dialog")).not.toBeInTheDocument();
+
+    getCommand("settings.open")!.run();
+    await waitFor(() =>
+      expect(screen.getByTestId("settings-dialog")).toBeInTheDocument(),
+    );
+
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Close settings" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("settings-dialog")).not.toBeInTheDocument(),
+    );
+  });
+
+  it("blocks global document shortcuts while the Settings dialog is open", async () => {
+    render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    getCommand("settings.open")!.run();
+    await waitFor(() =>
+      expect(screen.getByTestId("settings-dialog")).toBeInTheDocument(),
+    );
+
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(tabsState.tabs).toHaveLength(1);
+
+    await fireEvent.click(
+      screen.getByRole("button", { name: "Close settings" }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByTestId("settings-dialog")).not.toBeInTheDocument(),
+    );
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await waitFor(() => expect(tabsState.tabs).toHaveLength(2));
+  });
+
+  it("blocks global document shortcuts while the About dialog is open", async () => {
+    render(Page);
+    await waitFor(() => expect(mockInvoke).toHaveBeenCalledWith("opened_urls"));
+    getCommand("help.about")!.run();
+    await new Promise((r) => setTimeout(r, 0));
+
+    await fireEvent.keyDown(window, { code: "KeyN", ctrlKey: true });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(tabsState.tabs).toHaveLength(1);
   });
 
   it("restores saved tabs, reading only the active tab's file", async () => {

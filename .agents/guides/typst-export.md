@@ -83,19 +83,51 @@ them):
   (`best_text_family`) instead of leaking its raw names.
 
 Body/code fonts resolve from the **viewer's own computed stacks** (§12.1
-decision: system-book route, no bundling): the theme probe samples the
-computed `font-family` of the probe's `p`/`pre code`, `GenericResolver` maps
-CSS generics to the concrete faces the browser uses (canvas probe), and the
-compile-side pass guarantees the names exist. Output is byte-stable _per
-machine_; cross-machine wrapping may differ (font metrics) — accepted, the
-fidelity bar is "looks like the app on this machine". The compile font book
-is the machine's **system fonts** — nothing is embedded (the `typst-assets`
-`fonts` feature stays off for bundle size; the plan's "A" allowlist —
-DejaVu Sans Mono Regular/Bold + Libertinus Serif Regular — is a one-commit
-revert if the S9 platform matrix ever demands deterministic code faces).
-Pinned by
+decision: system-book route): the theme probe samples the computed
+`font-family` of the probe's `p`/`pre code`, `GenericResolver` maps CSS
+generics to the concrete faces the browser uses (canvas probe), and the
+compile-side pass guarantees the names exist. The compile font book is
+**exactly one tiny embedded symbol subset plus the machine's system fonts**:
+`ViewditorSymbols.ttf` (`src/lib/styles/fonts/ViewditorSymbols.ttf`, a
+renamed DejaVu Sans Mono 2.37 subset generated from
+`src/lib/export/symbol-glyphs.ts` by `scripts/build-symbol-font.py`, ~11 KB)
+is registered first so every app-generated glyph (Lean pretty symbols, task
+checkboxes, details markers, bullets/custom marker fixture `❄`) is
+deterministic on every machine. Everything else — body/code faces, wrapping
+— still resolves per machine; output is byte-stable _per machine_ and
+cross-machine wrapping may differ (font metrics), accepted, the fidelity bar
+is "looks like the app on this machine". The `typst-assets` `fonts` feature
+stays off for bundle size.
+
+The embedded subset is wired through the `__symbols__` sentinel
+(`__checkmarks__` remains a compatibility alias): `expand_symbol_fonts`
+starts its candidates with `Viewditor Symbols`, then the cross-platform
+symbol faces (`DejaVu Sans`, `Segoe UI Symbol`, `Apple Symbols`, Noto Sans
+Symbols 2, `FreeSans`, …), keeping only families covering every required
+glyph. Generated Typst markup uses `__symbols__` for checkboxes, details
+markers (`▼`) and custom bullet markers. Every resolved `font:` list and
+every resolved SVG `font-family` list appends `Viewditor Symbols` as the
+final fallback family — deduped and never leading (`append_symbol_fallback`
+/ `resolve_family_list`), so the symbol-only family always sits behind the
+text families (the wide-space ordering rule above). `resolve_typst_fonts`
+remains string-literal-aware, so code samples containing `font: (…)` are
+never rewritten. The Rust manifest drift test
+`symbol_glyph_manifest_matches_ts` pins the Rust glyph list to the TS
+manifest.
+
+DOCX/ODT remain on **word-processor font fallback** (no font embedding, no
+subset): they rely on Word/LibreOffice font substitution for bullets,
+checkboxes and pretty symbols, while the webview and HTML/HTML-bundle
+exports load the same `Viewditor Symbols` subset via `@font-face` (inlined
+as a data URI / placed in the bundle's `fonts/` directory) appended to the
+`--font-sans`/`--font-mono` stacks. If a minimal-Linux DOCX/ODT glyph case
+is ever reported, that is the boundary; this pass deliberately adds no
+document-format font embedding. Pinned by
 `svg_label_fonts_never_fall_back_to_serif`, `body_font_never_falls_back_to_serif`,
-`resolves_typst_font_lists_against_the_book`.
+`resolves_typst_font_lists_against_the_book`,
+`embedded_fonts_are_registered`, `symbol_fonts_cover_manifest`,
+`resolved_lists_end_with_symbol_fallback` and
+`symbol_glyphs_use_the_embedded_subset_font`.
 
 ### 4. Diagram text sizes must equal the viewer's
 
@@ -215,7 +247,9 @@ core colors/fonts/sizes the probe reads
   right" is Typst 0deg left→right); anything untranslatable (radial,
   mixed position units, out-of-range stops) drops the bar — never guess.
 - **bullet markers** — `ul > li::before` `content` (with CSS string
-  escapes resolved) + ink → `#set list(marker: text(fill: …)[#"❄"])`.
+  escapes resolved) + ink → `#set list(marker: text(fill: …, font:
+("__symbols__"))[#"❄"])` (routed through the embedded symbol subset;
+  arbitrary markers outside the manifest still get normal system fallback).
   All-task lists suppress the marker entirely (`marker: []`; `enum` has
   no marker — `numbering: n => []` blanks the numbers), mirroring the
   app's `list-style: none` on task items. Mixed task/plain lists keep the

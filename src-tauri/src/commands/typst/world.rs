@@ -20,29 +20,23 @@ use crate::error::AppError;
 /// (e.g. `image("dot.png")` resolves to `/{name}` in the same virtual root).
 const MAIN_PATH: &str = "/main.typ";
 
-/// The embedded-face allowlist (bundle-size contract, plan
-/// `.opencode/plans/bundle-size-reduction.md` W1/W3). **Empty — the plan's
-/// system-only "B" setting**: no font bytes are embedded at all and the
-/// compile font book is the machine's system fonts (fontdb fallback below).
-/// Code and ballot glyphs resolve per machine (DejaVu Sans Mono where it
-/// exists, otherwise the viewer's own stacks / platform symbol fonts);
-/// cross-machine output may differ in wrapping and faces — accepted, the
-/// 2026-11-30 Fonts decision (`.opencode/plans/typst-pdf-export.md` §2).
-/// The "A" setting (revert to commit `cb4327c`'s allowlist: DejaVu Sans
-/// Mono Regular/Bold + Libertinus Serif Regular, vendored in
-/// `assets/fonts/`) restores deterministic code/checkmark faces if the S9
-/// platform matrix ever demands it.
-const EMBEDDED_FONTS: &[&[u8]] = &[];
+/// The embedded-face allowlist: exactly one tiny symbol subset —
+/// `ViewditorSymbols.ttf`, the renamed DejaVu Sans Mono subset covering every
+/// app-generated glyph (`src/lib/export/symbol-glyphs.ts`) — registered
+/// before system fonts. Everything else (body/code faces, wrapping) resolves
+/// per machine against the system font book (fontdb fallback below); the
+/// 2026-11-30 Fonts decision (`.opencode/plans/typst-pdf-export.md` §2)
+/// keeps the bundled payload tiny while making app-generated symbols
+/// deterministic on every machine.
+const EMBEDDED_FONTS: &[&[u8]] = &[include_bytes!(
+    "../../../../src/lib/styles/fonts/ViewditorSymbols.ttf"
+)];
 
-/// Process-wide font book + fonts, built once: the embedded allowlist
-/// (empty today — see `EMBEDDED_FONTS`) is registered first, then the
-/// machine's system fonts — one scan per process, shared with the
-/// usvg/resvg rasterizer through [`crate::fonts::system_db`]. All text —
-/// body, code, ballot glyphs — resolves per machine against this book
-/// (2026-11-30 Fonts decision, `.opencode/plans/typst-pdf-export.md` §2 —
-/// cross-machine wrapping and faces may differ, accepted); generated
-/// markup names only allowlisted or book-resolved families, never bare
-/// CSS generics.
+/// Process-wide font book + fonts, built once: the embedded symbol subset
+/// (see `EMBEDDED_FONTS`) is registered first, then the machine's system
+/// fonts — one scan per process, shared with the usvg/resvg rasterizer
+/// through [`crate::fonts::system_db`]. Generated markup names only
+/// allowlisted or book-resolved families, never bare CSS generics.
 pub(super) struct FontRuntime {
     pub(super) book: LazyHash<FontBook>,
     pub(super) fonts: Vec<Font>,
@@ -53,8 +47,8 @@ pub(super) fn font_runtime() -> &'static FontRuntime {
     FONT_RUNTIME.get_or_init(|| {
         let mut fonts = Vec::new();
 
-        // Embedded allowlist first (empty today — see EMBEDDED_FONTS),
-        // system fonts after: the whole book is the machine's fonts.
+        // Embedded symbol subset first (see EMBEDDED_FONTS), system fonts
+        // after for everything else.
         for &data in EMBEDDED_FONTS {
             fonts.extend(Font::iter(Bytes::new(data)));
         }
@@ -238,7 +232,7 @@ fn validate_virtual_name(name: &str) -> Result<(), AppError> {
 #[cfg(test)]
 mod tests {
     use super::super::compile::compile_typst_to_bytes;
-    use super::super::fonts::find_family;
+    use super::super::fonts::{covers_chars, find_family, APP_SYMBOL_GLYPHS, SYMBOL_FAMILY};
     use super::*;
 
     /// Mirrors the preamble the frontend generator emits (§5.3) — same
@@ -262,22 +256,25 @@ mod tests {
         }
     }
 
-    /// The allowlist contract (`EMBEDDED_FONTS`): under the system-only "B"
-    /// setting there are no embedded faces and this asserts nothing — the
-    /// book coverage lives in `checkmark_fonts_cover_both_glyphs` and the
-    /// compile nets. With a non-empty allowlist (the "A" setting, commit
-    /// `cb4327c`) every listed family must be in the book.
+    /// The embedded symbol subset (`EMBEDDED_FONTS`) is in the font book and
+    /// covers every app-generated glyph in the manifest.
     #[test]
     fn embedded_fonts_are_registered() {
         let book = &font_runtime().book;
-        if EMBEDDED_FONTS.is_empty() {
-            return;
-        }
-        for family in ["DejaVu Sans Mono", "Libertinus Serif"] {
-            assert!(
-                find_family(book, family).is_some(),
-                "{family} (embedded allowlist) must be in the book"
-            );
-        }
+        let family = find_family(book, SYMBOL_FAMILY)
+            .expect("Viewditor Symbols (embedded subset) must be in the book");
+        assert!(
+            covers_chars(book, &family, APP_SYMBOL_GLYPHS),
+            "{family} must cover every APP_SYMBOL_GLYPHS glyph"
+        );
+        assert!(
+            !is_text_family_with_probe(book, &family),
+            "the subset must stay symbol-only (no text coverage)"
+        );
+    }
+
+    fn is_text_family_with_probe(book: &typst::text::FontBook, family: &str) -> bool {
+        let probe = ['a', 'A', '0', ' '];
+        covers_chars(book, family, &probe)
     }
 }

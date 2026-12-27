@@ -38,6 +38,9 @@ import {
   listExtensions,
   loadExtensionsForContent,
 } from "$lib/extensions/registry";
+import { isSourceOnlyFence } from "$lib/extensions/fence-options";
+import { applyPrettyToChars } from "$lib/highlight/pretty/apply";
+import type { PrettyMode } from "$lib/types";
 import {
   initMarkdownIt,
   normalizeFootnoteLineMaps,
@@ -494,6 +497,7 @@ function buildCodeSegment(
   source: string,
   starts: number[],
   state: ScanState,
+  pretty: PrettyMode,
 ): SegmentData | null {
   const segStart = token.map
     ? Math.max(state.cursor, starts[token.map[0]] ?? state.cursor)
@@ -515,7 +519,19 @@ function buildCodeSegment(
       state.cursor = Math.max(segStart, Math.min(contentStart, limit));
     }
   }
-  const chars = scanRun(token.content, source, state, true, limit);
+  const scanned = scanRun(token.content, source, state, true, limit);
+  // Pretty-symbol display: the visible text of a code fence is the
+  // substituted form (`Nat` shows as `ℕ`), and each substituted run collapses
+  // to chars carrying the full source extent — so a source match for `Nat`
+  // highlights the visible `ℕ` and Replace still rewrites the source.
+  const chars =
+    pretty !== "off" && token.type === "fence" && !isSourceOnlyFence(token.info)
+      ? applyPrettyToChars(
+          scanned,
+          token.info.trim().split(/\s+/)[0].toLowerCase(),
+          pretty,
+        )
+      : scanned;
   if (chars.length === 0) return null;
   const segEnd = Math.max(
     chars[chars.length - 1].end,
@@ -538,6 +554,8 @@ function defaultIsGeneratedFence(lang: string): boolean {
 export interface ProjectionOptions {
   /** Fence languages whose content is generated, not visible text. */
   isGeneratedFence?: (lang: string) => boolean;
+  /** Pretty-symbol mode for code-fence visible text (default: off). */
+  pretty?: PrettyMode;
 }
 
 /**
@@ -572,6 +590,7 @@ export function buildVisibleProjection(
   options: ProjectionOptions = {},
 ): VisibleProjection {
   const isGeneratedFence = options.isGeneratedFence ?? defaultIsGeneratedFence;
+  const pretty = options.pretty ?? "off";
   const starts = lineStarts(source);
   const state: ScanState = { cursor: 0 };
   const text: string[] = [];
@@ -650,8 +669,16 @@ export function buildVisibleProjection(
       appendSegment(buildInlineSegment(token, source, starts, state));
     } else if (token.type === "fence" || token.type === "code_block") {
       const lang = token.info.trim().split(/\s+/)[0].toLowerCase();
-      if (token.type === "fence" && lang && isGeneratedFence(lang)) continue;
-      appendSegment(buildCodeSegment(token, source, starts, state));
+      // `{source}` fences render their content as code — visible text, so
+      // never "generated".
+      if (
+        token.type === "fence" &&
+        lang &&
+        !isSourceOnlyFence(token.info) &&
+        isGeneratedFence(lang)
+      )
+        continue;
+      appendSegment(buildCodeSegment(token, source, starts, state, pretty));
     }
   }
 
@@ -665,10 +692,11 @@ export function buildVisibleProjection(
  */
 export async function projectVisible(
   source: string,
+  pretty: PrettyMode = "off",
 ): Promise<VisibleProjection> {
   const parser = await initMarkdownIt();
   await loadExtensionsForContent(source, parser);
   const tokens = parser.parse(source, {});
   normalizeFootnoteLineMaps(tokens, source);
-  return buildVisibleProjection(source, tokens);
+  return buildVisibleProjection(source, tokens, { pretty });
 }

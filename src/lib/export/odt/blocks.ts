@@ -10,7 +10,12 @@ import {
   stripCheckbox,
 } from "../token-analysis";
 import { escWithSpaces } from "./utils";
-import { highlightToLines, renderHighlightedLine } from "./highlight";
+import {
+  HLJS_COLORS,
+  highlightToLines,
+  renderHighlightedLine,
+} from "./highlight";
+import { getPrettyMode } from "$lib/highlight/pretty/mode";
 import {
   computeMermaidFrameDims,
   computeVegaLiteFrameDims,
@@ -33,6 +38,10 @@ import {
 import { inlineSvgImageHrefs } from "../svg-images";
 import { sniffSvgDimensions } from "./images";
 import { fenceAttrs, renderDiagramFence, roundedFrame } from "../diagram-fence";
+import {
+  isSourceOnlyFence,
+  sourceHighlightLanguage,
+} from "$lib/extensions/fence-options";
 import type { OdtBuildContext } from "./context";
 import {
   renderMathObject,
@@ -175,6 +184,13 @@ export async function renderListItemContent(
         firstParagraph = false;
       }
       result += `<text:p text:style-name="${listItemParagraphStyle(ctx)}">${content}</text:p>\n`;
+      i++;
+      continue;
+    }
+    // Nested code blocks inside a list item render through the normal
+    // fence/code-block paths (lists may hold fenced code).
+    if (t.type === "fence" || t.type === "code_block") {
+      result += `${await renderTokens(ctx, [t])}\n`;
       i++;
       continue;
     }
@@ -621,6 +637,7 @@ export async function renderTokens(
             `      <text:p text:style-name="${S.pre}">${escWithSpaces(line)}</text:p>`,
           );
         }
+        parts.push(`      <text:p text:style-name="${S.preGap}"/>`);
         i++;
         break;
       }
@@ -629,10 +646,11 @@ export async function renderTokens(
       case "fence": {
         const language = token.info.trim();
         const fenceLang = language.split(/\s+/)[0].toLowerCase();
+        const sourceOnly = isSourceOnlyFence(language);
         // Fenced math blocks (```math ... ```) stay as fence tokens
         // because @vscode/markdown-it-katex only overrides the HTML
         // renderer, not the token type. Route them to math rendering.
-        if (fenceLang === "math") {
+        if (!sourceOnly && fenceLang === "math") {
           // Fence attrs ({key=val}) merged with HTML comment directives.
           const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);
           const sourceLine = token.map?.[0] ?? 0;
@@ -654,7 +672,7 @@ export async function renderTokens(
         // the source as a preformatted code block. The pipeline itself —
         // attrs → options → SVG → sniffed dims → frame — is shared with the
         // other engines (../diagram-fence.ts).
-        if (fenceLang === "mermaid") {
+        if (!sourceOnly && fenceLang === "mermaid") {
           const rendered = await renderDiagramFence({
             family: "Mermaid",
             label: `mermaid(token@${i})`,
@@ -703,7 +721,7 @@ export async function renderTokens(
         // SMILES structures embed like Mermaid diagrams; their size is the
         // viewer's scaled size (the renderer's width/height attributes
         // include the `scale` multiplier), clamped to the page.
-        if (fenceLang === "smiles" || fenceLang === "smi") {
+        if (!sourceOnly && (fenceLang === "smiles" || fenceLang === "smi")) {
           const rendered = await renderDiagramFence({
             family: "SMILES",
             label: `smiles(token@${i})`,
@@ -753,7 +771,10 @@ export async function renderTokens(
         // resolves `theme=auto` to the neutral light look, and localimg
         // image hrefs are inlined to data: URIs so the vector embed stands
         // alone outside the webview.
-        if (fenceLang === "vega-lite" || fenceLang === "vegalite") {
+        if (
+          !sourceOnly &&
+          (fenceLang === "vega-lite" || fenceLang === "vegalite")
+        ) {
           const rendered = await renderDiagramFence({
             family: "Vega-Lite",
             label: `vega-lite(token@${i})`,
@@ -812,9 +833,18 @@ export async function renderTokens(
           }
         }
         const code = token.content.trimEnd();
+        const codeLanguage = sourceOnly
+          ? (sourceHighlightLanguage(language) ?? "")
+          : fenceLang;
         // Block-highlighted once and split per line (highlight.ts) —
         // multi-line constructs keep the colors the screen shows.
-        for (const lineSpans of highlightToLines(code, language)) {
+        const codeLines = highlightToLines(
+          code,
+          codeLanguage,
+          HLJS_COLORS,
+          getPrettyMode(),
+        );
+        for (const lineSpans of codeLines) {
           const line = lineSpans.map((sp) => sp.text).join("");
           const lineXml = renderHighlightedLine(
             line,
@@ -825,6 +855,7 @@ export async function renderTokens(
             `      <text:p text:style-name="${S.pre}">${lineXml}</text:p>`,
           );
         }
+        parts.push(`      <text:p text:style-name="${S.preGap}"/>`);
         i++;
         break;
       }

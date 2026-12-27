@@ -165,4 +165,12 @@ describe("ViewerToolbar", () => {
     });
     await checkA11y(container);
   });
+
+  it("does not render the Pretty Symbols selector", () => {
+    render(ViewerToolbar, { props: { onPrint: vi.fn(), onExport: vi.fn() } });
+    expect(
+      screen.queryByTitle("Pretty symbols in code blocks"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByText("Pretty Symbols")).not.toBeInTheDocument();
+  });
 });

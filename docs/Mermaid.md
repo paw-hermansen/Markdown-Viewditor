@@ -573,6 +573,22 @@ graph LR
 
 See [Mermaid configuration](https://mermaid.ai/open-source/config/configuration.html) for all available frontmatter options.
 
+## Showing the Source
+
+Add the `{source}` attribute to show a diagram's **source** instead of
+rendering it — highlighted with the Mermaid source grammar (labels keep
+their text: `end` inside `A[send end of file]` stays label text):
+
+```mermaid {source}
+flowchart TD
+  A[send end of file] --> B{ok?}
+  B -->|yes| C
+```
+
+The same grammar colours the source shown in [invalid-diagram
+blocks](#invalid-diagrams). Without the attribute the fence renders as
+usual; wrapping it in a four-backtick outer fence also shows the raw source.
+
 ## Invalid Diagrams
 
 Unrecognized or malformed diagram syntax renders as the source code with an error message instead of crashing. This lets you view documents with partial Mermaid support.

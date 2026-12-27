@@ -89,6 +89,25 @@ export function commandTitle(id: string): string {
   return inner ? `${title} (${inner})` : title;
 }
 
+/**
+ * Display labels for punctuation `KeyboardEvent.code` values. Matching stays
+ * on the physical `code` (layout-safe); only the rendered shortcut text needs
+ * the character, or "Ctrl+Comma" leaks into tooltips and the About table.
+ */
+const KEY_PUNCTUATION_LABELS: Record<string, string> = {
+  Comma: ",",
+  Period: ".",
+  Slash: "/",
+  Semicolon: ";",
+  Quote: "'",
+  BracketLeft: "[",
+  BracketRight: "]",
+  Backslash: "\\",
+  Minus: "-",
+  Equal: "=",
+  Backquote: "`",
+};
+
 export function shortcutParts(s?: CommandShortcut): string[] {
   if (!s) return [];
   const parts: string[] = [];
@@ -101,7 +120,7 @@ export function shortcutParts(s?: CommandShortcut): string[] {
     else if (s.code.startsWith("Digit")) key = s.code.slice(5);
     else if (s.code === "F1") key = "F1";
     else if (s.code === "Numpad0") key = "0";
-    else key = s.code;
+    else key = KEY_PUNCTUATION_LABELS[s.code] ?? s.code;
   } else if (s.keys && s.keys.length) {
     key = s.keys[0];
   }

@@ -137,6 +137,44 @@ export function extractBraceAttrs(info: string): string | null {
 }
 
 /**
+ * Whether a fence carries the plugin-level `{source}` attribute: show the
+ * fence's source instead of rendering it. Handled before extension dispatch
+ * (`fence-plugin.ts`), so it never leaks into extension option schemas, and
+ * consulted by the level warnings and the find/replace projection — a
+ * source-shown fence is an ordinary code block everywhere.
+ */
+export function isSourceOnlyFence(info: string): boolean {
+  const raw = extractBraceAttrs(info);
+  return raw !== null && parseAttrString(raw).source === true;
+}
+
+/**
+ * Plugin-level `{source}` mapping: which highlight.js grammar colours the
+ * fence source when the attribute is set (absent → plain code). `smiles` has
+ * no grammar and stays plain; `dot` gets an entry when its display policy
+ * ships with the Graphviz render extension.
+ *
+ * Shared by the viewer fence renderer (`fence-plugin.ts`) and every exporter
+ * so a source-shown fence highlights identically in HTML, DOCX, ODT and the
+ * typeset PDF.
+ */
+const SOURCE_HIGHLIGHT_LANGUAGES: Record<string, string> = {
+  math: "latex",
+  mermaid: "mermaid",
+  "vega-lite": "json",
+  vegalite: "json",
+};
+
+/**
+ * The highlight.js grammar for a `{source}` fence's language, or `null` for
+ * plain code (unknown extensions, `smiles`/`smi`).
+ */
+export function sourceHighlightLanguage(info: string): string | null {
+  const lang = info.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  return SOURCE_HIGHLIGHT_LANGUAGES[lang] ?? null;
+}
+
+/**
  * Validate only explicitly-provided fence attributes against a schema.
  * This does NOT fill defaults for missing keys (the schema merge does that).
  * Used when merging fence attrs with directive state, so that missing keys

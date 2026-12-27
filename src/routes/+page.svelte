@@ -7,6 +7,7 @@
   import Viewer from "$lib/components/Viewer/Viewer.svelte";
   import ViewerToolbar from "$lib/components/Viewer/ViewerToolbar.svelte";
   import AboutDialog from "$lib/components/About/AboutDialog.svelte";
+  import SettingsDialog from "$lib/components/Settings/SettingsDialog.svelte";
   import CommandPalette from "$lib/components/CommandPalette/CommandPalette.svelte";
   import FindBar from "$lib/components/Search/FindBar.svelte";
   import ConfirmDialog from "$lib/components/ConfirmDialog.svelte";
@@ -78,6 +79,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
   let scrollSync: ReturnType<typeof createScrollSync> | undefined;
   let viewerElement: HTMLDivElement | undefined;
   let showAbout = $state(false);
+  let showSettings = $state(false);
   let showCommandPalette = $state(false);
   let unlistenCloseRequested: (() => void) | undefined;
   let unlistenWindowing: (() => void) | undefined;
@@ -381,6 +383,14 @@ import type { FindMatch } from "$lib/utils/find-matches";
     showAbout = false;
   }
 
+  function handleSettings() {
+    showSettings = true;
+  }
+
+  function handleCloseSettings() {
+    showSettings = false;
+  }
+
   function handleCloseCommandPalette() {
     showCommandPalette = false;
   }
@@ -394,6 +404,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
       // (the registry skips handled events via e.defaultPrevented).
       modalOpen:
         showAbout ||
+        showSettings ||
         showCommandPalette ||
         Boolean(confirmState.current) ||
         Boolean(warningDialogState.current) ||
@@ -508,6 +519,9 @@ import type { FindMatch } from "$lib/utils/find-matches";
    *  scroll-sync measurement cache re-measure (utils/scroll-sync.ts). */
   function handleRendered() {
     scrollSync?.invalidateViewerCache();
+    // Pretty-symbol substitution already happened while markup was rendered
+    // (markdown-it's highlight wrapper), so find marks paint over the
+    // visible pretty text directly.
     repaintViewerFind();
   }
 
@@ -547,6 +561,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
         handleFormatDocument: () => { void handleFormatDocument(); },
         handleFormatParagraph: () => { void handleFormatParagraph(); },
         handleAbout: () => { void handleAbout(); },
+        handleSettings: () => { void handleSettings(); },
         handleFind: () => handleFind(false),
         handleReplace: () =>
           findState.open ? toggleReplace() : handleFind(true),
@@ -803,6 +818,7 @@ import type { FindMatch } from "$lib/utils/find-matches";
 </AppLayout>
 
 <AboutDialog open={showAbout} onClose={handleCloseAbout} />
+<SettingsDialog open={showSettings} onClose={handleCloseSettings} />
 <CommandPalette
   open={showCommandPalette}
   onClose={handleCloseCommandPalette}

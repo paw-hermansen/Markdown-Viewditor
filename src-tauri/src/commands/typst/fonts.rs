@@ -61,6 +61,17 @@ const GENERIC_CANDIDATES: &[(&str, &[&str])] = &[
     ),
 ];
 
+/// Family name of the bundled symbol subset font (`ViewditorSymbols.ttf`).
+pub(super) const SYMBOL_FAMILY: &str = "Viewditor Symbols";
+
+/// Every glyph the app injects into generated markup/documents. Mirrors
+/// `APP_SYMBOL_GLYPHS` in `src/lib/export/symbol-glyphs.ts`; the drift test
+/// below reads the TS array and pins the two lists together.
+pub(super) const APP_SYMBOL_GLYPHS: &[char] = &[
+    'ℕ', 'ℤ', 'ℚ', 'ℝ', 'ℂ', '∧', '∨', '¬', '↔', '→', '≤', '≥', '≠', '☐', '☑', '▼', '▶', '•', '‣',
+    '–', '◦', '▪', '▫', '■', '○', '◘', '◙', '❄',
+];
+
 fn generic_kind(name: &str) -> Option<&'static str> {
     match name {
         "sans-serif" | "system-ui" | "ui-sans-serif" | "fantasy" | "cursive" => Some("sans"),
@@ -164,7 +175,26 @@ fn resolve_family_list(list: &str, book: &typst::text::FontBook) -> String {
         }
     }
     text.extend(symbol);
+    append_symbol_fallback(&mut text, book);
     text.join(", ")
+}
+
+/// Append the embedded symbol subset as the final fallback family — after
+/// every text/symbol family already in the list, deduped, and never leading.
+/// Called for both Typst `font:` lists and SVG `font-family` lists.
+fn append_symbol_fallback(list: &mut Vec<String>, book: &typst::text::FontBook) {
+    if list.is_empty() {
+        return;
+    }
+    let Some(canonical) = find_family(book, SYMBOL_FAMILY) else {
+        return;
+    };
+    if !list
+        .iter()
+        .any(|name| name.eq_ignore_ascii_case(&canonical))
+    {
+        list.push(canonical);
+    }
 }
 
 /// Process one attribute-style value (`font-family="…"` or a style
@@ -229,8 +259,8 @@ pub(super) fn expand_italic_fonts(names: &[String], book: &typst::text::FontBook
 }
 
 /// True when some face of `family` covers every char in `chars` —
-/// ballot-box glyphs (`__checkmarks__`) must come from one family, or
-/// font fallback picks per glyph and the boxes render at two sizes.
+/// generated symbol glyphs (`__symbols__`) must come from one family, or
+/// font fallback picks per glyph and markers/checkboxes render mismatched.
 pub(super) fn covers_chars(book: &typst::text::FontBook, family: &str, chars: &[char]) -> bool {
     let key = family.to_lowercase();
     book.select_family(&key).any(|idx| {
@@ -270,19 +300,21 @@ fn best_text_family(book: &typst::text::FontBook) -> Option<String> {
         .map(str::to_owned)
 }
 
-/// Expand the `__checkmarks__` sentinel: candidate families first (the
-/// document's own stacks, then the embedded code face, then a cross-platform
-/// symbol list), keeping only those covering every required glyph. The
-/// embedded DejaVu Sans Mono covers U+2610–2612 and leads the symbol list so
-/// ☐ and ☑ come from one deterministic family whenever it is in the book.
-/// Empty input list falls back to the plain names (size mismatch beats
-/// missing glyphs).
+/// Expand the `__symbols__` sentinel (`__checkmarks__` is kept as a
+/// compatibility alias): candidate families first (the document's own
+/// stacks, then the embedded symbol subset, then a cross-platform symbol
+/// list), keeping only those covering every required glyph. The embedded
+/// `Viewditor Symbols` subset covers the whole app glyph manifest and leads
+/// the symbol list so app-generated glyphs come from one deterministic
+/// family on every machine whenever it is in the book. Empty input list
+/// falls back to the plain names (size mismatch beats missing glyphs).
 pub(super) fn expand_symbol_fonts(
     names: &[String],
     chars: &[char],
     book: &typst::text::FontBook,
 ) -> Vec<String> {
     const CANDIDATES: &[&str] = &[
+        SYMBOL_FAMILY,
         "DejaVu Sans Mono",
         "DejaVu Sans",
         "Segoe UI Symbol",
@@ -295,7 +327,9 @@ pub(super) fn expand_symbol_fonts(
     ];
     let plain: Vec<String> = names
         .iter()
-        .filter(|n| !n.eq_ignore_ascii_case("__checkmarks__"))
+        .filter(|n| {
+            !n.eq_ignore_ascii_case("__symbols__") && !n.eq_ignore_ascii_case("__checkmarks__")
+        })
         .cloned()
         .collect();
     let mut candidates = plain.clone();
@@ -471,9 +505,11 @@ pub(super) fn resolve_typst_fonts(main: &str, book: &typst::text::FontBook) -> S
             }
             let (value_end, names) = parse_font_value(main, j);
             if value_end > j && !names.is_empty() {
-                let resolved: Vec<String> =
+                let mut resolved: Vec<String> =
                     if names.iter().any(|n| n.eq_ignore_ascii_case("__italic__")) {
                         expand_italic_fonts(&names, book)
+                    } else if names.iter().any(|n| n.eq_ignore_ascii_case("__symbols__")) {
+                        expand_symbol_fonts(&names, APP_SYMBOL_GLYPHS, book)
                     } else if names
                         .iter()
                         .any(|n| n.eq_ignore_ascii_case("__checkmarks__"))
@@ -486,6 +522,7 @@ pub(super) fn resolve_typst_fonts(main: &str, book: &typst::text::FontBook) -> S
                             .map(|part| part.to_string())
                             .collect()
                     };
+                append_symbol_fallback(&mut resolved, book);
                 if !resolved.is_empty() {
                     let quoted: Vec<String> = resolved
                         .iter()
@@ -573,31 +610,40 @@ mod tests {
     use super::super::world::font_runtime;
     use super::*;
 
-    /// `__checkmarks__` must resolve to a family covering BOTH ballot-box
-    /// glyphs — per-glyph fallback rendered ☑ much larger than ☐.
+    /// `__symbols__` must resolve to families covering the full app glyph
+    /// manifest, with the embedded subset first; `__checkmarks__` remains a
+    /// compatibility alias for the ballot-box pair.
     #[test]
-    fn checkmark_fonts_cover_both_glyphs() {
+    fn symbol_fonts_cover_manifest() {
         let book = &font_runtime().book;
-        let chars = ['\u{2610}', '\u{2611}'];
-        let expanded = expand_symbol_fonts(&["__checkmarks__".to_string()], &chars, book);
+        let expanded = expand_symbol_fonts(&["__symbols__".to_string()], APP_SYMBOL_GLYPHS, book);
         assert!(
             !expanded.is_empty(),
-            "no family covers both ballot-box glyphs"
+            "no family covers the app symbol manifest"
         );
         for family in &expanded {
             assert!(
-                covers_chars(book, family, &chars),
-                "{family} misses a glyph"
+                covers_chars(book, family, APP_SYMBOL_GLYPHS),
+                "{family} misses a manifest glyph"
             );
         }
-        // The embedded code face covers U+2610–2612 and leads the symbol
-        // candidates, so when it is in the book (the A allowlist) ☐ and ☑
-        // come from one deterministic family on every machine.
-        if find_family(book, "DejaVu Sans Mono").is_some() {
-            assert_eq!(
-                expanded.first().map(String::as_str),
-                Some("DejaVu Sans Mono"),
-                "the embedded code face must win the symbol candidates"
+        assert_eq!(
+            expanded.first().map(String::as_str),
+            Some(SYMBOL_FAMILY),
+            "the embedded symbol subset must win the symbol candidates"
+        );
+
+        let chars = ['\u{2610}', '\u{2611}'];
+        let legacy = expand_symbol_fonts(&["__checkmarks__".to_string()], &chars, book);
+        assert_eq!(
+            legacy.first().map(String::as_str),
+            Some(SYMBOL_FAMILY),
+            "the compatibility alias must resolve to the embedded subset"
+        );
+        for family in &legacy {
+            assert!(
+                covers_chars(book, family, &chars),
+                "{family} misses a glyph"
             );
         }
     }
@@ -649,7 +695,7 @@ mod tests {
             .expect("the font book must carry some text family")
             .to_string();
         let mixed = resolve_family_list(&format!("\"NoSuchFont Xyz\", \"{known}\""), book);
-        assert_eq!(mixed, known);
+        assert_eq!(mixed, format!("{known}, {SYMBOL_FAMILY}"));
 
         // The user's exact label list resolves to a usable sans chain.
         let c4 = resolve_family_list("\"Open Sans\", sans-serif", book);
@@ -802,10 +848,14 @@ mod tests {
             parts.len() >= 2 && is_text_family(book, parts[0]),
             "symbol family must sit behind a text family: {resolved:?}"
         );
+        assert!(
+            parts.contains(&symbol),
+            "requested symbol family must stay in the list: {resolved:?}"
+        );
         assert_eq!(
-            parts[parts.len() - 1],
-            symbol,
-            "symbol family must be last: {resolved:?}"
+            parts.last().copied(),
+            Some(SYMBOL_FAMILY),
+            "the embedded symbol subset is the final fallback: {resolved:?}"
         );
     }
 
@@ -832,6 +882,93 @@ mod tests {
     /// two lists have drifted before (the sans list lost "FreeSans" on the
     /// TS side). This is a contract check, not a parser: slice the TS
     /// array literals and compare the quoted names in order.
+    /// Resolved font lists always end with the symbol subset (deduped, never
+    /// leading), including SVG font-family lists and string-literal-safe
+    /// Typst rewrites.
+    #[test]
+    fn resolved_lists_end_with_symbol_fallback() {
+        let book = &font_runtime().book;
+        let known = book
+            .families()
+            .map(|(family, _)| family)
+            .find(|family| is_text_family(book, family))
+            .expect("the font book must carry some text family")
+            .to_string();
+
+        let list = resolve_family_list(&format!("\"{known}\""), book);
+        assert_eq!(
+            list.split(", ").last(),
+            Some(SYMBOL_FAMILY),
+            "SVG/text list must end with the symbol fallback: {list:?}"
+        );
+
+        let duplicated = resolve_family_list(
+            &format!("\"{known}\", \"{SYMBOL_FAMILY}\", \"{SYMBOL_FAMILY}\""),
+            book,
+        );
+        assert_eq!(
+            duplicated.matches(SYMBOL_FAMILY).count(),
+            1,
+            "symbol fallback must be deduped: {duplicated:?}"
+        );
+
+        let out = resolve_typst_fonts(&format!("#set text(font: (\"{known}\"), size: 10pt)"), book);
+        let start = out.find("font: (").expect("rewritten font list") + "font: (".len();
+        let inside = out[start..].split(')').next().unwrap_or_default();
+        assert!(
+            inside.trim_end().ends_with(&format!("\"{SYMBOL_FAMILY}\"")),
+            "rewritten Typst list must end with the symbol fallback: {out}"
+        );
+
+        // The __symbols__ sentinel resolves with the subset first.
+        let sentinel = resolve_typst_fonts("#text(font: (\"__symbols__\"))[x]", book);
+        let start = sentinel.find("font: (").expect("rewritten font list") + "font: (".len();
+        let first = sentinel[start..]
+            .split(',')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .trim_matches('"');
+        assert_eq!(first, SYMBOL_FAMILY, "{sentinel}");
+
+        // Code-block contents are string literals and are never rewritten.
+        let raw = "#raw(\"font: (\\\"X\\\")\")\n\"font: (\\\"Y\\\")\"";
+        assert_eq!(resolve_typst_fonts(raw, book), raw);
+    }
+
+    /// The Rust glyph manifest mirrors the TS `APP_SYMBOL_GLYPHS` array —
+    /// same contract pattern as `GENERIC_CANDIDATES`.
+    #[test]
+    fn symbol_glyph_manifest_matches_ts() {
+        let ts_path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../src/lib/export/symbol-glyphs.ts");
+        let ts = std::fs::read_to_string(&ts_path)
+            .unwrap_or_else(|e| panic!("cannot read {}: {e}", ts_path.display()));
+        let start = ts
+            .find("export const APP_SYMBOL_GLYPHS")
+            .expect("APP_SYMBOL_GLYPHS missing from symbol-glyphs.ts");
+        let equals = start + ts[start..].find('=').expect("array assignment");
+        let open = equals + ts[equals..].find('[').expect("array open");
+        let close = open + ts[open..].find(']').expect("array close");
+        let region = &ts[open + 1..close];
+        let mut chars = Vec::new();
+        let mut rest = region;
+        while let Some(quote) = rest.find('"') {
+            let after = &rest[quote + 1..];
+            let end = after.find('"').expect("unterminated glyph string");
+            let glyph = &after[..end];
+            let mut iter = glyph.chars();
+            let ch = iter.next().expect("empty glyph string");
+            assert!(iter.next().is_none(), "multi-char glyph {glyph:?}");
+            chars.push(ch);
+            rest = &after[end + 1..];
+        }
+        assert_eq!(
+            chars, APP_SYMBOL_GLYPHS,
+            "APP_SYMBOL_GLYPHS drifted from symbol-glyphs.ts"
+        );
+    }
+
     #[test]
     fn generic_candidates_match_the_ts_lists() {
         let ts_path =

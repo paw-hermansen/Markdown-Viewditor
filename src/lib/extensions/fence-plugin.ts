@@ -1,5 +1,6 @@
 import type MarkdownIt from "markdown-it";
 import { resolveFenceTokenOptions } from "./fence-resolve";
+import { isSourceOnlyFence, sourceHighlightLanguage } from "./fence-options";
 import { listExtensions } from "./registry";
 import { injectDataLine } from "$lib/utils/data-line";
 
@@ -18,6 +19,28 @@ export function extensionFencePlugin(md: MarkdownIt): void {
     const token = tokens[idx];
     const info = token.info.trim();
     const lang = info.split(/\s+/)[0].toLowerCase();
+
+    // `{source}` is plugin-level: show the fence source instead of rendering
+    // it. Skip extension dispatch entirely (so it never leaks into extension
+    // option schemas) and fall through to the code renderer with the mapped
+    // grammar language.
+    if (isSourceOnlyFence(info)) {
+      const sourceLang = sourceHighlightLanguage(info);
+      if (!sourceLang) return defaultFence(tokens, idx, options, env, self);
+      // Temporarily swap in the source grammar for the synchronous default
+      // fence render, keeping the original attrs (`{source}`) so the
+      // highlight wrapper still sees the source-only opt-out; restore the
+      // original info afterwards because `renderMarkdown` returns these
+      // same tokens to the exporters.
+      const originalInfo = token.info;
+      const attrs = info.slice(info.indexOf("{"));
+      token.info = `${sourceLang} ${attrs}`;
+      try {
+        return defaultFence(tokens, idx, options, env, self);
+      } finally {
+        token.info = originalInfo;
+      }
+    }
 
     // Check loaded extensions for a fence renderer.
     for (const ext of listExtensions()) {

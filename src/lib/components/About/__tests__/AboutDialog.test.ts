@@ -259,6 +259,7 @@ describe("AboutDialog", () => {
         handleFormatDocument: vi.fn(),
         handleFormatParagraph: vi.fn(),
         handleAbout: vi.fn(),
+        handleSettings: vi.fn(),
         handleFind: vi.fn(),
         handleReplace: vi.fn(),
         handleFindNext: vi.fn(),
@@ -292,6 +293,13 @@ describe("AboutDialog", () => {
       row.closest("section")!.querySelector("h2")!.textContent;
     expect(sectionOf(formatDoc)).toBe("Format");
     expect(sectionOf(formatPara)).toBe("Format");
+    // Settings row derives from the registry and shows the punctuation
+    // character, not the raw `Comma` code, under the command's category.
+    const settingsRow = screen.getByText("Settings").closest("tr")!;
+    expect(
+      Array.from(settingsRow.querySelectorAll("kbd")).map((k) => k.textContent),
+    ).toEqual(["Ctrl", ","]);
+    expect(sectionOf(settingsRow)).toBe("File");
     // View section keeps cycle/zoom commands only.
     const viewSection = screen.getByRole("heading", { name: "View" });
     expect(viewSection.closest("section")!.textContent).toContain(

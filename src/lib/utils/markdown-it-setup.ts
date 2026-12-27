@@ -1,6 +1,5 @@
 import MarkdownIt from "markdown-it";
 import hljs from "highlight.js/lib/core";
-import type { LanguageFn } from "highlight.js";
 import highlightjs from "markdown-it-highlightjs";
 import taskLists from "markdown-it-task-lists";
 import footnote from "markdown-it-footnote";
@@ -8,61 +7,23 @@ import anchor from "markdown-it-anchor";
 import { convertFileSrc } from "@tauri-apps/api/core";
 import { resolveLink } from "$lib/utils/path";
 import { withDataLine } from "$lib/utils/data-line";
+import { frontmatterRegion } from "$lib/utils/frontmatter";
+import { loadHljsLanguages } from "$lib/highlight/load";
 import mark from "markdown-it-mark";
 
 import { directivePlugin } from "$lib/extensions/directives";
 import { extensionFencePlugin } from "$lib/extensions/fence-plugin";
+import { isSourceOnlyFence } from "$lib/extensions/fence-options";
 import { registerBuiltinExtensions } from "$lib/extensions/builtins";
+import { prettyHighlightedHtml } from "$lib/highlight/pretty/apply";
+import { getPrettyMode } from "$lib/highlight/pretty/mode";
 
-// Highlight.js languages are loaded lazily inside initMarkdownIt() via
-// dynamic imports so the module itself can be imported without triggering
-// evaluation of all 11 language grammars.
-const HLJS_LANGUAGES: Record<string, () => Promise<{ default: unknown }>> = {
-  javascript: () => import("highlight.js/lib/languages/javascript"),
-  typescript: () => import("highlight.js/lib/languages/typescript"),
-  python: () => import("highlight.js/lib/languages/python"),
-  css: () => import("highlight.js/lib/languages/css"),
-  xml: () => import("highlight.js/lib/languages/xml"),
-  json: () => import("highlight.js/lib/languages/json"),
-  bash: () => import("highlight.js/lib/languages/bash"),
-  markdown: () => import("highlight.js/lib/languages/markdown"),
-  sql: () => import("highlight.js/lib/languages/sql"),
-};
-
-// Aliases that point to an already-loaded language module.
-const HLJS_ALIASES: Record<string, string> = {
-  html: "xml",
-  shell: "bash",
-  shellscript: "bash",
-};
-
-let hljsLanguagesLoaded = false;
-
-// Cache imported language functions so aliases can reuse them.
-const importedLangs = new Map<string, LanguageFn>();
-
-async function loadHljsLanguages(): Promise<void> {
-  if (hljsLanguagesLoaded) return;
-  const imports = Object.entries(HLJS_LANGUAGES).map(
-    async ([name, importFn]) => {
-      const mod = await importFn();
-      importedLangs.set(name, mod.default as LanguageFn);
-    },
-  );
-  await Promise.all(imports);
-  for (const [name, lang] of importedLangs) {
-    hljs.registerLanguage(name, lang);
-  }
-  // Register aliases that point to an already-loaded language function.
-  for (const [alias, base] of Object.entries(HLJS_ALIASES)) {
-    hljs.registerLanguage(alias, importedLangs.get(base)!);
-  }
-  hljsLanguagesLoaded = true;
-}
+// Highlight.js languages live in the shared registry
+// (`$lib/highlight/registry`) and are registered by `loadHljsLanguages()`
+// below — kept out of this module so tests load exactly the same set.
 
 let md: MarkdownIt | null = null;
 let mdInitialization: Promise<MarkdownIt> | null = null;
-const FRONTMATTER_DELIMITER = "---";
 
 function createFrontmatterPlugin() {
   return function frontmatterPlugin(md: MarkdownIt) {
@@ -70,48 +31,20 @@ function createFrontmatterPlugin() {
       "hr",
       "front_matter",
       function frontMatterRule(state, startLine, _endLine, silent) {
-        // Allow blank / whitespace-only lines before the opening delimiter.
-        // Walk backward from startLine; if any non-blank line exists before it,
-        // the delimiter is not at the document start.
-        for (let i = startLine - 1; i >= 0; i--) {
-          const ls = state.bMarks[i] + state.tShift[i];
-          const le = state.eMarks[i];
-          if (ls < le) return false;
-        }
-
-        // Opening line must be exactly "---" (no leading whitespace allowed).
-        if (state.tShift[startLine] !== 0) return false;
-        const openStart = state.bMarks[startLine];
-        const openEnd = state.eMarks[startLine];
-        if (
-          state.src.slice(openStart, openEnd).trim() !== FRONTMATTER_DELIMITER
-        )
-          return false;
-
-        // Scan for a closing "---" line.
-        let closeLine = -1;
-        for (let i = startLine + 1; i < state.lineMax; i++) {
-          const ls = state.bMarks[i] + state.tShift[i];
-          const le = state.eMarks[i];
-          if (state.src.slice(ls, le).trim() === FRONTMATTER_DELIMITER) {
-            closeLine = i;
-            break;
-          }
-        }
-        if (closeLine === -1) return false;
+        // Shared detection with the editor's zone/lint extensions
+        // (`$lib/utils/frontmatter`): blank lines before the opener are
+        // allowed, the opener is `---` at column 0, the closer is the first
+        // later line whose trimmed content is `---`.
+        const region = frontmatterRegion(state.src);
+        if (!region || region.firstLine !== startLine) return false;
 
         if (silent) return true;
 
-        // Extract the YAML body (between the opening and closing delimiters).
-        const bodyStart = state.eMarks[startLine] + 1;
-        const bodyEnd = state.bMarks[closeLine];
-        state.env.frontmatter = state.src
-          .slice(bodyStart, bodyEnd)
-          .replace(/\s+$/, "");
+        state.env.frontmatter = region.yaml;
 
         // Consume the frontmatter lines without emitting any token, so the
         // body HTML starts at the line after the closing delimiter.
-        state.line = closeLine + 1;
+        state.line = region.lastLine + 1;
         return true;
       },
       { alt: [] },
@@ -414,6 +347,22 @@ export async function initMarkdownIt(): Promise<MarkdownIt> {
         .use(mark)
         .use(highlightjs, { hljs, auto: true, ignoreIllegals: true })
         .use(extensionFencePlugin);
+      // Pretty-symbol display applies to every rendered code fence/block
+      // (Viewer and HTML/HTML-bundle exports serialize the same markup).
+      const baseHighlight = parser.options.highlight;
+      if (baseHighlight) {
+        parser.options.highlight = (code, language, attrs) => {
+          const normalized = language.trim().toLowerCase();
+          // `{source}` fences always display raw source — never pretty
+          // symbols, regardless of the global setting.
+          const mode = isSourceOnlyFence(attrs) ? "off" : getPrettyMode();
+          return prettyHighlightedHtml(
+            baseHighlight(code, normalized, attrs),
+            normalized,
+            mode,
+          );
+        };
+      }
       md = parser;
       return parser;
     })();

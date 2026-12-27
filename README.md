@@ -166,17 +166,18 @@ The guides are **[rendered on GitHub Pages](https://paw-hermansen.github.io/Mark
 in [docs/](docs/); they use math, diagrams and layouts that plain Markdown
 viewers (including GitHub) can't display.
 
-| Guide                                                                                          | Description                                                  |
-| ---------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
-| [Markdown Examples](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Examples.html) | Syntax reference for all supported markdown features         |
-| [Math Formulas](https://paw-hermansen.github.io/Markdown-Viewditor/Math.html)                  | KaTeX math rendering and delimiter syntax                    |
-| [Chemical Formulas](https://paw-hermansen.github.io/Markdown-Viewditor/Chemistry.html)         | mhchem equations and physical units                          |
-| [Mermaid Diagrams](https://paw-hermansen.github.io/Markdown-Viewditor/Mermaid.html)            | Diagram types, host options and export behavior              |
-| [Molecular Structures](https://paw-hermansen.github.io/Markdown-Viewditor/Smiles.html)         | SMILES input, display options and export behavior            |
-| [Vega-Lite Charts](https://paw-hermansen.github.io/Markdown-Viewditor/VegaLite.html)           | Charts from raw Vega-Lite JSON: layers, labels, themes       |
-| [Layout Blocks](https://paw-hermansen.github.io/Markdown-Viewditor/Layout.html)                | Side-by-side cells in rows and grids: widths, borders, scale |
-| [Find and Replace](https://paw-hermansen.github.io/Markdown-Viewditor/FindAndReplace.html)     | Search, highlight and replace in every view mode             |
-| [Custom Themes](https://paw-hermansen.github.io/Markdown-Viewditor/CustomThemes.html)          | Creating and installing custom CSS themes                    |
+| Guide                                                                                                 | Description                                                  |
+| ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| [Markdown Examples](https://paw-hermansen.github.io/Markdown-Viewditor/Examples/Examples.html)        | Syntax reference for all supported markdown features         |
+| [Math Formulas](https://paw-hermansen.github.io/Markdown-Viewditor/Math.html)                         | KaTeX math rendering and delimiter syntax                    |
+| [Chemical Formulas](https://paw-hermansen.github.io/Markdown-Viewditor/Chemistry.html)                | mhchem equations and physical units                          |
+| [Mermaid Diagrams](https://paw-hermansen.github.io/Markdown-Viewditor/Mermaid.html)                   | Diagram types, host options and export behavior              |
+| [Molecular Structures](https://paw-hermansen.github.io/Markdown-Viewditor/Smiles.html)                | SMILES input, display options and export behavior            |
+| [Vega-Lite Charts](https://paw-hermansen.github.io/Markdown-Viewditor/VegaLite.html)                  | Charts from raw Vega-Lite JSON: layers, labels, themes       |
+| [Layout Blocks](https://paw-hermansen.github.io/Markdown-Viewditor/Layout.html)                       | Side-by-side cells in rows and grids: widths, borders, scale |
+| [Find and Replace](https://paw-hermansen.github.io/Markdown-Viewditor/FindAndReplace.html)            | Search, highlight and replace in every view mode             |
+| [Custom Themes](https://paw-hermansen.github.io/Markdown-Viewditor/CustomThemes.html)                 | Creating and installing custom CSS themes                    |
+| [Highlighted Languages](https://paw-hermansen.github.io/Markdown-Viewditor/HighlightedLanguages.html) | Syntax highlighting: every fence ID and how it works         |
 
 There is also a gallery of **[example documents](https://paw-hermansen.github.io/Markdown-Viewditor/index.html)**
 — lab reports, essays and summaries rendered in the app's themes.

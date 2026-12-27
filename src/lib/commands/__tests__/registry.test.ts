@@ -156,3 +156,45 @@ describe("commandTitle note localization", () => {
     expect(commandTitle("redo-test")).not.toContain("Ctrl");
   });
 });
+
+describe("shortcut label punctuation", () => {
+  const originalNavigator = globalThis.navigator;
+
+  afterEach(() => {
+    Object.defineProperty(globalThis, "navigator", {
+      value: originalNavigator,
+      configurable: true,
+    });
+    clearCommands();
+  });
+
+  function registerSettings(): void {
+    registerCommands([
+      {
+        id: "settings.open",
+        title: "Settings",
+        category: "File",
+        shortcut: { code: "Comma", mod: true, shift: false, alt: false },
+        run: () => {},
+      },
+    ]);
+  }
+
+  it("renders punctuation key codes as their character on non-macOS", () => {
+    Object.defineProperty(globalThis, "navigator", {
+      value: { userAgent: "Mozilla/5.0 (X11; Linux x86_64)" },
+      configurable: true,
+    });
+    registerSettings();
+    expect(commandTitle("settings.open")).toBe("Settings (Ctrl+,)");
+  });
+
+  it("localizes the modifier on macOS while keeping the punctuation label", () => {
+    Object.defineProperty(globalThis, "navigator", {
+      value: { userAgent: "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)" },
+      configurable: true,
+    });
+    registerSettings();
+    expect(commandTitle("settings.open")).toBe("Settings (⌘,)");
+  });
+});

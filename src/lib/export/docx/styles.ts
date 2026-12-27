@@ -21,6 +21,7 @@ export const S = {
   quote: "Quote",
   list: "ListParagraph",
   codeBlock: "CodeBlock",
+  codeBlockGap: "CodeBlockGap",
   code: "Code",
   hyperlink: "Hyperlink",
   footnoteText: "FootnoteText",
@@ -142,6 +143,13 @@ export function generateStylesXml(extraStyles = ""): string {
     '<w:spacing w:after="0" w:line="240" w:lineRule="atLeast"/></w:pPr>' +
     `<w:rPr><w:rFonts w:ascii="${CODE_FONT}" w:hAnsi="${CODE_FONT}"/>` +
     '<w:sz w:val="20"/><w:szCs w:val="20"/></w:rPr></w:style>' +
+    // Unshaded gap paragraph after each code block: spacing on the shaded
+    // CodeBlock paragraph itself paints as part of the block background in
+    // Word/LibreOffice, merging adjacent code blocks visually.
+    `<w:style w:type="paragraph" w:styleId="${S.codeBlockGap}">` +
+    '<w:name w:val="Code Block Gap"/><w:basedOn w:val="Normal"/>' +
+    '<w:pPr><w:spacing w:before="0" w:after="0" w:line="240" w:lineRule="atLeast"/></w:pPr>' +
+    '<w:rPr><w:sz w:val="2"/><w:szCs w:val="2"/></w:rPr></w:style>' +
     `<w:style w:type="character" w:styleId="${S.code}">` +
     '<w:name w:val="Code"/><w:rPr>' +
     `<w:rFonts w:ascii="${CODE_FONT}" w:hAnsi="${CODE_FONT}"/>` +

@@ -70,6 +70,7 @@ const DEP_TO_ENTRY: Record<string, string> = {
   "@tauri-apps/plugin-updater": "@tauri-apps/plugin-updater",
   "@vscode/markdown-it-katex": "@vscode/markdown-it-katex",
   "highlight.js": "highlight.js",
+  "highlightjs-lean4": "highlightjs-lean4",
   "html2canvas-pro": "html2canvas-pro",
   "js-yaml": "js-yaml",
   jszip: "jszip",
@@ -140,6 +141,8 @@ const EXTRA_ENTRIES: Record<string, string> = {
   "chroma-js": "transitive runtime dependency of smiles-drawer",
   "objc2-web-kit": "transitive via wry — linked into macOS builds",
   block2: "transitive via objc2 — linked into macOS builds",
+  "Viewditor Symbols (DejaVu Sans Mono subset)":
+    "bundled renamed DejaVu Sans Mono symbol subset font (src/lib/styles/fonts/ViewditorSymbols.ttf)",
 };
 
 /** Every dependency that must be attributed in both lists. */

@@ -34,6 +34,7 @@ export interface PageCommandHandlers {
   handleFormatDocument: () => void;
   handleFormatParagraph: () => void;
   handleAbout: () => void;
+  handleSettings: () => void;
   /** Find & replace in the active document (any view mode). */
   handleFind: () => void;
   handleReplace: () => void;
@@ -298,6 +299,16 @@ export function buildPageCommands(
       category: "Help",
       shortcut: { code: "F1", mod: false, shift: false },
       run: h.handleAbout,
+    },
+    {
+      // The platform-standard app-settings chord (macOS ⌘, and the
+      // cross-platform convention). alt: false pins ⌥ off — omitted, the
+      // matcher would let Ctrl+Alt+, through too.
+      id: "settings.open",
+      title: "Settings",
+      category: "File",
+      shortcut: { code: "Comma", mod: true, shift: false, alt: false },
+      run: h.handleSettings,
     },
     {
       id: "view.warnings",

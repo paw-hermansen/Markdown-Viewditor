@@ -372,6 +372,19 @@ Unrecognized commands render as a compact inline error message instead of crashi
 
 `$$ \undefinedcommand $$`
 
+## Showing the Source
+
+Add the `{source}` attribute to a math fence to show the formula **source**
+instead of typesetting it — highlighted as LaTeX:
+
+```math {source}
+e^{i\pi} + 1 = 0
+```
+
+Without the attribute the same fence typesets as usual. (The examples above
+use an older workaround — a four-backtick outer fence — which also still
+works, as does tagging the block ` ```latex ` directly.)
+
 ## $\KaTeX$ Reference
 
 $\KaTeX$ supports most of $\LaTeX$'s math mode. For the full list of supported commands and symbols:

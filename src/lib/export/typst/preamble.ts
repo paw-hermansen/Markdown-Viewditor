@@ -317,16 +317,17 @@ export function buildPreamble(
 
   // Custom bullet markers (`ul > li::before` content — snowflakes,
   // blossoms, leaves). The glyph travels as a string literal (contract
-  // §1); glyph coverage is per-font-fallback like any text glyph.
+  // §1) and routes through the embedded symbol subset (`__symbols__`);
+  // arbitrary glyphs outside the manifest still get normal system fallback.
   if (sample.bulletMarker) {
     // The marker ink is sampled from `::before` — it is the marker's own
     // color even when it differs from the body ink (that difference is
     // the point), so no body-ink comparison here.
     const markerFill = fill(sample.bulletMarkerFill);
     const marker = textLiteral(sample.bulletMarker);
-    rules.push(
-      `#set list(marker: ${markerFill ? `text(fill: ${markerFill})[${marker}]` : `[${marker}]`})`,
-    );
+    const fontArg = `font: ("__symbols__")`;
+    const args = markerFill ? `fill: ${markerFill}, ${fontArg}` : fontArg;
+    rules.push(`#set list(marker: text(${args})[${marker}])`);
   }
 
   const hrStroke = fill(sample.hrStroke);

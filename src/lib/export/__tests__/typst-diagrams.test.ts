@@ -122,6 +122,19 @@ describe("mermaid fences", () => {
     const doc = await generateTypst(md.parse('```mermaid\nA["q"]\n```', {}));
     expect(doc.main).toContain('#"A[\\"q\\"]"');
   });
+
+  it("renders mermaid {source} as outlined code, never a diagram or error block", async () => {
+    const doc = await generateTypst(
+      md.parse("```mermaid {source}\ngraph LR; A-->B\n```", {}),
+    );
+    expect(doc.main).toContain('#"graph LR; A-->B"');
+    expect(doc.main).toContain('font: ("DejaVu Sans Mono")');
+    expect(doc.main).toContain("#block(inset: 8pt, radius: 4pt, width: 100%)");
+    expect(doc.main).not.toContain('image("image0');
+    expect(doc.main).not.toContain("#align(");
+    expect(doc.main).not.toContain("Mermaid rendering failed");
+    expect(mocks.renderMermaidSvgForTypst).not.toHaveBeenCalled();
+  });
 });
 
 describe("SMILES and Vega-Lite fences", () => {
@@ -146,6 +159,25 @@ describe("SMILES and Vega-Lite fences", () => {
       null,
     );
     expect(doc.warnings).toContain("chart warning");
+  });
+
+  it("renders smiles/vega-lite {source} fences as code without diagram renderers", async () => {
+    for (const [lang, body] of [
+      ["smiles", "CCO"],
+      ["vega-lite", "{}\n"],
+    ] as const) {
+      const doc = await generateTypst(
+        md.parse(`\`\`\`${lang} {source}\n${body}\`\`\``, {}),
+      );
+      expect(doc.main).toContain("#block(inset: 8pt, radius: 4pt");
+      expect(doc.main).not.toContain("#align(");
+      expect(doc.main).not.toContain('image("image0');
+      expect(doc.warnings).toEqual([]);
+    }
+    expect(mocks.renderSmilesSvg).not.toHaveBeenCalled();
+    expect(mocks.ensureSmilesLoaded).not.toHaveBeenCalled();
+    expect(mocks.renderVegaLiteSvgForTypst).not.toHaveBeenCalled();
+    expect(mocks.ensureVegaLoaded).not.toHaveBeenCalled();
   });
 });
 

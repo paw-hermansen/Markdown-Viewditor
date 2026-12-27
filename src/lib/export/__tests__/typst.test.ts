@@ -200,7 +200,7 @@ describe("renderTokens — lists", () => {
     // All-task lists carry no marker at all (the app: `list-style: none`
     // on task items) — `marker: []` is Typst's "no glyph".
     expect(await render("- [ ] todo\n- [x] done")).toBe(
-      '#list(\n  tight: true,\n  marker: [],\n  [#text(font: ("__checkmarks__"))[#"☐ "]#"todo"],\n  [#text(font: ("__checkmarks__"))[#"☑ "]#"done"],\n)',
+      '#list(\n  tight: true,\n  marker: [],\n  [#text(font: ("__symbols__"))[#"☐ "]#"todo"],\n  [#text(font: ("__symbols__"))[#"☑ "]#"done"],\n)',
     );
   });
 
@@ -208,7 +208,7 @@ describe("renderTokens — lists", () => {
     // Parents must not steal nested checkboxes (the Deeply Nested List
     // regression: rows 1-2 showed boxes, the real task rows lost theirs).
     expect(await render("- Level 1\n  - [ ] Level 2\n- [x] Level 3")).toBe(
-      '#list(\n  tight: true,\n  [\n    #"Level 1"\n    #list(\n      tight: true,\n      marker: [],\n      [#text(font: ("__checkmarks__"))[#"☐ "]#"Level 2"],\n    )\n  ],\n  [#text(font: ("__checkmarks__"))[#"☑ "]#"Level 3"],\n)',
+      '#list(\n  tight: true,\n  [\n    #"Level 1"\n    #list(\n      tight: true,\n      marker: [],\n      [#text(font: ("__symbols__"))[#"☐ "]#"Level 2"],\n    )\n  ],\n  [#text(font: ("__symbols__"))[#"☑ "]#"Level 3"],\n)',
     );
   });
 
@@ -243,6 +243,22 @@ describe("renderTokens — code", () => {
     // (The outer 4-space indent is markdown syntax and stripped by the
     // parser — *inner* indentation is what string literals must preserve.)
     expect(await render("```py\nif x:\n    y\n```")).toContain('#"    y"');
+  });
+
+  it("renders {source} fences as code blocks, never math or diagrams", async () => {
+    for (const [lang, body, needle] of [
+      ["math", "\\frac{1}{2}", "frac"],
+      ["vega-lite", '{"mark": "point"}', "point"],
+      ["smiles", "CCO", "CCO"],
+      ["mermaid", "graph LR", "graph LR"],
+    ] as const) {
+      const out = await render(`\`\`\`${lang} {source}\n${body}\n\`\`\``);
+      expect(out).toContain("#block(inset: 8pt, radius: 4pt, width: 100%)");
+      expect(out).toContain(needle);
+      expect(out).not.toContain("#align(");
+      expect(out).not.toContain('#image("math');
+      expect(out).not.toContain("rendering failed");
+    }
   });
 
   it("styles the code pane from the theme's pre chrome", async () => {
@@ -407,8 +423,10 @@ describe("renderInline — images", () => {
       "<details>\n<summary>Click to expand</summary>\n\nhidden body\n\n</details>",
     );
     // Split shape (blank lines): the label and the body blocks wrap into
-    // one card at the closing tag. ▼ = the open state we render.
-    expect(out).toContain("▼ Click to expand");
+    // one card at the closing tag. ▼ = the open state we render, from the
+    // embedded symbol subset.
+    expect(out).toContain('#text(font: ("__symbols__"))[#"▼ "]');
+    expect(out).toContain('#"Click to expand"');
     expect(out).toContain('#"hidden body"');
     expect(out).toContain(
       '#block(stroke: 0.5pt + rgb("#808080"), radius: 4pt, inset: 8pt)[',
@@ -422,7 +440,8 @@ describe("renderInline — images", () => {
       "<details>\n<summary>Click to expand</summary>\nHidden content inside details/summary.\n</details>",
     );
     expect(out).toContain('#"Hidden content inside details/summary."');
-    expect(out).toContain("▼ Click to expand");
+    expect(out).toContain('#text(font: ("__symbols__"))[#"▼ "]');
+    expect(out).toContain('#"Click to expand"');
   });
 
   it("resolves explicit custom heading ids for anchor links", async () => {

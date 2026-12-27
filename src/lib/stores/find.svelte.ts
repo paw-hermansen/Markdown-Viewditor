@@ -19,6 +19,7 @@ import type { FindMatch, FindResult } from "$lib/utils/find-matches";
 import type { FindEdit } from "$lib/utils/editor-find";
 import { projectVisible } from "$lib/utils/visible-projection";
 import type { VisibleProjection } from "$lib/utils/visible-projection";
+import { settingsState } from "$lib/stores/settings.svelte";
 import { editorState } from "$lib/stores/editor.svelte";
 
 /** How the panes show the session; implemented by the page. */
@@ -141,7 +142,7 @@ async function computeSearch(): Promise<{
   result: FindResult;
 }> {
   const source = editorState.content;
-  const projection = await projectVisible(source);
+  const projection = await projectVisible(source, settingsState.prettySymbols);
   const result = findMatches(source, projection, findState.query, {
     caseSensitive: findState.caseSensitive,
     wholeWord: findState.wholeWord,

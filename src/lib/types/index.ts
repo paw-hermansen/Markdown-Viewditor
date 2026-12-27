@@ -2,6 +2,9 @@ export type ViewMode = "split" | "editor" | "viewer";
 
 export type MarkdownLevel = "basic" | "github" | "advanced" | "custom";
 
+/** How aggressively code-block source forms render as math symbols. */
+export type PrettyMode = "off" | "names" | "names+operators";
+
 /** Image resolution multiplier for rasterized ODT outputs (1×/96, 2×/192, 3×/288 DPI). */
 export type OdtRasterResolution = 1 | 2 | 3 | 4;
 
@@ -69,6 +72,12 @@ export interface Settings {
   editorLineNumbers: boolean;
   editorWordWrap: boolean;
   viewerTheme: string;
+  /**
+   * Pretty-symbol display for code blocks (`$lib/highlight/pretty`): known
+   * source forms render as their math symbols (`Nat` → `ℕ`) inside matching
+   * highlight spans. The source and the editor always keep the real text.
+   */
+  prettySymbols: PrettyMode;
   splitRatio: number;
   lastOpenedFile: string | null;
   /**

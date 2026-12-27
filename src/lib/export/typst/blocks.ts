@@ -39,6 +39,10 @@ import { renderDiagramFence } from "./diagrams";
 import { renderCodeBlock } from "./highlight";
 import { barStrokeTypst } from "./theme";
 import {
+  isSourceOnlyFence,
+  sourceHighlightLanguage,
+} from "$lib/extensions/fence-options";
+import {
   renderMathBlock,
   resolveTokenMathOptions,
   type MathRenderOptions,
@@ -56,6 +60,15 @@ interface Block {
   text: string;
   /** Tight-list flow content: attaches to neighbors with `\n`, not `\n\n`. */
   flow: boolean;
+}
+
+/**
+ * A generated marker glyph that must come from one deterministic family.
+ * The Rust font-book pass expands `__symbols__` to the embedded
+ * `Viewditor Symbols` subset (which covers the whole app glyph manifest).
+ */
+function symbolGlyph(glyph: string): string {
+  return `#text(font: ("__symbols__"))[${textLiteral(glyph)}]`;
 }
 
 function joinBlocks(blocks: Block[]): string {
@@ -159,13 +172,11 @@ async function renderListItemContent(
 ): Promise<{ text: string; task: boolean }> {
   const { prefix, tokens: inner } = stripTaskCheckbox(tokens);
   const content = await renderTokens(inner, ctx);
-  // The ballot-box glyphs must come from ONE family: font fallback picks
-  // per glyph, and ☑ arrived from a much larger font than ☐. The Rust
-  // book pass expands `__checkmarks__` to a family covering both.
+  // The ballot-box glyphs must come from ONE deterministic family: the
+  // Rust book pass expands `__symbols__` to the embedded subset covering
+  // the whole app glyph manifest.
   return {
-    text: prefix
-      ? `#text(font: ("__checkmarks__"))[${textLiteral(prefix)}]${content}`
-      : content,
+    text: prefix ? `${symbolGlyph(prefix)}${content}` : content,
     task: prefix !== "",
   };
 }
@@ -785,11 +796,12 @@ export async function renderTokens(
         const language = token.info.trim();
         const fenceLang = language.split(/\s+/)[0].toLowerCase();
         const sourceLine = token.map?.[0] ?? 0;
+        const sourceOnly = isSourceOnlyFence(language);
 
         // ```math fences stay fence tokens (the katex plugin overrides
         // only the HTML renderer) — route them to math rendering, like the
         // ODT exporter does.
-        if (fenceLang === "math") {
+        if (!sourceOnly && fenceLang === "math") {
           blocks.push({
             text: await renderMathBlock(
               token.content,
@@ -805,20 +817,25 @@ export async function renderTokens(
         // Diagram languages render to SVG (PNG via the fallback valve);
         // on render failure the hook warns and returns null — the fence's
         // source is exported as code below (the ODT contract).
-        const diagram = await renderDiagramFence(
-          language,
-          token.content,
-          sourceLine,
-          ctx,
-        );
-        if (diagram) {
-          blocks.push({ text: diagram, flow: false });
-          i++;
-          break;
+        if (!sourceOnly) {
+          const diagram = await renderDiagramFence(
+            language,
+            token.content,
+            sourceLine,
+            ctx,
+          );
+          if (diagram) {
+            blocks.push({ text: diagram, flow: false });
+            i++;
+            break;
+          }
         }
 
+        const codeLanguage = sourceOnly
+          ? (sourceHighlightLanguage(language) ?? "")
+          : fenceLang;
         blocks.push({
-          text: renderCodeBlock(token.content, fenceLang, ctx),
+          text: renderCodeBlock(token.content, codeLanguage, ctx),
           flow: false,
         });
         i++;
@@ -903,9 +920,10 @@ export async function renderTokens(
             : rawText
               ? textLiteral(rawText)
               : "";
-          const inner = [label ? textLiteral(`▼ ${label}`) : "", body]
-            .filter(Boolean)
-            .join("\n\n");
+          const labelMarkup = label
+            ? `${symbolGlyph("▼ ")}${textLiteral(label)}`
+            : "";
+          const inner = [labelMarkup, body].filter(Boolean).join("\n\n");
 
           if (opensDetails && closesDetails) {
             // Whole `<details>…</details>` in one html block.
@@ -917,7 +935,10 @@ export async function renderTokens(
             // block until the matching `</details>`.
             const start = blocks.length;
             if (label) {
-              blocks.push({ text: textLiteral(`▼ ${label}`), flow: false });
+              blocks.push({
+                text: `${symbolGlyph("▼ ")}${textLiteral(label)}`,
+                flow: false,
+              });
             }
             if (body) blocks.push({ text: body, flow: false });
             detailsStack.push(start);

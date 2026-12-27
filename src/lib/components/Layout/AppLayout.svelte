@@ -212,6 +212,9 @@ import { updateStatus } from '$lib/stores/update.svelte';
           <Icon name="download" size={16} />
         </button>
       {/if}
+      <button class="toolbar-btn" onclick={() => void runCommand("settings.open")} use:tooltip title={commandTitle("settings.open")} aria-label="Settings">
+        <Icon name="settings" size={16} />
+      </button>
       <button class="toolbar-btn" onclick={() => void runCommand("help.about")} use:tooltip title={commandTitle("help.about")} aria-label="About">
         <Icon name="info" size={16} />
       </button>

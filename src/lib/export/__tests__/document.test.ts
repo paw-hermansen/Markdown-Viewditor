@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { tauriCoreMock } = await import("../../../test/mocks/tauri-core");
@@ -6,11 +6,36 @@ vi.mock("@tauri-apps/api/core", async () => {
 });
 
 import { buildStandaloneHtml } from "../document";
+import { renderMarkdown } from "$lib/utils/markdown";
+import { setPrettyMode } from "$lib/highlight/pretty/mode";
 
 describe("buildStandaloneHtml", () => {
   beforeEach(() => {
     // jsdom-less test: document.styleSheets is unavailable; the builder
     // falls back to the cssText option.
+  });
+
+  afterEach(() => {
+    setPrettyMode("off");
+  });
+
+  it("exports prettified Lean code and {source} fences as code", async () => {
+    setPrettyMode("names+operators");
+    const markdown =
+      "```lean4\nx : Nat -> Nat\n```\n\n```mermaid {source}\nflowchart TD\n```";
+    const rendered = await renderMarkdown(markdown);
+    const { html } = await buildStandaloneHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    const visible = html.replace(/<[^>]+>/g, "");
+    expect(html).toContain("language-lean4");
+    expect(html).toContain('<span class="hljs-type">ℕ</span>');
+    expect(html).toContain("→");
+    expect(visible).not.toContain("Nat -> Nat");
+    // Source-only fence stays source code, not a rendered diagram.
+    expect(html).toContain("language-mermaid");
+    expect(visible).toContain("flowchart");
+    expect(html).not.toContain("mermaid-block");
   });
 
   it("produces a doctype, <title>, and an inlined <style>", async () => {
@@ -77,6 +102,57 @@ describe("buildStandaloneHtml", () => {
     );
     expect(html).toContain("&lt;script&gt;");
     expect(html).not.toContain("<title><script>");
+  });
+
+  it("does not prettify lean4 {source} in exported HTML", async () => {
+    setPrettyMode("names+operators");
+    const rendered = await renderMarkdown(
+      "```lean4 {source}\nx : Nat -> Nat\n```",
+    );
+    const { html } = await buildStandaloneHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    expect(html).toContain("language-lean4");
+    expect(html).toContain("Nat");
+    expect(html).toContain("-&gt;");
+    expect(html).not.toContain("ℕ");
+    expect(html).not.toContain("→");
+  });
+
+  it("preserves code block classes, language attrs, highlight spans and entities", async () => {
+    const rendered = await renderMarkdown(
+      '```html\n<div class="x">&amp;</div>\n```',
+    );
+    const { html } = await buildStandaloneHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    expect(html).toContain('class="hljs language-html"');
+    expect(html).toContain('<span class="hljs-tag">');
+    expect(html).toContain('&lt;<span class="hljs-name">div</span>');
+    expect(html).toContain("&amp;amp;");
+    expect(html).not.toContain("&amp;lt;");
+  });
+
+  it("inlines the Viewditor Symbols TTF into standalone HTML", async () => {
+    const fontBytes = new Uint8Array([1, 2, 3, 4]);
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Map([["content-type", "font/ttf"]]),
+      arrayBuffer: async () => fontBytes.buffer,
+    })) as unknown as typeof fetch;
+    const cssText =
+      '@font-face{font-family:"Viewditor Symbols";src:url(/assets/ViewditorSymbols.ttf) format("truetype")}';
+    const { html, warnings } = await buildStandaloneHtml(
+      "<p>x</p>",
+      null,
+      "d",
+      { cssText, fetchImpl },
+    );
+    expect(warnings).toEqual([]);
+    expect(html).toContain('font-family:"Viewditor Symbols"');
+    expect(html).toContain("data:font/ttf;base64,");
+    expect(html).not.toContain("ViewditorSymbols.ttf");
   });
 
   it("inlines url() font assets from the collected CSS", async () => {

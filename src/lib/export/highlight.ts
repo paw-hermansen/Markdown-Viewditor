@@ -8,6 +8,8 @@
  */
 import hljs from "highlight.js";
 import { decodeHtmlEntities } from "$lib/utils/escape";
+import { applyPrettyText } from "$lib/highlight/pretty/apply";
+import type { PrettyMode } from "$lib/types";
 
 export const HLJS_COLORS: Record<string, string> = {
   "hljs-keyword": "#d73a49",
@@ -16,10 +18,16 @@ export const HLJS_COLORS: Record<string, string> = {
   "hljs-template-variable": "#d73a49",
   "hljs-type": "#d73a49",
   "hljs-variable.language_": "#d73a49",
+  "hljs-deletion": "#d73a49",
+  // Third-party grammars may carry their own scopes; `hljs-sorry` marks the
+  // Lean 4 attention tokens (`sorry`, `admit`, `#exit`).
+  "hljs-sorry": "#d73a49",
   "hljs-title": "#6f42c1",
   "hljs-title.class_": "#6f42c1",
   "hljs-title.class_.inherited__": "#6f42c1",
   "hljs-title.function_": "#6f42c1",
+  "hljs-class": "#6f42c1",
+  "hljs-function": "#6f42c1",
   "hljs-attr": "#005cc5",
   "hljs-attribute": "#005cc5",
   "hljs-literal": "#005cc5",
@@ -33,6 +41,7 @@ export const HLJS_COLORS: Record<string, string> = {
   "hljs-regexp": "#032f62",
   "hljs-string": "#032f62",
   "hljs-meta .hljs-string": "#032f62",
+  "hljs-link": "#032f62",
   "hljs-built_in": "#e36209",
   "hljs-symbol": "#e36209",
   "hljs-comment": "#6a737d",
@@ -42,7 +51,13 @@ export const HLJS_COLORS: Record<string, string> = {
   "hljs-quote": "#22863a",
   "hljs-selector-tag": "#22863a",
   "hljs-selector-pseudo": "#22863a",
+  "hljs-addition": "#22863a",
   "hljs-subst": "#24292e",
+  "hljs-params": "#24292e",
+  "hljs-punctuation": "#24292e",
+  "hljs-tag": "#24292e",
+  "hljs-strong": "#24292e",
+  "hljs-emphasis": "#24292e",
   "hljs-section": "#005cc5",
   "hljs-bullet": "#735c0f",
 };
@@ -79,6 +94,7 @@ export function hljsToSpans(
   code: string,
   language: string,
   colorMap: Record<string, string> = HLJS_COLORS,
+  pretty: PrettyMode = "off",
 ): HljsSpan[] {
   let result: { value: string };
   try {
@@ -96,8 +112,16 @@ export function hljsToSpans(
 
   while ((m = tagRe.exec(result.value)) !== null) {
     if (m[2] !== undefined) {
+      const classes = stack.flatMap((entry) =>
+        entry.trim().split(/\s+/).filter(Boolean),
+      );
       spans.push({
-        text: decodeHtmlEntities(m[2]),
+        text: applyPrettyText(
+          language,
+          decodeHtmlEntities(m[2]),
+          classes,
+          pretty,
+        ),
         color: lookupColor(colorMap, stack),
       });
     } else if (m[0] === "</span>") {
@@ -120,8 +144,14 @@ export function highlightToLines(
   code: string,
   language: string,
   colorMap: Record<string, string> = HLJS_COLORS,
+  pretty: PrettyMode = "off",
 ): HljsSpan[][] {
-  const spans = hljsToSpans(code.replace(/\n+$/, ""), language, colorMap);
+  const spans = hljsToSpans(
+    code.replace(/\n+$/, ""),
+    language,
+    colorMap,
+    pretty,
+  );
   const lines: HljsSpan[][] = [[]];
   for (const span of spans) {
     const segments = span.text.split("\n");

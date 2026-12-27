@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 vi.mock("@tauri-apps/api/core", async () => {
   const { tauriCoreMock } = await import("../../../test/mocks/tauri-core");
@@ -20,6 +20,42 @@ import {
   stripKatexFontFaces,
 } from "../exporters/html-bundle";
 import { ensureExporters, getExporter } from "../registry.svelte";
+import { renderMarkdown } from "$lib/utils/markdown";
+import { setPrettyMode } from "$lib/highlight/pretty/mode";
+
+describe("html bundle code rendering", () => {
+  afterEach(() => {
+    setPrettyMode("off");
+  });
+
+  it("keeps prettified Lean spans and {source} fences as source code", async () => {
+    setPrettyMode("names+operators");
+    const beforeStyles = new Set(document.querySelectorAll("style"));
+    try {
+      const rendered = await renderMarkdown(
+        "```lean4\nx : Nat -> Nat\n```\n\n```mermaid {source}\nflowchart TD\n```",
+      );
+      const result = await buildBundleHtml(rendered.html, null, "Doc", {
+        cssText: "",
+      });
+      const visible = result.html.replace(/<[^>]+>/g, "");
+      expect(result.html).toContain("language-lean4");
+      expect(result.html).toContain('<span class="hljs-type">ℕ</span>');
+      expect(result.html).toContain("→");
+      expect(visible).not.toContain("Nat -> Nat");
+      expect(result.html).toContain("language-mermaid");
+      expect(visible).toContain("flowchart");
+      expect(result.html).not.toContain('<div class="mermaid-block');
+      expect(result.html).not.toContain("<svg");
+    } finally {
+      // renderMarkdown loads extensions that inject stylesheets into the
+      // jsdom document; later buildBundleHtml tests rely on cssText.
+      for (const style of Array.from(document.querySelectorAll("style"))) {
+        if (!beforeStyles.has(style)) style.remove();
+      }
+    }
+  });
+});
 
 describe("extractFonts", () => {
   it("extracts same-origin font url() references and rewrites CSS", async () => {
@@ -208,6 +244,56 @@ describe("buildBundleHtml", () => {
     expect(result.html).toContain("url(fonts/F.woff2)");
     expect(result.fontEntries).toHaveLength(1);
     expect(result.imageEntries).toHaveLength(1);
+  });
+
+  it("does not prettify lean4 {source} in the HTML bundle", async () => {
+    setPrettyMode("names+operators");
+    const rendered = await renderMarkdown(
+      "```lean4 {source}\nx : Nat -> Nat\n```",
+    );
+    const result = await buildBundleHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    expect(result.html).toContain("language-lean4");
+    expect(result.html).toContain("Nat");
+    expect(result.html).toContain("-&gt;");
+    expect(result.html).not.toContain("ℕ");
+    expect(result.html).not.toContain("→");
+  });
+
+  it("keeps code classes, language attrs, spans and entities in the bundle", async () => {
+    const rendered = await renderMarkdown(
+      '```html\n<div class="x">&amp;</div>\n```',
+    );
+    const result = await buildBundleHtml(rendered.html, null, "Doc", {
+      cssText: "",
+    });
+    expect(result.html).toContain('class="hljs language-html"');
+    expect(result.html).toContain('<span class="hljs-tag">');
+    expect(result.html).toContain('&lt;<span class="hljs-name">div</span>');
+    expect(result.html).toContain("&amp;amp;");
+    expect(result.html).not.toContain("&amp;lt;");
+  });
+
+  it("extracts the Viewditor Symbols TTF into the bundle", async () => {
+    const fontBytes = new Uint8Array([7, 8, 9]);
+    const fetchImpl = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      headers: new Map([["content-type", "font/ttf"]]),
+      arrayBuffer: async () => fontBytes.buffer,
+    })) as unknown as typeof fetch;
+    const css =
+      '@font-face{font-family:"Viewditor Symbols";src:url(fonts/ViewditorSymbols.ttf) format("truetype")}';
+    const result = await buildBundleHtml("<p>x</p>", null, "d", {
+      cssText: css,
+      fetchImpl,
+    });
+    expect(result.warnings).toEqual([]);
+    expect(result.fontEntries).toHaveLength(1);
+    expect(result.fontEntries[0].zipPath).toBe("fonts/ViewditorSymbols.ttf");
+    expect(result.fontEntries[0].mime).toBe("font/ttf");
+    expect(result.html).toContain("url(fonts/ViewditorSymbols.ttf)");
   });
 
   it("mirrors alt text into a title tooltip on exported images", async () => {

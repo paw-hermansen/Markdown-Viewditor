@@ -5,8 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>CustomThemes</title>
 <style>
-:root { color-scheme: dark; --bg-primary: #15171c; --bg-secondary: #1c1f26; --bg-tertiary: #262a33; --bg-hover: rgba(255, 255, 255, 0.08); --text-primary: #eaeaea; --text-secondary: #9aa4b2; --text-muted: #7c8592; --accent: #ff6b81; --accent-tint: rgba(255, 107, 129, 0.2); --accent-danger: #ff6b6b; --accent-strong: #d1294c; --accent-strong-hover: #b82342; --accent-danger-strong: #dc2626; --accent-danger-strong-hover: #b91c1c; --accent-success: #4ade80; --accent-warning: #f59e0b; --accent-warning-tint: rgba(245, 158, 11, 0.15); --accent-snap: #4ade80; --border: #2f343e; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6); --radius-2xs: 2px; --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 9999px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-md: 13px; --text-lg: 14px; --text-xl: 16px; --text-2xl: 20px; --text-3xl: 22px; --weight-medium: 500; --weight-semibold: 600; --weight-bold: 700; --space-0-5: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --z-findbar: 30; --z-modal: 250; --z-overlay: 260; --z-toast: 300; --z-dropdown: 400; --z-palette: 900; --z-tooltip: 1000; --z-topmost: 9999; --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas,
-    "Liberation Mono", monospace; --viewer-bg: var(--bg-primary); --toolbar-highlight: #d4a72c; --find-hit-bg: rgb(98, 81, 36); --find-hit-active-bg: rgb(168, 102, 71); --scrollbar-thumb: var(--text-secondary); --scrollbar-thumb-hover: var(--text-primary); }
+@font-face { font-family: "Viewditor Symbols"; src: url("data:font/ttf;base64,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DgNdZANcyANbWgsFWxQDWgsDWf4DWBQDV/4DVv4DVRsZBVUyA1T+A1P+A1L+A1F9A1D+A08UA07+A00BLQVN/gNMuwNLKANKSRgFSjcDSUMSBUkYA0hFGAVI/gNHQxIFR2QDRkUYBUa7A0UYA0RDEgVENwNDQhEFQxIDQ7gCQEAJBEJBDwVCEQNCuAIAQAkEQUAOBUEPA0G4AcBACQRAPwwFQA4DQLgBgEAJBD8MCQU/DAM/uAFAQGQEPv4DPQEtBT36Azz+AzsoAzr+AzkRQgU5ZAM4MRoFOEsDN/4DNi0UBTb+AzVLAzQwGgU0SwMzMBoFM/4DMhFCBTL+AzEtFAUxGgMwGgMvLRQFLxgDLgkWBS67Ay0sEwUtFAMtuAKAQAkELBARBSwTAyy4AkBAlgQrKiUFK/4DKgkWBSolAykCOgUp/gMo/gMn/gMmDwMlFkIFJUUDJA8DI/4DIg8PBSL+AyEgLQUhfQMgLQMfSwMeEUIFHv4DHf4DHBsZBRz+AxsAEAUbGQMa/gMZ/gMY/gMXFkIFF0YDFhUtBRZCAxUUEAUVLQMUEAMTABAFExQDEhFCBRL+AxEBLQURQgMQDw8FEBEDELgCAEAJBA8ODAUPDwMPuAHAQAkEDg0KBQ4MAw64AYBACQQNDAkFDQoDDbgBQLQEDAkDDLgBAEA3BAv+AwoJFgUK/gMJFgMIEAMH/gMGAS0FBv4DBRQDAwI6BQP6AwIBLQUCOgMBABAFAS0DABADAbgBZIWNASsrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrACsrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysrKysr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ACAARgBvAG4AdABzACAAQwBvAHAAeQByAGkAZwBoAHQACgAtAC0ALQAtAC0ALQAtAC0ALQAtAC0ALQAtAC0ALQAtAC0ALQAtAC0ALQAtAC0ALQAtAC0ALQAtAC0ALQAKAAoAQwBvAHAAeQByAGkAZwBoAHQAIAAoAGMAKQAgADIAMAAwADMAIABiAHkAIABCAGkAdABzAHQAcgBlAGEAbQAsACAASQBuAGMALgAgAEEAbABsACAAUgBpAGcAaAB0AHMAIABSAGUAcwBlAHIAdgBlAGQALgAgAEIAaQB0AHMAdAByAGUAYQBtACAAVgBlAHIAYQAgAGkAcwAgAGEAIAB0AHIAYQBkAGUAbQBhAHIAawAgAG8AZgAgAEIAaQB0AHMAdAByAGUAYQBtACwAIABJAG4AYwAuAAoACgBQAGUAcgBtAGkAcwBzAGkAbwBuACAAaQBzACAAaABlAHIAZQBiAHkAIABnAHIAYQBuAHQAZQBkACwAIABmAHIAZQBlACAAbwBmACAAYwBoAGEAcgBnAGUALAAgAHQAbwAgAGEAbgB5ACAAcABlAHIAcwBvAG4AIABvAGIAdABhAGkAbgBpAG4AZwAgAGEAIABjAG8AcAB5ACAAbwBmACAAdABoAGUAIABmAG8AbgB0AHMAIABhAGMAYwBvAG0AcABhAG4AeQBpAG4AZwAgAHQAaABpAHMAIABsAGkAYwBlAG4AcwBlACAAKAAiAEYAbwBuAHQAcwAiACkAIABhAG4AZAAgAGEAcwBzAG8AYwBpAGEAdABlAGQAIABkAG8AYwB1AG0AZQBuAHQAYQB0AGkAbwBuACAAZgBpAGwAZQBzACAAKAB0AGgAZQAgACIARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAiACkALAAgAHQAbwAgAHIAZQBwAHIAbwBkAHUAYwBlACAAYQBuAGQAIABkAGkAcwB0AHIAaQBiAHUAdABlACAAdABoAGUAIABGAG8AbgB0ACAAUwBvAGYAdAB3AGEAcgBlACwAIABpAG4AYwBsAHUAZABpAG4AZwAgAHcAaQB0AGgAbwB1AHQAIABsAGkAbQBpAHQAYQB0AGkAbwBuACAAdABoAGUAIAByAGkAZwBoAHQAcwAgAHQAbwAgAHUAcwBlACwAIABjAG8AcAB5ACwAIABtAGUAcgBnAGUALAAgAHAAdQBiAGwAaQBzAGgALAAgAGQAaQBzAHQAcgBpAGIAdQB0AGUALAAgAGEAbgBkAC8AbwByACAAcwBlAGwAbAAgAGMAbwBwAGkAZQBzACAAbwBmACAAdABoAGUAIABGAG8AbgB0ACAAUwBvAGYAdAB3AGEAcgBlACwAIABhAG4AZAAgAHQAbwAgAHAAZQByAG0AaQB0ACAAcABlAHIAcwBvAG4AcwAgAHQAbwAgAHcAaABvAG0AIAB0AGgAZQAgAEYAbwBuAHQAIABTAG8AZgB0AHcAYQByAGUAIABpAHMAIABmAHUAcgBuAGkAcwBoAGUAZAAgAHQAbwAgAGQAbwAgAHMAbwAsACAAcwB1AGIAagBlAGMAdAAgAHQAbwAgAHQAaABlACAAZgBvAGwAbABvAHcAaQBuAGcAIABjAG8AbgBkAGkAdABpAG8AbgBzADoACgAKAFQAaABlACAAYQBiAG8AdgBlACAAYwBvAHAAeQByAGkAZwBoAHQAIABhAG4AZAAgAHQAcgBhAGQAZQBtAGEAcgBrACAAbgBvAHQAaQBjAGUAcwAgAGEAbgBkACAAdABoAGkAcwAgAHAAZQByAG0AaQBzAHMAaQBvAG4AIABuAG8AdABpAGMAZQAgAHMAaABhAGwAbAAgAGIAZQAgAGkAbgBjAGwAdQBkAGUAZAAgAGkAbgAgAGEAbABsACAAYwBvAHAAaQBlAHMAIABvAGYAIABvAG4AZQAgAG8AcgAgAG0AbwByAGUAIABvAGYAIAB0AGgAZQAgAEYAbwBuAHQAIABTAG8AZgB0AHcAYQByAGUAIAB0AHkAcABlAGYAYQBjAGUAcwAuAAoACgBUAGgAZQAgAEYAbwBuAHQAIABTAG8AZgB0AHcAYQByAGUAIABtAGEAeQAgAGIAZQAgAG0AbwBkAGkAZgBpAGUAZAAsACAAYQBsAHQAZQByAGUAZAAsACAAbwByACAAYQBkAGQAZQBkACAAdABvACwAIABhAG4AZAAgAGkAbgAgAHAAYQByAHQAaQBjAHUAbABhAHIAIAB0AGgAZQAgAGQAZQBzAGkAZwBuAHMAIABvAGYAIABnAGwAeQBwAGgAcwAgAG8AcgAgAGMAaABhAHIAYQBjAHQAZQByAHMAIABpAG4AIAB0AGgAZQAgAEYAbwBuAHQAcwAgAG0AYQB5ACAAYgBlACAAbQBvAGQAaQBmAGkAZQBkACAAYQBuAGQAIABhAGQAZABpAHQAaQBvAG4AYQBsACAAZwBsAHkAcABoAHMAIABvAHIAIAAgAG8AcgAgAGMAaABhAHIAYQBjAHQAZQByAHMAIABtAGEAeQAgAGIAZQAgAGEAZABkAGUAZAAgAHQAbwAgAHQAaABlACAARgBvAG4AdABzACwAIABvAG4AbAB5ACAAaQBmACAAdABoAGUAIABmAG8AbgB0AHMAIABhAHIAZQAgAHIAZQBuAGEAbQBlAGQAIAB0AG8AIABuAGEAbQBlAHMAIABuAG8AdAAgAGMAbwBuAHQAYQBpAG4AaQBuAGcAIABlAGkAdABoAGUAcgAgAHQAaABlACAAdwBvAHIAZABzACAAIgBCAGkAdABzAHQAcgBlAGEAbQAiACAAbwByACAAdABoAGUAIAB3AG8AcgBkACAAIgBWAGUAcgBhACIALgAKAAoAVABoAGkAcwAgAEwAaQBjAGUAbgBzAGUAIABiAGUAYwBvAG0AZQBzACAAbgB1AGwAbAAgAGEAbgBkACAAdgBvAGkAZAAgAHQAbwAgAHQAaABlACAAZQB4AHQAZQBuAHQAIABhAHAAcABsAGkAYwBhAGIAbABlACAAdABvACAARgBvAG4AdABzACAAbwByACAARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAgAHQAaABhAHQAIABoAGEAcwAgAGIAZQBlAG4AIABtAG8AZABpAGYAaQBlAGQAIABhAG4AZAAgAGkAcwAgAGQAaQBzAHQAcgBpAGIAdQB0AGUAZAAgAHUAbgBkAGUAcgAgAHQAaABlACAAIgBCAGkAdABzAHQAcgBlAGEAbQAgAFYAZQByAGEAIgAgAG4AYQBtAGUAcwAuAAoACgBUAGgAZQAgAEYAbwBuAHQAIABTAG8AZgB0AHcAYQByAGUAIABtAGEAeQAgAGIAZQAgAHMAbwBsAGQAIABhAHMAIABwAGEAcgB0ACAAbwBmACAAYQAgAGwAYQByAGcAZQByACAAcwBvAGYAdAB3AGEAcgBlACAAcABhAGMAawBhAGcAZQAgAGIAdQB0ACAAbgBvACAAYwBvAHAAeQAgAG8AZgAgAG8AbgBlACAAbwByACAAbQBvAHIAZQAgAG8AZgAgAHQAaABlACAARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAgAHQAeQBwAGUAZgBhAGMAZQBzACAAbQBhAHkAIABiAGUAIABzAG8AbABkACAAYgB5ACAAaQB0AHMAZQBsAGYALgAKAAoAVABIAEUAIABGAE8ATgBUACAAUwBPAEYAVABXAEEAUgBFACAASQBTACAAUABSAE8AVgBJAEQARQBEACAAIgBBAFMAIABJAFMAIgAsACAAVwBJAFQASABPAFUAVAAgAFcAQQBSAFIAQQBOAFQAWQAgAE8ARgAgAEEATgBZACAASwBJAE4ARAAsACAARQBYAFAAUgBFAFMAUwAgAE8AUgAgAEkATQBQAEwASQBFAEQALAAgAEkATgBDAEwAVQBEAEkATgBHACAAQgBVAFQAIABOAE8AVAAgAEwASQBNAEkAVABFAEQAIABUAE8AIABBAE4AWQAgAFcAQQBSAFIAQQBOAFQASQBFAFMAIABPAEYAIABNAEUAUgBDAEgAQQBOAFQAQQBCAEkATABJAFQAWQAsACAARgBJAFQATgBFAFMAUwAgAEYATwBSACAAQQAgAFAAQQBSAFQASQBDAFUATABBAFIAIABQAFUAUgBQAE8AUwBFACAAQQBOAEQAIABOAE8ATgBJAE4ARgBSAEkATgBHAEUATQBFAE4AVAAgAE8ARgAgAEMATwBQAFkAUgBJAEcASABUACwAIABQAEEAVABFAE4AVAAsACAAVABSAEEARABFAE0AQQBSAEsALAAgAE8AUgAgAE8AVABIAEUAUgAgAFIASQBHAEgAVAAuACAASQBOACAATgBPACAARQBWAEUATgBUACAAUwBIAEEATABMACAAQgBJAFQAUwBUAFIARQBBAE0AIABPAFIAIABUAEgARQAgAEcATgBPAE0ARQAgAEYATwBVAE4ARABBAFQASQBPAE4AIABCAEUAIABMAEkAQQBCAEwARQAgAEYATwBSACAAQQBOAFkAIABDAEwAQQBJAE0ALAAgAEQAQQBNAEEARwBFAFMAIABPAFIAIABPAFQASABFAFIAIABMAEkAQQBCAEkATABJAFQAWQAsACAASQBOAEMATABVAEQASQBOAEcAIABBAE4AWQAgAEcARQBOAEUAUgBBAEwALAAgAFMAUABFAEMASQBBAEwALAAgAEkATgBEAEkAUgBFAEMAVAAsACAASQBOAEMASQBEAEUATgBUAEEATAAsACAATwBSACAAQwBPAE4AUwBFAFEAVQBFAE4AVABJAEEATAAgAEQAQQBNAEEARwBFAFMALAAgAFcASABFAFQASABFAFIAIABJAE4AIABBAE4AIABBAEMAVABJAE8ATgAgAE8ARgAgAEMATwBOAFQAUgBBAEMAVAAsACAAVABPAFIAVAAgAE8AUgAgAE8AVABIAEUAUgBXAEkAUwBFACwAIABBAFIASQBTAEkATgBHACAARgBSAE8ATQAsACAATwBVAFQAIABPAEYAIABUAEgARQAgAFUAUwBFACAATwBSACAASQBOAEEAQgBJAEwASQBUAFkAIABUAE8AIABVAFMARQAgAFQASABFACAARgBPAE4AVAAgAFMATwBGAFQAVwBBAFIARQAgAE8AUgAgAEYAUgBPAE0AIABPAFQASABFAFIAIABEAEUAQQBMAEkATgBHAFMAIABJAE4AIABUAEgARQAgAEYATwBOAFQAIABTAE8ARgBUAFcAQQBSAEUALgAKAAoARQB4AGMAZQBwAHQAIABhAHMAIABjAG8AbgB0AGEAaQBuAGUAZAAgAGkAbgAgAHQAaABpAHMAIABuAG8AdABpAGMAZQAsACAAdABoAGUAIABuAGEAbQBlAHMAIABvAGYAIABHAG4AbwBtAGUALAAgAHQAaABlACAARwBuAG8AbQBlACAARgBvAHUAbgBkAGEAdABpAG8AbgAsACAAYQBuAGQAIABCAGkAdABzAHQAcgBlAGEAbQAgAEkAbgBjAC4ALAAgAHMAaABhAGwAbAAgAG4AbwB0ACAAYgBlACAAdQBzAGUAZAAgAGkAbgAgAGEAZAB2AGUAcgB0AGkAcwBpAG4AZwAgAG8AcgAgAG8AdABoAGUAcgB3AGkAcwBlACAAdABvACAAcAByAG8AbQBvAHQAZQAgAHQAaABlACAAcwBhAGwAZQAsACAAdQBzAGUAIABvAHIAIABvAHQAaABlAHIAIABkAGUAYQBsAGkAbgBnAHMAIABpAG4AIAB0AGgAaQBzACAARgBvAG4AdAAgAFMAbwBmAHQAdwBhAHIAZQAgAHcAaQB0AGgAbwB1AHQAIABwAHIAaQBvAHIAIAB3AHIAaQB0AHQAZQBuACAAYQB1AHQAaABvAHIAaQB6AGEAdABpAG8AbgAgAGYAcgBvAG0AIAB0AGgAZQAgAEcAbgBvAG0AZQAgAEYAbwB1AG4AZABhAHQAaQBvAG4AIABvAHIAIABCAGkAdABzAHQAcgBlAGEAbQAgAEkAbgBjAC4ALAAgAHIAZQBzAHAAZQBjAHQAaQB2AGUAbAB5AC4AIABGAG8AcgAgAGYAdQByAHQAaABlAHIAIABpAG4AZgBvAHIAbQBhAHQAaQBvAG4ALAAgAGMAbwBuAHQAYQBjAHQAOgAgAGYAbwBuAHQAcwAgAGEAdAAgAGcAbgBvAG0AZQAgAGQAbwB0ACAAbwByAGcALgAgAAoAaAB0AHQAcAA6AC8ALwBkAGUAagBhAHYAdQAuAHMAbwB1AHIAYwBlAGYAbwByAGcAZQAuAG4AZQB0AC8AdwBpAGsAaQAvAGkAbgBkAGUAeAAuAHAAaABwAC8ATABpAGMAZQBuAHMAZQADAAAAAAAA/9gAWgAAAAEAAAAAAAAAAAAAAAAAAAAAAAAAAgAIAAL//wADAAEAAAAMAAAAAAAAAAIAAQABABwAAQAAAAEAAAAKABwAHgABREZMVAAIAAQAAAAA//8AAAAAAAAAAQAAAAoAPgBAAAZERkxUACZhcmFiADBjeXJsADBncmVrADBsYW8gADBsYXRuADAABAAAAAD//wAAAAAAAAAAAAAAAA==") format("truetype"); font-style: normal; font-weight: 400; font-display: swap; }
+:root { color-scheme: dark; --bg-primary: #15171c; --bg-secondary: #1c1f26; --bg-tertiary: #262a33; --bg-hover: rgba(255, 255, 255, 0.08); --text-primary: #eaeaea; --text-secondary: #9aa4b2; --text-muted: #7c8592; --accent: #ff6b81; --accent-tint: rgba(255, 107, 129, 0.2); --accent-danger: #ff6b6b; --accent-strong: #d1294c; --accent-strong-hover: #b82342; --accent-danger-strong: #dc2626; --accent-danger-strong-hover: #b91c1c; --accent-success: #4ade80; --accent-warning: #f59e0b; --accent-warning-tint: rgba(245, 158, 11, 0.15); --accent-snap: #4ade80; --border: #2f343e; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.4); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.45); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.55); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.6); --radius-2xs: 2px; --radius-xs: 4px; --radius-sm: 6px; --radius-md: 8px; --radius-lg: 12px; --radius-full: 9999px; --text-2xs: 10px; --text-xs: 11px; --text-sm: 12px; --text-md: 13px; --text-lg: 14px; --text-xl: 16px; --text-2xl: 20px; --text-3xl: 22px; --weight-medium: 500; --weight-semibold: 600; --weight-bold: 700; --space-0-5: 2px; --space-1: 4px; --space-2: 8px; --space-3: 12px; --space-4: 16px; --space-5: 24px; --space-6: 32px; --z-findbar: 30; --z-modal: 250; --z-overlay: 260; --z-toast: 300; --z-dropdown: 400; --z-palette: 900; --z-tooltip: 1000; --z-topmost: 9999; --font-sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI",
+    "Viewditor Symbols", sans-serif; --font-mono: ui-monospace, "SF Mono", "Cascadia Mono", "Segoe UI Mono", Menlo, Consolas,
+    "Liberation Mono", "Viewditor Symbols", monospace; --viewer-bg: var(--bg-primary); --toolbar-highlight: #d4a72c; --find-hit-bg: rgb(98, 81, 36); --find-hit-active-bg: rgb(168, 102, 71); --scrollbar-thumb: var(--text-secondary); --scrollbar-thumb-hover: var(--text-primary); }
 [data-theme="light"] { color-scheme: light; --bg-primary: #fafafa; --bg-secondary: #ffffff; --bg-tertiary: #f5f5f5; --bg-hover: rgba(0, 0, 0, 0.05); --text-primary: #2d2d2d; --text-secondary: #6b7280; --text-muted: #9ca3af; --accent: #e94560; --accent-tint: rgba(233, 69, 96, 0.2); --accent-danger: #dc2626; --accent-success: #16a34a; --accent-warning: #d97706; --accent-warning-tint: rgba(217, 119, 6, 0.12); --accent-snap: #16a34a; --border: #e5e7eb; --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.15); --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.15); --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.3); --shadow-xl: 0 16px 48px rgba(0, 0, 0, 0.3); --toolbar-highlight: #fde68a; --find-hit-bg: rgb(250, 223, 186); --find-hit-active-bg: rgb(246, 164, 112); }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0px; margin: -1px; overflow: hidden; clip: rect(0px, 0px, 0px, 0px); white-space: nowrap; border-width: 0px; }
 * { margin: 0px; padding: 0px; box-sizing: border-box; }
@@ -1563,187 +1565,275 @@ deliberately target diagram internals (e.g. <code>#viewer-content svg text</code
 there is no way to fully prevent that.</p>
 <h2 id="reference" data-line="1053">Reference</h2>
 <h3 id="highlightjs-token-reference" data-line="1055">Highlight.js Token Reference</h3>
-<p data-line="1057">The following <code>.hljs-*</code> classes are emitted by the app’s registered languages
-(JavaScript, TypeScript, Python, CSS, XML, HTML, JSON, Bash, Markdown, SQL):</p>
-<table data-line="1060">
+<p data-line="1057">Every fenced code block renders as <code>&lt;pre&gt;&lt;code class=&quot;hljs&quot;&gt;</code> and each syntax
+token carries one of the <code>.hljs-*</code> classes below. The app registers more than
+100 languages (<a href="HighlightedLanguages.md" data-href="HighlightedLanguages.md">Highlighted Languages</a> lists every
+fence ID);
+which classes a language emits
+varies, so the table lists token <em>kinds</em> with representative languages rather
+than every combination.</p>
+<p data-line="1065">The export palettes key these same classes — <code>HLJS_COLORS</code> in
+<code>src/lib/export/highlight.ts</code> is the authoritative list, and the grammar
+contract test (<code>src/lib/highlight/__tests__/grammars-contract.test.ts</code>)
+guarantees every class any registered language emits is covered there. Style a
+class from this table and it works in the viewer <em>and</em> in the exports.</p>
+<table data-line="1071">
 <thead>
 <tr>
 <th>Class</th>
-<th>Produced by</th>
+<th>Token</th>
+<th>Emitted by (representative)</th>
 </tr>
 </thead>
 <tbody>
 <tr>
 <td><code>.hljs</code></td>
 <td>Base class on every code block</td>
+<td>—</td>
 </tr>
 <tr>
 <td><code>.hljs-keyword</code></td>
-<td>JS/TS, Python, CSS, XML, Bash, SQL</td>
-</tr>
-<tr>
-<td><code>.hljs-string</code></td>
-<td>JS/TS, Python, CSS, XML, Bash, Markdown, SQL</td>
-</tr>
-<tr>
-<td><code>.hljs-number</code></td>
-<td>JS/TS, Python, CSS, Bash, SQL</td>
-</tr>
-<tr>
-<td><code>.hljs-comment</code></td>
-<td>JS/TS, Python, SQL, Bash</td>
-</tr>
-<tr>
-<td><code>.hljs-doctag</code></td>
-<td>JS/TS (JSDoc <code>@tags</code>)</td>
-</tr>
-<tr>
-<td><code>.hljs-literal</code></td>
-<td>JSON (<code>true</code>/<code>false</code>/<code>null</code>), Markdown</td>
-</tr>
-<tr>
-<td><code>.hljs-regexp</code></td>
-<td>JS/TS</td>
+<td>Keywords and commands</td>
+<td>most languages</td>
 </tr>
 <tr>
 <td><code>.hljs-built_in</code></td>
+<td>Built-in functions/types</td>
 <td>JS/TS, Python, CSS, SQL</td>
 </tr>
 <tr>
 <td><code>.hljs-type</code></td>
-<td>JS/TS (JSDoc), Python, SQL</td>
+<td>Type names</td>
+<td>JS/TS, Python, Java, Haskell</td>
+</tr>
+<tr>
+<td><code>.hljs-literal</code></td>
+<td><code>true</code>, <code>false</code>, <code>null</code></td>
+<td>JSON, JS, Markdown</td>
+</tr>
+<tr>
+<td><code>.hljs-number</code></td>
+<td>Numeric literals</td>
+<td>most languages</td>
+</tr>
+<tr>
+<td><code>.hljs-string</code></td>
+<td>String literals</td>
+<td>most languages</td>
+</tr>
+<tr>
+<td><code>.hljs-regexp</code></td>
+<td>Regex literals</td>
+<td>JS/TS, Ruby</td>
+</tr>
+<tr>
+<td><code>.hljs-comment</code></td>
+<td>Comments</td>
+<td>most languages</td>
+</tr>
+<tr>
+<td><code>.hljs-doctag</code></td>
+<td><code>@tags</code> in doc comments</td>
+<td>JS/TS (JSDoc)</td>
 </tr>
 <tr>
 <td><code>.hljs-meta</code></td>
-<td>JS/TS, Python, XML, CSS</td>
+<td>Preprocessor/directive lines, shebangs</td>
+<td>C/C++, Python, XML, PHP</td>
+</tr>
+<tr>
+<td><code>.hljs-subst</code></td>
+<td>Template/f-string interpolation</td>
+<td>JS/TS, Python, Ruby</td>
+</tr>
+<tr>
+<td><code>.hljs-variable</code></td>
+<td>Identifiers</td>
+<td>JS/TS, Python, Bash, SQL</td>
+</tr>
+<tr>
+<td><code>.hljs-variable.language_</code></td>
+<td><code>this</code>, <code>self</code></td>
+<td>JS/TS, Python</td>
+</tr>
+<tr>
+<td><code>.hljs-variable.constant_</code></td>
+<td>SCREAMING_CASE constants</td>
+<td>JS/TS</td>
+</tr>
+<tr>
+<td><code>.hljs-params</code></td>
+<td>Function parameter lists</td>
+<td>JS/TS, Python, C, Java</td>
+</tr>
+<tr>
+<td><code>.hljs-property</code></td>
+<td>Object properties</td>
+<td>JS/TS</td>
+</tr>
+<tr>
+<td><code>.hljs-function</code></td>
+<td>Function names at calls/definitions</td>
+<td>C, C++, Go, PHP, Kotlin</td>
+</tr>
+<tr>
+<td><code>.hljs-class</code></td>
+<td>Class declarations</td>
+<td>Dart, Kotlin</td>
 </tr>
 <tr>
 <td><code>.hljs-title</code></td>
+<td>Declared names</td>
+<td>Bash, Python, LaTeX</td>
+</tr>
+<tr>
+<td><code>.hljs-title.function_</code></td>
+<td>Function declarations</td>
 <td>JS/TS, Python, Bash</td>
 </tr>
 <tr>
 <td><code>.hljs-title.class_</code></td>
-<td>JS/TS (class declarations)</td>
-</tr>
-<tr>
-<td><code>.hljs-title.function_</code></td>
-<td>JS/TS, Python, Bash</td>
-</tr>
-<tr>
-<td><code>.hljs-title.class_.inherited__</code></td>
-<td>JS/TS (extends)</td>
-</tr>
-<tr>
-<td><code>.hljs-function</code></td>
-<td>JS/TS (arrow fns), Bash</td>
-</tr>
-<tr>
-<td><code>.hljs-attr</code></td>
-<td>JS/TS, CSS, JSON, XML</td>
-</tr>
-<tr>
-<td><code>.hljs-attribute</code></td>
-<td>CSS (properties, media features)</td>
-</tr>
-<tr>
-<td><code>.hljs-variable</code></td>
-<td>JS/TS, Python, Bash, SQL</td>
-</tr>
-<tr>
-<td><code>.hljs-variable.language</code></td>
-<td>JS/TS (<code>this</code>), Python (<code>self</code>)</td>
-</tr>
-<tr>
-<td><code>.hljs-variable.constant</code></td>
-<td>JS/TS (SCREAMING_CASE)</td>
-</tr>
-<tr>
-<td><code>.hljs-params</code></td>
-<td>JS/TS, Python</td>
-</tr>
-<tr>
-<td><code>.hljs-property</code></td>
+<td>Class declarations</td>
 <td>JS/TS</td>
 </tr>
 <tr>
-<td><code>.hljs-operator</code></td>
-<td>SQL</td>
+<td><code>.hljs-title.class_.inherited__</code></td>
+<td>Superclass names</td>
+<td>JS/TS</td>
 </tr>
 <tr>
-<td><code>.hljs-punctuation</code></td>
-<td>JSON</td>
+<td><code>.hljs-attr</code></td>
+<td>Attribute/field names</td>
+<td>XML, JSON, CSS</td>
 </tr>
 <tr>
-<td><code>.hljs-subst</code></td>
-<td>JS/TS, Python, Bash (template/f-string interpolation)</td>
+<td><code>.hljs-attribute</code></td>
+<td>CSS properties, media features</td>
+<td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-tag</code></td>
+<td>Markup tags and brackets</td>
 <td>XML</td>
 </tr>
 <tr>
 <td><code>.hljs-name</code></td>
+<td>Tag names</td>
 <td>XML</td>
 </tr>
 <tr>
 <td><code>.hljs-symbol</code></td>
-<td>XML (entities), Markdown</td>
+<td>Entities, symbolic names</td>
+<td>XML, Smalltalk</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-tag</code></td>
+<td>Type selectors</td>
 <td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-id</code></td>
+<td>ID selectors</td>
 <td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-class</code></td>
+<td>Class selectors</td>
 <td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-attr</code></td>
+<td>Attribute selectors</td>
 <td>CSS</td>
 </tr>
 <tr>
 <td><code>.hljs-selector-pseudo</code></td>
+<td>Pseudo-classes</td>
 <td>CSS</td>
 </tr>
 <tr>
+<td><code>.hljs-operator</code></td>
+<td>Operators</td>
+<td>SQL, Rust</td>
+</tr>
+<tr>
+<td><code>.hljs-punctuation</code></td>
+<td>Structural punctuation</td>
+<td>JSON, Rust, most grammars</td>
+</tr>
+<tr>
 <td><code>.hljs-section</code></td>
-<td>Markdown (headings)</td>
+<td>Headings and sections</td>
+<td>Markdown, x86asm, LaTeX</td>
 </tr>
 <tr>
 <td><code>.hljs-bullet</code></td>
-<td>Markdown (list markers)</td>
+<td>List markers</td>
+<td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-quote</code></td>
+<td>Blockquote text</td>
 <td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-link</code></td>
+<td>Link text and URLs</td>
 <td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-strong</code></td>
+<td>Bold</td>
 <td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-emphasis</code></td>
+<td>Italic</td>
 <td>Markdown</td>
 </tr>
 <tr>
 <td><code>.hljs-code</code></td>
+<td>Inline code</td>
 <td>Markdown</td>
+</tr>
+<tr>
+<td><code>.hljs-formula</code></td>
+<td>Math spans</td>
+<td>Markdown</td>
+</tr>
+<tr>
+<td><code>.hljs-addition</code></td>
+<td>Added lines</td>
+<td>Diff</td>
+</tr>
+<tr>
+<td><code>.hljs-deletion</code></td>
+<td>Removed lines</td>
+<td>Diff</td>
+</tr>
+<tr>
+<td><code>.hljs-sorry</code></td>
+<td>Attention markers (<code>sorry</code>, <code>admit</code>)</td>
+<td>Lean 4 (third-party grammar)</td>
+</tr>
+<tr>
+<td><code>.hljs-template-tag</code></td>
+<td>Template-language tags</td>
+<td>Handlebars, Twig, Django</td>
+</tr>
+<tr>
+<td><code>.hljs-template-variable</code></td>
+<td>Template-language variables</td>
+<td>Handlebars, Twig, Django</td>
 </tr>
 </tbody>
 </table>
-<p data-line="1104">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
-<code>hljs-</code> prefix, subsequent parts get trailing underscores).</p>
-<h3 id="markdown-element-reference" data-line="1107">Markdown Element Reference</h3>
-<p data-line="1109">Markdown syntax is converted to HTML elements inside the viewer:</p>
-<table data-line="1111">
+<p data-line="1122">Tiered scopes like <code>title.class</code> become <code>.hljs-title.class_</code> (first part gets
+<code>hljs-</code> prefix, subsequent parts get trailing underscores). Compound scopes
+are styled with the dotted selector (<code>.hljs-title.function_</code>); <code>.hljs-meta .hljs-string</code> (with a space) targets strings nested inside meta spans.</p>
+<h3 id="markdown-element-reference" data-line="1127">Markdown Element Reference</h3>
+<p data-line="1129">Markdown syntax is converted to HTML elements inside the viewer:</p>
+<table data-line="1131">
 <thead>
 <tr>
 <th>Markdown</th>
@@ -1817,10 +1907,10 @@ there is no way to fully prevent that.</p>
 </tr>
 </tbody>
 </table>
-<h3 id="raw-html-elements" data-line="1130">Raw HTML Elements</h3>
-<p data-line="1132">The following HTML elements can be used directly in markdown (with raw HTML
+<h3 id="raw-html-elements" data-line="1150">Raw HTML Elements</h3>
+<p data-line="1152">The following HTML elements can be used directly in markdown (with raw HTML
 enabled) and styled with custom themes:</p>
-<table data-line="1135">
+<table data-line="1155">
 <thead>
 <tr>
 <th>HTML</th>
@@ -1854,10 +1944,10 @@ enabled) and styled with custom themes:</p>
 </tr>
 </tbody>
 </table>
-<h3 id="yaml-frontmatter-styling" data-line="1144">YAML Frontmatter Styling</h3>
-<p data-line="1146">When a markdown file has YAML frontmatter, it is rendered as a card above the
+<h3 id="yaml-frontmatter-styling" data-line="1164">YAML Frontmatter Styling</h3>
+<p data-line="1166">When a markdown file has YAML frontmatter, it is rendered as a card above the
 content. Skill files (with <code>name</code> and <code>description</code>) get special treatment:</p>
-<table data-line="1149">
+<table data-line="1169">
 <thead>
 <tr>
 <th>Class</th>
@@ -1891,9 +1981,9 @@ content. Skill files (with <code>name</code> and <code>description</code>) get s
 </tr>
 </tbody>
 </table>
-<h3 id="additional-styling-selectors" data-line="1158">Additional Styling Selectors</h3>
-<p data-line="1160">These CSS selectors can be used for more granular control over viewer elements:</p>
-<table data-line="1162">
+<h3 id="additional-styling-selectors" data-line="1178">Additional Styling Selectors</h3>
+<p data-line="1180">These CSS selectors can be used for more granular control over viewer elements:</p>
+<table data-line="1182">
 <thead>
 <tr>
 <th>Selector</th>

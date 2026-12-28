@@ -89,6 +89,11 @@
   };
 
   export type IconName = keyof typeof ICONS;
+
+  /** Path markup for runtime-created controls (mounted outside Svelte). */
+  export function iconPaths(name: IconName): string {
+    return ICONS[name];
+  }
 </script>
 
 <script lang="ts">

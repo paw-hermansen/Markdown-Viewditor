@@ -11,6 +11,7 @@ import type { MarkdownRenderEnv } from "$lib/extensions/types";
 import { filterExportSkipped } from "$lib/export/skip";
 import { initMarkdownIt } from "./markdown-it-setup";
 import { normalizeFootnoteLineMaps } from "./markdown-it-setup";
+import { createCodeBlockCollector } from "./code-block-copy";
 
 export interface RenderOptions {
   /**
@@ -30,6 +31,11 @@ export interface RenderOptions {
    * more units of work.
    */
   onHeavyRenderWork?: MarkdownRenderEnv["onHeavyRenderWork"];
+  /**
+   * Viewer-only: collect each code block's raw source and stamp its `<pre>`
+   * with a copy marker. Off by default so exports/print HTML is unchanged.
+   */
+  collectCodeBlocks?: boolean;
 }
 
 export function extractFrontmatter(
@@ -78,6 +84,12 @@ export async function renderMarkdown(
     if (options.onHeavyRenderWork) {
       env.onHeavyRenderWork = options.onHeavyRenderWork;
     }
+    const codeBlockCollector = options.collectCodeBlocks
+      ? createCodeBlockCollector()
+      : undefined;
+    if (codeBlockCollector) {
+      env.codeBlockCollector = codeBlockCollector;
+    }
     let tokens = parser.parse(content, env);
     if (options.forExport) {
       tokens = filterExportSkipped(tokens, env);
@@ -91,7 +103,12 @@ export async function renderMarkdown(
       frontmatter = extractFrontmatter(env.frontmatter);
     }
 
-    return { html, frontmatter, tokens };
+    return {
+      html,
+      frontmatter,
+      tokens,
+      ...(codeBlockCollector ? { codeBlocks: codeBlockCollector.blocks } : {}),
+    };
   } catch (error) {
     console.error("Markdown parse error:", error);
     return {

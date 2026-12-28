@@ -22,9 +22,14 @@
   } from '$lib/extensions/katex/math-tag-fit';
   import { settingsState } from '$lib/stores/settings.svelte';
   import { openUrl, openPath } from '@tauri-apps/plugin-opener';
+  import { writeText } from '@tauri-apps/plugin-clipboard-manager';
   import type { Frontmatter } from '$lib/types';
+  import type { CodeBlockSource } from '$lib/utils/code-block-copy';
+  import { attachCodeCopy, type CodeCopyController } from './code-copy';
   import Spinner from '$lib/components/Spinner.svelte';
+  import { toast } from '$lib/stores/toast.svelte';
   import '$lib/styles/markdown.css';
+  import '$lib/styles/viewer-code-copy.css';
 
   function isMarkdownFile(path: string): boolean {
     const lower = path.toLowerCase();
@@ -60,6 +65,9 @@
 
   let html = $state('');
   let frontmatter: Frontmatter | null = $state(null);
+  let codeBlocks = $state<CodeBlockSource[]>([]);
+  let codeCopyStatus = $state('');
+  let codeCopyAnnounceSeq = 0;
   let renderKey = $state(0);
   let viewerElement: HTMLDivElement | undefined = $state(undefined);
   let viewerContentElement: HTMLDivElement | undefined = $state(undefined);
@@ -111,6 +119,7 @@
       if (untrack(() => hidden)) return;
       const result = await renderMarkdown(currentContent, fileState.currentFile, {
         onHeavyRenderWork: heavyWorkOverlay(raiseBusy),
+        collectCodeBlocks: true,
       });
       if (!scheduler.isCurrent(generation)) return;
       // A pretty-symbols change re-renders to REBUILD the DOM: the previous
@@ -124,6 +133,7 @@
       }
       html = result.html;
       frontmatter = result.frontmatter;
+      codeBlocks = result.codeBlocks ?? [];
       lastRenderedContent = currentContent;
       lastRenderedTheme = theme;
       hasRenderedOnce = true;
@@ -442,6 +452,43 @@
     });
   });
 
+  function announceCodeCopied(message: string) {
+    const seq = ++codeCopyAnnounceSeq;
+    codeCopyStatus = '';
+    void tick().then(() => {
+      if (seq === codeCopyAnnounceSeq) codeCopyStatus = message;
+    });
+  }
+
+  // Decorate freshly rendered code blocks with Copy controls. The DOM is
+  // rebuilt wholesale for each render (including forceRender/theme/pretty),
+  // so the previous controller is destroyed before a new one attaches.
+  $effect(() => {
+    const el = viewerContentElement;
+    void html;
+    void renderKey;
+    const blocks = codeBlocks;
+    if (!el) return;
+    let cancelled = false;
+    let controller: CodeCopyController | null = null;
+    tick().then(() => {
+      if (cancelled || !viewerContentElement || !el.isConnected) return;
+      controller = attachCodeCopy({
+        root: el,
+        blocks,
+        copyText: (source) => writeText(source),
+        announce: announceCodeCopied,
+        onCopyError: (_block, error) => {
+          toast.error('Failed to copy code', String(error));
+        },
+      });
+    });
+    return () => {
+      cancelled = true;
+      controller?.destroy();
+    };
+  });
+
   // The equation-number fit decision compares content widths in one
   // coordinate space, so page zoom cancels out — except through the WebKit
   // zoom floor (see .agents/guides/math-mermaid.md), which can widen
@@ -556,6 +603,7 @@
     const request = scheduler.requestRender(async (generation, clearBusy, raiseBusy) => {
       const result = await renderMarkdown(currentContent, fileState.currentFile, {
         onHeavyRenderWork: heavyWorkOverlay(raiseBusy),
+        collectCodeBlocks: true,
       });
       if (!scheduler.isCurrent(generation)) return;
 
@@ -566,6 +614,7 @@
       renderKey += 1;
       html = bustImageCache(result.html, renderKey);
       frontmatter = result.frontmatter;
+      codeBlocks = result.codeBlocks ?? [];
       lastRenderedContent = currentContent;
       lastRenderedTheme = viewerState.theme;
       hasRenderedOnce = true;
@@ -656,6 +705,7 @@
       </div>
     </div>
   {/if}
+  <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{codeCopyStatus}</div>
   <div class="cursor-tooltip" bind:this={tooltipEl}></div>
 </div>
 

@@ -157,6 +157,32 @@ the engine.
   via `$effect.root` started from `AppLayout`, so it works in all view modes
   (the Viewer is unmounted in editor-only mode).
 
+### Code Block Copy Control (Viewer only)
+
+- **Source comes from Markdown tokens, never the rendered DOM.** Pretty
+  symbols (`Nat` → `ℕ`) and highlighting change displayed characters.
+  `renderMarkdown(..., { collectCodeBlocks: true })` records each
+  code-producing block's raw `token.content` (one structural trailing newline
+  stripped) and stamps its `<pre>` with `data-code-copy="<id>"`. Collection is
+  off by default, so exported HTML/print markup stays unchanged.
+- Code-producing renderers record and stamp: the default fence path (including
+  `{source}` fences), and indented `code_block` blocks. Extension-rendered
+  diagrams/charts/math and author-written HTML `<pre>` are never tagged.
+- `components/Viewer/code-copy.ts` wraps each marked `<pre>` in
+  `.code-copy-block`, appends a real button outside the scrolling `<pre>`, and
+  owns copy feedback, tooltip hookup, and tap-to-reveal. On `destroy()` it
+  restores the `<pre>` to its original parent before removing the shell:
+  Svelte's `{@html}` block owns the rendered nodes, so leaving wrappers behind
+  would duplicate controls on the next render.
+- Visibility contract: hidden at rest for mouse, revealed by hover only under
+  `@media (hover: hover)`, by keyboard focus (`:focus-within`), and by
+  tap-to-reveal on hybrid touch screens. Touch-only devices
+  (`@media (hover: none)`) keep buttons visible; `@media (any-pointer: coarse)`
+  enlarges the target. The first hybrid tap reveals only; the second tap on
+  the button copies.
+- Styles live in `styles/viewer-code-copy.css` — never in shared
+  `markdown.css`, which is imported by HTML exports.
+
 ### CodeMirror Lint Pattern
 
 ```ts

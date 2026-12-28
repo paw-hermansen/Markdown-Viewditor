@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/svelte";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Viewer from "../Viewer.svelte";
 import { viewerState } from "$lib/stores/viewer.svelte";
+import { toastState, dismissAll } from "$lib/stores/toast.svelte";
 import { checkA11y } from "$lib/utils/__tests__/a11y-helper";
 
 const {
@@ -11,6 +12,7 @@ const {
   mockOpenUrl,
   mockOpenPath,
   mockSyncViewerBackground,
+  mockWriteText,
 } = vi.hoisted(() => ({
   mockFileState: { currentFile: "/home/user/test.md" },
   mockRenderMarkdown: vi.fn().mockResolvedValue({
@@ -20,6 +22,11 @@ const {
   mockOpenUrl: vi.fn().mockResolvedValue(undefined),
   mockOpenPath: vi.fn().mockResolvedValue(undefined),
   mockSyncViewerBackground: vi.fn(),
+  mockWriteText: vi.fn().mockResolvedValue(undefined),
+}));
+
+vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
+  writeText: mockWriteText,
 }));
 
 vi.mock(
@@ -51,6 +58,12 @@ describe("Viewer", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.useFakeTimers();
+    dismissAll();
+    mockRenderMarkdown.mockReset().mockResolvedValue({
+      html: "<h1>Hello World</h1><p>Test content</p>",
+      frontmatter: null,
+    });
+    mockWriteText.mockReset().mockResolvedValue(undefined);
     viewerState.theme = "github-dark";
     mockFileState.currentFile = "/home/user/test.md";
   });
@@ -98,7 +111,10 @@ describe("Viewer", () => {
       "/home/user/test.md",
       // The heavy-work reporter: the Mermaid pre-render pass raises the
       // busy overlay through it for 2+ cache-missing diagrams.
-      { onHeavyRenderWork: expect.any(Function) },
+      {
+        onHeavyRenderWork: expect.any(Function),
+        collectCodeBlocks: true,
+      },
     );
   });
 
@@ -415,7 +431,10 @@ describe("Viewer", () => {
     expect(mockRenderMarkdown).toHaveBeenCalledWith(
       "updated",
       "/home/user/test.md",
-      { onHeavyRenderWork: expect.any(Function) },
+      {
+        onHeavyRenderWork: expect.any(Function),
+        collectCodeBlocks: true,
+      },
     );
   });
 
@@ -826,6 +845,149 @@ describe("Viewer", () => {
 
       expect(onTaskToggle).not.toHaveBeenCalled();
       expect(input.checked).toBe(false);
+    });
+  });
+
+  describe("code block copy controls", () => {
+    const codeHtml =
+      '<pre data-line="1" data-code-copy="0"><code class="hljs language-python">' +
+      "<span class=\"hljs-keyword\">def</span> f(): return 'ℕ'" +
+      "</code></pre>";
+    const codeBlocks = [
+      { id: 0, source: "def f(): return 'Nat'", language: "python" },
+    ];
+
+    it("enhances rendered code blocks and copies raw token source", async () => {
+      mockRenderMarkdown.mockResolvedValue({
+        html: codeHtml,
+        frontmatter: null,
+        tokens: [],
+        codeBlocks,
+      });
+      render(Viewer, { props: { content: "```python\n..." } });
+      await vi.advanceTimersByTimeAsync(0);
+
+      const button = await waitFor(() => {
+        const el = document.querySelector<HTMLButtonElement>(".code-copy-btn");
+        expect(el).toBeTruthy();
+        return el!;
+      });
+      expect(button.getAttribute("aria-label")).toBe("Copy Python code");
+      expect(
+        button.closest(".code-copy-block")?.querySelector('pre[data-line="1"]'),
+      ).toBeTruthy();
+
+      await fireEvent.click(button);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(mockWriteText).toHaveBeenCalledWith("def f(): return 'Nat'");
+      expect(button.classList.contains("is-copied")).toBe(true);
+      expect(button.textContent).toContain("Copied");
+      const live = document.querySelector('.sr-only[role="status"]');
+      expect(live).toHaveTextContent("Python code copied");
+
+      await vi.advanceTimersByTimeAsync(1600);
+      expect(button.classList.contains("is-copied")).toBe(false);
+    });
+
+    it("replaces controls and sources after a re-render", async () => {
+      mockRenderMarkdown
+        .mockResolvedValueOnce({
+          html: '<pre data-line="1" data-code-copy="0"><code>old</code></pre>',
+          frontmatter: null,
+          tokens: [],
+          codeBlocks: [{ id: 0, source: "old source", language: "" }],
+        })
+        .mockResolvedValueOnce({
+          html: '<pre data-line="1" data-code-copy="0"><code>new</code></pre>',
+          frontmatter: null,
+          tokens: [],
+          codeBlocks: [{ id: 0, source: "new source", language: "js" }],
+        });
+      const view = render(Viewer, { props: { content: "first" } });
+      await vi.advanceTimersByTimeAsync(0);
+      const firstButton = await waitFor(() => {
+        const el = document.querySelector<HTMLButtonElement>(".code-copy-btn");
+        expect(el).toBeTruthy();
+        return el!;
+      });
+
+      view.rerender({ content: "second" });
+      await vi.advanceTimersByTimeAsync(200);
+      await vi.advanceTimersByTimeAsync(0);
+
+      const secondButton =
+        document.querySelector<HTMLButtonElement>(".code-copy-btn");
+      expect(secondButton).toBeTruthy();
+      expect(secondButton).not.toBe(firstButton);
+      expect(secondButton?.getAttribute("aria-label")).toBe(
+        "Copy JavaScript code",
+      );
+      expect(firstButton.isConnected).toBe(false);
+      // The previous decoration must not leave a stale shell/button behind.
+      expect(document.querySelectorAll(".code-copy-block")).toHaveLength(1);
+      expect(document.querySelectorAll(".code-copy-btn")).toHaveLength(1);
+
+      await fireEvent.click(secondButton!);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mockWriteText).toHaveBeenLastCalledWith("new source");
+    });
+
+    it("uses refreshed sources on forceRender (Reload)", async () => {
+      mockRenderMarkdown
+        .mockResolvedValueOnce({
+          html: '<pre data-line="1" data-code-copy="0"><code>v1</code></pre>',
+          frontmatter: null,
+          tokens: [],
+          codeBlocks: [{ id: 0, source: "v1", language: "" }],
+        })
+        .mockResolvedValueOnce({
+          html: '<pre data-line="1" data-code-copy="0"><code>v2</code></pre>',
+          frontmatter: null,
+          tokens: [],
+          codeBlocks: [{ id: 0, source: "v2", language: "" }],
+        });
+      const view = render(Viewer, { props: { content: "doc" } });
+      await vi.advanceTimersByTimeAsync(0);
+      const firstButton =
+        document.querySelector<HTMLButtonElement>(".code-copy-btn");
+      expect(firstButton).toBeTruthy();
+
+      await view.component.forceRender();
+      await vi.advanceTimersByTimeAsync(0);
+      const button =
+        document.querySelector<HTMLButtonElement>(".code-copy-btn");
+      expect(button).toBeTruthy();
+      expect(button).not.toBe(firstButton);
+      await fireEvent.click(button!);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mockWriteText).toHaveBeenLastCalledWith("v2");
+    });
+
+    it("reports clipboard failures through the error toast", async () => {
+      mockWriteText.mockRejectedValueOnce(new Error("no clipboard"));
+      mockRenderMarkdown.mockResolvedValue({
+        html: codeHtml,
+        frontmatter: null,
+        tokens: [],
+        codeBlocks,
+      });
+      render(Viewer, { props: { content: "```python\n..." } });
+      await vi.advanceTimersByTimeAsync(0);
+      const button = await waitFor(() => {
+        const el = document.querySelector<HTMLButtonElement>(".code-copy-btn");
+        expect(el).toBeTruthy();
+        return el!;
+      });
+
+      await fireEvent.click(button);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(button.classList.contains("is-error")).toBe(true);
+      expect(
+        toastState.items.some((t) => t.message === "Failed to copy code"),
+      ).toBe(true);
+      expect(toastState.items.at(-1)?.detail).toBe("Error: no clipboard");
     });
   });
 });

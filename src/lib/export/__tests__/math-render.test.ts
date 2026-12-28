@@ -1783,6 +1783,234 @@ describe("measureMathVisualBounds", () => {
     }
   });
 
+  it("ignores a transparent rlap phantom that extends past the formula", () => {
+    // mhchem renders subscripts through KaTeX's \rlap with a transparent
+    // X placeholder. For a formula ending in a subscript (\ce{H2SO4}) the
+    // absolutely positioned .inner box overhangs the real formula box;
+    // its invisible geometry must not inflate the visual bounds.
+    const target = document.createElement("div");
+    const katexHtml = document.createElement("span");
+    katexHtml.className = "katex-html";
+    const glyph = document.createElement("span");
+    glyph.textContent = "H2SO4";
+    const rlap = document.createElement("span");
+    rlap.className = "mord rlap";
+    const inner = document.createElement("span");
+    inner.className = "inner";
+    const phantom = document.createElement("span");
+    phantom.className = "mord";
+    phantom.style.color = "transparent";
+    phantom.textContent = "X";
+    inner.appendChild(phantom);
+    rlap.appendChild(inner);
+    katexHtml.append(glyph, rlap);
+    target.appendChild(katexHtml);
+    document.body.appendChild(target);
+
+    const rect = (l: number, t: number, r: number, b: number) =>
+      ({
+        x: l,
+        y: t,
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+        width: r - l,
+        height: b - t,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rects = new Map<Element, DOMRect>([
+      [target, rect(0, 0, 54, 30)],
+      [katexHtml, rect(0, 0, 54, 30)],
+      [glyph, rect(0, 0, 54, 30)],
+      [inner, rect(46, 0, 60, 30)],
+      [phantom, rect(46, 0, 60, 30)],
+    ]);
+
+    const origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    };
+    const origGetClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      const r = rects.get(this);
+      return (r ? [r] : []) as unknown as DOMRectList;
+    };
+
+    try {
+      const bounds = measureMathVisualBounds(target);
+      expect(bounds.right).toBe(54);
+    } finally {
+      Element.prototype.getBoundingClientRect = origRect;
+      Element.prototype.getClientRects = origGetClientRects;
+      target.remove();
+    }
+  });
+
+  it("keeps a visible rlap box that extends past the formula", () => {
+    const target = document.createElement("div");
+    const katexHtml = document.createElement("span");
+    katexHtml.className = "katex-html";
+    const glyph = document.createElement("span");
+    glyph.textContent = "H2SO4";
+    const rlap = document.createElement("span");
+    rlap.className = "mord rlap";
+    const inner = document.createElement("span");
+    inner.className = "inner";
+    const visible = document.createElement("span");
+    visible.className = "mord";
+    visible.textContent = "X";
+    inner.appendChild(visible);
+    rlap.appendChild(inner);
+    katexHtml.append(glyph, rlap);
+    target.appendChild(katexHtml);
+    document.body.appendChild(target);
+
+    const rect = (l: number, t: number, r: number, b: number) =>
+      ({
+        x: l,
+        y: t,
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+        width: r - l,
+        height: b - t,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rects = new Map<Element, DOMRect>([
+      [target, rect(0, 0, 54, 30)],
+      [katexHtml, rect(0, 0, 54, 30)],
+      [glyph, rect(0, 0, 54, 30)],
+      [inner, rect(46, 0, 70, 30)],
+      [visible, rect(46, 0, 70, 30)],
+    ]);
+
+    const origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    };
+    const origGetClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      const r = rects.get(this);
+      return (r ? [r] : []) as unknown as DOMRectList;
+    };
+
+    try {
+      const bounds = measureMathVisualBounds(target);
+      expect(bounds.right).toBe(70);
+    } finally {
+      Element.prototype.getBoundingClientRect = origRect;
+      Element.prototype.getClientRects = origGetClientRects;
+      target.remove();
+    }
+  });
+
+  it("ignores layout-only wrapper extents around visible content", () => {
+    // KaTeX's vlist table wrapper spans the .vlist-s spacer column, which
+    // extends 2px past the formula box with no ink. The wrapper box must
+    // not enlarge the bounds; the visible glyph cell still does.
+    const target = document.createElement("div");
+    const katexHtml = document.createElement("span");
+    katexHtml.className = "katex-html";
+    const vlist = document.createElement("span");
+    vlist.className = "vlist-t vlist-t2";
+    const cell = document.createElement("span");
+    cell.className = "vlist";
+    cell.textContent = "4";
+    vlist.appendChild(cell);
+    katexHtml.appendChild(vlist);
+    target.appendChild(katexHtml);
+    document.body.appendChild(target);
+
+    const rect = (l: number, t: number, r: number, b: number) =>
+      ({
+        x: l,
+        y: t,
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+        width: r - l,
+        height: b - t,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rects = new Map<Element, DOMRect>([
+      [target, rect(0, 0, 54, 30)],
+      [katexHtml, rect(0, 0, 54, 30)],
+      [vlist, rect(46, 0, 60, 30)],
+      [cell, rect(46, 0, 54, 30)],
+    ]);
+
+    const origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    };
+    const origGetClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      const r = rects.get(this);
+      return (r ? [r] : []) as unknown as DOMRectList;
+    };
+
+    try {
+      const bounds = measureMathVisualBounds(target);
+      expect(bounds.right).toBe(54);
+    } finally {
+      Element.prototype.getBoundingClientRect = origRect;
+      Element.prototype.getClientRects = origGetClientRects;
+      target.remove();
+    }
+  });
+
+  it("keeps a transparent-colored box that paints its own border", () => {
+    const target = document.createElement("div");
+    const katexHtml = document.createElement("span");
+    katexHtml.className = "katex-html";
+    const fractionLine = document.createElement("span");
+    fractionLine.style.color = "transparent";
+    fractionLine.style.borderBottom = "1px solid rgb(0, 0, 0)";
+    katexHtml.appendChild(fractionLine);
+    target.appendChild(katexHtml);
+    document.body.appendChild(target);
+
+    const rect = (l: number, t: number, r: number, b: number) =>
+      ({
+        x: l,
+        y: t,
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+        width: r - l,
+        height: b - t,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rects = new Map<Element, DOMRect>([
+      [target, rect(0, 0, 54, 30)],
+      [katexHtml, rect(0, 0, 54, 30)],
+      [fractionLine, rect(0, 12, 80, 22)],
+    ]);
+
+    const origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    };
+    const origGetClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      const r = rects.get(this);
+      return (r ? [r] : []) as unknown as DOMRectList;
+    };
+
+    try {
+      const bounds = measureMathVisualBounds(target);
+      expect(bounds.right).toBe(80);
+    } finally {
+      Element.prototype.getBoundingClientRect = origRect;
+      Element.prototype.getClientRects = origGetClientRects;
+      target.remove();
+    }
+  });
+
   it("does not include hidden MathML in bounds", () => {
     const div = document.createElement("div");
     const katexHtml = document.createElement("span");
@@ -1907,6 +2135,158 @@ describe("computeDomMatchScale", () => {
   });
 });
 
+describe("capture-host tag placement (pair / hug)", () => {
+  function mockRects(opts: {
+    containerW: number;
+    formulaW: number;
+    tagW: number;
+  }): () => void {
+    const origRect = Element.prototype.getBoundingClientRect;
+    const rect = (w: number) =>
+      ({
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 24,
+        right: w,
+        width: w,
+        height: 24,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const className =
+        typeof (this as HTMLElement).className === "string"
+          ? (this as HTMLElement).className
+          : "";
+      const classes = className.split(/\s+/);
+      if (classes.includes("tag")) return rect(opts.tagW);
+      if (classes.includes("base")) return rect(opts.formulaW);
+      return rect(opts.containerW);
+    };
+    return () => {
+      Element.prototype.getBoundingClientRect = origRect;
+    };
+  }
+
+  /** Render once and report the wrapper markup as html2canvas sees it. */
+  async function captureWrapper(
+    opts: MathPngOptions,
+    selector = "[data-align]",
+  ): Promise<HTMLElement> {
+    const impl = vi.mocked(html2canvas).getMockImplementation();
+    let wrapper: HTMLElement | null = null;
+    vi.mocked(html2canvas).mockImplementationOnce(async (el, canvasOpts) => {
+      wrapper = (el as HTMLElement).querySelector<HTMLElement>(selector);
+      return impl!(el, canvasOpts);
+    });
+    await renderMathToPng(opts);
+    if (!wrapper) throw new Error("capture wrapper was not mounted");
+    return wrapper;
+  }
+
+  it("switches snug centered tagged display math to pair mode", async () => {
+    // formula + 2 × tag = 160 > 100 container width: stock margin placement
+    // would paint the tag under the formula, so the wrapper gets katex-pair.
+    const restore = mockRects({ containerW: 100, formulaW: 100, tagW: 30 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+      });
+      expect(wrapper.classList.contains("katex-pair")).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps stock margin placement for roomy centered tagged display math", async () => {
+    const restore = mockRects({ containerW: 400, formulaW: 100, tagW: 20 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+        layoutWidthPx: 400,
+      });
+      expect(wrapper.classList.contains("katex-pair")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("marks hug-width captures with data-hug-tag instead of pair mode", async () => {
+    const restore = mockRects({ containerW: 100, formulaW: 100, tagW: 30 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+        hugTag: true,
+      });
+      expect(wrapper.hasAttribute("data-hug-tag")).toBe(true);
+      expect(wrapper.classList.contains("katex-pair")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("shrink-wraps untagged display math in auto mode with compact framing", async () => {
+    const restore = mockRects({ containerW: 400, formulaW: 100, tagW: 20 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "E = mc^2",
+        displayMode: true,
+        resolution: 1,
+        intrinsicDisplay: "auto",
+        compactDisplay: true,
+      });
+      expect(wrapper.style.display).toBe("inline-block");
+      expect(wrapper.style.padding).toBe("0px");
+      expect(wrapper.hasAttribute("data-compact-display")).toBe(true);
+      expect(wrapper.hasAttribute("data-hug-tag")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps tagged display math in the layout box in auto mode", async () => {
+    const restore = mockRects({ containerW: 400, formulaW: 100, tagW: 20 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+        layoutWidthPx: 400,
+        intrinsicDisplay: "auto",
+        compactDisplay: true,
+      });
+      expect(wrapper.style.display).toBe("block");
+      expect(wrapper.hasAttribute("data-hug-tag")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("forces a static tag when intrinsic display math carries a tag", async () => {
+    const restore = mockRects({ containerW: 100, formulaW: 100, tagW: 30 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+        intrinsicDisplay: true,
+      });
+      expect(wrapper.style.display).toBe("inline-block");
+      expect(wrapper.hasAttribute("data-hug-tag")).toBe(true);
+      expect(wrapper.classList.contains("katex-pair")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe("renderMathToPngBatch and the warm cache", () => {
   let origRect: typeof Element.prototype.getBoundingClientRect;
   let origGetContext: typeof HTMLCanvasElement.prototype.getContext;
@@ -1977,6 +2357,10 @@ describe("renderMathToPngBatch and the warm cache", () => {
       { ...base, fleqn: true },
       { ...base, align: "right" },
       { ...base, fontsize: 2 },
+      { ...base, hugTag: true },
+      { ...base, intrinsicDisplay: "auto" },
+      { ...base, intrinsicDisplay: true },
+      { ...base, compactDisplay: true },
     ];
     const keys = new Set(variants.map((v) => mathPngCacheKey(v)));
     expect(keys.size).toBe(variants.length);
@@ -2003,6 +2387,16 @@ describe("renderMathToPngBatch and the warm cache", () => {
       // Integer offsets keep batch slicing translation-identical.
       expect(Number.isInteger(parseFloat(root.style.top))).toBe(true);
     }
+  });
+
+  it("applies pair mode to tagged display wrappers before measuring", async () => {
+    await renderMathToPngBatch([
+      { tex: "x\\tag{1}", displayMode: true, resolution: 2 },
+      { tex: "y", displayMode: false, resolution: 2 },
+    ]);
+    const batchRoot = vi.mocked(html2canvas).mock.calls[0][0] as HTMLElement;
+    // The fixed 80px mocks make formulaWidth + 2 × tagWidth > container.
+    expect(batchRoot.querySelectorAll(".katex-pair")).toHaveLength(1);
   });
 
   it("a one-item batch goes through the single path", async () => {
@@ -2342,6 +2736,17 @@ describe("analyzeCapture (merged alpha pass)", () => {
     const f = fixtures()[0];
     const analysis = analyzeCapture(fakeCanvas(f.bitmap), f.opts, f.scale);
     expect(analysis!.region).toEqual(f.region);
+  });
+
+  it("crops intrinsic display math horizontally like inline math", () => {
+    const bitmap = makeBitmap(40, 30);
+    fillRect(bitmap, 10, 10, 29, 15, RED);
+    const analysis = analyzeCapture(
+      fakeCanvas(bitmap),
+      { displayMode: true, intrinsicDisplay: true },
+      2,
+    );
+    expect(analysis!.region).toEqual({ x: 6, y: 10, w: 28, h: 10 });
   });
 
   it("reports content against the top-left pixel with tolerance 4", () => {

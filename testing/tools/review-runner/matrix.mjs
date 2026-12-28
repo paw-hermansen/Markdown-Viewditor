@@ -53,6 +53,7 @@ export const FIXTURES = {
   mathchem: "testing/MathChemMermaid-All.md",
   vega: "testing/VegaLite-All.md",
   layout: "docs/Layout.md",
+  mathlayout: "testing/MathLayout-PdfRegressions.md",
   smiles: "docs/Smiles.md",
   skill: "testing/SKILL.md",
   languages: "testing/Highlight-Languages.md",
@@ -361,6 +362,32 @@ export const EXPORTS = [
     theme: "atom-one-light",
     options: { "typst-pdf.style": "theme", "typst-pdf.headerFooter": "pages" },
   },
+  // Math/layout PDF regression fixture (Examples 1–6).
+  {
+    id: "7.16-pdf-mathlayout",
+    webkit: true,
+    plan: "7.16",
+    fixture: "mathlayout",
+    exporter: "typst-pdf",
+    theme: "atom-one-light",
+    options: { "typst-pdf.style": "theme", "typst-pdf.headerFooter": "pages" },
+  },
+  {
+    id: "7.16-odt-mathlayout-raster",
+    plan: "7.16",
+    fixture: "mathlayout",
+    exporter: "odt",
+    theme: "atom-one-light",
+    options: { "odt.rasterizeMath": true },
+  },
+  {
+    id: "7.16-docx-mathlayout-raster",
+    plan: "7.16",
+    fixture: "mathlayout",
+    exporter: "docx",
+    theme: "atom-one-light",
+    options: { "docx.rasterizeMath": true },
+  },
 ];
 
 /**
@@ -377,6 +404,7 @@ export const RENDERS = [
   { id: "2.6-vega", plan: "2.6", fixture: "vega", theme: "atom-one-light" },
   { id: "2.6-vega-dark", plan: "2.6", fixture: "vega", theme: "atom-one-dark" },
   { id: "2b.1-layout", plan: "2b.1", fixture: "layout", theme: "atom-one-light" },
+  { id: "2.2-mathlayout", plan: "2.2", fixture: "mathlayout", theme: "atom-one-light" },
   // S0 "Language highlighting": the full fence corpus, in both skins and one
   // custom theme — the review sheet's pages for "every block shows token
   // colours".

@@ -9,6 +9,10 @@
  */
 import { currentZoom } from "$lib/stores/zoom.svelte";
 import {
+  MATH_TAG_PAIR_CLASS,
+  shouldPairMathTag,
+} from "$lib/extensions/katex/math-tag-fit";
+import {
   MATH_HOST_WIDTH_PX,
   buildCaptureRoot,
   cropMathCapture,
@@ -46,10 +50,12 @@ export { computeDomMatchScale } from "./capture";
  * markdown.css ("Display-math equation-number space contract") — the host
  * sits outside `.viewer-content`, so the viewer's scoped rules never reach
  * it. Keep the two in sync (pinned by
- * extensions/katex/__tests__/align-styles.test.ts). Pair mode is absent on
- * purpose: no JS runs in the host, so tagged captures keep the stock
- * margin placement (the number at the page edge) that the export engines
- * place their bitmaps for.
+ * extensions/katex/__tests__/align-styles.test.ts). Pair mode is applied
+ * by JS after the wrapper is mounted (`applyCaptureTagFit`, sharing
+ * `shouldPairMathTag` with the viewer), and `[data-hug-tag]` mirrors the
+ * viewer's hug-width layout-cell selector. When pair mode is not active,
+ * tagged captures keep the stock margin placement (the number at the page
+ * edge).
  */
 export const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex-font-scale, 1)); }
 .katex-display > .katex > .katex-html > .tag { padding-left: 1em; }
@@ -63,8 +69,25 @@ export const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex
 [data-align="left"][data-tag="left"] .katex-display > .katex > .katex-html > .tag { position: static; }
 [data-align="right"] .katex-display:not(.leqno) > .katex > .katex-html > .tag { position: static; }
 [data-tag-multiline] .katex-display > .katex > .katex-html > .tag { position: static; }
+.katex-pair .katex-display > .katex > .katex-html > .tag { position: static; }
+[data-hug-tag] .katex-display > .katex > .katex-html > .tag { position: static; }
+[data-compact-display] .katex-display { margin: 0; }
 .katex-display > .katex { position: relative; }
 .katex-display > .katex > .katex-mathml { left: 0; }`;
+
+/**
+ * Apply the viewer's display-math tag placement switch to a mounted capture
+ * wrapper. Centered tagged math whose formula + 2 × tag box does not fit the
+ * capture container joins the line box (pair mode) instead of keeping the
+ * stock absolute number placement, which would paint the tag under an
+ * over-wide formula. Hug-width captures are handled by `[data-hug-tag]` CSS.
+ */
+function applyCaptureTagFit(wrapper: HTMLElement, opts: MathPngOptions): void {
+  if (!opts.displayMode || opts.hugTag) return;
+  if (!wrapper.hasAttribute("data-tag")) return;
+  if (wrapper.hasAttribute("data-hug-tag")) return;
+  wrapper.classList.toggle(MATH_TAG_PAIR_CLASS, shouldPairMathTag(wrapper));
+}
 
 /**
  * Render a LaTeX expression to a PNG bitmap by mounting KaTeX's HTML
@@ -177,6 +200,7 @@ export async function renderMathToPng(
     const measureStart = timed ? rasterNow() : 0;
     const target = host.firstElementChild as HTMLElement | null;
     if (!target) throw new Error("renderMathToPng: empty render");
+    applyCaptureTagFit(target, prepared.opts);
     const geom = measureCaptureGeometry(target, prepared);
     if (timed) measureMs = rasterNow() - measureStart;
 
@@ -342,43 +366,36 @@ export async function renderMathToPngBatch(
     const html2canvas = (await import("html2canvas-pro")).default;
     if (timed) html2canvasLoadMs = rasterNow() - html2canvasLoadStart;
 
-    // Mount + measure + move each wrapper into its capture root, one
-    // formula in the host flow at a time (two inline wrappers must never
-    // share a line box — that would change both layouts).
-    const slots: Slot[] = [];
-    const measureStart = timed ? rasterNow() : 0;
+    // Mount every wrapper in its own fixed-width holder so the batch shares
+    // one layout settle while each formula keeps the single path's layout
+    // width (display math fills its holder; inline math shrink-wraps).
+    // Two inline wrappers never share a line box.
+    interface Pending {
+      index: number;
+      prepared: PreparedMathPng;
+      wrapper: HTMLElement;
+      holder: HTMLElement;
+    }
+    const pending: Pending[] = [];
     for (let i = 0; i < prepared.length; i++) {
       const p = prepared[i];
-      host.style.width = `${p.captureLayoutWidth}px`;
+      const holder = document.createElement("div");
+      holder.style.width = `${p.captureLayoutWidth}px`;
       const tmp = document.createElement("div");
       tmp.innerHTML = p.wrapperHtml;
       const wrapper = tmp.firstElementChild as HTMLElement;
-      host.appendChild(wrapper);
       const fontsize = p.opts.fontsize ?? 1.0;
       if (fontsize !== 1.0) {
         wrapper.style.setProperty("--katex-font-scale", String(fontsize));
       }
-      const geom = measureCaptureGeometry(wrapper, p);
-      if (!Number.isInteger(geom.effectiveScale)) {
-        wrapper.remove();
-        singleIndices.push(i);
-        continue;
-      }
-      const captureRoot = buildCaptureRoot(wrapper, geom);
-      captureRoot.style.setProperty("counter-reset", "katexEqnNo mmlEqnNo");
-      slots.push({
-        index: i,
-        prepared: p,
-        geom,
-        captureRoot,
-        katexEl: wrapper.querySelector(".katex"),
-        offsetCss: 0,
-      });
+      holder.appendChild(wrapper);
+      host.appendChild(holder);
+      pending.push({ index: i, prepared: p, wrapper, holder });
     }
-    if (timed) measureMs = rasterNow() - measureStart;
 
     // One layout settle for the whole batch — the per-formula settles of
-    // the single path are amortized here.
+    // the single path are amortized here. Pair-mode measurement needs the
+    // settled layout, so it runs after the settle and before geometry.
     const rafSettleStart = timed ? rasterNow() : 0;
     if (typeof requestAnimationFrame !== "undefined") {
       await new Promise<void>((resolve) =>
@@ -386,6 +403,30 @@ export async function renderMathToPngBatch(
       );
     }
     if (timed) rafSettleMs = rasterNow() - rafSettleStart;
+
+    const slots: Slot[] = [];
+    const measureStart = timed ? rasterNow() : 0;
+    for (const item of pending) {
+      applyCaptureTagFit(item.wrapper, item.prepared.opts);
+      const geom = measureCaptureGeometry(item.wrapper, item.prepared);
+      if (!Number.isInteger(geom.effectiveScale)) {
+        item.holder.remove();
+        singleIndices.push(item.index);
+        continue;
+      }
+      const captureRoot = buildCaptureRoot(item.wrapper, geom);
+      captureRoot.style.setProperty("counter-reset", "katexEqnNo mmlEqnNo");
+      item.holder.remove();
+      slots.push({
+        index: item.index,
+        prepared: item.prepared,
+        geom,
+        captureRoot,
+        katexEl: item.wrapper.querySelector(".katex"),
+        offsetCss: 0,
+      });
+    }
+    if (timed) measureMs = rasterNow() - measureStart;
 
     // Group by effective raster scale — html2canvas takes one scale per
     // call. All batched scales are integers (see the fallback above), so
@@ -581,6 +622,9 @@ export function mathPngCacheKey(opts: MathPngOptions): string {
     opts.fleqn ?? null,
     opts.align ?? null,
     opts.fontsize ?? null,
+    opts.hugTag === true,
+    opts.intrinsicDisplay ?? null,
+    opts.compactDisplay === true,
   ]);
 }
 

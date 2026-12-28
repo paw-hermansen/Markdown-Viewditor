@@ -8,7 +8,13 @@ import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 const { mockRasterizeSvg, mockRenderMathToPng, mockRenderMathToMathml } =
   vi.hoisted(() => ({
     mockRasterizeSvg: vi.fn(async () => new Uint8Array([1, 2, 3])),
-    mockRenderMathToPng: vi.fn(async () => ({
+    mockRenderMathToPng: vi.fn<
+      (opts: Record<string, unknown>) => Promise<{
+        png: Uint8Array;
+        widthPx: number;
+        heightPx: number;
+      }>
+    >(async () => ({
       png: new Uint8Array([1, 2, 3]),
       widthPx: 32,
       heightPx: 16,
@@ -1217,6 +1223,32 @@ After list`;
     expect(mockRenderMathToPng).toHaveBeenCalled();
     expect(xml).toContain('draw:mime-type="image/png"');
     expect(xml).not.toContain("<draw:object");
+  });
+
+  it("uses intrinsic/compact display rasters without changing ODT calibration", async () => {
+    await getMathContentXml("```math\nx^2\n```", {
+      "odt.rasterizeMath": true,
+    });
+    const opts = mockRenderMathToPng.mock.calls[0][0];
+    expect(opts).toMatchObject({
+      displayMode: true,
+      targetFontSize: 11,
+      intrinsicDisplay: "auto",
+      compactDisplay: true,
+    });
+    expect(opts.matchDomInk).toBeFalsy();
+    expect(opts.trimToInk).toBeUndefined();
+  });
+
+  it("keeps inline rasters on the inline framing (no display options)", async () => {
+    await getMathContentXml("$x^2$", {
+      "odt.rasterizeMath": true,
+    });
+    const opts = mockRenderMathToPng.mock.calls[0][0];
+    expect(opts.displayMode).toBe(false);
+    expect(opts).not.toHaveProperty("intrinsicDisplay");
+    expect(opts).not.toHaveProperty("compactDisplay");
+    expect(opts.matchDomInk).toBeFalsy();
   });
 
   it("renders \\ce{H2O} as valid MathML (mhchem)", async () => {

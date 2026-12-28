@@ -106,6 +106,13 @@ export interface TypstBuildContext {
    * {@link setCellFallback}.
    */
   cellContentWidthPx?: number | null;
+  /**
+   * True when the enclosing layout cell's width is not statically known
+   * (natural/auto tracks or a mixed grid with at least one auto track).
+   * Display math in such a cell captures at intrinsic width with hug/static
+   * tag placement instead of laying out against the page-width fallback.
+   */
+  cellNaturalWidth?: boolean;
   /** The enclosing layout cell's fallbacks (§6.3) — the one transport. */
   cell?: CellFallback;
 }
@@ -177,6 +184,7 @@ export function createBuildContext(
     smilesDirectiveStateMap: [],
     vegaLiteDirectiveStateMap: [],
     filePath: null,
+    cellNaturalWidth: false,
     ...partial,
   };
 }

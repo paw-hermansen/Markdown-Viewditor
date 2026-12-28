@@ -424,7 +424,14 @@ export async function renderMath(
         // *unscaled* cell width.
         targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
         ...(display
-          ? { layoutWidthPx: ctx.cellContentWidthPx ?? undefined }
+          ? {
+              layoutWidthPx: ctx.cellContentWidthPx ?? undefined,
+              // Untagged display math shrink-wraps to its formula (the
+              // paragraph alignment owns placement); tagged math stays in
+              // the layout box so its number sits at the content edge.
+              intrinsicDisplay: "auto" as const,
+              compactDisplay: true,
+            }
           : {}),
         // Trim the captured line box to the ink: an inline drawing sits
         // with its bottom edge on the text baseline, so the ink-trimmed

@@ -211,6 +211,21 @@ export async function gateOdt(file, entry) {
     gates.push(gate("table present (7.4b)", content.includes("table:table"), ""));
     gates.push(gate("local images embedded (7.4b)", names.some((n) => n.startsWith("Pictures/")), ""));
   }
+  if (entry.fixture === "mathlayout") {
+    gates.push(
+      gate(
+        "layout math fixture text (7.16)",
+        content.includes("Water:") && content.includes("Example 6"),
+        "text body present",
+      ),
+    );
+    if (entry.options?.["odt.rasterizeMath"] === true) {
+      const mathPngs = count(content, 'draw:mime-type="image/png"');
+      gates.push(
+        gate("raster math PNG frames (7.16)", mathPngs >= 12, `${mathPngs} PNG frame(s)`),
+      );
+    }
+  }
 
   const metrics = {
     drawImage: count(content, "<draw:image"),
@@ -289,13 +304,13 @@ export async function gateDocx(file, entry) {
   // Math: OMML in the default mode, PNG frames in raster mode (7.10).
   const omml = count(doc, "<m:oMath");
   const drawings = count(doc, "<w:drawing>");
-  if (entry.fixture === "mathchem") {
+  if (entry.fixture === "mathchem" || entry.fixture === "mathlayout") {
     if (entry.options?.["docx.rasterizeMath"] === true) {
       gates.push(gate("math as PNG (7.10)", omml === 0 && drawings > 0, `${drawings} drawings, ${omml} OMML`));
     } else {
       gates.push(gate("math as native equations (7.9)", omml > 0, `${omml} OMML`));
     }
-    if (entry.options?.["docx.rasterizeSvg"] === false) {
+    if (entry.fixture === "mathchem" && entry.options?.["docx.rasterizeSvg"] === false) {
       gates.push(
         gate(
           "vector diagrams with PNG fallback (7.10b)",
@@ -304,6 +319,15 @@ export async function gateDocx(file, entry) {
         ),
       );
     }
+  }
+  if (entry.fixture === "mathlayout") {
+    gates.push(
+      gate(
+        "layout math fixture text (7.16)",
+        doc.includes("Water:") && doc.includes("Example 6"),
+        "text body present",
+      ),
+    );
   }
   return {
     gates,
@@ -401,6 +425,15 @@ export function gatePdf(file, entry) {
     gates.push(gate("no footer (7.14)", !footers, ""));
   }
 
+  if (entry.fixture === "mathlayout") {
+    gates.push(
+      gate(
+        "layout math fixture text (7.16)",
+        text.includes("Water:") && text.includes("Example 6"),
+        "text body present",
+      ),
+    );
+  }
   if (entry.fixture === "rendering") {
     const cardOn = entry.options?.["typst-pdf.includeFrontmatter"] !== false;
     gates.push(

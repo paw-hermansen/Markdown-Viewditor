@@ -141,6 +141,51 @@ export interface MathPngOptions {
   leqno?: boolean;
   fleqn?: boolean;
   fontsize?: number;
+  /** Force a display equation number to join the formula's line box as in
+   * hug-width layout cells (the viewer's `.md-layout-auto` /
+   * `[data-col-width="auto"]` CSS rule). Pair mode is decided automatically
+   * for centered tagged math in snug containers; this flag covers the
+   * layout-cell hug rule regardless of alignment or measured width. */
+  hugTag?: boolean;
+  /** Display-math sizing. Unset/false keeps the page-like layout box
+   * (`layoutWidthPx`) with alignment and margin tag placement baked in.
+   * `true` shrink-wraps the display wrapper to its content width (tagged
+   * formulas join the line box); `"auto"` shrink-wraps untagged formulas
+   * while keeping tagged formulas in the layout box so their number lands
+   * at the container edge. */
+  intrinsicDisplay?: boolean | "auto";
+  /** Drop display-math block margins and vertical capture padding so the
+   * bitmap is the formula's line box rather than a page-like block. */
+  compactDisplay?: boolean;
+}
+
+/** Whether a computed CSS color is fully transparent. */
+function isTransparentColor(color: string | null | undefined): boolean {
+  if (!color) return false;
+  const value = color.trim().toLowerCase();
+  if (!value) return false;
+  if (value === "transparent") return true;
+  const hex = /^#([0-9a-f]{3,8})$/.exec(value)?.[1];
+  if (hex) {
+    if (hex.length === 4) return hex[3] === "0";
+    if (hex.length === 8) return hex.slice(6) === "00";
+    return false;
+  }
+  const fn = /^[a-z-]+\((.*)\)$/.exec(value);
+  if (!fn) return false;
+  const inner = fn[1].trim();
+  if (inner.includes("/")) {
+    return alphaIsZero(inner.slice(inner.lastIndexOf("/") + 1));
+  }
+  const parts = inner.split(",");
+  return parts.length === 4 && alphaIsZero(parts[3]);
+}
+
+function alphaIsZero(token: string): boolean {
+  const value = token.trim();
+  if (!value) return false;
+  const num = parseFloat(value);
+  return Number.isFinite(num) && num <= 0;
 }
 
 /**
@@ -152,14 +197,23 @@ export interface MathPngOptions {
  *    page-like layout box and an automatic tag at its right edge
  *    remain part of the initial layout bounds.
  * 2. Walk every descendant of `.katex-html`, calling `getClientRects()`
- *    and unioning every non-empty rectangle. Use descendant rectangles
- *    rather than the `.katex-html` rectangle itself, because
- *    `.katex-html` is a block whose rectangle is the fixed layout
- *    width, not the formula's ink bounds.
- * 3. Skip `display:none` and `visibility:hidden` nodes. Restrict the
- *    walk to `.katex-html` so the hidden `.katex-mathml` tree cannot
- *    enlarge the bounds. Include `.tag` descendants and SVG viewport
- *    rectangles, but not the clipped SVG descendants themselves.
+ *    on painted boxes (background/border/SVG/replaced) and elements with
+ *    direct visible text, unioning every non-empty rectangle. Layout-only
+ *    wrapper boxes are skipped (their glyph/text descendants and painted
+ *    boxes are measured themselves). Use descendant rectangles rather
+ *    than the `.katex-html` rectangle itself, because `.katex-html` is a
+ *    block whose rectangle is the fixed layout width, not the formula's
+ *    ink bounds.
+ * 3. Skip `display:none`, `visibility:hidden`, and fully transparent
+ *    nodes. In particular, mhchem renders subscripts with a transparent
+ *    `\rlap` phantom `X` whose absolutely positioned `.inner` box can
+ *    extend past the formula's real box; counting it would inflate the
+ *    capture width asymmetrically (a baked trailing gap after inline
+ *    chemistry such as `\ce{H2SO4}`). KaTeX's `.vlist-s` spacer column
+ *    is likewise layout-only. Restrict the walk to `.katex-html` so the
+ *    hidden `.katex-mathml` tree cannot enlarge the bounds. Include
+ *    `.tag` descendants and SVG viewport rectangles, but not the clipped
+ *    SVG descendants themselves.
  * 4. Walk visible text nodes under `.katex-html`, create a `Range`
  *    for each, and union its non-empty `getClientRects()` as a
  *    supplement. Apply the same visibility filtering.
@@ -190,20 +244,36 @@ export function measureMathVisualBounds(target: HTMLElement): {
   let minTop = targetRect.top;
   let maxBottom = targetRect.bottom;
 
-  function isVisible(el: Element): boolean {
+  const styleCache = new Map<Element, CSSStyleDeclaration | null>();
+
+  function styleOf(el: Element): CSSStyleDeclaration | null {
+    if (styleCache.has(el)) return styleCache.get(el) ?? null;
     const view = el.ownerDocument.defaultView;
-    if (!view) return true;
-    try {
-      const style = view.getComputedStyle(el);
-      return (
-        style.display !== "none" &&
-        style.visibility !== "hidden" &&
-        style.visibility !== "collapse"
-      );
-    } catch {
-      // A detached or partially mocked DOM may not expose computed styles.
-      return true;
+    let style: CSSStyleDeclaration | null = null;
+    if (view) {
+      try {
+        style = view.getComputedStyle(el);
+      } catch {
+        // A detached or partially mocked DOM may not expose computed styles.
+        style = null;
+      }
     }
+    styleCache.set(el, style);
+    return style;
+  }
+
+  function isVisible(el: Element): boolean {
+    const style = styleOf(el);
+    if (!style) return true;
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.visibility === "collapse"
+    ) {
+      return false;
+    }
+    const opacity = parseFloat(style.opacity);
+    return !(Number.isFinite(opacity) && opacity <= 0);
   }
 
   function unionRect(rect: DOMRect): void {
@@ -247,6 +317,83 @@ export function measureMathVisualBounds(target: HTMLElement): {
     return el.closest(".vlist-s") !== null;
   }
 
+  function isReplacedElement(el: Element): boolean {
+    const tag = el.tagName.toLowerCase();
+    return (
+      tag === "img" ||
+      tag === "canvas" ||
+      tag === "video" ||
+      tag === "audio" ||
+      tag === "iframe" ||
+      tag === "object" ||
+      tag === "embed" ||
+      tag === "input" ||
+      tag === "textarea" ||
+      tag === "select" ||
+      tag === "meter" ||
+      tag === "progress"
+    );
+  }
+
+  /** Whether the element paints its own box (background, border, …). */
+  function hasOwnBoxPaint(el: Element, style: CSSStyleDeclaration): boolean {
+    if (isSvgElement(el) || isReplacedElement(el)) return true;
+    const background = style.backgroundColor;
+    if (background && !isTransparentColor(background)) return true;
+    if (style.backgroundImage && style.backgroundImage !== "none") return true;
+    const borders: Array<[string, string]> = [
+      [style.borderTopWidth, style.borderTopColor],
+      [style.borderRightWidth, style.borderRightColor],
+      [style.borderBottomWidth, style.borderBottomColor],
+      [style.borderLeftWidth, style.borderLeftColor],
+    ];
+    for (const [width, color] of borders) {
+      const w = parseFloat(width);
+      if (Number.isFinite(w) && w > 0 && !isTransparentColor(color)) {
+        return true;
+      }
+    }
+    if (style.boxShadow && style.boxShadow !== "none") return true;
+    const outlineWidth = parseFloat(style.outlineWidth);
+    if (
+      Number.isFinite(outlineWidth) &&
+      outlineWidth > 0 &&
+      style.outlineStyle &&
+      style.outlineStyle !== "none" &&
+      !isTransparentColor(style.outlineColor)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function hasVisibleDirectText(
+    el: Element,
+    style: CSSStyleDeclaration | null,
+  ): boolean {
+    if (style && isTransparentColor(style.color)) return false;
+    for (let i = 0; i < el.childNodes.length; i++) {
+      const child = el.childNodes[i];
+      if (child.nodeType !== Node.TEXT_NODE) continue;
+      if ((child.textContent ?? "").trim().length > 0) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether this element paints its own box or visible text. Layout-only
+   * wrapper boxes (KaTeX's `.vlist` tables, mhchem's transparent `\rlap`
+   * `.inner`, etc.) do not define visual ink bounds: their leaf glyph/text
+   * descendants and any painted boxes are measured themselves. Letting a
+   * wrapper contribute its own rect reintroduces layout-only extents such
+   * as the `.vlist-s` spacer column or an invisible phantom's overhang.
+   */
+  function elementPaints(el: Element): boolean {
+    const style = styleOf(el);
+    if (!style) return true;
+    return hasOwnBoxPaint(el, style) || hasVisibleDirectText(el, style);
+  }
+
   function unionElementRects(el: Element): void {
     const rects = el.getClientRects();
     for (let i = 0; i < rects.length; i++) {
@@ -280,6 +427,7 @@ export function measureMathVisualBounds(target: HTMLElement): {
       // viewBox dimensions (for example, 400000 units) and would inflate
       // the capture region far beyond what is actually visible.
       if (isInsideSvg(el) && !isSvgElement(el)) continue;
+      if (!elementPaints(el)) continue;
 
       unionElementRects(el);
     } else if (node.nodeType === Node.TEXT_NODE) {
@@ -294,6 +442,7 @@ export function measureMathVisualBounds(target: HTMLElement): {
       ) {
         continue;
       }
+      if (isTransparentColor(styleOf(parent)?.color)) continue;
 
       // Create a Range for the text node and union its client rects.
       try {
@@ -419,6 +568,10 @@ export interface PreparedMathPng {
   opts: MathPngOptions;
   katexHtml: string;
   hasDisplayTag: boolean;
+  /** Resolved display sizing: wrapper shrink-wraps its content. */
+  intrinsicDisplay: boolean;
+  /** Resolved compact display framing (no block margins / vertical pad). */
+  compactDisplay: boolean;
   /** Host width (CSS px) the wrapper must be laid out at. */
   captureLayoutWidth: number;
   /** Supersampling factor for the returned logical dimensions. */
@@ -466,6 +619,15 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
   const katexHtml = finalizeMathHtml(rendered);
   const hasDisplayTag = opts.displayMode && htmlHasDisplayTag(katexHtml);
 
+  // Resolve display sizing: "auto" shrink-wraps untagged formulas while
+  // keeping tagged formulas in the layout box (stock margin placement).
+  const intrinsicDisplay =
+    opts.displayMode === true &&
+    (opts.intrinsicDisplay === true ||
+      (opts.intrinsicDisplay === "auto" && !hasDisplayTag));
+  const compactDisplay =
+    opts.displayMode === true && opts.compactDisplay === true;
+
   // A tagged display image contains the page-like layout area as well as the
   // formula. When the logical dimensions are scaled to the target font,
   // render that area at the inverse width so the scaled image still occupies
@@ -474,7 +636,9 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
   // display math keeps the smaller host capture; its centered formula does
   // not need page-edge whitespace.
   const captureLayoutWidth =
-    opts.displayMode && hasDisplayTag ? layoutWidth / dimScale : layoutWidth;
+    opts.displayMode && hasDisplayTag && !intrinsicDisplay
+      ? layoutWidth / dimScale
+      : layoutWidth;
 
   // KaTeX HTML output is a <span class="katex">…</span> (inline) or
   // <span class="katex-display">…</span> (display). Wrap it in a div
@@ -492,13 +656,17 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
   // After capture we strip only the symmetric outer safety rows in
   // `cropTransparentBounds`.
   const wrapperStyle = opts.displayMode
-    ? `display:block;padding:${BUFFER_PX}px 0;`
+    ? `${intrinsicDisplay ? "display:inline-block;" : "display:block;"}padding:${
+        compactDisplay ? "0" : `${BUFFER_PX}px 0`
+      };`
     : "display:inline-block;";
   // `data-align`/`data-tag` drive the CAPTURE_HOST_STYLE alignment rules
   // (display math only — inline math shrink-wraps and is placed by its host
   // text). The tag side and the multi-line marker mirror the viewer's
   // math-tags.ts stamp (the capture host has no <p class="katex-block"> to
   // annotate, so the wrapper div carries the attributes itself).
+  // `data-hug-tag` mirrors the viewer's hug-width layout-cell CSS rule
+  // (static tag placement regardless of alignment).
   const tagSide = opts.displayMode ? mathTagSide(katexHtml) : null;
   const alignAttr = opts.displayMode ? ` data-align="${align}"` : "";
   const tagAttr =
@@ -507,6 +675,12 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
       : ` data-tag="${tagSide}"${
           hasMathNewline(katexHtml) ? " data-tag-multiline" : ""
         }`;
+  const hugAttr =
+    opts.displayMode && hasDisplayTag && (opts.hugTag || intrinsicDisplay)
+      ? " data-hug-tag"
+      : "";
+  const compactAttr =
+    opts.displayMode && compactDisplay ? " data-compact-display" : "";
   const colorStyle = opts.color ? `color:${opts.color};` : "";
   const inlineBaselineProbe = opts.displayMode
     ? ""
@@ -516,13 +690,15 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
     opts,
     katexHtml,
     hasDisplayTag,
+    intrinsicDisplay,
+    compactDisplay,
     captureLayoutWidth,
     dimScale,
     // The zero-size inline participant (inlineBaselineProbe) gives the
     // wrapper a stable baseline even when KaTeX's positioned descendants
     // have no useful line-box rectangle. It is hidden and has no area, so
     // it cannot affect visual-bounds scanning.
-    wrapperHtml: `<div${alignAttr}${tagAttr} style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
+    wrapperHtml: `<div${alignAttr}${tagAttr}${hugAttr}${compactAttr} style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
     katexRenderMs,
   };
 }
@@ -580,17 +756,18 @@ export function measureCaptureGeometry(
     throw new Error("renderMathToPng: invalid visual bounds");
   }
 
-  // Capture width covers the full visual extent. Inline math always gets
-  // horizontal safety padding because it is cropped symmetrically later.
-  // Display math only needs the padding when it actually overflows its
-  // page-like layout box; ordinary display math must retain the exact
-  // layout width so its centering and equation-tag position are unchanged.
+  // Capture width covers the full visual extent. Inline math and
+  // intrinsic-width display math get horizontal safety padding because
+  // they are cropped symmetrically later; boxed display math only needs
+  // the padding when it actually overflows its page-like layout box
+  // (ordinary boxed display math retains the exact layout width so its
+  // centering and equation-tag position are unchanged).
   const displayOverflowsHorizontally =
     visualLeft < 0 || visualRight > layoutCssW;
+  const cropHorizontally =
+    !opts.displayMode || prepared.intrinsicDisplay === true;
   const hBuffer =
-    !opts.displayMode || displayOverflowsHorizontally
-      ? HORIZONTAL_BUFFER_PX
-      : 0;
+    cropHorizontally || displayOverflowsHorizontally ? HORIZONTAL_BUFFER_PX : 0;
   const captureCssW = Math.max(
     layoutCssW,
     Math.ceil(visualRight - visualLeft + 2 * hBuffer),
@@ -728,7 +905,12 @@ interface CaptureAnalysis {
  */
 export function analyzeCapture(
   canvas: HTMLCanvasElement,
-  opts: { displayMode?: boolean; trimToInk?: boolean; matchDomInk?: boolean },
+  opts: {
+    displayMode?: boolean;
+    intrinsicDisplay?: boolean;
+    trimToInk?: boolean;
+    matchDomInk?: boolean;
+  },
   effectiveScale: number,
 ): CaptureAnalysis | null {
   const ctx = canvas.getContext("2d");
@@ -830,12 +1012,14 @@ export function analyzeCapture(
     }
   }
 
-  // ── Symmetric horizontal crop (inline math only) ──
-  // Display math keeps its full page-width PNG so the formula centers
-  // properly and equation tags land at the right page-edge.
+  // ── Symmetric horizontal crop (inline + intrinsic display math) ──
+  // Boxed display math keeps its full page-width PNG so the formula centers
+  // properly and equation tags land at the right page-edge. Intrinsic
+  // display wrappers shrink-wrap their content, so the safety padding is
+  // stripped like inline math.
   let x0 = 0;
   let x1 = w;
-  if (!opts.displayMode) {
+  if (!opts.displayMode || opts.intrinsicDisplay === true) {
     // The legacy horizontal crop sampled (0,0) of ITS input — the bitmap
     // after the vertical crop and optional trim.
     const bgH: [number, number, number, number] = [
@@ -899,6 +1083,39 @@ export function analyzeCapture(
 }
 
 /**
+ * DOM ink width for `matchDomInk`: inline math's shrink-wrapped `.katex`
+ * box, or for display math the union of the `.katex-html` formula bases and
+ * equation tag (the `.katex` block itself spans the whole layout width).
+ */
+function measureDomInkWidth(
+  katexEl: HTMLElement,
+  displayMode: boolean,
+): number {
+  if (!displayMode) return katexEl.getBoundingClientRect().width;
+  const html = katexEl.querySelector<HTMLElement>(".katex-html");
+  let minLeft = Number.POSITIVE_INFINITY;
+  let maxRight = Number.NEGATIVE_INFINITY;
+  if (html) {
+    for (let i = 0; i < html.children.length; i++) {
+      const child = html.children[i] as HTMLElement;
+      if (
+        !child.classList.contains("base") &&
+        !child.classList.contains("tag")
+      ) {
+        continue;
+      }
+      const rect = child.getBoundingClientRect();
+      if (rect.width <= 0 && rect.height <= 0) continue;
+      minLeft = Math.min(minLeft, rect.left);
+      maxRight = Math.max(maxRight, rect.right);
+    }
+  }
+  return Number.isFinite(minLeft) && maxRight > minLeft
+    ? maxRight - minLeft
+    : katexEl.getBoundingClientRect().width;
+}
+
+/**
  * The capture checks + crop pipeline for one captured canvas — shared by
  * the single and batch paths. Returns the cropped canvas and its logical
  * CSS-px size (before target-font scaling).
@@ -936,7 +1153,14 @@ export function cropMathCapture(
   // one. Pixel access is best-effort because some webviews reject
   // getImageData; the analysis then returns null and the capture passes
   // through uncropped.
-  const analysis = analyzeCapture(canvas, opts, geom.effectiveScale);
+  const analysis = analyzeCapture(
+    canvas,
+    {
+      ...opts,
+      intrinsicDisplay: prepared.intrinsicDisplay,
+    },
+    geom.effectiveScale,
+  );
   if (analysis === null) {
     // No pixel access: the legacy pipeline no-op'd its crops here, and
     // `matchDomInk` failed the render when its ink scan could not run —
@@ -980,10 +1204,14 @@ export function cropMathCapture(
 
   // Pin the bitmap to the DOM's real layout when asked (see
   // `matchDomInk`): the capture host is genuine WebKit, so the `.katex`
-  // box is the size the viewer would show. The scale is uniform — the
-  // formula keeps its shape.
+  // box is the size the viewer would show. Display math pins to the
+  // union of the formula base + tag boxes (the `.katex` block itself is
+  // the full container width), inline math to the shrink-wrapped `.katex`
+  // box. The scale is uniform — the formula keeps its shape.
   if (opts.matchDomInk) {
-    const domW = katexEl?.getBoundingClientRect().width ?? 0;
+    const domW = katexEl
+      ? measureDomInkWidth(katexEl, opts.displayMode === true)
+      : 0;
     const scale = computeDomMatchScale(
       domW,
       analysis.inkWidth,

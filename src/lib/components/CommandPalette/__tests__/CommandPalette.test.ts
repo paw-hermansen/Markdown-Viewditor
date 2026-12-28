@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { render, screen, fireEvent } from "@testing-library/svelte";
+import { tick } from "svelte";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import CommandPalette from "../CommandPalette.svelte";
 
@@ -175,5 +176,159 @@ describe("CommandPalette", () => {
       .closest(".overlay")!;
     await fireEvent.click(overlay);
     expect(onClose).toHaveBeenCalled();
+  });
+
+  it("groups commands under section headers when the query is empty", () => {
+    const { container } = render(CommandPalette, { props: defaultProps });
+    const headers = Array.from(
+      container.querySelectorAll(".command-group-header"),
+    ).map((el) => el.textContent?.trim());
+    expect(headers).toEqual(["File", "View", "Help"]);
+    expect(container.querySelectorAll(".command-category")).toHaveLength(0);
+  });
+
+  it("hides section headers and shows category chips while searching", async () => {
+    const { container } = render(CommandPalette, { props: defaultProps });
+    const input = screen.getByPlaceholderText("Type a command...");
+    await fireEvent.input(input, { target: { value: "file" } });
+    expect(container.querySelectorAll(".command-group-header")).toHaveLength(0);
+    expect(
+      container.querySelectorAll(".command-category").length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("renders disabled commands dimmed, skips them, and ignores them on click/hover", async () => {
+    clearCommands();
+    const findRun = vi.fn();
+    const newRun = vi.fn();
+    const cycleRun = vi.fn();
+    registerCommands([
+      { id: "file.new", title: "New File", category: "File", run: newRun },
+      {
+        id: "edit.find",
+        title: "Find in Document",
+        category: "Edit",
+        run: findRun,
+        enabled: () => false,
+      },
+      {
+        id: "view.cycle",
+        title: "Cycle View Mode",
+        category: "View",
+        run: cycleRun,
+      },
+    ]);
+    const onClose = vi.fn();
+    render(CommandPalette, { props: { open: true, onClose } });
+
+    const disabled = screen.getByRole("option", { name: "Find in Document" });
+    const newFile = screen.getByRole("option", { name: "New File" });
+    const cycle = screen.getByRole("option", { name: "Cycle View Mode" });
+    expect(disabled.getAttribute("aria-disabled")).toBe("true");
+    expect(disabled.classList.contains("disabled")).toBe(true);
+    expect(newFile.getAttribute("aria-selected")).toBe("true");
+
+    await fireEvent.mouseEnter(disabled);
+    expect(newFile.getAttribute("aria-selected")).toBe("true");
+    expect(disabled.getAttribute("aria-selected")).toBe("false");
+
+    await fireEvent.click(disabled);
+    expect(findRun).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+
+    const input = screen.getByPlaceholderText("Type a command...");
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    expect(cycle.getAttribute("aria-selected")).toBe("true");
+    expect(disabled.getAttribute("aria-selected")).toBe("false");
+
+    await fireEvent.keyDown(input, { key: "ArrowUp" });
+    expect(newFile.getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("has no selection when every match is disabled", async () => {
+    const run = vi.fn();
+    clearCommands();
+    registerCommands([
+      {
+        id: "edit.find-close",
+        title: "Close Find & Replace",
+        category: "Edit",
+        run,
+        enabled: () => false,
+      },
+    ]);
+    const onClose = vi.fn();
+    render(CommandPalette, { props: { open: true, onClose } });
+    const input = screen.getByPlaceholderText("Type a command...");
+    await fireEvent.input(input, { target: { value: "close find" } });
+    const option = screen.getByRole("option");
+    expect(option.getAttribute("aria-disabled")).toBe("true");
+    expect(option.getAttribute("aria-selected")).toBe("false");
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(run).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("keeps the selected command when late commands insert above it", async () => {
+    clearCommands();
+    const aboutRun = vi.fn();
+    const docxRun = vi.fn();
+    registerCommands([
+      { id: "file.new", title: "New File", category: "File", run: vi.fn() },
+      { id: "help.about", title: "About", category: "Help", run: aboutRun },
+    ]);
+    const onClose = vi.fn();
+    render(CommandPalette, { props: { open: true, onClose } });
+    const input = screen.getByPlaceholderText("Type a command...");
+    await fireEvent.keyDown(input, { key: "ArrowDown" });
+    const about = screen.getByRole("option", { name: "About" });
+    expect(about.getAttribute("aria-selected")).toBe("true");
+
+    // Export sections sort before Help, so this inserts above the selection.
+    registerCommands([
+      {
+        id: "export-docx",
+        title: "Export as DOCX",
+        category: "Export",
+        run: docxRun,
+      },
+    ]);
+    expect(await screen.findByText("Export as DOCX")).toBeInTheDocument();
+    await tick();
+    expect(about.getAttribute("aria-selected")).toBe("true");
+    expect(
+      screen
+        .getByRole("option", { name: "Export as DOCX" })
+        .getAttribute("aria-selected"),
+    ).toBe("false");
+
+    await fireEvent.keyDown(input, { key: "Enter" });
+    expect(aboutRun).toHaveBeenCalled();
+    expect(docxRun).not.toHaveBeenCalled();
+  });
+
+  it("resets selection to the first enabled match when the query changes", async () => {
+    render(CommandPalette, { props: defaultProps });
+    const input = screen.getByPlaceholderText("Type a command...");
+    for (let i = 0; i < 5; i++) {
+      await fireEvent.keyDown(input, { key: "ArrowDown" });
+    }
+    expect(
+      screen
+        .getByRole("option", { name: "Quit" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+
+    await fireEvent.input(input, { target: { value: "save" } });
+    expect(
+      screen
+        .getByRole("option", { name: "Save File" })
+        .getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(
+      screen
+        .getByRole("option", { name: "Save As File" })
+        .getAttribute("aria-selected"),
+    ).toBe("false");
   });
 });

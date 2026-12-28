@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import {
     listCommands,
     formatShortcut,
     runCommand,
     type Command,
   } from "$lib/commands/registry.svelte";
+  import { groupCommands, searchCommands } from "$lib/commands/palette-order";
   import Icon from "$lib/components/Icon.svelte";
   import { ensureExporters } from "$lib/export/registry.svelte";
   import { focusTrap } from "$lib/utils/focus-trap";
@@ -15,36 +17,64 @@
     onClose: () => void;
   }
 
+  interface PaletteEntry {
+    command: Command;
+    enabled: boolean;
+  }
+
+  interface PaletteSection {
+    category: Command["category"];
+    entries: PaletteEntry[];
+  }
+
   let { open, onClose }: Props = $props();
 
   let searchQuery = $state("");
-  let selectedIndex = $state(0);
+  let selectedId = $state<string | null>(null);
   let searchInput = $state<HTMLInputElement | undefined>();
   let commandsList = $state<HTMLDivElement | undefined>();
 
   const commands = $derived(listCommands());
+  const hasQuery = $derived(searchQuery.trim().length > 0);
 
-  let filteredCommands = $derived.by(() => {
-    if (!searchQuery.trim()) return commands;
-    const query = searchQuery.toLowerCase();
-    const labelMatches: (typeof commands)[number][] = [];
-    const categoryMatches: (typeof commands)[number][] = [];
-    for (const cmd of commands) {
-      const matchesLabel = cmd.title.toLowerCase().includes(query);
-      const matchesCategory = cmd.category.toLowerCase().includes(query);
-      if (matchesLabel) {
-        labelMatches.push(cmd);
-      } else if (matchesCategory) {
-        categoryMatches.push(cmd);
-      }
+  function isEnabled(cmd: Command): boolean {
+    return cmd.enabled ? cmd.enabled() : true;
+  }
+
+  function toEntry(cmd: Command): PaletteEntry {
+    return { command: cmd, enabled: isEnabled(cmd) };
+  }
+
+  function buildEntries(query: string): PaletteEntry[] {
+    const list = query.trim()
+      ? searchCommands(commands, query)
+      : groupCommands(commands).flatMap((section) => section.commands);
+    return list.map(toEntry);
+  }
+
+  function firstEnabledId(entries: PaletteEntry[]): string | null {
+    return entries.find((entry) => entry.enabled)?.command.id ?? null;
+  }
+
+  const visibleSections = $derived.by((): PaletteSection[] => {
+    if (hasQuery) return [];
+    return groupCommands(commands).map((section) => ({
+      category: section.category,
+      entries: section.commands.map(toEntry),
+    }));
+  });
+
+  const visibleEntries = $derived.by((): PaletteEntry[] => {
+    if (hasQuery) {
+      return searchCommands(commands, searchQuery).map(toEntry);
     }
-    return [...labelMatches, ...categoryMatches];
+    return visibleSections.flatMap((section) => section.entries);
   });
 
   $effect(() => {
     if (open) {
       searchQuery = "";
-      selectedIndex = 0;
+      selectedId = untrack(() => firstEnabledId(buildEntries("")));
       // The exporters load lazily on first use; warm them on open so the
       // export commands can register while the palette is up (the command
       // list picks them up reactively).
@@ -53,18 +83,70 @@
     }
   });
 
+  // Keep the selection on the same command when the list changes underneath
+  // it (e.g. export commands arriving after open) or when it becomes
+  // disabled. Falls back to the next enabled row at/after the old position,
+  // then the previous one, then nothing.
+  let lastEntries: PaletteEntry[] = [];
+
   $effect(() => {
-    void filteredCommands.length;
-    if (selectedIndex >= filteredCommands.length) {
-      selectedIndex = Math.max(0, filteredCommands.length - 1);
+    const entries = visibleEntries;
+    const currentId = untrack(() => selectedId);
+    const current = entries.find((entry) => entry.command.id === currentId);
+    if (current?.enabled) {
+      lastEntries = entries;
+      return;
     }
+
+    const oldIndex = lastEntries.findIndex(
+      (entry) => entry.command.id === currentId,
+    );
+    const start = oldIndex >= 0 ? Math.min(oldIndex, entries.length - 1) : 0;
+    let next: PaletteEntry | undefined;
+    for (let i = start; i < entries.length; i++) {
+      if (entries[i].enabled) {
+        next = entries[i];
+        break;
+      }
+    }
+    if (!next) {
+      for (let i = start - 1; i >= 0; i--) {
+        if (entries[i].enabled) {
+          next = entries[i];
+          break;
+        }
+      }
+    }
+    selectedId = next?.command.id ?? null;
+    lastEntries = entries;
   });
 
   $effect(() => {
-    void selectedIndex;
+    void selectedId;
     const selected = commandsList?.querySelector(".selected");
     selected?.scrollIntoView({ block: "nearest" });
   });
+
+  function moveSelection(step: 1 | -1) {
+    const enabled = visibleEntries.filter((entry) => entry.enabled);
+    if (enabled.length === 0) {
+      selectedId = null;
+      return;
+    }
+    const index = enabled.findIndex((entry) => entry.command.id === selectedId);
+    const nextIndex =
+      index === -1
+        ? step > 0
+          ? 0
+          : enabled.length - 1
+        : (index + step + enabled.length) % enabled.length;
+    selectedId = enabled[nextIndex].command.id;
+  }
+
+  function handleQueryInput(value: string) {
+    searchQuery = value;
+    selectedId = firstEnabledId(buildEntries(value));
+  }
 
   function handleKeydown(e: KeyboardEvent) {
     if (e.key === "Escape") {
@@ -75,13 +157,13 @@
 
     if (e.key === "ArrowDown") {
       e.preventDefault();
-      selectedIndex = (selectedIndex + 1) % filteredCommands.length;
+      moveSelection(1);
       return;
     }
 
     if (e.key === "ArrowUp") {
       e.preventDefault();
-      selectedIndex = (selectedIndex - 1 + filteredCommands.length) % filteredCommands.length;
+      moveSelection(-1);
       return;
     }
 
@@ -99,28 +181,70 @@
    * mounted above that dialog. Run first, close second: the "Command Palette"
    * toggle command flips its own state and must win over the close.
    */
-  function activate(cmd: Command) {
-    void runCommand(cmd.id);
+  function activate(entry: PaletteEntry) {
+    if (!entry.enabled) return;
+    void runCommand(entry.command.id);
     onClose();
   }
 
   function executeSelected() {
-    const cmd = filteredCommands[selectedIndex];
-    if (cmd) {
-      activate(cmd);
+    const selected = visibleEntries.find(
+      (entry) => entry.command.id === selectedId,
+    );
+    if (selected) {
+      activate(selected);
     }
   }
-
 </script>
+
+{#snippet commandOption(entry: PaletteEntry)}
+  {@const command = entry.command}
+  <button
+    class="command-item"
+    class:selected={selectedId === command.id}
+    class:disabled={!entry.enabled}
+    role="option"
+    aria-selected={selectedId === command.id}
+    aria-disabled={!entry.enabled}
+    onclick={() => activate(entry)}
+    onmousedown={(e) => e.preventDefault()}
+    onmouseenter={() => {
+      if (entry.enabled) selectedId = command.id;
+    }}
+  >
+    <span class="command-label">{command.title}</span>
+    <span class="command-meta">
+      {#if hasQuery}
+        <span class="command-category">{command.category}</span>
+      {/if}
+      {#if command.shortcut}
+        <span class="command-shortcut">{formatShortcut(command.shortcut)}</span>
+      {/if}
+    </span>
+  </button>
+{/snippet}
 
 {#if open}
   <div class="overlay">
-    <div class="palette" role="dialog" aria-label="Command palette" aria-modal="true" use:focusTrap={{ onEscape: onClose, initialFocus: searchInput }} use:popup={{ place: false, onDismiss: (reason) => { if (reason === "outside" || reason === "escape") onClose(); } }}>
+    <div
+      class="palette"
+      role="dialog"
+      aria-label="Command palette"
+      aria-modal="true"
+      use:focusTrap={{ onEscape: onClose, initialFocus: searchInput }}
+      use:popup={{
+        place: false,
+        onDismiss: (reason) => {
+          if (reason === "outside" || reason === "escape") onClose();
+        },
+      }}
+    >
       <div class="search-container">
         <Icon name="search" size={16} class="search-icon" />
         <input
           bind:this={searchInput}
-          bind:value={searchQuery}
+          value={searchQuery}
+          oninput={(e) => handleQueryInput(e.currentTarget.value)}
           onkeydown={handleKeydown}
           type="text"
           class="search-input"
@@ -130,26 +254,37 @@
         />
         <span class="shortcut-hint">Esc to close</span>
       </div>
-      <div class="commands-list" bind:this={commandsList} role="listbox" aria-label="Commands">
-        {#each filteredCommands as command, i}
-          <button
-            class="command-item"
-            class:selected={i === selectedIndex}
-            role="option"
-            aria-selected={i === selectedIndex}
-            onclick={() => activate(command)}
-            onmouseenter={() => selectedIndex = i}
-          >
-            <span class="command-label">{command.title}</span>
-            <span class="command-meta">
-              <span class="command-category">{command.category}</span>
-              {#if command.shortcut}
-                <span class="command-shortcut">{formatShortcut(command.shortcut)}</span>
-              {/if}
-            </span>
-          </button>
-        {/each}
-        {#if filteredCommands.length === 0}
+      <div
+        class="commands-list"
+        bind:this={commandsList}
+        role="listbox"
+        aria-label="Commands"
+      >
+        {#if hasQuery}
+          {#each visibleEntries as entry (entry.command.id)}
+            {@render commandOption(entry)}
+          {/each}
+        {:else}
+          {#each visibleSections as section (section.category)}
+            <div
+              class="command-group"
+              role="group"
+              aria-labelledby={`palette-group-${section.category}`}
+            >
+              <div
+                class="command-group-header"
+                id={`palette-group-${section.category}`}
+                role="presentation"
+              >
+                {section.category}
+              </div>
+              {#each section.entries as entry (entry.command.id)}
+                {@render commandOption(entry)}
+              {/each}
+            </div>
+          {/each}
+        {/if}
+        {#if visibleEntries.length === 0}
           <div class="no-results">No matching commands</div>
         {/if}
       </div>
@@ -256,6 +391,30 @@
   .command-item.selected {
     background: var(--accent-tint);
     color: var(--accent);
+  }
+
+  .command-item.disabled {
+    color: var(--text-muted);
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .command-item.disabled:hover {
+    background: transparent;
+  }
+
+  .command-group + .command-group {
+    margin-top: 4px;
+  }
+
+  .command-group-header {
+    padding: 6px 12px 4px;
+    font-size: 11px;
+    font-weight: var(--weight-semibold);
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    user-select: none;
   }
 
   .command-label {

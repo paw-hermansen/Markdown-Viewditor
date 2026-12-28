@@ -198,10 +198,16 @@ invariant is part of the ODF formula-subdocument contract (ODF 1.3 Part 3
   when the viewer's formula base size changes.
 - The same builder feeds DOCX's MathML → OMML conversion; OMML treats the
   `mstyle` as transparent (the equation size comes from document styling).
+- **Stretch explicit fences for LibreOffice.** LibreOffice ignores MathML's
+  implicit fence stretching on `\left…\right`, and `largeop` / `displaystyle`
+  / `mathsize` workarounds don't restore it (or break limits). The sanitizer
+  therefore adds `stretchy="true"` to KaTeX's `<mo fence="true">` operators
+  only; plain `<mo stretchy="false">` parentheses stay unchanged.
 
 Regressions: `renderMathToMathml` ("applies fontsize via mstyle mathsize
-inside the math document") and ODT ("keeps `<math>` as the formula root when
-fontsize scales it").
+inside the math document", "marks `\left/\right` fences as stretchy for
+LibreOffice") and ODT ("keeps `<math>` as the formula root when fontsize scales
+it", "marks `\left/\right` fences stretchy in exported formula MathML").
 
 ## IPC & File-Write Contracts
 

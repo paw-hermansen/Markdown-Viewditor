@@ -74,6 +74,16 @@ function sanitizeKaTeXMathml(mathml: string): string {
     /(<mo\b[^>]*>\s*[+−-]\s*<\/mo>)\s*(<\/mrow>)/g,
     "$1<mrow/>$2",
   );
+  // LibreOffice does not apply MathML's implicit fence stretching, so
+  // \left( \frac{a}{b} \right) renders at one-line height. Explicit
+  // stretchy="true" on KaTeX's \left/\right fence operators restores the
+  // growth around fractions and matrices. Plain parentheses already carry
+  // stretchy="false" and are left alone.
+  result = result.replace(
+    /<mo\b([^>]*\bfence="true"[^>]*)>/g,
+    (match, attrs) =>
+      /\bstretchy\s*=/.test(attrs) ? match : `<mo${attrs} stretchy="true">`,
+  );
   return result;
 }
 

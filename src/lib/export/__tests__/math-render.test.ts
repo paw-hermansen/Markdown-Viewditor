@@ -186,6 +186,17 @@ describe("renderMathToMathml", () => {
     expect(result).toContain("<mrow/>");
   });
 
+  it("marks \\left/\\right fences as stretchy for LibreOffice", () => {
+    const result = renderMathToMathml("\\left( \\frac{a}{b} \\right)", true);
+    expect(result).toContain('<mo fence="true" stretchy="true">(</mo>');
+    expect(result).toContain('<mo fence="true" stretchy="true">)</mo>');
+    expect(result).toContain("<mfrac><mi>a</mi><mi>b</mi></mfrac>");
+    // Plain parentheses keep KaTeX's non-stretchy marker.
+    const plain = renderMathToMathml("(x)", true);
+    expect(plain).not.toContain('fence="true"');
+    expect(plain).toContain('<mo stretchy="false">(</mo>');
+  });
+
   it("replaces zero-width phantoms in complex \\ce formula", () => {
     const tex = "\\ce{Zn^2+ $\\underset{\\text{label}}{\\ce{Zn(OH)2 v}}$}";
     const result = renderMathToMathml(tex, true);

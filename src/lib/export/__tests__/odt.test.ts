@@ -1112,6 +1112,15 @@ After list`;
     expect(mathXml).toContain("msup");
   });
 
+  it("marks \\left/\\right fences stretchy in exported formula MathML", async () => {
+    const zip = await exportToZip("$\\left(\\frac{1}{2}\\right)$", {
+      plugins: ["math"],
+    });
+    const mathXml = await zip.file("Object 1/content.xml")!.async("text");
+    expect(mathXml).toContain('<mo fence="true" stretchy="true">(</mo>');
+    expect(mathXml).toContain('<mo fence="true" stretchy="true">)</mo>');
+  });
+
   it("registers formula sub-packages in manifest", async () => {
     const ctx: ExportContext = {
       markdown: "$x^2$",

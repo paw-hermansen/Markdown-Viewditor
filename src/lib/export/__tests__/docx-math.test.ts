@@ -6,7 +6,13 @@
 import { describe, it, expect, vi, beforeAll, beforeEach } from "vitest";
 
 const { mockRenderMathToPng, mockMathmlToOmml } = vi.hoisted(() => ({
-  mockRenderMathToPng: vi.fn(async () => ({
+  mockRenderMathToPng: vi.fn<
+    (opts: Record<string, unknown>) => Promise<{
+      png: Uint8Array;
+      widthPx: number;
+      heightPx: number;
+    }>
+  >(async () => ({
     png: new Uint8Array([1, 2, 3]),
     widthPx: 32,
     heightPx: 16,
@@ -98,10 +104,7 @@ describe("docx math: raster mode", () => {
     await getMathDocumentXml("$$x^2$$", {
       "docx.rasterizeMath": true,
     });
-    const opts = mockRenderMathToPng.mock.calls[0][0] as Record<
-      string,
-      unknown
-    >;
+    const opts = mockRenderMathToPng.mock.calls[0][0];
     expect(opts).toMatchObject({
       displayMode: true,
       targetFontSize: 12,
@@ -116,10 +119,7 @@ describe("docx math: raster mode", () => {
     await getMathDocumentXml("value $x^2$ here", {
       "docx.rasterizeMath": true,
     });
-    const opts = mockRenderMathToPng.mock.calls[0][0] as Record<
-      string,
-      unknown
-    >;
+    const opts = mockRenderMathToPng.mock.calls[0][0];
     expect(opts.displayMode).toBe(false);
     expect(opts).not.toHaveProperty("intrinsicDisplay");
     expect(opts).not.toHaveProperty("compactDisplay");

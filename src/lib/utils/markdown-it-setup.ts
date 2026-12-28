@@ -17,6 +17,7 @@ import { isSourceOnlyFence } from "$lib/extensions/fence-options";
 import { registerBuiltinExtensions } from "$lib/extensions/builtins";
 import { prettyHighlightedHtml } from "$lib/highlight/pretty/apply";
 import { getPrettyMode } from "$lib/highlight/pretty/mode";
+import { collectCodeBlockHtml } from "$lib/utils/code-block-copy";
 
 // Highlight.js languages live in the shared registry
 // (`$lib/highlight/registry`) and are registered by `loadHljsLanguages()`
@@ -96,6 +97,22 @@ function createCustomHeadingIdPlugin() {
         }
       }
     });
+  };
+}
+
+/**
+ * Collect/tag indented code blocks for the Viewer's copy control. Fenced
+ * blocks are handled by `extensionFencePlugin`, which knows whether a fence
+ * produced code or a diagram/chart.
+ */
+function createCodeBlockCollectionPlugin() {
+  return function codeBlockCollectionPlugin(md: MarkdownIt) {
+    const previous = md.renderer.rules.code_block;
+    if (!previous) return;
+    md.renderer.rules.code_block = function (tokens, idx, options, env, self) {
+      const html = previous(tokens, idx, options, env, self);
+      return collectCodeBlockHtml(html, tokens[idx].content, "", env);
+    };
   };
 }
 
@@ -346,7 +363,8 @@ export async function initMarkdownIt(): Promise<MarkdownIt> {
         .use(taskLists)
         .use(mark)
         .use(highlightjs, { hljs, auto: true, ignoreIllegals: true })
-        .use(extensionFencePlugin);
+        .use(extensionFencePlugin)
+        .use(createCodeBlockCollectionPlugin());
       // Pretty-symbol display applies to every rendered code fence/block
       // (Viewer and HTML/HTML-bundle exports serialize the same markup).
       const baseHighlight = parser.options.highlight;

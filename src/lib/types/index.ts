@@ -174,4 +174,9 @@ export interface RenderResult {
   html: string;
   frontmatter: Frontmatter | null;
   tokens: import("markdown-it/lib/token.mjs").default[];
+  /**
+   * Raw source of every code block rendered as code, in document order.
+   * Present only when renderMarkdown was called with `collectCodeBlocks`.
+   */
+  codeBlocks?: import("$lib/utils/code-block-copy").CodeBlockSource[];
 }

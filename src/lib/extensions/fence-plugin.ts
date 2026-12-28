@@ -3,6 +3,7 @@ import { resolveFenceTokenOptions } from "./fence-resolve";
 import { isSourceOnlyFence, sourceHighlightLanguage } from "./fence-options";
 import { listExtensions } from "./registry";
 import { injectDataLine } from "$lib/utils/data-line";
+import { collectCodeBlockHtml } from "$lib/utils/code-block-copy";
 
 /**
  * Extension-aware fence renderer plugin. Always registered on the base md
@@ -26,7 +27,10 @@ export function extensionFencePlugin(md: MarkdownIt): void {
     // grammar language.
     if (isSourceOnlyFence(info)) {
       const sourceLang = sourceHighlightLanguage(info);
-      if (!sourceLang) return defaultFence(tokens, idx, options, env, self);
+      if (!sourceLang) {
+        const html = defaultFence(tokens, idx, options, env, self);
+        return collectCodeBlockHtml(html, token.content, lang, env);
+      }
       // Temporarily swap in the source grammar for the synchronous default
       // fence render, keeping the original attrs (`{source}`) so the
       // highlight wrapper still sees the source-only opt-out; restore the
@@ -36,7 +40,8 @@ export function extensionFencePlugin(md: MarkdownIt): void {
       const attrs = info.slice(info.indexOf("{"));
       token.info = `${sourceLang} ${attrs}`;
       try {
-        return defaultFence(tokens, idx, options, env, self);
+        const html = defaultFence(tokens, idx, options, env, self);
+        return collectCodeBlockHtml(html, token.content, lang, env);
       } finally {
         token.info = originalInfo;
       }
@@ -72,10 +77,10 @@ export function extensionFencePlugin(md: MarkdownIt): void {
       }
     }
 
-    // Fall through to default.
-    return (
+    // Fall through to default: this is a real code block.
+    const html =
       defaultFence(tokens, idx, options, env, self) ??
-      self.renderToken(tokens, idx, options)
-    );
+      self.renderToken(tokens, idx, options);
+    return collectCodeBlockHtml(html, token.content, lang, env);
   };
 }

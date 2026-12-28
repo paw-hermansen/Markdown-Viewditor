@@ -1,4 +1,5 @@
 import type { AppThemeInfo } from "$lib/utils/diagram-colors";
+import type { CodeBlockCollector } from "$lib/utils/code-block-copy";
 
 /**
  * The markdown-it render env shared by `parse`, the extension pre-render
@@ -30,6 +31,12 @@ export interface MarkdownRenderEnv {
    */
   mermaidAppTheme?: AppThemeInfo;
   vegaLiteAppTheme?: AppThemeInfo;
+  /**
+   * Viewer-only collection of code-block sources (`RenderOptions.
+   * collectCodeBlocks`): renderers record code-producing fences/indented
+   * blocks here and stamp their `<pre>` with a copy marker.
+   */
+  codeBlockCollector?: CodeBlockCollector;
   /** Plugins write additional per-render state here. */
   [key: string]: unknown;
 }

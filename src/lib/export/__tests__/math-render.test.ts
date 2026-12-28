@@ -1783,6 +1783,234 @@ describe("measureMathVisualBounds", () => {
     }
   });
 
+  it("ignores a transparent rlap phantom that extends past the formula", () => {
+    // mhchem renders subscripts through KaTeX's \rlap with a transparent
+    // X placeholder. For a formula ending in a subscript (\ce{H2SO4}) the
+    // absolutely positioned .inner box overhangs the real formula box;
+    // its invisible geometry must not inflate the visual bounds.
+    const target = document.createElement("div");
+    const katexHtml = document.createElement("span");
+    katexHtml.className = "katex-html";
+    const glyph = document.createElement("span");
+    glyph.textContent = "H2SO4";
+    const rlap = document.createElement("span");
+    rlap.className = "mord rlap";
+    const inner = document.createElement("span");
+    inner.className = "inner";
+    const phantom = document.createElement("span");
+    phantom.className = "mord";
+    phantom.style.color = "transparent";
+    phantom.textContent = "X";
+    inner.appendChild(phantom);
+    rlap.appendChild(inner);
+    katexHtml.append(glyph, rlap);
+    target.appendChild(katexHtml);
+    document.body.appendChild(target);
+
+    const rect = (l: number, t: number, r: number, b: number) =>
+      ({
+        x: l,
+        y: t,
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+        width: r - l,
+        height: b - t,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rects = new Map<Element, DOMRect>([
+      [target, rect(0, 0, 54, 30)],
+      [katexHtml, rect(0, 0, 54, 30)],
+      [glyph, rect(0, 0, 54, 30)],
+      [inner, rect(46, 0, 60, 30)],
+      [phantom, rect(46, 0, 60, 30)],
+    ]);
+
+    const origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    };
+    const origGetClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      const r = rects.get(this);
+      return (r ? [r] : []) as unknown as DOMRectList;
+    };
+
+    try {
+      const bounds = measureMathVisualBounds(target);
+      expect(bounds.right).toBe(54);
+    } finally {
+      Element.prototype.getBoundingClientRect = origRect;
+      Element.prototype.getClientRects = origGetClientRects;
+      target.remove();
+    }
+  });
+
+  it("keeps a visible rlap box that extends past the formula", () => {
+    const target = document.createElement("div");
+    const katexHtml = document.createElement("span");
+    katexHtml.className = "katex-html";
+    const glyph = document.createElement("span");
+    glyph.textContent = "H2SO4";
+    const rlap = document.createElement("span");
+    rlap.className = "mord rlap";
+    const inner = document.createElement("span");
+    inner.className = "inner";
+    const visible = document.createElement("span");
+    visible.className = "mord";
+    visible.textContent = "X";
+    inner.appendChild(visible);
+    rlap.appendChild(inner);
+    katexHtml.append(glyph, rlap);
+    target.appendChild(katexHtml);
+    document.body.appendChild(target);
+
+    const rect = (l: number, t: number, r: number, b: number) =>
+      ({
+        x: l,
+        y: t,
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+        width: r - l,
+        height: b - t,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rects = new Map<Element, DOMRect>([
+      [target, rect(0, 0, 54, 30)],
+      [katexHtml, rect(0, 0, 54, 30)],
+      [glyph, rect(0, 0, 54, 30)],
+      [inner, rect(46, 0, 70, 30)],
+      [visible, rect(46, 0, 70, 30)],
+    ]);
+
+    const origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    };
+    const origGetClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      const r = rects.get(this);
+      return (r ? [r] : []) as unknown as DOMRectList;
+    };
+
+    try {
+      const bounds = measureMathVisualBounds(target);
+      expect(bounds.right).toBe(70);
+    } finally {
+      Element.prototype.getBoundingClientRect = origRect;
+      Element.prototype.getClientRects = origGetClientRects;
+      target.remove();
+    }
+  });
+
+  it("ignores layout-only wrapper extents around visible content", () => {
+    // KaTeX's vlist table wrapper spans the .vlist-s spacer column, which
+    // extends 2px past the formula box with no ink. The wrapper box must
+    // not enlarge the bounds; the visible glyph cell still does.
+    const target = document.createElement("div");
+    const katexHtml = document.createElement("span");
+    katexHtml.className = "katex-html";
+    const vlist = document.createElement("span");
+    vlist.className = "vlist-t vlist-t2";
+    const cell = document.createElement("span");
+    cell.className = "vlist";
+    cell.textContent = "4";
+    vlist.appendChild(cell);
+    katexHtml.appendChild(vlist);
+    target.appendChild(katexHtml);
+    document.body.appendChild(target);
+
+    const rect = (l: number, t: number, r: number, b: number) =>
+      ({
+        x: l,
+        y: t,
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+        width: r - l,
+        height: b - t,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rects = new Map<Element, DOMRect>([
+      [target, rect(0, 0, 54, 30)],
+      [katexHtml, rect(0, 0, 54, 30)],
+      [vlist, rect(46, 0, 60, 30)],
+      [cell, rect(46, 0, 54, 30)],
+    ]);
+
+    const origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    };
+    const origGetClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      const r = rects.get(this);
+      return (r ? [r] : []) as unknown as DOMRectList;
+    };
+
+    try {
+      const bounds = measureMathVisualBounds(target);
+      expect(bounds.right).toBe(54);
+    } finally {
+      Element.prototype.getBoundingClientRect = origRect;
+      Element.prototype.getClientRects = origGetClientRects;
+      target.remove();
+    }
+  });
+
+  it("keeps a transparent-colored box that paints its own border", () => {
+    const target = document.createElement("div");
+    const katexHtml = document.createElement("span");
+    katexHtml.className = "katex-html";
+    const fractionLine = document.createElement("span");
+    fractionLine.style.color = "transparent";
+    fractionLine.style.borderBottom = "1px solid rgb(0, 0, 0)";
+    katexHtml.appendChild(fractionLine);
+    target.appendChild(katexHtml);
+    document.body.appendChild(target);
+
+    const rect = (l: number, t: number, r: number, b: number) =>
+      ({
+        x: l,
+        y: t,
+        left: l,
+        top: t,
+        right: r,
+        bottom: b,
+        width: r - l,
+        height: b - t,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    const rects = new Map<Element, DOMRect>([
+      [target, rect(0, 0, 54, 30)],
+      [katexHtml, rect(0, 0, 54, 30)],
+      [fractionLine, rect(0, 12, 80, 22)],
+    ]);
+
+    const origRect = Element.prototype.getBoundingClientRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      return rects.get(this) ?? rect(0, 0, 0, 0);
+    };
+    const origGetClientRects = Element.prototype.getClientRects;
+    Element.prototype.getClientRects = function (this: Element) {
+      const r = rects.get(this);
+      return (r ? [r] : []) as unknown as DOMRectList;
+    };
+
+    try {
+      const bounds = measureMathVisualBounds(target);
+      expect(bounds.right).toBe(80);
+    } finally {
+      Element.prototype.getBoundingClientRect = origRect;
+      Element.prototype.getClientRects = origGetClientRects;
+      target.remove();
+    }
+  });
+
   it("does not include hidden MathML in bounds", () => {
     const div = document.createElement("div");
     const katexHtml = document.createElement("span");

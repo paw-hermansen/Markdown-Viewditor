@@ -143,6 +143,35 @@ export interface MathPngOptions {
   fontsize?: number;
 }
 
+/** Whether a computed CSS color is fully transparent. */
+function isTransparentColor(color: string | null | undefined): boolean {
+  if (!color) return false;
+  const value = color.trim().toLowerCase();
+  if (!value) return false;
+  if (value === "transparent") return true;
+  const hex = /^#([0-9a-f]{3,8})$/.exec(value)?.[1];
+  if (hex) {
+    if (hex.length === 4) return hex[3] === "0";
+    if (hex.length === 8) return hex.slice(6) === "00";
+    return false;
+  }
+  const fn = /^[a-z-]+\((.*)\)$/.exec(value);
+  if (!fn) return false;
+  const inner = fn[1].trim();
+  if (inner.includes("/")) {
+    return alphaIsZero(inner.slice(inner.lastIndexOf("/") + 1));
+  }
+  const parts = inner.split(",");
+  return parts.length === 4 && alphaIsZero(parts[3]);
+}
+
+function alphaIsZero(token: string): boolean {
+  const value = token.trim();
+  if (!value) return false;
+  const num = parseFloat(value);
+  return Number.isFinite(num) && num <= 0;
+}
+
 /**
  * Measure the visual bounds of a rendered KaTeX formula, including
  * any content that overflows the target's CSS border box.
@@ -152,14 +181,23 @@ export interface MathPngOptions {
  *    page-like layout box and an automatic tag at its right edge
  *    remain part of the initial layout bounds.
  * 2. Walk every descendant of `.katex-html`, calling `getClientRects()`
- *    and unioning every non-empty rectangle. Use descendant rectangles
- *    rather than the `.katex-html` rectangle itself, because
- *    `.katex-html` is a block whose rectangle is the fixed layout
- *    width, not the formula's ink bounds.
- * 3. Skip `display:none` and `visibility:hidden` nodes. Restrict the
- *    walk to `.katex-html` so the hidden `.katex-mathml` tree cannot
- *    enlarge the bounds. Include `.tag` descendants and SVG viewport
- *    rectangles, but not the clipped SVG descendants themselves.
+ *    on painted boxes (background/border/SVG/replaced) and elements with
+ *    direct visible text, unioning every non-empty rectangle. Layout-only
+ *    wrapper boxes are skipped (their glyph/text descendants and painted
+ *    boxes are measured themselves). Use descendant rectangles rather
+ *    than the `.katex-html` rectangle itself, because `.katex-html` is a
+ *    block whose rectangle is the fixed layout width, not the formula's
+ *    ink bounds.
+ * 3. Skip `display:none`, `visibility:hidden`, and fully transparent
+ *    nodes. In particular, mhchem renders subscripts with a transparent
+ *    `\rlap` phantom `X` whose absolutely positioned `.inner` box can
+ *    extend past the formula's real box; counting it would inflate the
+ *    capture width asymmetrically (a baked trailing gap after inline
+ *    chemistry such as `\ce{H2SO4}`). KaTeX's `.vlist-s` spacer column
+ *    is likewise layout-only. Restrict the walk to `.katex-html` so the
+ *    hidden `.katex-mathml` tree cannot enlarge the bounds. Include
+ *    `.tag` descendants and SVG viewport rectangles, but not the clipped
+ *    SVG descendants themselves.
  * 4. Walk visible text nodes under `.katex-html`, create a `Range`
  *    for each, and union its non-empty `getClientRects()` as a
  *    supplement. Apply the same visibility filtering.
@@ -190,20 +228,36 @@ export function measureMathVisualBounds(target: HTMLElement): {
   let minTop = targetRect.top;
   let maxBottom = targetRect.bottom;
 
-  function isVisible(el: Element): boolean {
+  const styleCache = new Map<Element, CSSStyleDeclaration | null>();
+
+  function styleOf(el: Element): CSSStyleDeclaration | null {
+    if (styleCache.has(el)) return styleCache.get(el) ?? null;
     const view = el.ownerDocument.defaultView;
-    if (!view) return true;
-    try {
-      const style = view.getComputedStyle(el);
-      return (
-        style.display !== "none" &&
-        style.visibility !== "hidden" &&
-        style.visibility !== "collapse"
-      );
-    } catch {
-      // A detached or partially mocked DOM may not expose computed styles.
-      return true;
+    let style: CSSStyleDeclaration | null = null;
+    if (view) {
+      try {
+        style = view.getComputedStyle(el);
+      } catch {
+        // A detached or partially mocked DOM may not expose computed styles.
+        style = null;
+      }
     }
+    styleCache.set(el, style);
+    return style;
+  }
+
+  function isVisible(el: Element): boolean {
+    const style = styleOf(el);
+    if (!style) return true;
+    if (
+      style.display === "none" ||
+      style.visibility === "hidden" ||
+      style.visibility === "collapse"
+    ) {
+      return false;
+    }
+    const opacity = parseFloat(style.opacity);
+    return !(Number.isFinite(opacity) && opacity <= 0);
   }
 
   function unionRect(rect: DOMRect): void {
@@ -247,6 +301,83 @@ export function measureMathVisualBounds(target: HTMLElement): {
     return el.closest(".vlist-s") !== null;
   }
 
+  function isReplacedElement(el: Element): boolean {
+    const tag = el.tagName.toLowerCase();
+    return (
+      tag === "img" ||
+      tag === "canvas" ||
+      tag === "video" ||
+      tag === "audio" ||
+      tag === "iframe" ||
+      tag === "object" ||
+      tag === "embed" ||
+      tag === "input" ||
+      tag === "textarea" ||
+      tag === "select" ||
+      tag === "meter" ||
+      tag === "progress"
+    );
+  }
+
+  /** Whether the element paints its own box (background, border, …). */
+  function hasOwnBoxPaint(el: Element, style: CSSStyleDeclaration): boolean {
+    if (isSvgElement(el) || isReplacedElement(el)) return true;
+    const background = style.backgroundColor;
+    if (background && !isTransparentColor(background)) return true;
+    if (style.backgroundImage && style.backgroundImage !== "none") return true;
+    const borders: Array<[string, string]> = [
+      [style.borderTopWidth, style.borderTopColor],
+      [style.borderRightWidth, style.borderRightColor],
+      [style.borderBottomWidth, style.borderBottomColor],
+      [style.borderLeftWidth, style.borderLeftColor],
+    ];
+    for (const [width, color] of borders) {
+      const w = parseFloat(width);
+      if (Number.isFinite(w) && w > 0 && !isTransparentColor(color)) {
+        return true;
+      }
+    }
+    if (style.boxShadow && style.boxShadow !== "none") return true;
+    const outlineWidth = parseFloat(style.outlineWidth);
+    if (
+      Number.isFinite(outlineWidth) &&
+      outlineWidth > 0 &&
+      style.outlineStyle &&
+      style.outlineStyle !== "none" &&
+      !isTransparentColor(style.outlineColor)
+    ) {
+      return true;
+    }
+    return false;
+  }
+
+  function hasVisibleDirectText(
+    el: Element,
+    style: CSSStyleDeclaration | null,
+  ): boolean {
+    if (style && isTransparentColor(style.color)) return false;
+    for (let i = 0; i < el.childNodes.length; i++) {
+      const child = el.childNodes[i];
+      if (child.nodeType !== Node.TEXT_NODE) continue;
+      if ((child.textContent ?? "").trim().length > 0) return true;
+    }
+    return false;
+  }
+
+  /**
+   * Whether this element paints its own box or visible text. Layout-only
+   * wrapper boxes (KaTeX's `.vlist` tables, mhchem's transparent `\rlap`
+   * `.inner`, etc.) do not define visual ink bounds: their leaf glyph/text
+   * descendants and any painted boxes are measured themselves. Letting a
+   * wrapper contribute its own rect reintroduces layout-only extents such
+   * as the `.vlist-s` spacer column or an invisible phantom's overhang.
+   */
+  function elementPaints(el: Element): boolean {
+    const style = styleOf(el);
+    if (!style) return true;
+    return hasOwnBoxPaint(el, style) || hasVisibleDirectText(el, style);
+  }
+
   function unionElementRects(el: Element): void {
     const rects = el.getClientRects();
     for (let i = 0; i < rects.length; i++) {
@@ -280,6 +411,7 @@ export function measureMathVisualBounds(target: HTMLElement): {
       // viewBox dimensions (for example, 400000 units) and would inflate
       // the capture region far beyond what is actually visible.
       if (isInsideSvg(el) && !isSvgElement(el)) continue;
+      if (!elementPaints(el)) continue;
 
       unionElementRects(el);
     } else if (node.nodeType === Node.TEXT_NODE) {
@@ -294,6 +426,7 @@ export function measureMathVisualBounds(target: HTMLElement): {
       ) {
         continue;
       }
+      if (isTransparentColor(styleOf(parent)?.color)) continue;
 
       // Create a Range for the text node and union its client rects.
       try {

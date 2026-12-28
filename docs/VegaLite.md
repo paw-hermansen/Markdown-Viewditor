@@ -1443,8 +1443,8 @@ One broken block never affects the rest of the document.
 
 ## Showing the Source
 
-Add the `{source}` attribute to show a chart's **specification** instead of
-rendering it — highlighted as JSON:
+Add the `{source}` attribute (or `{source=true}`) to show a chart's
+**specification** instead of rendering it — highlighted as JSON:
 
 ```vega-lite {source}
 { "mark": "point", "title": "My chart" }

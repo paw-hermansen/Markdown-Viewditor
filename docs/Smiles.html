@@ -870,9 +870,9 @@ dark palettes draw white lines on transparency and would be invisible there.
 Explicitly pinned themes are honored in every export. PDF and HTML carry the
 theme background, so <code>theme=auto</code> keeps following the app there.</p>
 <h2 id="showing-the-source" data-line="434">Showing the Source</h2>
-<p data-line="436">Add the <code>{source}</code> attribute to show a structure’s <strong>SMILES string</strong>
-instead of rendering it. There is no SMILES grammar, so the source shows as
-plain code:</p>
+<p data-line="436">Add the <code>{source}</code> attribute (or <code>{source=true}</code>) to show a structure’s
+<strong>SMILES string</strong> instead of rendering it. There is no SMILES grammar, so the
+source shows as plain code:</p>
 <pre data-line="440"><code class="hljs language-smiles">CC(=O)OC1=CC=CC=C1C(=O)O
 </code></pre>
 <p data-line="444">Without the attribute the fence renders as usual; a four-backtick outer

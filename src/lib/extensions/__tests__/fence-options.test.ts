@@ -152,6 +152,11 @@ describe("validateExplicitFenceOptions", () => {
     expect(r.fontsize).toBe(1.0);
   });
 
+  it("coerces numeric 1/0 to booleans", () => {
+    const r = validateExplicitFenceOptions({ leqno: 1, fleqn: 0 }, schema);
+    expect(r).toEqual({ leqno: true, fleqn: false });
+  });
+
   it("ignores unknown keys", () => {
     const r = validateExplicitFenceOptions(
       { unknown: "val", leqno: true },
@@ -177,5 +182,15 @@ describe("source-only fence mapping", () => {
     expect(sourceHighlightLanguage("python")).toBeNull();
     expect(isSourceOnlyFence("mermaid {source}")).toBe(true);
     expect(isSourceOnlyFence("mermaid")).toBe(false);
+  });
+
+  it("accepts explicit boolean spellings and rejects false values", () => {
+    expect(isSourceOnlyFence("mermaid {source=true}")).toBe(true);
+    expect(isSourceOnlyFence("math {source=1}")).toBe(true);
+    expect(isSourceOnlyFence('math {source="true"}')).toBe(true);
+    expect(isSourceOnlyFence("math {source=false}")).toBe(false);
+    expect(isSourceOnlyFence("math {source=0}")).toBe(false);
+    expect(isSourceOnlyFence("math !source")).toBe(false);
+    expect(isSourceOnlyFence("math {source=yes}")).toBe(false);
   });
 });

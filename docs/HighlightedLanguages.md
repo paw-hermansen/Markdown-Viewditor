@@ -121,7 +121,8 @@ than code. These IDs are reserved: the syntax highlighter never sees them.
 ### Showing the Source
 
 To display an extension block's source instead of rendering it, add the
-`{source}` attribute after the language:
+`{source}` attribute after the language (the explicit `{source=true}` form is
+equivalent):
 
 ````markdown
 ```math {source}

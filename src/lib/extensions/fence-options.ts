@@ -48,8 +48,8 @@ export function coerceValue(
   switch (def.type) {
     case "boolean": {
       if (typeof raw === "boolean") return { value: raw };
-      if (raw === "true" || raw === "1") return { value: true };
-      if (raw === "false" || raw === "0") return { value: false };
+      if (raw === "true" || raw === "1" || raw === 1) return { value: true };
+      if (raw === "false" || raw === "0" || raw === 0) return { value: false };
       return { value: def.default, fault: "invalid-boolean" };
     }
     case "number": {
@@ -145,7 +145,12 @@ export function extractBraceAttrs(info: string): string | null {
  */
 export function isSourceOnlyFence(info: string): boolean {
   const raw = extractBraceAttrs(info);
-  return raw !== null && parseAttrString(raw).source === true;
+  if (raw === null) return false;
+  const { source } = parseAttrString(raw);
+  if (source === undefined) return false;
+  return (
+    coerceValue(source, { type: "boolean", default: false }).value === true
+  );
 }
 
 /**

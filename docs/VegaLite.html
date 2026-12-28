@@ -1239,8 +1239,8 @@ One broken block never affects the rest of the document.</p>
   &quot;mark&quot;: &quot;line&quot;
   &quot;encoding&quot;: { ... }
 }</pre><p class="vega-lite-error-msg">Vega-Lite rendering failed: Invalid JSON: Expected ',' or '}' after property value (line 4, column 3)</p></div><h2 id="showing-the-source" data-line="1444">Showing the Source</h2>
-<p data-line="1446">Add the <code>{source}</code> attribute to show a chart’s <strong>specification</strong> instead of
-rendering it — highlighted as JSON:</p>
+<p data-line="1446">Add the <code>{source}</code> attribute (or <code>{source=true}</code>) to show a chart’s
+<strong>specification</strong> instead of rendering it — highlighted as JSON:</p>
 <pre data-line="1449"><code class="hljs language-json"><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;mark&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;point&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;My chart&quot;</span> <span class="hljs-punctuation">}</span>
 </code></pre>
 <p data-line="1453">Without the attribute the fence renders as usual; a plain <code>```json</code> fence

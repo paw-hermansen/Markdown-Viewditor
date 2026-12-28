@@ -433,9 +433,9 @@ theme background, so `theme=auto` keeps following the app there.
 
 ## Showing the Source
 
-Add the `{source}` attribute to show a structure's **SMILES string**
-instead of rendering it. There is no SMILES grammar, so the source shows as
-plain code:
+Add the `{source}` attribute (or `{source=true}`) to show a structure's
+**SMILES string** instead of rendering it. There is no SMILES grammar, so the
+source shows as plain code:
 
 ```smiles {source}
 CC(=O)OC1=CC=CC=C1C(=O)O

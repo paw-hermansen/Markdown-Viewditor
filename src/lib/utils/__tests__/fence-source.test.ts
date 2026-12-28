@@ -61,6 +61,34 @@ describe("fence {source} attribute", () => {
     expect(r.html).not.toContain('<span class="hljs-');
   });
 
+  it("recognises {source=true} for every extension fence", async () => {
+    const math = await renderMarkdown(
+      "```math {source=true}\n\\frac{1}{2}\n```",
+    );
+    expect(math.html).not.toContain("katex");
+    expect(math.html).toContain("language-latex");
+
+    const mermaid = await renderMarkdown(
+      "```mermaid {source=true}\nflowchart TD\n  a --> b\n```",
+    );
+    expect(mermaid.html).not.toContain("mermaid-block");
+    expect(mermaid.html).toContain("language-mermaid");
+
+    const vega = await renderMarkdown(
+      '```vega-lite {source=true}\n{"mark": "point"}\n```',
+    );
+    expect(vega.html).toContain("language-json");
+
+    const smiles = await renderMarkdown("```smiles {source=true}\nCCO\n```");
+    expect(smiles.html).toContain("CCO");
+    expect(smiles.html).not.toContain('<span class="hljs-');
+  });
+
+  it("still renders when source is explicitly false", async () => {
+    const r = await renderMarkdown("```math {source=false}\n\\frac{1}{2}\n```");
+    expect(r.html).toContain("katex");
+  });
+
   it("leaves ordinary code fences unchanged and ignores extra attrs", async () => {
     const plain = await renderMarkdown("```python\ndef f(): pass\n```");
     const withSource = await renderMarkdown(

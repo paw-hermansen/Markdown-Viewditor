@@ -374,8 +374,8 @@ Unrecognized commands render as a compact inline error message instead of crashi
 
 ## Showing the Source
 
-Add the `{source}` attribute to a math fence to show the formula **source**
-instead of typesetting it — highlighted as LaTeX:
+Add the `{source}` attribute (or `{source=true}`) to a math fence to show the
+formula **source** instead of typesetting it — highlighted as LaTeX:
 
 ```math {source}
 e^{i\pi} + 1 = 0

@@ -142,9 +142,12 @@ describe("mathmlToOmml structure mapping", () => {
   });
 
   it("mstyle is transparent (fontsize wrapper from renderMathToMathml)", () => {
-    const out = omml('<mstyle mathsize="2em"><mi>x</mi></mstyle>')!;
+    const out = omml('<mstyle mathsize="200%"><mi>x</mi></mstyle>')!;
     expect(out).toContain("<m:r>");
     expect(out).not.toContain("mstyle");
+    expect(
+      mathmlToOmml(renderMathToMathml("x^2", true, { fontsize: 2 })),
+    ).toContain("<m:r>");
   });
 
   it("unknown constructs return null (caller degrades to TeX)", () => {

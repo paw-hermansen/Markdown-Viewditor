@@ -55,8 +55,9 @@ The layout cell's fallbacks (§6.3 of the layout plan, contract in
   (`layout/styles.ts`: `font-size: calc(1em * var(--cell-scale))`), and
   KaTeX is em-based — math inherits the scale on screen and through DOCX
   run sizes. The raster captures (ODT/DOCX/Typst math PNGs) and the ODT
-  MathML path multiply at their emit instead (`targetFontSize × cellScale`)
-  because a raster capture has no inheritance to ride. The size-option fold
+  MathML path multiply at their emit instead (`targetFontSize × cellScale`;
+  native MathML uses an inner `<mstyle mathsize="N%">`) because a raster
+  capture has no inheritance to ride. The size-option fold
   (`scaleDisplayOption`) is therefore **diagram-only** (`scale`/
   `maxWidth`): folding `fontsize` in as well would double-scale. The unit
   pin lives in `cell-fallback.test.ts` ("the cell scale's size option").

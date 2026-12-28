@@ -78,6 +78,65 @@ function sanitizeKaTeXMathml(mathml: string): string {
 }
 
 /**
+ * Apply a relative size multiplier to the presentation expression inside a
+ * `<math>` document.
+ *
+ * `<math>` must remain the root: ODF formula subdocuments are MathML
+ * documents, and LibreOffice cannot load a formula whose root is `<mstyle>`
+ * (it shows up empty). `<mstyle>` therefore goes inside `<semantics>` around
+ * the presentation subtree; annotations stay siblings, outside the style.
+ *
+ * A percentage is used instead of `em` because `fontsize` is a multiplier on
+ * the formula's base size, and LibreOffice's MathML importer honours `pt`/`%`
+ * mathsize values but ignores `em`.
+ */
+function applyMathSize(mathml: string, multiplier: number): string {
+  const percent = Number((multiplier * 100).toFixed(4));
+  const open = `<mstyle mathsize="${percent}%">`;
+
+  const semanticsStart = mathml.indexOf("<semantics");
+  const semanticsOpenEnd =
+    semanticsStart >= 0 ? mathml.indexOf(">", semanticsStart) : -1;
+  const semanticsClose =
+    semanticsOpenEnd >= 0
+      ? mathml.indexOf("</semantics>", semanticsOpenEnd + 1)
+      : -1;
+  if (semanticsOpenEnd >= 0 && semanticsClose > semanticsOpenEnd) {
+    const contentStart = semanticsOpenEnd + 1;
+    const annotationStart = mathml.indexOf("<annotation", contentStart);
+    const contentEnd =
+      annotationStart >= 0 && annotationStart < semanticsClose
+        ? annotationStart
+        : semanticsClose;
+    if (contentEnd > contentStart) {
+      return (
+        mathml.slice(0, contentStart) +
+        open +
+        mathml.slice(contentStart, contentEnd) +
+        "</mstyle>" +
+        mathml.slice(contentEnd)
+      );
+    }
+  }
+
+  // KaTeX always emits <semantics>, but keep the root invariant for any
+  // future MathML source without it: wrap inside <math>, never outside.
+  const mathStart = mathml.indexOf("<math");
+  const mathOpenEnd = mathStart >= 0 ? mathml.indexOf(">", mathStart) : -1;
+  const mathClose = mathml.lastIndexOf("</math>");
+  if (mathOpenEnd >= 0 && mathClose > mathOpenEnd) {
+    return (
+      mathml.slice(0, mathOpenEnd + 1) +
+      open +
+      mathml.slice(mathOpenEnd + 1, mathClose) +
+      "</mstyle>" +
+      mathml.slice(mathClose)
+    );
+  }
+  return mathml;
+}
+
+/**
  * Options for MathML rendering. These mirror the KaTeX options that
  * affect rendering output and can be set via directives. `align` is a
  * host-level paragraph property (it does not change the MathML); it
@@ -122,11 +181,10 @@ export function renderMathToMathml(
   if (start >= 0 && end >= 0) {
     let mathml = sanitizeKaTeXMathml(html.slice(start, end + "</math>".length));
 
-    // Apply fontsize via <mstyle mathsize="..."> if non-default.
+    // Apply fontsize inside <math>/<semantics> as a relative percentage.
     const fontsize = options?.fontsize ?? 1.0;
-    if (fontsize !== 1.0 && fontsize > 0) {
-      const emSize = `${fontsize}em`;
-      mathml = `<mstyle mathsize="${emSize}">${mathml}</mstyle>`;
+    if (Number.isFinite(fontsize) && fontsize !== 1.0 && fontsize > 0) {
+      mathml = applyMathSize(mathml, fontsize);
     }
 
     return mathml;

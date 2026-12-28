@@ -244,11 +244,47 @@ describe("renderMathToMathml", () => {
     expect(result.length).toBeGreaterThan(0);
   });
 
-  it("applies fontsize via mstyle mathsize", () => {
-    const result = renderMathToMathml("x^2", false, { fontsize: 2.0 });
-    expect(result).toContain("<mstyle");
-    expect(result).toContain('mathsize="2em"');
-    expect(result).toContain("</mstyle>");
+  it("applies fontsize via mstyle mathsize inside the math document", () => {
+    const result = renderMathToMathml("x^2", true, { fontsize: 2.0 });
+    expect(result.startsWith("<math")).toBe(true);
+    expect(result.endsWith("</math>")).toBe(true);
+
+    const doc = new DOMParser().parseFromString(result, "application/xml");
+    expect(doc.getElementsByTagName("parsererror")).toHaveLength(0);
+    const math = doc.documentElement;
+    expect(math.localName).toBe("math");
+    expect(math.getAttribute("display")).toBe("block");
+
+    const styles = math.getElementsByTagName("mstyle");
+    expect(styles).toHaveLength(1);
+    const style = styles[0];
+    expect(style.getAttribute("mathsize")).toBe("200%");
+    expect(style.parentElement?.localName).toBe("semantics");
+
+    // The source annotation is a sibling of the presentation style, not
+    // something wrapped or scaled along with the formula.
+    const annotations = math.getElementsByTagName("annotation");
+    expect(annotations).toHaveLength(1);
+    expect(annotations[0].parentElement?.localName).toBe("semantics");
+    expect(style.contains(annotations[0])).toBe(false);
+  });
+
+  it("formats relative fontsize as a clean percentage", () => {
+    const percentFor = (fontsize: number) => {
+      const result = renderMathToMathml("x", false, { fontsize });
+      return result.match(/mathsize="([^"]+)"/)?.[1];
+    };
+    expect(percentFor(1.5)).toBe("150%");
+    expect(percentFor(1.1)).toBe("110%");
+    expect(percentFor(0.75)).toBe("75%");
+  });
+
+  it("ignores non-positive or non-finite fontsize values", () => {
+    for (const fontsize of [0, -1, Number.NaN, Number.POSITIVE_INFINITY]) {
+      const result = renderMathToMathml("x^2", false, { fontsize });
+      expect(result.startsWith("<math")).toBe(true);
+      expect(result).not.toContain("<mstyle");
+    }
   });
 
   it("does not wrap with mstyle when fontsize is 1.0", () => {

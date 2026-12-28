@@ -180,6 +180,29 @@ those fixed widths can be emitted.
   padding is zero (ODT padding sides and DOCX `w:tcMar`) so the table box
   hugs its content; bordered grids keep the full `gap/2` box model.
 
+## Native Formula MathML
+
+`renderMathToMathml()` (`src/lib/export/math-ml.ts`) returns a standalone
+`<math>` document. ODT writes it into `Object N/content.xml`, so the root
+invariant is part of the ODF formula-subdocument contract (ODF 1.3 Part 3
+§2.2.9/§4.B.4):
+
+- **Never wrap `<math>` itself.** `fontsize` and layout-cell scale go in
+  `<mstyle mathsize="N%">` inside `<semantics>`, around the presentation
+  subtree only. Source `<annotation>` elements stay siblings inside
+  `<semantics>`. Putting `<mstyle>` outside `<math>` breaks the MathML
+  document root and LibreOffice opens the formula empty.
+- **Use percentages, not `em`.** `fontsize` and cell scale are base-size
+  multipliers; LibreOffice's MathML importer recognises `pt` and `%`
+  `mathsize` values and ignores `em`. Relative percentages also keep working
+  when the viewer's formula base size changes.
+- The same builder feeds DOCX's MathML → OMML conversion; OMML treats the
+  `mstyle` as transparent (the equation size comes from document styling).
+
+Regressions: `renderMathToMathml` ("applies fontsize via mstyle mathsize
+inside the math document") and ODT ("keeps `<math>` as the formula root when
+fontsize scales it").
+
 ## IPC & File-Write Contracts
 
 What crosses the Tauri IPC during export/print, and where it is pinned:

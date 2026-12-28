@@ -875,17 +875,18 @@ theme background, so <code>theme=auto</code> keeps following the app there.</p>
 source shows as plain code:</p>
 <pre data-line="440"><code class="hljs language-smiles">CC(=O)OC1=CC=CC=C1C(=O)O
 </code></pre>
-<p data-line="444">Without the attribute the fence renders as usual; a four-backtick outer
-fence does the same thing.</p>
-<h2 id="invalid-smiles" data-line="447">Invalid SMILES</h2>
-<p data-line="449">Unparseable SMILES renders as the source with an error message instead of
+<p data-line="444">Set it for every following SMILES fence with <code>&lt;!-- smiles: source=true --&gt;</code>;
+<code>&lt;!-- smiles: !source --&gt;</code> turns it off again. Without the attribute the
+fence renders as usual; a four-backtick outer fence does the same thing.</p>
+<h2 id="invalid-smiles" data-line="448">Invalid SMILES</h2>
+<p data-line="450">Unparseable SMILES renders as the source with an error message instead of
 crashing, so documents with incomplete structures stay viewable.</p>
-<pre data-line="452"><code class="hljs">```smiles
+<pre data-line="453"><code class="hljs">```smiles
 this is <span class="hljs-literal">not</span> a smiles
 ```
 </code></pre>
-<div data-line="458" class="smiles-block smiles-error-block" data-align="center"><pre class="smiles-error">this is not a smiles</pre><p class="smiles-error-msg">SMILES rendering failed: Expected &quot;*&quot;, &quot;B&quot;, &quot;C&quot;, &quot;[&quot;, [NOPSFI], or [bcnops] but &quot;t&quot; found.</p></div><h2 id="export" data-line="462">Export</h2>
-<table data-line="464">
+<div data-line="459" class="smiles-block smiles-error-block" data-align="center"><pre class="smiles-error">this is not a smiles</pre><p class="smiles-error-msg">SMILES rendering failed: Expected &quot;*&quot;, &quot;B&quot;, &quot;C&quot;, &quot;[&quot;, [NOPSFI], or [bcnops] but &quot;t&quot; found.</p></div><h2 id="export" data-line="463">Export</h2>
+<table data-line="465">
 <thead>
 <tr>
 <th>Format</th>
@@ -907,7 +908,7 @@ this is <span class="hljs-literal">not</span> a smiles
 </tr>
 </tbody>
 </table>
-<p data-line="470">In ODT export, the <code>scale</code> multiplier and <code>align</code> carry over: the embedded
+<p data-line="471">In ODT export, the <code>scale</code> multiplier and <code>align</code> carry over: the embedded
 frame is sized at the scaled dimensions (clamped to the page content width)
 and positioned with the same alignment as in the Viewer. Structures whose
 theme is <code>auto</code> render with the <code>light</code> palette (see Theme Behavior) so they

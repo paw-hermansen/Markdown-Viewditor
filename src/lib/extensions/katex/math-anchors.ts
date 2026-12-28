@@ -2,7 +2,7 @@ import type MarkdownIt from "markdown-it";
 import katex from "katex";
 import { memoizedKatex } from "./katex-cache";
 import { mergeOptions } from "../directive-merge";
-import { getDirectiveState } from "../directives";
+import { getDirectiveState, getFenceDirectiveState } from "../directives";
 import { RESET, isSourceOnlyFence } from "../fence-options";
 import { resolveFenceTokenLayers } from "../fence-resolve";
 import { cellAlignFallback } from "../cell-fallback";
@@ -25,6 +25,8 @@ import { injectDataLine } from "$lib/utils/data-line";
  */
 function hasNonDefaultDirectives(state: Record<string, unknown>): boolean {
   for (const [key, value] of Object.entries(state)) {
+    // `source` is a fence-only flag, not a math rendering option.
+    if (key === "source") continue;
     const def = KATEX_OPTIONS_SCHEMA[key];
     if (def && value !== RESET && value !== def.default) return true;
   }
@@ -110,10 +112,21 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
       const info = token.info.trim();
       const lang = info.split(/\s+/)[0].toLowerCase();
 
-      // `{source}` is plugin-level: show the source instead of typesetting.
-      // Delegate to the wrapped rule — fence-plugin.ts renders it as
-      // highlighted code and never resolves math options for it.
-      if (isSourceOnlyFence(info)) {
+      // `{source}` (or `<!-- math: source=true -->`) is plugin-level: show
+      // the source instead of typesetting. Delegate to the wrapped rule —
+      // fence-plugin.ts renders it as highlighted code and never resolves
+      // math options for it. The KaTeX fence wrapper only intercepts the
+      // exact bare `math` info, so tag a plain fence to bypass it.
+      if (isSourceOnlyFence(info, getFenceDirectiveState(env, info, idx))) {
+        const originalInfo = token.info;
+        if (originalInfo.trim().toLowerCase() === "math") {
+          token.info = `${originalInfo} {source}`;
+          try {
+            return fenceRule(tokens, idx, options, env, self);
+          } finally {
+            token.info = originalInfo;
+          }
+        }
         return fenceRule(tokens, idx, options, env, self);
       }
 

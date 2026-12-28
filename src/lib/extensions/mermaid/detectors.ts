@@ -7,7 +7,7 @@ registerFeatureDetectors({
   id: "mermaid",
   label: "Mermaid diagrams",
   presets: { github: true, advanced: true },
-  detect(tokens) {
-    return fenceLinesByLanguage(tokens, ["mermaid"]);
+  detect(tokens, env) {
+    return fenceLinesByLanguage(tokens, ["mermaid"], env);
   },
 });

@@ -4,7 +4,10 @@ import {
   parseAttrString,
   validateExplicitFenceOptions,
 } from "./fence-options";
-import { getExtensionSchema } from "./registry";
+import {
+  getDirectiveNamespaceForLanguage,
+  getExtensionSchema,
+} from "./registry";
 import type { FenceOptionSchema } from "./types";
 
 /**
@@ -210,6 +213,20 @@ export function getDirectiveState(
 }
 
 /**
+ * Directive state for a fence's language namespace at a token position
+ * (viewer/parser path). Ordinary fences without an extension namespace get
+ * an empty state.
+ */
+export function getFenceDirectiveState(
+  env: Record<string, unknown>,
+  language: string,
+  pos: number,
+): Record<string, unknown> {
+  const namespace = getDirectiveNamespaceForLanguage(language);
+  return namespace ? getDirectiveState(env, namespace, pos) : {};
+}
+
+/**
  * Tracks fenced code block state across consecutive lines.
  * Used by raw-text scanners (directives, layout blocks) to skip directives
  * and `:::`/`|||` markers inside fences.
@@ -295,12 +312,14 @@ export function extractMathDirectiveStateMap(
   return extractDirectiveStateMap(content, "math");
 }
 
+export type DirectiveStateMap = Array<[number, Record<string, unknown>]>;
+
 /** Per-namespace directive line maps — what the export engines resolve against. */
 export interface DirectiveStateMaps {
-  math: Array<[number, Record<string, unknown>]>;
-  mermaid: Array<[number, Record<string, unknown>]>;
-  smiles: Array<[number, Record<string, unknown>]>;
-  "vega-lite": Array<[number, Record<string, unknown>]>;
+  math: DirectiveStateMap;
+  mermaid: DirectiveStateMap;
+  smiles: DirectiveStateMap;
+  "vega-lite": DirectiveStateMap;
 }
 
 /** The directive line maps for one document, in one call. */
@@ -349,4 +368,21 @@ export function lookupDirectiveState(
     }
   }
   return result;
+}
+
+/**
+ * Directive state for a fence's language namespace from raw-markdown line
+ * maps (export path). Ordinary fences without an extension namespace get an
+ * empty state.
+ */
+export function lookupFenceDirectiveState(
+  maps: Partial<Record<string, DirectiveStateMap>> | DirectiveStateMaps,
+  language: string,
+  line: number,
+): Record<string, unknown> {
+  const namespace = getDirectiveNamespaceForLanguage(language);
+  const map = namespace
+    ? (maps as Partial<Record<string, DirectiveStateMap>>)[namespace]
+    : undefined;
+  return map ? lookupDirectiveState(map, line) : {};
 }

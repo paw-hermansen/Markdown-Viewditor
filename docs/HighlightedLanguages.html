@@ -555,18 +555,21 @@ equivalent):</p>
 <code>vega-lite</code> as JSON, and <code>mermaid</code> with the Mermaid source grammar. <code>smiles</code>
 has no source grammar and appears as plain code; <code>:::</code> layout blocks have no
 source form.</p>
-<p data-line="144">A <code>{source}</code> fence behaves like an ordinary code block everywhere, including
+<p data-line="144">Set it positionally for the following blocks with the block’s directive, for
+example <code>&lt;!-- mermaid: source=true --&gt;</code>; <code>source=false</code> or <code>!source</code> turns it
+back off.</p>
+<p data-line="148">A <code>{source}</code> fence behaves like an ordinary code block everywhere, including
 find and replace. As shortcuts, you can also tag the block with a plain
 language instead (<code>latex</code> for formulas, <code>json</code> for charts) or wrap the fence
 in a longer outer fence.</p>
-<h2 id="lean4-pretty-symbols" data-line="149">Lean4 Pretty Symbols</h2>
-<p data-line="151">Code blocks can display familiar source forms as their math symbols — <code>Nat</code>
+<h2 id="lean4-pretty-symbols" data-line="153">Lean4 Pretty Symbols</h2>
+<p data-line="155">Code blocks can display familiar source forms as their math symbols — <code>Nat</code>
 becomes <code>ℕ</code> and <code>-&gt;</code> becomes <code>→</code> — while the source and the editor keep the
 real text.</p>
-<p data-line="155">Open <strong>Settings</strong> from the gear icon at the top right of the app toolbar
+<p data-line="159">Open <strong>Settings</strong> from the gear icon at the top right of the app toolbar
 (between the update indicator and About), with <code>Ctrl+,</code> (<code>Cmd+,</code> on macOS), or
 from the command palette. Under <strong>Code blocks → Pretty symbols</strong> choose:</p>
-<table data-line="159">
+<table data-line="163">
 <thead>
 <tr>
 <th>Mode</th>
@@ -588,26 +591,26 @@ from the command palette. Under <strong>Code blocks → Pretty symbols</strong> 
 </tr>
 </tbody>
 </table>
-<ul data-line="165">
-<li data-line="165">Substitution follows the highlighter’s tokens, so it never changes comments
+<ul data-line="169">
+<li data-line="169">Substitution follows the highlighter’s tokens, so it never changes comments
 or strings, or part of a longer name (<code>NatExpr</code> stays <code>NatExpr</code>). Lean 4 is
 currently the only language with a symbol table. Not every symbol is
 rewritten: for example <code>=&gt;</code> and <code>fun</code> are left alone because they have other
 meanings in Lean.</li>
-<li data-line="170">Pretty symbols appear in the live Viewer and in HTML, DOCX/ODT and Typst PDF
+<li data-line="174">Pretty symbols appear in the live Viewer and in HTML, DOCX/ODT and Typst PDF
 exports.</li>
-<li data-line="172">A <code>{source}</code> fence opts out: <code>lean4 {source}</code> always shows the raw source,
+<li data-line="176">A <code>{source}</code> fence opts out: <code>lean4 {source}</code> always shows the raw source,
 still syntax-highlighted, even when a pretty mode is selected (exports
 included).</li>
-<li data-line="175">Copying from the Viewer copies the pretty form (<code>ℕ</code>); the saved file and the
+<li data-line="179">Copying from the Viewer copies the pretty form (<code>ℕ</code>); the saved file and the
 editor keep <code>Nat</code>. Find and Replace matches the <strong>source</strong> form and marks it
 over the symbol the Viewer shows — see
 <a href="FindAndReplace.md" data-href="FindAndReplace.md">Find and Replace</a>.</li>
 </ul>
-<h2 id="language-reference" data-line="180">Language Reference</h2>
-<p data-line="182">Every supported language and the fence IDs that select it. The first column is
+<h2 id="language-reference" data-line="184">Language Reference</h2>
+<p data-line="186">Every supported language and the fence IDs that select it. The first column is
 the language name; the second lists every accepted fence ID, aliases included.</p>
-<table data-line="185">
+<table data-line="189">
 <thead>
 <tr>
 <th>Language</th>
@@ -1053,13 +1056,13 @@ the language name; the second lists every accepted fence ID, aliases included.</
 </tr>
 </tbody>
 </table>
-<h2 id="see-also" data-line="297">See Also</h2>
-<ul data-line="299">
-<li data-line="299"><a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> — styling <code>.hljs-*</code> tokens</li>
-<li data-line="300"><a href="Math.md" data-href="Math.md">Math Formulas</a>, <a href="Mermaid.md" data-href="Mermaid.md">Mermaid Diagrams</a>,
+<h2 id="see-also" data-line="301">See Also</h2>
+<ul data-line="303">
+<li data-line="303"><a href="CustomThemes.md" data-href="CustomThemes.md">Custom Themes</a> — styling <code>.hljs-*</code> tokens</li>
+<li data-line="304"><a href="Math.md" data-href="Math.md">Math Formulas</a>, <a href="Mermaid.md" data-href="Mermaid.md">Mermaid Diagrams</a>,
 <a href="Smiles.md" data-href="Smiles.md">Molecular Structures</a>, <a href="VegaLite.md" data-href="VegaLite.md">Vega-Lite Charts</a>,
 <a href="Layout.md" data-href="Layout.md">Layout Blocks</a> — blocks that render instead of highlighting</li>
-<li data-line="303"><a href="Examples/Examples.md" data-href="Examples/Examples.md">Markdown Examples</a> — code blocks in context</li>
+<li data-line="307"><a href="Examples/Examples.md" data-href="Examples/Examples.md">Markdown Examples</a> — code blocks in context</li>
 </ul>
 
 </div>

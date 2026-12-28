@@ -8,13 +8,15 @@ import {
 import { FIXED_DIAGRAM_THEME_NAMES } from "$lib/utils/diagram-colors";
 
 describe("VEGA_LITE_OPTIONS_SCHEMA", () => {
-  it("declares the four host options with sane defaults", () => {
+  it("declares the host options and source flag with sane defaults", () => {
     expect(Object.keys(VEGA_LITE_OPTIONS_SCHEMA).sort()).toEqual([
       "align",
       "fitToWidth",
       "scale",
+      "source",
       "theme",
     ]);
+    expect(VEGA_LITE_OPTIONS_SCHEMA.source.default).toBe(false);
     expect(VEGA_LITE_OPTIONS_SCHEMA.align.default).toBe("center");
     expect(VEGA_LITE_OPTIONS_SCHEMA.scale.default).toBe(1);
     expect(VEGA_LITE_OPTIONS_SCHEMA.scale.min).toBe(0.25);

@@ -1017,20 +1017,22 @@ label text):</p>
   <span class="hljs-title">A</span><span class="hljs-string">[send end of file]</span> <span class="hljs-operator">--&gt;</span> <span class="hljs-title">B</span><span class="hljs-string">{ok?}</span>
   B <span class="hljs-operator">--&gt;</span><span class="hljs-string">|yes|</span> C
 </code></pre>
-<p data-line="589">The same grammar colours the source shown in <a href="#invalid-diagrams" data-href="#invalid-diagrams">invalid-diagram
+<p data-line="589">Set it for every following Mermaid fence with
+<code>&lt;!-- mermaid: source=true --&gt;</code>; <code>&lt;!-- mermaid: !source --&gt;</code> turns it off
+again. The same grammar colours the source shown in <a href="#invalid-diagrams" data-href="#invalid-diagrams">invalid-diagram
 blocks</a>. Without the attribute the fence renders as
 usual; wrapping it in a four-backtick outer fence also shows the raw source.</p>
-<h2 id="invalid-diagrams" data-line="593">Invalid Diagrams</h2>
-<p data-line="595">Unrecognized or malformed diagram syntax renders as the source code with an error message instead of crashing. This lets you view documents with partial Mermaid support.</p>
-<pre data-line="597"><code class="hljs">```mermaid
+<h2 id="invalid-diagrams" data-line="595">Invalid Diagrams</h2>
+<p data-line="597">Unrecognized or malformed diagram syntax renders as the source code with an error message instead of crashing. This lets you view documents with partial Mermaid support.</p>
+<pre data-line="599"><code class="hljs">```mermaid
 nonsense
     A --&gt; B
 ```
 </code></pre>
-<div data-line="604" class="mermaid-block mermaid-error-block" data-align="center" style="--mermaid-max-width: 800px"><pre class="mermaid-error">nonsense
+<div data-line="606" class="mermaid-block mermaid-error-block" data-align="center" style="--mermaid-max-width: 800px"><pre class="mermaid-error">nonsense
     A --&gt; B
-</pre><p class="mermaid-error-msg">Mermaid rendering failed</p></div><h2 id="export" data-line="609">Export</h2>
-<table data-line="611">
+</pre><p class="mermaid-error-msg">Mermaid rendering failed</p></div><h2 id="export" data-line="611">Export</h2>
+<table data-line="613">
 <thead>
 <tr>
 <th>Format</th>
@@ -1056,21 +1058,21 @@ nonsense
 </tr>
 </tbody>
 </table>
-<p data-line="618">Diagram colors in each format are covered in
+<p data-line="620">Diagram colors in each format are covered in
 <a href="#themes-in-exports" data-href="#themes-in-exports">Themes in exports</a>.</p>
-<p data-line="621">In PDF and print, <code>fitToWidth=false</code> keeps the diagram at its natural
+<p data-line="623">In PDF and print, <code>fitToWidth=false</code> keeps the diagram at its natural
 size when it fits the page content width, and is scaled down to that
 width when it does not (there is no scroll container on paper).</p>
-<p data-line="625">In ODT export, diagram widths map proportionally from the 800 px Viewer
+<p data-line="627">In ODT export, diagram widths map proportionally from the 800 px Viewer
 column to the ODT text column, so <code>maxWidth</code> and <code>align</code> produce the same
 layout as in the Viewer (e.g. <code>maxWidth=300</code> → at most 300/800 of the page
 width). <code>fitToWidth=false</code> keeps the diagram at its natural size, but is
 still clamped to the page width since ODF has no scroll container.</p>
-<h2 id="custom-themes" data-line="631">Custom Themes</h2>
-<p data-line="633">Diagram labels are measured before a <a href="CustomThemes.md" data-href="CustomThemes.md">custom theme’s</a> styles apply and painted afterwards, so theme rules that change text metrics (font family, line height, font sizes) can cut off label text. See <a href="CustomThemes.md#mermaid-diagrams-cut-off-text" data-href="CustomThemes.md#mermaid-diagrams-cut-off-text">Mermaid Diagrams: Cut-Off Text</a> for the details and a safe reset pattern.</p>
-<h2 id="mermaid-reference" data-line="635">Mermaid Reference</h2>
-<p data-line="637">Mermaid supports dozens of diagram types including flowcharts, sequence diagrams, class diagrams, state diagrams, ER diagrams, Gantt charts, pie charts, mind maps, and more.</p>
-<p data-line="639"><strong><a href="https://mermaid.ai/open-source/intro/" data-href="https://mermaid.ai/open-source/intro/">Mermaid documentation</a></strong> — full syntax reference for all diagram types</p>
+<h2 id="custom-themes" data-line="633">Custom Themes</h2>
+<p data-line="635">Diagram labels are measured before a <a href="CustomThemes.md" data-href="CustomThemes.md">custom theme’s</a> styles apply and painted afterwards, so theme rules that change text metrics (font family, line height, font sizes) can cut off label text. See <a href="CustomThemes.md#mermaid-diagrams-cut-off-text" data-href="CustomThemes.md#mermaid-diagrams-cut-off-text">Mermaid Diagrams: Cut-Off Text</a> for the details and a safe reset pattern.</p>
+<h2 id="mermaid-reference" data-line="637">Mermaid Reference</h2>
+<p data-line="639">Mermaid supports dozens of diagram types including flowcharts, sequence diagrams, class diagrams, state diagrams, ER diagrams, Gantt charts, pie charts, mind maps, and more.</p>
+<p data-line="641"><strong><a href="https://mermaid.ai/open-source/intro/" data-href="https://mermaid.ai/open-source/intro/">Mermaid documentation</a></strong> — full syntax reference for all diagram types</p>
 
 </div>
 </body>

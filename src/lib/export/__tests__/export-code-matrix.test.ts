@@ -340,6 +340,79 @@ describe("exported-code parity matrix", () => {
     expect(typstDoc.assets).toHaveLength(0);
   });
 
+  it("keeps directive-sourced fences as code across every export", async () => {
+    const source = lines(
+      "<!-- mermaid: source=true -->",
+      "",
+      "```mermaid",
+      "flowchart TD",
+      "  a --> b",
+      "```",
+      "",
+      "<!-- math: source=true -->",
+      "",
+      "```math",
+      "\\frac{1}{2}",
+      "```",
+      "",
+      "<!-- vega-lite: source=true -->",
+      "",
+      "```vega-lite",
+      '{"mark": "point"}',
+      "```",
+      "",
+      "<!-- smiles: source=true -->",
+      "",
+      "```smiles",
+      "CCO",
+      "```",
+    );
+    const rendered = await renderMarkdown(source, null, { forExport: true });
+    const fenceInfos = rendered.tokens
+      .filter((token) => token.type === "fence")
+      .map((token) => token.info);
+    expect(fenceInfos).toEqual(["mermaid", "math", "vega-lite", "smiles"]);
+
+    const docxXml = await docxText(
+      await docxZip(source, { preRendered: rendered }),
+      "word/document.xml",
+    );
+    expect(docxXml).toContain('<w:pStyle w:val="CodeBlock"/>');
+    expect(docxXml).not.toContain("<w:drawing");
+    expect(docxXml).not.toContain("oMath");
+    const docxFound = stripXml(docxXml);
+    expect(docxFound).toContain("flowchart TD");
+    expect(docxFound).toContain("\\frac{1}{2}");
+    expect(docxFound).toContain('"mark": "point"');
+    expect(docxFound).toContain("CCO");
+
+    const odtXml = await odtText(
+      await odtZip(source, { preRendered: rendered }),
+      "content.xml",
+    );
+    expect(odtXml).toContain("Preformatted_20_Text");
+    expect(odtXml).not.toContain("<draw:frame");
+    expect(odtXml).not.toContain("<draw:image");
+    expect(odtXml).not.toContain("<math:");
+    const odtFound = stripXml(odtXml);
+    expect(odtFound).toContain("flowchart TD");
+    expect(odtFound).toContain("\\frac{1}{2}");
+    expect(odtFound).toContain('"mark": "point"');
+    expect(odtFound).toContain("CCO");
+
+    const typstDoc = await generateTypst(rendered.tokens, {
+      markdown: source,
+    });
+    expect(typstDoc.warnings).toEqual([]);
+    expect(typstDoc.main).toContain('#"flowchart"');
+    expect(typstDoc.main).toContain(String.raw`#"\\frac"`);
+    expect(typstDoc.main).toContain("point");
+    expect(typstDoc.main).toContain('#"CCO"');
+    expect(typstDoc.main).not.toContain('image("image');
+    expect(typstDoc.main).not.toContain("rendering failed");
+    expect(typstDoc.assets).toHaveLength(0);
+  });
+
   it("HTML renders pretty Lean, containers and source-only code", async () => {
     const { html } = await renderMarkdown(SOURCE);
     const text = stripHtml(html);

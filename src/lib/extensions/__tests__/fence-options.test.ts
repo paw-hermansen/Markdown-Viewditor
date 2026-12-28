@@ -193,4 +193,16 @@ describe("source-only fence mapping", () => {
     expect(isSourceOnlyFence("math !source")).toBe(false);
     expect(isSourceOnlyFence("math {source=yes}")).toBe(false);
   });
+
+  it("resolves source from directive state with fence attrs winning", () => {
+    expect(isSourceOnlyFence("mermaid", { source: true })).toBe(true);
+    expect(isSourceOnlyFence("mermaid", { source: false })).toBe(false);
+    expect(isSourceOnlyFence("mermaid {source=false}", { source: true })).toBe(
+      false,
+    );
+    expect(isSourceOnlyFence("mermaid {source}", { source: false })).toBe(true);
+    expect(isSourceOnlyFence("mermaid {theme=dark}", { source: true })).toBe(
+      true,
+    );
+  });
 });

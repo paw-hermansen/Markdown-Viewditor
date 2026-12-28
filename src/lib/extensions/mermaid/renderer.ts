@@ -1,6 +1,7 @@
 import type { MermaidConfig } from "mermaid";
 import { resolveFenceTokenOptions } from "../fence-resolve";
 import { isSourceOnlyFence } from "../fence-options";
+import { getFenceDirectiveState } from "../directives";
 import {
   createFenceRenderCache,
   snapshotAppTheme,
@@ -535,7 +536,7 @@ async function preRenderMermaidBlocksPass(
   const pending: Array<FenceRenderTask<string, MermaidModule>> = [];
   for (let idx = 0; idx < tokens.length; idx++) {
     const token = tokens[idx];
-    if (!isMermaidFence(token)) continue;
+    if (!isMermaidFence(token, env, idx)) continue;
 
     const diagramContent = token.content ?? "";
     // Resolve host options here so pre-rendering observes the same positional
@@ -681,10 +682,15 @@ interface MermaidFenceToken {
   meta?: unknown;
 }
 
-function isMermaidFence(token: MermaidFenceToken): boolean {
+function isMermaidFence(
+  token: MermaidFenceToken,
+  env: Record<string, unknown>,
+  idx: number,
+): boolean {
   if (token.type !== "fence") return false;
   const info = token.info ?? "";
-  if (isSourceOnlyFence(info)) return false;
+  if (isSourceOnlyFence(info, getFenceDirectiveState(env, info, idx)))
+    return false;
   const language = info.trim().split(/\s+/)[0]?.toLowerCase();
   return language === "mermaid";
 }

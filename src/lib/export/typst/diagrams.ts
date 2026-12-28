@@ -32,7 +32,6 @@
  */
 
 import { MERMAID_OPTIONS_SCHEMA } from "$lib/extensions/mermaid/schema";
-import { isSourceOnlyFence } from "$lib/extensions/fence-options";
 import {
   renderMermaidSvgForExport,
   renderMermaidSvgForTypst,
@@ -65,6 +64,7 @@ import {
   buildMermaidOptions,
   buildSmilesOptions,
   buildVegaLiteOptions,
+  isSourceOnlyFenceAt,
   type FenceOptionSource,
   type MermaidExportOptions,
 } from "../resolve-options";
@@ -178,7 +178,7 @@ export async function renderDiagramFence(
 ): Promise<string | null> {
   // `{source}` fences show their source as code; never enter the diagram
   // renderers (the caller leaves them as code blocks).
-  if (isSourceOnlyFence(language)) return null;
+  if (isSourceOnlyFenceAt(language, sourceLine, ctx.directiveMaps)) return null;
   const lang = language.trim().toLowerCase().split(/\s+/)[0];
 
   if (lang === "mermaid") {

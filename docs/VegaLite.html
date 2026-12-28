@@ -1243,14 +1243,16 @@ One broken block never affects the rest of the document.</p>
 <strong>specification</strong> instead of rendering it — highlighted as JSON:</p>
 <pre data-line="1449"><code class="hljs language-json"><span class="hljs-punctuation">{</span> <span class="hljs-attr">&quot;mark&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;point&quot;</span><span class="hljs-punctuation">,</span> <span class="hljs-attr">&quot;title&quot;</span><span class="hljs-punctuation">:</span> <span class="hljs-string">&quot;My chart&quot;</span> <span class="hljs-punctuation">}</span>
 </code></pre>
-<p data-line="1453">Without the attribute the fence renders as usual; a plain <code>```json</code> fence
-or a four-backtick outer fence does the same thing.</p>
-<h2 id="export" data-line="1456">Export</h2>
-<p data-line="1458">Charts export everywhere as vector SVG: HTML and PDF inline them
+<p data-line="1453">Set it for every following chart with <code>&lt;!-- vega-lite: source=true --&gt;</code>;
+<code>&lt;!-- vega-lite: !source --&gt;</code> turns it off again. Without the attribute the
+fence renders as usual; a plain <code>```json</code> fence or a four-backtick outer
+fence does the same thing.</p>
+<h2 id="export" data-line="1458">Export</h2>
+<p data-line="1460">Charts export everywhere as vector SVG: HTML and PDF inline them
 directly; ODT and DOCX embed them as images. Exports use a neutral
 light look unless a theme is explicitly pinned. Local images inside
 charts are embedded, so exported files have no external dependencies.</p>
-<table data-line="1463">
+<table data-line="1465">
 <thead>
 <tr>
 <th>Format</th>
@@ -1276,12 +1278,12 @@ charts are embedded, so exported files have no external dependencies.</p>
 </tr>
 </tbody>
 </table>
-<h2 id="reference" data-line="1470">Reference</h2>
-<ul data-line="1472">
-<li data-line="1472"><a href="https://vega.github.io/vega-lite/docs/" data-href="https://vega.github.io/vega-lite/docs/">Vega-Lite documentation</a></li>
-<li data-line="1473"><a href="https://vega.github.io/vega-lite/examples/" data-href="https://vega.github.io/vega-lite/examples/">Example gallery</a> — every
+<h2 id="reference" data-line="1472">Reference</h2>
+<ul data-line="1474">
+<li data-line="1474"><a href="https://vega.github.io/vega-lite/docs/" data-href="https://vega.github.io/vega-lite/docs/">Vega-Lite documentation</a></li>
+<li data-line="1475"><a href="https://vega.github.io/vega-lite/examples/" data-href="https://vega.github.io/vega-lite/examples/">Example gallery</a> — every
 chart there can be pasted into a <code>vega-lite</code> fence as-is</li>
-<li data-line="1475"><a href="https://vega.github.io/vega-editor/" data-href="https://vega.github.io/vega-editor/">Online editor</a> for experimenting
+<li data-line="1477"><a href="https://vega.github.io/vega-editor/" data-href="https://vega.github.io/vega-editor/">Online editor</a> for experimenting
 with specs</li>
 </ul>
 

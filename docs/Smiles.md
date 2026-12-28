@@ -441,8 +441,9 @@ source shows as plain code:
 CC(=O)OC1=CC=CC=C1C(=O)O
 ```
 
-Without the attribute the fence renders as usual; a four-backtick outer
-fence does the same thing.
+Set it for every following SMILES fence with `<!-- smiles: source=true -->`;
+`<!-- smiles: !source -->` turns it off again. Without the attribute the
+fence renders as usual; a four-backtick outer fence does the same thing.
 
 ## Invalid SMILES
 

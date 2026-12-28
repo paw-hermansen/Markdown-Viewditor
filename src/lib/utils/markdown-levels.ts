@@ -8,6 +8,7 @@ import {
   isSourceOnlyFence,
   RESET,
 } from "$lib/extensions/fence-options";
+import { getFenceDirectiveState } from "$lib/extensions/directives";
 
 /**
  * Markdown syntax levels: named presets over a feature set, plus a custom mode
@@ -251,16 +252,24 @@ export function* inlineChildren(
 export function fenceLinesByLanguage(
   tokens: Token[],
   langs: readonly string[],
+  env?: Record<string, unknown>,
 ): number[] {
   const wanted = new Set(langs.map((lang) => lang.toLowerCase()));
   const lines: number[] = [];
-  for (const t of tokens) {
+  for (let i = 0; i < tokens.length; i++) {
+    const t = tokens[i];
     if (t.type === "fence" && t.map) {
-      // A `{source}` fence is an ordinary code block — the extension never
-      // runs, so its compatibility-level warning must not fire either.
-      if (isSourceOnlyFence(t.info ?? "")) continue;
-      const lang = (t.info ?? "").trim().split(/\s+/)[0].toLowerCase();
-      if (wanted.has(lang)) lines.push(t.map[0] + 1);
+      const info = t.info ?? "";
+      const lang = info.trim().split(/\s+/)[0].toLowerCase();
+      if (!wanted.has(lang)) continue;
+      // A `{source}` (or directive-set source) fence is an ordinary code
+      // block — the extension never runs, so its compatibility-level
+      // warning must not fire either.
+      const directiveState = env
+        ? getFenceDirectiveState(env, info, i)
+        : undefined;
+      if (isSourceOnlyFence(info, directiveState)) continue;
+      lines.push(t.map[0] + 1);
     }
   }
   return lines;

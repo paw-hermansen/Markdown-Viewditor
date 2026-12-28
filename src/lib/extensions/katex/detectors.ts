@@ -19,7 +19,7 @@ registerFeatureDetectors(
     id: "math-dollar",
     label: "Math $…$, $$…$$, ```math…```",
     presets: { github: true, advanced: true },
-    detect(tokens) {
+    detect(tokens, env) {
       const lines: number[] = [];
       for (const t of tokens) {
         if (t.type === "math_inline" && t.markup === "$" && t.map) {
@@ -34,7 +34,7 @@ registerFeatureDetectors(
         }
       }
       // ```math fenced blocks.
-      lines.push(...fenceLinesByLanguage(tokens, ["math"]));
+      lines.push(...fenceLinesByLanguage(tokens, ["math"], env));
       // Inline `math_inline` tokens live as children of `inline` tokens;
       // they carry no map themselves, so we also walk inline children to
       // attribute lines via the enclosing paragraph.

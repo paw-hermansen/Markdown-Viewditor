@@ -381,9 +381,11 @@ formula **source** instead of typesetting it — highlighted as LaTeX:
 e^{i\pi} + 1 = 0
 ```
 
-Without the attribute the same fence typesets as usual. (The examples above
-use an older workaround — a four-backtick outer fence — which also still
-works, as does tagging the block ` ```latex ` directly.)
+Set it for every following math fence with `<!-- math: source=true -->`;
+`<!-- math: !source -->` turns it off again. Without the attribute the same
+fence typesets as usual. (The examples above use an older workaround — a
+four-backtick outer fence — which also still works, as does tagging the block
+` ```latex ` directly.)
 
 ## $\KaTeX$ Reference
 

@@ -9,8 +9,9 @@ vi.mock("@tauri-apps/api/core", async () => {
 });
 
 import { renderMarkdown } from "../markdown";
-import { buildVisibleProjection } from "../visible-projection";
+import { buildVisibleProjection, projectVisible } from "../visible-projection";
 import { fenceLinesByLanguage } from "../markdown-levels";
+import { initMarkdownIt } from "../markdown-it-setup";
 
 const md = new MarkdownIt();
 
@@ -87,6 +88,59 @@ describe("fence {source} attribute", () => {
   it("still renders when source is explicitly false", async () => {
     const r = await renderMarkdown("```math {source=false}\n\\frac{1}{2}\n```");
     expect(r.html).toContain("katex");
+  });
+
+  it("honors source=true directives for every extension fence", async () => {
+    const math = await renderMarkdown(
+      "<!-- math: source=true -->\n\n```math\n\\frac{1}{2}\n```",
+    );
+    expect(math.html).not.toContain("katex");
+    expect(math.html).toContain("language-latex");
+
+    const mermaid = await renderMarkdown(
+      "<!-- mermaid: source=true -->\n\n```mermaid\nflowchart TD\n  a --> b\n```",
+    );
+    expect(mermaid.html).not.toContain("mermaid-block");
+    expect(mermaid.html).toContain("language-mermaid");
+
+    const vega = await renderMarkdown(
+      '<!-- vega-lite: source=true -->\n\n```vega-lite\n{"mark": "point"}\n```',
+    );
+    expect(vega.html).toContain("language-json");
+
+    const smiles = await renderMarkdown(
+      "<!-- smiles: source=true -->\n\n```smiles\nCCO\n```",
+    );
+    expect(smiles.html).toContain("CCO");
+    expect(smiles.html).not.toContain('<span class="hljs-');
+  });
+
+  it("lets fence attrs override and !source reset a source directive", async () => {
+    const overridden = await renderMarkdown(
+      "<!-- math: source=true -->\n\n```math {source=false}\n\\frac{1}{2}\n```",
+    );
+    expect(overridden.html).toContain("katex");
+
+    const reset = await renderMarkdown(
+      "<!-- math: source=true -->\n\n<!-- math: !source -->\n\n```math\n\\frac{1}{2}\n```",
+    );
+    expect(reset.html).toContain("katex");
+  });
+
+  it("treats directive-sourced fences as visible text in the projection", async () => {
+    const source =
+      "<!-- mermaid: source=true -->\n\n```mermaid\nflowchart TD\n  a[send end of file]\n```";
+    const projection = await projectVisible(source);
+    expect(projection.text).toContain("send end of file");
+  });
+
+  it("does not report a directive-sourced extension fence at compatibility levels", async () => {
+    const parser = await initMarkdownIt();
+    const source =
+      "<!-- mermaid: source=true -->\n\n```mermaid\nflowchart TD\n```";
+    const env: Record<string, unknown> = {};
+    const tokens = parser.parse(source, env);
+    expect(fenceLinesByLanguage(tokens, ["mermaid"], env)).toEqual([]);
   });
 
   it("leaves ordinary code fences unchanged and ignores extra attrs", async () => {

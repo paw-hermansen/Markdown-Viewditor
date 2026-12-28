@@ -141,6 +141,10 @@ The source is highlighted wherever a grammar exists: `math` as LaTeX,
 has no source grammar and appears as plain code; `:::` layout blocks have no
 source form.
 
+Set it positionally for the following blocks with the block's directive, for
+example `<!-- mermaid: source=true -->`; `source=false` or `!source` turns it
+back off.
+
 A `{source}` fence behaves like an ordinary code block everywhere, including
 find and replace. As shortcuts, you can also tag the block with a plain
 language instead (`latex` for formulas, `json` for charts) or wrap the fence

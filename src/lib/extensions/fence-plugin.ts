@@ -1,6 +1,7 @@
 import type MarkdownIt from "markdown-it";
 import { resolveFenceTokenOptions } from "./fence-resolve";
 import { isSourceOnlyFence, sourceHighlightLanguage } from "./fence-options";
+import { getFenceDirectiveState } from "./directives";
 import { listExtensions } from "./registry";
 import { injectDataLine } from "$lib/utils/data-line";
 import { collectCodeBlockHtml } from "$lib/utils/code-block-copy";
@@ -21,24 +22,19 @@ export function extensionFencePlugin(md: MarkdownIt): void {
     const info = token.info.trim();
     const lang = info.split(/\s+/)[0].toLowerCase();
 
-    // `{source}` is plugin-level: show the fence source instead of rendering
-    // it. Skip extension dispatch entirely (so it never leaks into extension
-    // option schemas) and fall through to the code renderer with the mapped
-    // grammar language.
-    if (isSourceOnlyFence(info)) {
+    // `{source}` (or a matching namespace directive such as
+    // `<!-- mermaid: source=true -->`) is plugin-level: show the fence source
+    // instead of rendering it. Skip extension dispatch entirely and fall
+    // through to the code renderer with the mapped grammar language.
+    if (isSourceOnlyFence(info, getFenceDirectiveState(env, info, idx))) {
       const sourceLang = sourceHighlightLanguage(info);
-      if (!sourceLang) {
-        const html = defaultFence(tokens, idx, options, env, self);
-        return collectCodeBlockHtml(html, token.content, lang, env);
-      }
-      // Temporarily swap in the source grammar for the synchronous default
-      // fence render, keeping the original attrs (`{source}`) so the
-      // highlight wrapper still sees the source-only opt-out; restore the
-      // original info afterwards because `renderMarkdown` returns these
-      // same tokens to the exporters.
+      // Temporarily swap in the source grammar and a `{source}` marker for
+      // the synchronous default fence render (the highlight wrapper reads
+      // the attrs to opt out of pretty symbols); restore the original info
+      // afterwards because `renderMarkdown` returns these same tokens to
+      // the exporters.
       const originalInfo = token.info;
-      const attrs = info.slice(info.indexOf("{"));
-      token.info = `${sourceLang} ${attrs}`;
+      token.info = `${sourceLang ?? lang} {source}`;
       try {
         const html = defaultFence(tokens, idx, options, env, self);
         return collectCodeBlockHtml(html, token.content, lang, env);

@@ -586,7 +586,9 @@ flowchart TD
   B -->|yes| C
 ```
 
-The same grammar colours the source shown in [invalid-diagram
+Set it for every following Mermaid fence with
+`<!-- mermaid: source=true -->`; `<!-- mermaid: !source -->` turns it off
+again. The same grammar colours the source shown in [invalid-diagram
 blocks](#invalid-diagrams). Without the attribute the fence renders as
 usual; wrapping it in a four-backtick outer fence also shows the raw source.
 

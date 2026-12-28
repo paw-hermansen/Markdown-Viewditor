@@ -1450,8 +1450,10 @@ Add the `{source}` attribute (or `{source=true}`) to show a chart's
 { "mark": "point", "title": "My chart" }
 ```
 
-Without the attribute the fence renders as usual; a plain ` ```json ` fence
-or a four-backtick outer fence does the same thing.
+Set it for every following chart with `<!-- vega-lite: source=true -->`;
+`<!-- vega-lite: !source -->` turns it off again. Without the attribute the
+fence renders as usual; a plain ` ```json ` fence or a four-backtick outer
+fence does the same thing.
 
 ## Export
 

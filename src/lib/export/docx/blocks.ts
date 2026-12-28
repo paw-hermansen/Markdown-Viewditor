@@ -12,7 +12,7 @@ import {
   parseTextAlign,
   stripCheckbox,
 } from "../token-analysis";
-import { sniffSvgDimensions } from "../images";
+import { cssLengthToInches, resolveImage, sniffSvgDimensions } from "../images";
 import {
   fenceAttrs,
   prepareDiagramFence,
@@ -20,10 +20,7 @@ import {
   roundedFrame,
   type DiagramPrepared,
 } from "../diagram-fence";
-import {
-  measureCodeBlockWidth,
-  measureLayoutCell,
-} from "../layout-measure";
+import { measureCodeBlockWidth, measureLayoutCell } from "../layout-measure";
 import type { MermaidExportOptions } from "../resolve-options";
 import type { SmilesRenderOptions } from "$lib/extensions/smiles/renderer";
 import type { VegaLiteRenderOptions } from "$lib/extensions/vega-lite/schema";
@@ -525,6 +522,26 @@ async function measureDocxCellBlockWidth(
   ctx: DocxBuildContext,
   token: Token,
 ): Promise<number | null> {
+  if (token.type === "image") {
+    const src = token.attrGet("src") ?? "";
+    const widthAttr = token.attrGet("width");
+    const widthIn = widthAttr ? cssLengthToInches(widthAttr) : null;
+    if (widthIn !== null) return widthIn * 96;
+    const resolved = await resolveImage(
+      src,
+      ctx.invokeImpl,
+      ctx.images,
+      ctx.imageCounter,
+      ctx.warnings,
+      "word/media/",
+      ctx.filePath ?? null,
+    );
+    if (resolved !== src) {
+      const img = ctx.images.get(src);
+      if (img && img.widthPx > 0) return img.widthPx;
+    }
+    return null;
+  }
   if (token.type !== "fence") return null;
   const language = token.info.trim();
   const fenceLang = language.split(/\s+/)[0].toLowerCase();
@@ -543,16 +560,14 @@ async function measureDocxCellBlockWidth(
   if (!sourceOnly && fenceLang === "mermaid") {
     const prepared =
       (ctx.diagramCache.get(token) as
-        | DiagramPrepared<MermaidExportOptions>
-        | undefined) ??
+        DiagramPrepared<MermaidExportOptions> | undefined) ??
       (await prepareDiagramFence({
         content: token.content,
         fenceInfo: language,
         schema: MERMAID_OPTIONS_SCHEMA,
         sourceLine,
         hooks: {
-          resolveOptions: (line, opts) =>
-            buildMermaidOptions(ctx, line, opts),
+          resolveOptions: (line, opts) => buildMermaidOptions(ctx, line, opts),
           render: (content, opts) => renderMermaidSvgForExport(content, opts),
         },
       }));
@@ -570,8 +585,7 @@ async function measureDocxCellBlockWidth(
   if (!sourceOnly && (fenceLang === "smiles" || fenceLang === "smi")) {
     const prepared =
       (ctx.diagramCache.get(token) as
-        | DiagramPrepared<SmilesRenderOptions>
-        | undefined) ??
+        DiagramPrepared<SmilesRenderOptions> | undefined) ??
       (await prepareDiagramFence({
         content: token.content,
         fenceInfo: language,
@@ -594,22 +608,17 @@ async function measureDocxCellBlockWidth(
     ).frameWidthPx;
   }
 
-  if (
-    !sourceOnly &&
-    (fenceLang === "vega-lite" || fenceLang === "vegalite")
-  ) {
+  if (!sourceOnly && (fenceLang === "vega-lite" || fenceLang === "vegalite")) {
     const prepared =
       (ctx.diagramCache.get(token) as
-        | DiagramPrepared<VegaLiteRenderOptions>
-        | undefined) ??
+        DiagramPrepared<VegaLiteRenderOptions> | undefined) ??
       (await prepareDiagramFence({
         content: token.content,
         fenceInfo: language,
         schema: VEGA_LITE_OPTIONS_SCHEMA,
         sourceLine,
         hooks: {
-          resolveOptions: (line, opts) =>
-            buildVegaLiteOptions(ctx, line, opts),
+          resolveOptions: (line, opts) => buildVegaLiteOptions(ctx, line, opts),
           render: async (content, opts) => {
             await ensureVegaLoaded();
             const rendered = await renderVegaLiteSvgForExport(
@@ -776,10 +785,8 @@ async function renderLayoutTable(
         .reduce((a, b) => a + b, 0);
       const atLeftEdge = cell.colIndex === 0;
       const atRightEdge = cell.colIndex + cell.span >= grid.colCount;
-      const leftMarTwips =
-        borderlessShrink && atLeftEdge ? 0 : halfGapTwips;
-      const rightMarTwips =
-        borderlessShrink && atRightEdge ? 0 : halfGapTwips;
+      const leftMarTwips = borderlessShrink && atLeftEdge ? 0 : halfGapTwips;
+      const rightMarTwips = borderlessShrink && atRightEdge ? 0 : halfGapTwips;
       const previous = { width: ctx.cellContentWidthPx, cell: ctx.cell };
       ctx.cellContentWidthPx = Math.max(
         1,
@@ -1061,8 +1068,7 @@ export async function renderTokens(
             failureNote: "exported as source code",
             onFailure: () => null,
             prepared: ctx.diagramCache.get(token) as
-              | DiagramPrepared<MermaidExportOptions>
-              | undefined,
+              DiagramPrepared<MermaidExportOptions> | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildMermaidOptions(ctx, line, fenceOpts),
@@ -1108,8 +1114,7 @@ export async function renderTokens(
             failureNote: "exported as source code",
             onFailure: () => null,
             prepared: ctx.diagramCache.get(token) as
-              | DiagramPrepared<SmilesRenderOptions>
-              | undefined,
+              DiagramPrepared<SmilesRenderOptions> | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildSmilesOptions(ctx, line, fenceOpts),
@@ -1162,8 +1167,7 @@ export async function renderTokens(
             failureNote: "exported as source code",
             onFailure: () => null,
             prepared: ctx.diagramCache.get(token) as
-              | DiagramPrepared<VegaLiteRenderOptions>
-              | undefined,
+              DiagramPrepared<VegaLiteRenderOptions> | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildVegaLiteOptions(ctx, line, fenceOpts),

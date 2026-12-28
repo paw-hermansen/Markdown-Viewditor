@@ -15,13 +15,12 @@ const {
   mockEnsureSmilesLoaded: vi.fn(async () => undefined),
   mockEnsureVegaLoaded: vi.fn(async () => undefined),
   mockRasterizeSvg: vi.fn(async () => new Uint8Array([1, 2, 3])),
-  mockRenderMathToPng: vi.fn(
-    async (_opts: { layoutWidthPx?: number }) => ({
-      png: new Uint8Array([1, 2, 3]),
-      widthPx: 32,
-      heightPx: 16,
-    }),
-  ),
+  mockRenderMathToPng: vi.fn(async (opts: { layoutWidthPx?: number }) => ({
+    png: new Uint8Array([1, 2, 3]),
+    widthPx: 32,
+    heightPx: 16,
+    layoutWidthPx: opts.layoutWidthPx,
+  })),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));

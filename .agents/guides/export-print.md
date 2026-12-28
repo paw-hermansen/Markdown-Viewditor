@@ -139,6 +139,44 @@ this guide used to document retired in Phase 2 of that migration.
     exact-match gate. Regression: `__tests__/math-render.test.ts`
     ("stabilizeSvgForRaster"), TEST-PLAN S7.5.
 
+## Layout Export Geometry
+
+Layout grids use the same fixed-width output model as markdown tables, but
+natural (`cols=auto`, `width=auto`) tracks need one measurement pass before
+those fixed widths can be emitted.
+
+- **Two independent bounds for diagrams.** `computeMermaidFrameDims` and
+  `computeVegaLiteFrameDims` take `pageContentWidthPx` and
+  `availableWidthPx`. The page width is the global viewer→page scale base
+  (`viewerToPageScale(pageContentWidthPx)`, applied exactly once); the
+  available width clamps the resulting frame (cell content width inside a
+  layout, page width otherwise). Never pass a cell width as the page width —
+  that multiplies the diagram by `cellWidth / viewerWidth` instead of
+  clamping it. ODT, DOCX, and Typst all pass both values.
+- **Natural tracks measure real blocks.** `layoutColumnWidthsPx` alone sees
+  the text model; graphic fences, math and images have no text width. When a
+  grid has any natural track, ODT and DOCX run `measureLayoutCell`
+  (`export/layout-measure.ts`) with exporter block measurers before computing
+  tracks. Diagram measurement prepares the SVG once (no embed/raster), caches
+  it on the build context (`diagramCache`), and final rendering reuses that
+  artifact with the final cell frame. Math measures its intrinsic display
+  width through the capture host (with a deterministic headless fallback),
+  or the same raster result when raster math is enabled. Code uses the widest
+  line; images use explicit dimensions or resolved intrinsic pixels.
+- **Track allocation.** All-natural grids shrink-wrap their content but cap
+  the total at the page width (proportional shrink on overflow). Mixed grids
+  reserve positive width for weighted tracks before splitting the remainder.
+  Every track/cell content width is floored at 1px so frame/math helpers never
+  receive zero.
+- **ODT natural tables.** A grid whose columns are all natural emits
+  absolute `style:column-width` values only (no `style:rel-column-width`) and
+  uses the resolved `table:align` (`left`/`center`/`right`), never
+  `table:align="margins"` — `margins` forces margin-to-margin width and
+  defeats shrink-wrapping. Fill-width grids keep `margins`. For borderless
+  all-natural grids, the gap is internal spacing only: first/last outer cell
+  padding is zero (ODT padding sides and DOCX `w:tcMar`) so the table box
+  hugs its content; bordered grids keep the full `gap/2` box model.
+
 ## IPC & File-Write Contracts
 
 What crosses the Tauri IPC during export/print, and where it is pinned:

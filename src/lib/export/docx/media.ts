@@ -7,6 +7,7 @@
  * (rule 14 — a dual embed is the only SVG form OOXML has).
  */
 import {
+  measureMathIntrinsicWidth,
   renderMathToMathml,
   renderMathToPng,
   type MathmlRenderOptions,
@@ -36,6 +37,7 @@ import {
   fitDrawingToPage,
   inlineMathShiftPx,
   pxToHalfPoints,
+  CONTENT_WIDTH_PX,
 } from "./dimensions";
 
 export const REL_IMAGE =
@@ -394,6 +396,36 @@ function texFallbackXml(tex: string, display: boolean): string {
  * - on: PNG images; failure falls back to the OMML path (as ODT's raster
  *   path falls back to MathML), then TeX + warning.
  */
+/**
+ * Natural page-space width of a display math block for layout measurement.
+ */
+export async function measureMathWidth(
+  ctx: DocxBuildContext,
+  tex: string,
+  renderOpts: MathmlRenderOptions,
+): Promise<number> {
+  const pngOpts = {
+    tex,
+    displayMode: true,
+    resolution: ctx.rasterScale,
+    targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
+    layoutWidthPx: CONTENT_WIDTH_PX,
+    intrinsicDisplay: true as const,
+    compactDisplay: true,
+    trimToInk: true,
+    ...renderOpts,
+  };
+  if (ctx.rasterizeMath) {
+    try {
+      const { widthPx } = await renderMathToPng(pngOpts);
+      if (widthPx > 0) return widthPx;
+    } catch {
+      // Fall through to the layout measurement below.
+    }
+  }
+  return measureMathIntrinsicWidth(pngOpts);
+}
+
 export async function renderMath(
   ctx: DocxBuildContext,
   kind: "inline" | "block",

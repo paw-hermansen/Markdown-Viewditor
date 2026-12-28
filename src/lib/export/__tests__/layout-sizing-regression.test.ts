@@ -15,11 +15,13 @@ const {
   mockEnsureSmilesLoaded: vi.fn(async () => undefined),
   mockEnsureVegaLoaded: vi.fn(async () => undefined),
   mockRasterizeSvg: vi.fn(async () => new Uint8Array([1, 2, 3])),
-  mockRenderMathToPng: vi.fn(async () => ({
-    png: new Uint8Array([1, 2, 3]),
-    widthPx: 32,
-    heightPx: 16,
-  })),
+  mockRenderMathToPng: vi.fn(
+    async (_opts: { layoutWidthPx?: number }) => ({
+      png: new Uint8Array([1, 2, 3]),
+      widthPx: 32,
+      heightPx: 16,
+    }),
+  ),
 }));
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke: vi.fn() }));
@@ -171,10 +173,8 @@ describe("layout export sizing regressions", () => {
 
   it("does not pass a padding-sized layout width to ODT raster math", async () => {
     await odtContent(USER_EXAMPLE, { "odt.rasterizeMath": true });
-    const call = mockRenderMathToPng.mock.calls.at(-1)?.[0] as {
-      layoutWidthPx?: number;
-    };
-    expect(call.layoutWidthPx).toBeGreaterThanOrEqual(24);
+    const call = mockRenderMathToPng.mock.calls.at(-1)?.[0];
+    expect(call?.layoutWidthPx).toBeGreaterThanOrEqual(24);
   });
 
   it("sizes DOCX diagrams and raster math from their real content in cols=auto", async () => {
@@ -213,10 +213,17 @@ describe("layout export sizing regressions", () => {
 
   it("does not pass a padding-sized layout width to DOCX raster math", async () => {
     await docxContent(USER_EXAMPLE, { "docx.rasterizeMath": true });
-    const call = mockRenderMathToPng.mock.calls.at(-1)?.[0] as {
-      layoutWidthPx?: number;
-    };
-    expect(call.layoutWidthPx).toBeGreaterThanOrEqual(24);
+    const call = mockRenderMathToPng.mock.calls.at(-1)?.[0];
+    expect(call?.layoutWidthPx).toBeGreaterThanOrEqual(24);
+  });
+
+  it("reuses prepared diagram SVGs between measurement and final render", async () => {
+    mockRenderMermaidSvgForExport.mockClear();
+    await odtContent(USER_EXAMPLE, { "odt.rasterizeMath": true });
+    expect(mockRenderMermaidSvgForExport).toHaveBeenCalledTimes(1);
+    mockRenderMermaidSvgForExport.mockClear();
+    await docxContent(USER_EXAMPLE, { "docx.rasterizeMath": true });
+    expect(mockRenderMermaidSvgForExport).toHaveBeenCalledTimes(1);
   });
 
   it("shrink-wraps a text cols=auto ODT table with fixed columns", async () => {

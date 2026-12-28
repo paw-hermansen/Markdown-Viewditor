@@ -1,4 +1,5 @@
 import {
+  measureMathIntrinsicWidth,
   renderMathToMathml,
   renderMathToPng,
   type MathmlRenderOptions,
@@ -16,7 +17,7 @@ import type { VegaLiteRenderOptions } from "$lib/extensions/vega-lite/schema";
 import type { SmilesRenderOptions } from "$lib/extensions/smiles/renderer";
 import { escapeXml } from "$lib/utils/escape";
 import { S } from "./odf-styles";
-import { fitFrameToPage } from "./dimensions";
+import { fitFrameToPage, ODT_PAGE_CONTENT_WIDTH_PX } from "./dimensions";
 import type { OdtBuildContext } from "./context";
 import { OPTION_ODT_DIAGRAM_THEMES } from "../odt/options";
 
@@ -186,6 +187,37 @@ export async function tryRasterizeSvg(
     );
     return null;
   }
+}
+
+/**
+ * Natural page-space width of a display math block for layout measurement.
+ * Uses the same option resolution and raster settings as `renderMathObject`,
+ * but lays the formula out at its intrinsic size.
+ */
+export async function measureMathObjectWidth(
+  ctx: OdtBuildContext,
+  tex: string,
+  renderOpts: MathmlRenderOptions,
+): Promise<number> {
+  const pngOpts = {
+    tex,
+    displayMode: true,
+    resolution: ctx.rasterScale,
+    targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
+    layoutWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
+    intrinsicDisplay: true as const,
+    compactDisplay: true,
+    ...renderOpts,
+  };
+  if (ctx.rasterizeMath) {
+    try {
+      const { widthPx } = await renderMathToPng(pngOpts);
+      if (widthPx > 0) return widthPx;
+    } catch {
+      // Fall through to the layout measurement below.
+    }
+  }
+  return measureMathIntrinsicWidth(pngOpts);
 }
 
 export async function renderMathObject(

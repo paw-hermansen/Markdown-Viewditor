@@ -28,6 +28,7 @@ export {
   type MathRasterTimingSink,
   type RenderedMathPng,
 } from "./raster/capture";
+export { measureMathIntrinsicWidth } from "./raster/measure";
 export {
   MATH_RASTER_CACHE_LIMIT,
   clearMathRasterCache,

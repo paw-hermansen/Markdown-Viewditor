@@ -37,7 +37,20 @@ import {
 } from "$lib/extensions/vega-lite/renderer";
 import { inlineSvgImageHrefs } from "../svg-images";
 import { sniffSvgDimensions } from "./images";
-import { fenceAttrs, renderDiagramFence, roundedFrame } from "../diagram-fence";
+import {
+  fenceAttrs,
+  prepareDiagramFence,
+  renderDiagramFence,
+  roundedFrame,
+  type DiagramPrepared,
+} from "../diagram-fence";
+import {
+  measureCodeBlockWidth,
+  measureLayoutCell,
+} from "../layout-measure";
+import type { MermaidExportOptions } from "../resolve-options";
+import type { SmilesRenderOptions } from "$lib/extensions/smiles/renderer";
+import type { VegaLiteRenderOptions } from "$lib/extensions/vega-lite/schema";
 import {
   isSourceOnlyFence,
   sourceHighlightLanguage,
@@ -50,6 +63,7 @@ import {
   buildSmilesOptions,
   buildVegaLiteOptions,
   ensureAutoStyle,
+  measureMathObjectWidth,
   tryRasterizeSvg,
   addSvgImage,
 } from "./media";
@@ -262,6 +276,131 @@ function collectLayoutCellRanges(body: Token[]): LayoutCellRange[] {
 }
 
 /**
+ * Natural page-space width of one block token in a layout cell. Only
+ * diagram, math and code fences need special handling; text is covered by
+ * `measureLayoutCell`.
+ */
+async function measureOdtCellBlockWidth(
+  ctx: OdtBuildContext,
+  token: Token,
+): Promise<number | null> {
+  if (token.type !== "fence") return null;
+  const language = token.info.trim();
+  const fenceLang = language.split(/\s+/)[0].toLowerCase();
+  const sourceOnly = isSourceOnlyFence(language);
+  const sourceLine = token.map?.[0] ?? 0;
+
+  if (!sourceOnly && fenceLang === "math") {
+    const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);
+    return measureMathObjectWidth(
+      ctx,
+      token.content,
+      buildMathRenderOpts(ctx, sourceLine, fenceOpts),
+    );
+  }
+
+  if (!sourceOnly && fenceLang === "mermaid") {
+    const prepared =
+      (ctx.diagramCache.get(token) as
+        | DiagramPrepared<MermaidExportOptions>
+        | undefined) ??
+      (await prepareDiagramFence({
+        content: token.content,
+        fenceInfo: language,
+        schema: MERMAID_OPTIONS_SCHEMA,
+        sourceLine,
+        hooks: {
+          resolveOptions: (line, opts) =>
+            buildMermaidOptions(ctx, line, opts),
+          render: (content, opts) => renderMermaidSvgForExport(content, opts),
+        },
+      }));
+    if (!prepared) return null;
+    ctx.diagramCache.set(token, prepared);
+    return computeMermaidFrameDims({
+      naturalWidthPx: prepared.dims.width,
+      naturalHeightPx: prepared.dims.height,
+      maxWidth: prepared.opts.maxWidth,
+      fitToWidth: prepared.opts.fitToWidth,
+      availableWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
+    }).frameWidthPx;
+  }
+
+  if (!sourceOnly && (fenceLang === "smiles" || fenceLang === "smi")) {
+    const prepared =
+      (ctx.diagramCache.get(token) as
+        | DiagramPrepared<SmilesRenderOptions>
+        | undefined) ??
+      (await prepareDiagramFence({
+        content: token.content,
+        fenceInfo: language,
+        schema: SMILES_OPTIONS_SCHEMA,
+        sourceLine,
+        hooks: {
+          resolveOptions: (line, opts) => buildSmilesOptions(ctx, line, opts),
+          render: async (content, opts) => {
+            await ensureSmilesLoaded();
+            return renderSmilesSvg(content, opts);
+          },
+        },
+      }));
+    if (!prepared) return null;
+    ctx.diagramCache.set(token, prepared);
+    return fitFrameToPage(
+      prepared.dims.width,
+      prepared.dims.height,
+      ODT_PAGE_CONTENT_WIDTH_PX,
+    ).frameWidthPx;
+  }
+
+  if (
+    !sourceOnly &&
+    (fenceLang === "vega-lite" || fenceLang === "vegalite")
+  ) {
+    const prepared =
+      (ctx.diagramCache.get(token) as
+        | DiagramPrepared<VegaLiteRenderOptions>
+        | undefined) ??
+      (await prepareDiagramFence({
+        content: token.content,
+        fenceInfo: language,
+        schema: VEGA_LITE_OPTIONS_SCHEMA,
+        sourceLine,
+        hooks: {
+          resolveOptions: (line, opts) =>
+            buildVegaLiteOptions(ctx, line, opts),
+          render: async (content, opts) => {
+            await ensureVegaLoaded();
+            const rendered = await renderVegaLiteSvgForExport(
+              content,
+              opts,
+              ctx.filePath,
+            );
+            const inlined = await inlineSvgImageHrefs(
+              rendered.svg,
+              ctx.invokeImpl,
+            );
+            return inlined.svg;
+          },
+        },
+      }));
+    if (!prepared) return null;
+    ctx.diagramCache.set(token, prepared);
+    return computeVegaLiteFrameDims({
+      naturalWidthPx: prepared.dims.width,
+      naturalHeightPx: prepared.dims.height,
+      fitToWidth: prepared.opts.fitToWidth,
+      availableWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
+    }).frameWidthPx;
+  }
+
+  if (!sourceOnly) {
+    return measureCodeBlockWidth(token.content, 12);
+  }
+  return null;
+}
+
+/**
  * One `::: … ||| …` grid as an ODF table (plan §7.3): proportional column
  * styles from the resolver's track widths (natural `auto` tracks measured
  * via the shared width model), gap as cell padding, optional borders,
@@ -289,18 +428,34 @@ async function renderLayoutTable(
   const n = ctx.layoutTableCounter.n++;
   const metrics: WidthMetrics = {
     textPx: 13.333, // ODT body is 10pt
-    chromePx: grid.gap + 8, // half-gap padding per side + slack
+    chromePx: grid.gap, // half-gap cell padding on both sides
   };
+  const hasNaturalTrack = grid.columns.some((column) => column.weight === null);
   const measures: CellMeasure[] = Array.from({ length: grid.colCount }, () => ({
     min: 0,
     pref: 0,
   }));
   for (const row of grid.rows) {
     for (const cell of row) {
-      const measure = measureCell(
-        textRunsFromTokens(cellRanges[cell.index]?.inner ?? []),
-        metrics,
-      );
+      const inner = cellRanges[cell.index]?.inner ?? [];
+      let measure: CellMeasure;
+      if (hasNaturalTrack) {
+        const previousCell = ctx.cell;
+        ctx.cell = {
+          align: cell.align,
+          scale: cell.scale,
+          overflow: cell.overflow,
+        };
+        try {
+          measure = await measureLayoutCell(inner, metrics, (token) =>
+            measureOdtCellBlockWidth(ctx, token),
+          );
+        } finally {
+          ctx.cell = previousCell;
+        }
+      } else {
+        measure = measureCell(textRunsFromTokens(inner), metrics);
+      }
       for (let c = cell.colIndex; c < cell.colIndex + cell.span; c++) {
         measures[c] = {
           min: Math.max(measures[c].min, measure.min),
@@ -396,7 +551,7 @@ async function renderLayoutCellXml(
   );
 
   const previous = { width: ctx.cellContentWidthPx, cell: ctx.cell };
-  ctx.cellContentWidthPx = Math.max(0, spannedPx - grid.gap);
+  ctx.cellContentWidthPx = Math.max(1, spannedPx - grid.gap);
   ctx.cell = { align: cell.align, scale: cell.scale, overflow: cell.overflow };
   let content = "";
   try {
@@ -683,6 +838,9 @@ export async function renderTokens(
             warnings: ctx.warnings,
             failureNote: "exported as source code",
             onFailure: () => null,
+            prepared: ctx.diagramCache.get(token) as
+              | DiagramPrepared<MermaidExportOptions>
+              | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildMermaidOptions(ctx, line, fenceOpts),
@@ -733,6 +891,9 @@ export async function renderTokens(
             warnings: ctx.warnings,
             failureNote: "exported as source code",
             onFailure: () => null,
+            prepared: ctx.diagramCache.get(token) as
+              | DiagramPrepared<SmilesRenderOptions>
+              | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildSmilesOptions(ctx, line, fenceOpts),
@@ -786,6 +947,9 @@ export async function renderTokens(
             warnings: ctx.warnings,
             failureNote: "exported as source code",
             onFailure: () => null,
+            prepared: ctx.diagramCache.get(token) as
+              | DiagramPrepared<VegaLiteRenderOptions>
+              | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildVegaLiteOptions(ctx, line, fenceOpts),

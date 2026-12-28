@@ -217,27 +217,64 @@ export function layoutColumnWidthsPx(
 ): number[] {
   const weights = columns.map((c) => c.weight);
   const weightTotal = weights.reduce<number>((s, w) => s + (w ?? 0), 0);
-  const hasAuto = weights.some((w) => w === null);
+  const autoIndexes = weights
+    .map((w, i) => (w === null ? i : -1))
+    .filter((i) => i >= 0);
+  const weightedIndexes = weights
+    .map((w, i) => (w !== null ? i : -1))
+    .filter((i) => i >= 0);
 
-  if (!hasAuto) {
+  if (autoIndexes.length === 0) {
     const total = weightTotal > 0 ? weightTotal : 1;
     return weights.map((w) => (pageWidthPx * (w ?? 0)) / total);
   }
 
-  const widths = weights.map((w, i) => {
-    if (w !== null) return 0;
+  const natural = autoIndexes.map((i) => {
     const measure = measures[i] ?? { min: 0, pref: 0 };
-    return Math.min(Math.max(measure.pref, measure.min), pageWidthPx);
+    return Math.max(measure.pref, measure.min);
   });
-  const used = widths.reduce((a, b) => a + b, 0);
+
+  // All-natural grids shrink-wrap their content, but never past the page.
+  // Scale proportionally when the natural sum overflows; keep every track
+  // at least 1px so downstream math/frame sizing never receives a zero.
+  if (weightedIndexes.length === 0) {
+    const total = natural.reduce((a, b) => a + b, 0);
+    if (total <= 0) {
+      const equal = pageWidthPx / Math.max(1, autoIndexes.length);
+      return weights.map(() => Math.max(1, equal));
+    }
+    const scale = total > pageWidthPx ? pageWidthPx / total : 1;
+    const widths = new Array<number>(weights.length).fill(0);
+    autoIndexes.forEach((index, k) => {
+      widths[index] = Math.max(1, natural[k] * scale);
+    });
+    return widths;
+  }
+
+  // Mixed grids: reserve one pixel for every weighted track, give the
+  // natural tracks their intrinsic width up to the remaining budget, then
+  // split what remains by weight.
+  const reserve = Math.min(pageWidthPx, weightedIndexes.length);
+  const autoBudget = Math.max(0, pageWidthPx - reserve);
+  const naturalTotal = natural.reduce((a, b) => a + b, 0);
+  const autoScale =
+    naturalTotal > autoBudget && naturalTotal > 0
+      ? autoBudget / naturalTotal
+      : 1;
+  const widths = new Array<number>(weights.length).fill(0);
+  autoIndexes.forEach((index, k) => {
+    widths[index] = Math.max(1, natural[k] * autoScale);
+  });
+  const used = autoIndexes.reduce((sum, index) => sum + widths[index], 0);
   const remaining = Math.max(pageWidthPx - used, 0);
-  const weightedCount = weights.filter((w) => w !== null).length;
-  for (let i = 0; i < weights.length; i++) {
-    if (weights[i] === null) continue;
-    widths[i] =
+  for (const index of weightedIndexes) {
+    const weight = weights[index] as number;
+    widths[index] = Math.max(
+      1,
       weightTotal > 0
-        ? (remaining * (weights[i] as number)) / weightTotal
-        : remaining / Math.max(1, weightedCount);
+        ? (remaining * weight) / weightTotal
+        : remaining / Math.max(1, weightedIndexes.length),
+    );
   }
   return widths;
 }

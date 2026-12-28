@@ -42,6 +42,20 @@ export function roundedFrame(frame: {
   };
 }
 
+export type DiagramPrepared<TOpts> = {
+  svgXml: string;
+  dims: SvgSize;
+  opts: TOpts;
+};
+
+export type DiagramPrepareRequest<TOpts> = {
+  content: string;
+  fenceInfo: string;
+  schema: FenceOptionSchema;
+  sourceLine: number;
+  hooks: Pick<DiagramFenceHooks<TOpts, unknown>, "resolveOptions" | "render">;
+};
+
 export interface DiagramFenceHooks<TOpts, TFrame> {
   /** Resolve the fence's host options (the engine's build*Options). */
   resolveOptions(sourceLine: number, fenceOpts: Record<string, unknown>): TOpts;
@@ -74,7 +88,50 @@ export interface DiagramFenceRequest<TOpts, TFrame> {
   failureNote: string;
   /** What the caller renders on failure (null = fall back to source code). */
   onFailure: (message: string) => string | null;
+  /**
+   * Artifact prepared during natural-track measurement. Reuses the SVG and
+   * sniffed dimensions so final rendering does not rerun the diagram engine.
+   */
+  prepared?: DiagramPrepared<TOpts> | null;
   hooks: DiagramFenceHooks<TOpts, TFrame>;
+}
+
+type PrepareResult<TOpts> =
+  | { ok: true; prepared: DiagramPrepared<TOpts> }
+  | { ok: false; message: string };
+
+async function prepareDiagramFenceResult<TOpts>(
+  request: DiagramPrepareRequest<TOpts>,
+): Promise<PrepareResult<TOpts>> {
+  try {
+    const fenceOpts = fenceAttrs(request.fenceInfo, request.schema);
+    const opts = request.hooks.resolveOptions(request.sourceLine, fenceOpts);
+    const svgXml = await request.hooks.render(request.content, opts);
+    // Measurement is speculative: keep sniff warnings out of the real export
+    // warnings (the final render reports failures through its normal path).
+    const dims = sniffSvgDimensions(
+      new TextEncoder().encode(svgXml),
+      "diagram",
+      [],
+    ) ?? { width: 0, height: 0 };
+    return { ok: true, prepared: { svgXml, dims, opts } };
+  } catch (err) {
+    return {
+      ok: false,
+      message: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
+
+/**
+ * Render and sniff a diagram without framing/embedding it. Returns `null` on
+ * failure; the caller's final render will retry and report the failure.
+ */
+export async function prepareDiagramFence<TOpts>(
+  request: DiagramPrepareRequest<TOpts>,
+): Promise<DiagramPrepared<TOpts> | null> {
+  const result = await prepareDiagramFenceResult(request);
+  return result.ok ? result.prepared : null;
 }
 
 /**
@@ -95,17 +152,40 @@ export async function renderDiagramFence<TOpts, TFrame>(
     warnings,
     hooks,
   } = request;
-  const fenceOpts = fenceAttrs(fenceInfo, schema);
-  const opts = hooks.resolveOptions(sourceLine, fenceOpts);
   try {
-    const svgXml = await hooks.render(content, opts);
-    const dims = sniffSvgDimensions(
-      new TextEncoder().encode(svgXml),
+    const prepared =
+      request.prepared ??
+      (await prepareDiagramFence({
+        content,
+        fenceInfo,
+        schema,
+        sourceLine,
+        hooks,
+      }));
+    if (!prepared) {
+      // Reproduce the real failure message/warning by preparing again with
+      // the request warnings — the measurement pass deliberately stayed quiet.
+      const failed = await prepareDiagramFenceResult({
+        content,
+        fenceInfo,
+        schema,
+        sourceLine,
+        hooks,
+      });
+      const message = failed.ok ? "unknown error" : failed.message;
+      warnings.push(
+        `${family} rendering failed (${message}); ${request.failureNote}.`,
+      );
+      return request.onFailure(message);
+    }
+    const frame = hooks.frame(prepared.dims, prepared.opts);
+    return await hooks.embed(
+      prepared.svgXml,
+      frame,
+      prepared.dims,
+      prepared.opts,
       label,
-      warnings,
-    ) ?? { width: 0, height: 0 };
-    const frame = hooks.frame(dims, opts);
-    return await hooks.embed(svgXml, frame, dims, opts, label);
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     warnings.push(

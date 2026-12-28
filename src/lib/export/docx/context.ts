@@ -15,6 +15,7 @@ import {
 import type { ResolvedImage } from "../images";
 import type { RunProps } from "./runs";
 import type { NumEntry } from "./styles";
+import type { DiagramPrepared } from "../diagram-fence";
 
 export type ContextType =
   "blockquote" | "bullet_list" | "ordered_list" | "task_list";
@@ -122,6 +123,8 @@ export interface DocxBuildContext {
   cellContentWidthPx?: number | null;
   /** The enclosing layout cell's fallbacks (§6.3) — one transport. */
   cell?: CellFallback;
+  /** Prepared diagram SVGs reused between measurement and final render. */
+  diagramCache: Map<object, DiagramPrepared<unknown>>;
 
   addRel(type: string, target: string, external: boolean): string;
 }
@@ -171,6 +174,7 @@ export function createBuildContext(input: {
     // formulas ~24% too large against the body text.)
     mathTargetFontSize: 12,
     styleVariants: new Map(),
+    diagramCache: new Map(),
     addRel(type, target, external) {
       const key = `${type}|${target}|${external ? "x" : ""}`;
       const existing = ctx.relByKey.get(key);

@@ -167,7 +167,9 @@ describe("ODT layout export (plan §7.3)", () => {
     const [cellWidth] = frameWidths(inCell);
     const [pageWidth] = frameWidths(onPage);
     expect(cellWidth).toBeGreaterThan(0);
-    // Cell content = 40% of 600px − the 16px gap: 224 / 600.
-    expect(cellWidth / pageWidth).toBeCloseTo(224 / 600, 1);
+    // Natural 320px is page-scaled to 320·600/800 = 240px, then clamped to
+    // the 40% cell content width: 0.4·600 − 16 = 224px.
+    expect(cellWidth * 96).toBeCloseTo(224, 0);
+    expect(pageWidth * 96).toBeCloseTo(240, 0);
   });
 });

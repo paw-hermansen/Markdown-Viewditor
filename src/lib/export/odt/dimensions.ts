@@ -10,6 +10,7 @@ import {
   computeVegaLiteFrameDims as computeVegaLiteFrameDimsAt,
   fitFrameToPage as fitFrameToPageAt,
   viewerToPageScale,
+  type DiagramFrameInput,
   type FrameDims,
 } from "../dimensions";
 
@@ -27,30 +28,24 @@ export function fitFrameToPage(
   return fitFrameToPageAt(contentWidthPx, logicalWidthPx, logicalHeightPx);
 }
 
-export function computeMermaidFrameDims(
-  naturalWidthPx: number,
-  naturalHeightPx: number,
-  opts: { maxWidth: number; fitToWidth: boolean },
-  contentWidthPx: number = ODT_PAGE_CONTENT_WIDTH_PX,
-): FrameDims {
-  return computeMermaidFrameDimsAt(
-    contentWidthPx,
-    naturalWidthPx,
-    naturalHeightPx,
-    opts,
-  );
+export function computeMermaidFrameDims(input: {
+  availableWidthPx?: number;
+  naturalWidthPx: number;
+  naturalHeightPx: number;
+  maxWidth: number;
+  fitToWidth: boolean;
+}): FrameDims {
+  return computeMermaidFrameDimsAt({
+    ...input,
+    pageContentWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
+  });
 }
 
 export function computeVegaLiteFrameDims(
-  naturalWidthPx: number,
-  naturalHeightPx: number,
-  opts: { fitToWidth: boolean },
-  contentWidthPx: number = ODT_PAGE_CONTENT_WIDTH_PX,
+  input: Omit<DiagramFrameInput, "pageContentWidthPx" | "maxWidth">,
 ): FrameDims {
-  return computeVegaLiteFrameDimsAt(
-    contentWidthPx,
-    naturalWidthPx,
-    naturalHeightPx,
-    opts,
-  );
+  return computeVegaLiteFrameDimsAt({
+    ...input,
+    pageContentWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
+  });
 }

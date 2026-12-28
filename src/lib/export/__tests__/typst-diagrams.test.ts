@@ -58,7 +58,10 @@ vi.mock("../highlight", () => ({
 const md = new MarkdownIt({ html: true });
 
 function frameMermaid(maxWidth: number) {
-  return computeMermaidFrameDims(TYPST_PAGE_CONTENT_WIDTH_PX, 640, 320, {
+  return computeMermaidFrameDims({
+    pageContentWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX,
+    naturalWidthPx: 640,
+    naturalHeightPx: 320,
     maxWidth,
     fitToWidth: true,
   });

@@ -16,6 +16,7 @@ import {
   inlineMathShiftPx,
   viewerToPageScale,
   LINE_CENTER_ABOVE_BASELINE_PX,
+  type DiagramFrameInput,
   type FrameDims,
 } from "../dimensions";
 
@@ -76,18 +77,17 @@ export function fitDrawingToPage(
  * Display size for a Mermaid diagram, matching the viewer's layout logic
  * (shared `../dimensions.ts`, retargeted at the DOCX content width).
  */
-export function computeMermaidFrameDims(
-  naturalWidthPx: number,
-  naturalHeightPx: number,
-  opts: { maxWidth: number; fitToWidth: boolean },
-  contentWidthPx: number = CONTENT_WIDTH_PX,
-): FrameDims {
-  return computeMermaidFrameDimsAt(
-    contentWidthPx,
-    naturalWidthPx,
-    naturalHeightPx,
-    opts,
-  );
+export function computeMermaidFrameDims(input: {
+  availableWidthPx?: number;
+  naturalWidthPx: number;
+  naturalHeightPx: number;
+  maxWidth: number;
+  fitToWidth: boolean;
+}): FrameDims {
+  return computeMermaidFrameDimsAt({
+    ...input,
+    pageContentWidthPx: CONTENT_WIDTH_PX,
+  });
 }
 
 /**
@@ -96,15 +96,10 @@ export function computeMermaidFrameDims(
  * way).
  */
 export function computeVegaLiteFrameDims(
-  naturalWidthPx: number,
-  naturalHeightPx: number,
-  opts: { fitToWidth: boolean },
-  contentWidthPx: number = CONTENT_WIDTH_PX,
+  input: Omit<DiagramFrameInput, "pageContentWidthPx" | "maxWidth">,
 ): FrameDims {
-  return computeVegaLiteFrameDimsAt(
-    contentWidthPx,
-    naturalWidthPx,
-    naturalHeightPx,
-    opts,
-  );
+  return computeVegaLiteFrameDimsAt({
+    ...input,
+    pageContentWidthPx: CONTENT_WIDTH_PX,
+  });
 }

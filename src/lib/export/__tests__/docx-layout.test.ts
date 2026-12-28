@@ -183,11 +183,10 @@ describe("DOCX layout export (plan §7.4)", () => {
       (m) => parseInt(m[1], 10),
     )[0];
     expect(cellExt).toBeGreaterThan(0);
-    // Cell content = 40% of the content width − the 16px gap.
+    // Natural 320px is page-scaled to 320·contentPx/800, then clamped to
+    // the 40% cell content width: 0.4·contentPx − 16px.
     const contentPx = 9638 / 15;
-    expect(cellExt / pageExt).toBeCloseTo(
-      (0.4 * contentPx - 16) / contentPx,
-      1,
-    );
+    expect(pageExt / 9525).toBeCloseTo((320 * contentPx) / 800, 0);
+    expect(cellExt / 9525).toBeCloseTo(0.4 * contentPx - 16, 0);
   });
 });

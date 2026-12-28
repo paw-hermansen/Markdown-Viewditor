@@ -253,8 +253,12 @@ describe("Typst layout export (plan §7.2)", () => {
     const onPage = await render(fence);
     const [cellWidth] = imageWidths(inCell);
     const [pageWidth] = imageWidths(onPage);
+    // Natural 320px is page-scaled to 320·718.11/800 = 287.24px, then
+    // clamped to the 40% cell content width: 0.4·718.11 − 16 = 271.24px.
+    const pagePx = ((210 - 2 * 10) / 25.4) * 96;
     expect(cellWidth).toBeGreaterThan(0);
-    expect(cellWidth / pageWidth).toBeCloseTo(0.4, 1);
+    expect(pageWidth).toBeCloseTo(((320 * pagePx) / 800) * 0.75, 1);
+    expect(cellWidth).toBeCloseTo((0.4 * pagePx - 16) * 0.75, 1);
   });
 
   it("keeps cols=auto as a shrink-wrapped row with gutters", async () => {

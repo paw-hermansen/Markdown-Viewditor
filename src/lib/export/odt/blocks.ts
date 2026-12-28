@@ -693,12 +693,13 @@ export async function renderTokens(
                 renderMermaidSvgForExport(content, opts),
               frame: (dims, opts) =>
                 roundedFrame(
-                  computeMermaidFrameDims(
-                    dims.width,
-                    dims.height,
-                    opts,
-                    ctx.cellContentWidthPx ?? undefined,
-                  ),
+                  computeMermaidFrameDims({
+                    naturalWidthPx: dims.width,
+                    naturalHeightPx: dims.height,
+                    maxWidth: opts.maxWidth,
+                    fitToWidth: opts.fitToWidth,
+                    availableWidthPx: ctx.cellContentWidthPx ?? undefined,
+                  }),
                 ),
               embed: async (svgXml, frameDims, _dims, opts, label) => {
                 const rasterized = await tryRasterizeSvg(
@@ -807,12 +808,12 @@ export async function renderTokens(
               },
               frame: (dims, opts) =>
                 roundedFrame(
-                  computeVegaLiteFrameDims(
-                    dims.width,
-                    dims.height,
-                    opts,
-                    ctx.cellContentWidthPx ?? undefined,
-                  ),
+                  computeVegaLiteFrameDims({
+                    naturalWidthPx: dims.width,
+                    naturalHeightPx: dims.height,
+                    fitToWidth: opts.fitToWidth,
+                    availableWidthPx: ctx.cellContentWidthPx ?? undefined,
+                  }),
                 ),
               embed: async (svgXml, frameDims, _dims, opts, label) => {
                 const rasterized = await tryRasterizeSvg(

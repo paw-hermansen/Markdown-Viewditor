@@ -676,7 +676,7 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
           hasMathNewline(katexHtml) ? " data-tag-multiline" : ""
         }`;
   const hugAttr =
-    opts.displayMode && (opts.hugTag || (intrinsicDisplay && hasDisplayTag))
+    opts.displayMode && hasDisplayTag && (opts.hugTag || intrinsicDisplay)
       ? " data-hug-tag"
       : "";
   const compactAttr =

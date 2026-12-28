@@ -435,34 +435,49 @@ function collectLayoutCells(body: Token[]): LayoutCellTokens[] {
 }
 
 /**
- * The width one cell may use: its spanned share of the weighted budget
- * (the tracks fill the page column in grid mode). Natural (`auto`) tracks
- * make the share unknowable up front — the page width is the safe upper
- * bound (plan §7.2: pass the cell width as the dimension helpers' width).
+ * The width one cell may use, and whether that width is statically known.
+ *
+ * - Fully numeric grid tracks: the cell's spanned share of the page column
+ *   minus the table cell inset (`gap/2` per side, so `gap` total). The
+ *   image/frame width then equals the cell's real content box, so baked
+ *   alignment and equation-tag margins line up with the content edges.
+ * - Natural (`auto`/`cols=auto`) tracks, or any grid containing a natural
+ *   track (mixed `1fr, auto, 1fr` grids — the fr share depends on the auto
+ *   content): the width is unknowable up front. Return the page width as
+ *   the safe upper bound for clamps (plan §7.2) and mark the cell natural
+ *   so display math captures at intrinsic width instead of using the
+ *   fallback as a concrete layout box.
+ *
  * Never return 0: a zero width reaches `renderMathToPng` and crashes the
  * export ("invalid layout width 0").
  */
-function layoutCellWidthPx(
+function layoutCellContent(
   grid: ResolvedLayoutGrid,
   cell: ResolvedLayoutCell,
-): number {
-  const numeric = grid.columns
-    .map((column) => column.weight)
-    .filter((w): w is number => typeof w === "number");
-  const total = numeric.reduce((sum, w) => sum + w, 0);
-  if (total <= 0) return TYPST_PAGE_CONTENT_WIDTH_PX;
-  const spanned = grid.columns
-    .slice(cell.colIndex, cell.colIndex + cell.span)
-    .map((column) => column.weight);
-  const spannedNumbers = spanned.filter(
-    (w): w is number => typeof w === "number",
-  );
-  if (spannedNumbers.length !== spanned.length) {
-    return TYPST_PAGE_CONTENT_WIDTH_PX;
+): { widthPx: number; natural: boolean } {
+  const hasNaturalTrack = grid.columns.some((column) => column.weight === null);
+  if (grid.mode === "auto" || hasNaturalTrack) {
+    return { widthPx: TYPST_PAGE_CONTENT_WIDTH_PX, natural: true };
   }
-  const spannedSum = spannedNumbers.reduce((sum, w) => sum + w, 0);
-  if (spannedSum <= 0) return TYPST_PAGE_CONTENT_WIDTH_PX;
-  return (TYPST_PAGE_CONTENT_WIDTH_PX * spannedSum) / total;
+  const weights = grid.columns.map((column) => column.weight);
+  const numeric = weights.filter((w): w is number => typeof w === "number");
+  if (numeric.length !== weights.length) {
+    return { widthPx: TYPST_PAGE_CONTENT_WIDTH_PX, natural: true };
+  }
+  const total = numeric.reduce((sum, w) => sum + w, 0);
+  if (total <= 0)
+    return { widthPx: TYPST_PAGE_CONTENT_WIDTH_PX, natural: true };
+  const spanned = weights.slice(
+    cell.colIndex,
+    cell.colIndex + cell.span,
+  ) as number[];
+  const spannedSum = spanned.reduce((sum, w) => sum + w, 0);
+  if (spannedSum <= 0) {
+    return { widthPx: TYPST_PAGE_CONTENT_WIDTH_PX, natural: true };
+  }
+  const contentW =
+    (TYPST_PAGE_CONTENT_WIDTH_PX * spannedSum) / total - grid.gap;
+  return { widthPx: Math.max(1, contentW), natural: false };
 }
 
 /**
@@ -478,9 +493,12 @@ async function renderLayoutCell(
 ): Promise<string> {
   const previous = {
     width: ctx.cellContentWidthPx,
+    natural: ctx.cellNaturalWidth,
     cell: ctx.cell,
   };
-  ctx.cellContentWidthPx = layoutCellWidthPx(grid, cell);
+  const layout = layoutCellContent(grid, cell);
+  ctx.cellContentWidthPx = layout.widthPx;
+  ctx.cellNaturalWidth = layout.natural;
   setCellFallback(ctx, {
     align: cell.align,
     scale: cell.scale,
@@ -497,6 +515,7 @@ async function renderLayoutCell(
       : "";
   } finally {
     ctx.cellContentWidthPx = previous.width;
+    ctx.cellNaturalWidth = previous.natural;
     setCellFallback(ctx, previous.cell);
   }
 }
@@ -544,8 +563,16 @@ async function renderLayout(
   ];
   // The box model on every surface: the gap is half-gap padding per side,
   // so content spacing matches the viewer's `gap` exactly (§6.2/§7.2) —
-  // the same model ODF/OOXML use.
-  args.push(`inset: ${pxToPt(grid.gap / 2).toFixed(2)}pt`);
+  // the same model ODF/OOXML use. Natural `cols=auto` rows without
+  // borders use real column/row gutters instead (no outer inset) so the
+  // shrink-wrapped row hugs its content and internal spacing is the gap.
+  if (grid.mode === "auto" && !grid.hasBorders) {
+    args.push(`column-gutter: ${pxToPt(grid.gap).toFixed(2)}pt`);
+    args.push(`row-gutter: ${pxToPt(grid.gap).toFixed(2)}pt`);
+    args.push("inset: 0.00pt");
+  } else {
+    args.push(`inset: ${pxToPt(grid.gap / 2).toFixed(2)}pt`);
+  }
   // Typst strokes every table cell by default — pin the base explicitly;
   // bordered cells paint their own edges below so shared edges collapse
   // into single lines (the array/table look).
@@ -598,7 +625,17 @@ async function renderLayout(
       entries.push(`[]`);
     }
   }
-  return `#table(\n  ${[...args, ...entries].join(",\n  ")},\n)`;
+  const table = `#table(\n  ${[...args, ...entries].join(",\n  ")},\n)`;
+  if (grid.mode === "auto") {
+    const rowAlign =
+      grid.align === "center"
+        ? "center"
+        : grid.align === "right"
+          ? "right"
+          : "left";
+    return `#align(${rowAlign}, block(width: auto, ${table.slice(1)}))`;
+  }
+  return table;
 }
 
 export async function renderTokens(

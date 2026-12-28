@@ -154,7 +154,8 @@ describe("Typst layout export (plan §7.2)", () => {
         ":::",
       ),
     );
-    // Both cells are half the page: unscaled line-breaking width.
+    // Both cells are half the page minus the cell inset (gap per cell);
+    // line-breaking width stays unscaled.
     const pageContent = 718.1;
     const calls = renderMathToPng.mock.calls.map((c) => c[0]) as Array<{
       targetFontSize: number;
@@ -164,7 +165,7 @@ describe("Typst layout export (plan §7.2)", () => {
     expect(calls[0].targetFontSize).toBeCloseTo(24); // 16px body × 1.5
     expect(calls[1].targetFontSize).toBeCloseTo(16);
     for (const call of calls) {
-      expect(call.layoutWidthPx).toBeCloseTo(pageContent / 2, 0);
+      expect(call.layoutWidthPx).toBeCloseTo(pageContent / 2 - 16, 0);
     }
     // Scaled cells wrap their text in a scaled `#text` base.
     expect(main).toContain("#text(size: 18.00pt)[");
@@ -191,10 +192,39 @@ describe("Typst layout export (plan §7.2)", () => {
     const pageContent = 718.1;
     const calls = renderMathToPng.mock.calls.map((c) => c[0]) as Array<{
       layoutWidthPx?: number;
+      intrinsicDisplay?: unknown;
+      hugTag?: boolean;
+      compactDisplay?: boolean;
     }>;
     expect(calls).toHaveLength(1);
     expect(calls[0].layoutWidthPx).toBeCloseTo(pageContent, 0);
     expect(calls[0].layoutWidthPx).toBeGreaterThan(0);
+    // Natural cells have no known container width: intrinsic capture with
+    // hug/static tag placement and compact framing.
+    expect(calls[0].intrinsicDisplay).toBe(true);
+    expect(calls[0].hugTag).toBe(true);
+    expect(calls[0].compactDisplay).toBe(true);
+  });
+
+  it("uses the real cell content width (track share minus gap) for math", async () => {
+    await render(
+      lines(
+        "::: {cols=4 border}",
+        "```math",
+        "\\frac{x^2}{y^2}\\tag{7}",
+        "```",
+        ":::",
+      ),
+    );
+    const calls = renderMathToPng.mock.calls.map((c) => c[0]) as Array<{
+      layoutWidthPx?: number;
+      intrinsicDisplay?: unknown;
+      compactDisplay?: boolean;
+    }>;
+    expect(calls).toHaveLength(1);
+    expect(calls[0].layoutWidthPx).toBeCloseTo(718.1 / 4 - 16, 1);
+    expect(calls[0].intrinsicDisplay).toBe("auto");
+    expect(calls[0].compactDisplay).toBe(true);
   });
 
   it("falls back to the cell align for math, below fence attrs", async () => {
@@ -227,10 +257,26 @@ describe("Typst layout export (plan §7.2)", () => {
     expect(cellWidth / pageWidth).toBeCloseTo(0.4, 1);
   });
 
-  it("keeps cols=auto as natural tracks", async () => {
-    const main = await render(lines("::: {cols=auto}", "a", "|||", "b", ":::"));
+  it("keeps cols=auto as a shrink-wrapped row with gutters", async () => {
+    const main = await render(
+      lines("::: {cols=auto align=center gap=12}", "a", "|||", "b", ":::"),
+    );
+    expect(main).toContain("#align(center, block(width: auto, table(");
     expect(main).toContain("columns: (auto, auto)");
+    expect(main).toContain("column-gutter: 9.00pt");
+    expect(main).toContain("row-gutter: 9.00pt");
+    expect(main).toContain("inset: 0.00pt");
+    expect(main).not.toContain("inset: 4.50pt");
     expect(main).toContain("#" + '"a"');
+  });
+
+  it("keeps cell padding for bordered cols=auto rows", async () => {
+    const main = await render(
+      lines("::: {cols=auto border gap=12}", "a", "|||", "b", ":::"),
+    );
+    expect(main).toContain("#align(left, block(width: auto, table(");
+    expect(main).toContain("inset: 4.50pt");
+    expect(main).not.toContain("column-gutter:");
   });
 
   it("applies per-cell vertical and horizontal alignment", async () => {

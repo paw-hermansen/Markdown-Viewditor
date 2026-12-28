@@ -123,11 +123,14 @@ export function toMathPngOptions(
     ...(displayMode
       ? {
           layoutWidthPx: ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
-          // Untagged display math shrink-wraps to its formula; tagged math
-          // keeps the layout box so the number sits at the container edge
-          // (natural-width cells pass intrinsicDisplay/hugTag once the
-          // layout geometry exposes them).
-          intrinsicDisplay: "auto" as const,
+          // Fixed-width cells: untagged display math shrink-wraps to its
+          // formula while tagged math keeps the layout box so the number
+          // sits at the container edge. Natural/auto-width cells have no
+          // known container width, so every display capture shrink-wraps
+          // and tagged numbers hug the formula (viewer hug-cell rule).
+          ...(ctx.cellNaturalWidth === true
+            ? { intrinsicDisplay: true, hugTag: true }
+            : { intrinsicDisplay: "auto" as const }),
           compactDisplay: true,
         }
       : {}),

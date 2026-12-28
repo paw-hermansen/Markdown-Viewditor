@@ -170,6 +170,31 @@ describe("DOCX layout export (plan §7.4)", () => {
     );
   });
 
+  it("separates consecutive layout tables so Word does not merge them", async () => {
+    const xml = await docXml(
+      lines(
+        '::: {cols=2 col1="width=30" col2="width=70"}',
+        "a",
+        "|||",
+        "b",
+        ":::",
+        "",
+        "::: {cols=3}",
+        "x",
+        "|||",
+        "y",
+        "|||",
+        "z",
+        ":::",
+      ),
+    );
+    expect((xml.match(/<w:tbl>/g) ?? []).length).toBe(2);
+    expect(xml).toMatch(/<\/w:tbl>\s*<w:p\/>\s*<w:tbl>/);
+    const tables = xml.split("<w:tbl>").slice(1);
+    expect(gridCols(`<w:tbl>${tables[0]}`)).toHaveLength(2);
+    expect(gridCols(`<w:tbl>${tables[1]}`)).toHaveLength(3);
+  });
+
   it("clamps diagrams to the cell content width", async () => {
     const fence = lines("```mermaid", "graph TD", "```");
     const inCell = await docXml(

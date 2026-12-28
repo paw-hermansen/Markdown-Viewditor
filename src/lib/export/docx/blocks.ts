@@ -1339,5 +1339,20 @@ export async function renderTokens(
     }
   }
 
-  return parts.join("\n");
+  // Word merges adjacent w:tbl elements when no paragraph separates them.
+  // Insert an empty paragraph between consecutive tables so each keeps its
+  // own grid/column widths (two `:::` grids, layout + markdown table, etc.).
+  const blocks: string[] = [];
+  for (const part of parts) {
+    if (!part) continue;
+    if (
+      blocks.length > 0 &&
+      blocks[blocks.length - 1].trimEnd().endsWith("</w:tbl>") &&
+      part.trimStart().startsWith("<w:tbl>")
+    ) {
+      blocks.push("<w:p/>");
+    }
+    blocks.push(part);
+  }
+  return blocks.join("\n");
 }

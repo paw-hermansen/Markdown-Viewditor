@@ -324,6 +324,12 @@ The load-bearing ones:
   reason `auto` is banned on code paragraphs: line height must not depend
   on which font the viewer ends up with. Regression: "styles code with a
   cross-viewer font and pinned line spacing" in `docx.test.ts`.
+- **Adjacent tables need a paragraph between them** — Word merges
+  consecutive `<w:tbl>` siblings that have no intervening paragraph, which
+  combines their grids and scrambles widths (two consecutive `:::` layout
+  grids are the common case). `renderTokens` inserts `<w:p/>` between any
+  two adjacent table blocks before joining. ODT tables are separate elements
+  and do not need this separator.
 - **Inline drawings only** (`wp:inline`); images PNG/JPEG/GIF. SVG is
   PNG-only by default (`docx.rasterizeSvg`, the safe default); its opt-in
   vector mode embeds `asvg:svgBlip` **with a mandatory PNG fallback blip**

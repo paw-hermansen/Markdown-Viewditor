@@ -203,11 +203,16 @@ invariant is part of the ODF formula-subdocument contract (ODF 1.3 Part 3
   / `mathsize` workarounds don't restore it (or break limits). The sanitizer
   therefore adds `stretchy="true"` to KaTeX's `<mo fence="true">` operators
   only; plain `<mo stretchy="false">` parentheses stay unchanged.
+- **Mid-paragraph `$$…$$` stays inline.** Markdown-it's inline math rule emits
+  `$$…$$` inside an inline token as a `math_block` child. ODT and DOCX inline
+  renderers route `math_block` children through inline math at that position
+  (a block render would nest a paragraph); top-level `math_block` stays display.
 
 Regressions: `renderMathToMathml` ("applies fontsize via mstyle mathsize
 inside the math document", "marks `\left/\right` fences as stretchy for
 LibreOffice") and ODT ("keeps `<math>` as the formula root when fontsize scales
-it", "marks `\left/\right` fences stretchy in exported formula MathML").
+it", "marks `\left/\right` fences stretchy in exported formula MathML",
+"keeps mid-paragraph `$$...$$` math inline inside the paragraph").
 
 ## IPC & File-Write Contracts
 
@@ -377,6 +382,8 @@ The load-bearing ones:
     stay non-nary.
   - **Delimiters grow.** `m:d` / `m:dPr` includes `<m:grow m:val="1"/>` after
     `m:endChr` so fences grow around fractions and matrices.
+  - **Mid-paragraph `$$…$$`** is a `math_block` child of an inline token and
+    is rendered inline (see Native Formula MathML).
 
   Two rules keep raster math looking like the ODT export (both born from an
   ODT/DOCX A-B comparison):

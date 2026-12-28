@@ -194,7 +194,12 @@ export async function renderInline(
         }
         break;
       }
-      case "math_inline": {
+      // `$$…$$` in the middle of a paragraph is emitted by the KaTeX inline
+      // rule as a `math_block` child. It must stay inside the surrounding
+      // paragraph, so route both token types through the inline renderer
+      // instead of dropping the child (or nesting a block paragraph).
+      case "math_inline":
+      case "math_block": {
         xml += await renderMathObject(
           ctx,
           "inline",

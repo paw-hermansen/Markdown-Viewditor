@@ -198,15 +198,21 @@ export async function measureMathObjectWidth(
   ctx: OdtBuildContext,
   tex: string,
   renderOpts: MathmlRenderOptions,
+  kind: "inline" | "block" = "block",
 ): Promise<number> {
+  const display = kind === "block";
   const pngOpts = {
     tex,
-    displayMode: true,
+    displayMode: display,
     resolution: ctx.rasterScale,
     targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
-    layoutWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
-    intrinsicDisplay: true as const,
-    compactDisplay: true,
+    ...(display
+      ? {
+          layoutWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
+          intrinsicDisplay: true as const,
+          compactDisplay: true,
+        }
+      : {}),
     ...renderOpts,
   };
   if (ctx.rasterizeMath) {

@@ -301,6 +301,14 @@ async function measureOdtCellBlockWidth(
     }
     return null;
   }
+  if (token.type === "math_block" || token.type === "math_inline") {
+    return measureMathObjectWidth(
+      ctx,
+      token.content,
+      buildMathRenderOpts(ctx, token.map?.[0] ?? 0),
+      token.type === "math_block" ? "block" : "inline",
+    );
+  }
   if (token.type !== "fence") return null;
   const language = token.info.trim();
   const fenceLang = language.split(/\s+/)[0].toLowerCase();
@@ -483,9 +491,15 @@ async function renderLayoutTable(
   if (borderlessShrink && widths.length > 0) {
     // Gap is spacing between cells, not outer padding: trim the half-gap
     // that only the first/last cell would have carried on the outside.
-    const trim = widths.length === 1 ? grid.gap : grid.gap / 2;
-    widths[0] = Math.max(1, widths[0] - trim);
-    widths[widths.length - 1] = Math.max(1, widths[widths.length - 1] - trim);
+    if (widths.length === 1) {
+      widths[0] = Math.max(1, widths[0] - grid.gap);
+    } else {
+      widths[0] = Math.max(1, widths[0] - grid.gap / 2);
+      widths[widths.length - 1] = Math.max(
+        1,
+        widths[widths.length - 1] - grid.gap / 2,
+      );
+    }
   }
   const totalPx = widths.reduce((a, b) => a + b, 0);
   const tableAlign = shrinkWrap

@@ -542,6 +542,14 @@ async function measureDocxCellBlockWidth(
     }
     return null;
   }
+  if (token.type === "math_block" || token.type === "math_inline") {
+    return measureMathWidth(
+      ctx,
+      token.content,
+      buildMathRenderOpts(ctx, token.map?.[0] ?? 0),
+      token.type === "math_block" ? "block" : "inline",
+    );
+  }
   if (token.type !== "fence") return null;
   const language = token.info.trim();
   const fenceLang = language.split(/\s+/)[0].toLowerCase();
@@ -736,12 +744,15 @@ async function renderLayoutTable(
   const shrinkWrap = grid.columns.every((column) => column.weight === null);
   const borderlessShrink = shrinkWrap && !grid.hasBorders;
   if (borderlessShrink && widthsPx.length > 0) {
-    const trim = widthsPx.length === 1 ? grid.gap : grid.gap / 2;
-    widthsPx[0] = Math.max(1, widthsPx[0] - trim);
-    widthsPx[widthsPx.length - 1] = Math.max(
-      1,
-      widthsPx[widthsPx.length - 1] - trim,
-    );
+    if (widthsPx.length === 1) {
+      widthsPx[0] = Math.max(1, widthsPx[0] - grid.gap);
+    } else {
+      widthsPx[0] = Math.max(1, widthsPx[0] - grid.gap / 2);
+      widthsPx[widthsPx.length - 1] = Math.max(
+        1,
+        widthsPx[widthsPx.length - 1] - grid.gap / 2,
+      );
+    }
   }
   const { tableTwips, colTwips } = layoutColumnTwips(grid, widthsPx);
   const halfGapTwips = pxToTwips(grid.gap / 2);

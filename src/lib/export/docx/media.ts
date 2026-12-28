@@ -403,15 +403,21 @@ export async function measureMathWidth(
   ctx: DocxBuildContext,
   tex: string,
   renderOpts: MathmlRenderOptions,
+  kind: "inline" | "block" = "block",
 ): Promise<number> {
+  const display = kind === "block";
   const pngOpts = {
     tex,
-    displayMode: true,
+    displayMode: display,
     resolution: ctx.rasterScale,
     targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
-    layoutWidthPx: CONTENT_WIDTH_PX,
-    intrinsicDisplay: true as const,
-    compactDisplay: true,
+    ...(display
+      ? {
+          layoutWidthPx: CONTENT_WIDTH_PX,
+          intrinsicDisplay: true as const,
+          compactDisplay: true,
+        }
+      : {}),
     trimToInk: true,
     ...renderOpts,
   };

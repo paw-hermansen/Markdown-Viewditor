@@ -159,10 +159,13 @@ those fixed widths can be emitted.
   (`export/layout-measure.ts`) with exporter block measurers before computing
   tracks. Diagram measurement prepares the SVG once (no embed/raster), caches
   it on the build context (`diagramCache`), and final rendering reuses that
-  artifact with the final cell frame. Math measures its intrinsic display
-  width through the capture host (with a deterministic headless fallback),
-  or the same raster result when raster math is enabled. Code uses the widest
-  line; images use explicit dimensions or resolved intrinsic pixels.
+  artifact with the final cell frame. Math measures its intrinsic width
+  through the capture host (with a deterministic headless fallback), or the
+  same raster result when raster math is enabled — this covers `math_block`
+  (`$$…$$`), `math_inline`, and ` ```math ` fences; missing the bare
+  `math_block`/`math_inline` tokens leaves a plus-only auto cell at 1px. Code
+  uses the widest line; images use explicit dimensions or resolved intrinsic
+  pixels.
 - **Track allocation.** All-natural grids shrink-wrap their content but cap
   the total at the page width (proportional shrink on overflow). Mixed grids
   reserve positive width for weighted tracks before splitting the remainder.

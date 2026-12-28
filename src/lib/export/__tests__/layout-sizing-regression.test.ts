@@ -225,6 +225,49 @@ describe("layout export sizing regressions", () => {
     expect(mockRenderMermaidSvgForExport).toHaveBeenCalledTimes(1);
   });
 
+  it("measures $$ display math in cols=auto cells (native and raster)", async () => {
+    const src = "::: {cols=auto}\nleft\n|||\n$$+$$\n|||\nright\n:::";
+    const odtColumnWidth = (xml: string, col: number): number => {
+      const match = xml.match(
+        new RegExp(
+          `style:name="LayoutCol_0_${col}"[^>]*>.*?style:column-width="([\\d.]+)in"`,
+        ),
+      );
+      return match ? parseFloat(match[1]) * 96 : 0;
+    };
+    const docxGridCol = (xml: string, col: number): number => {
+      const cols = [...xml.matchAll(/<w:gridCol w:w="(\d+)"\/>/g)].map((m) =>
+        parseInt(m[1], 10),
+      );
+      return cols[col] ?? 0;
+    };
+
+    const odtVector = await odtContent(src);
+    expect(odtColumnWidth(odtVector, 1)).toBeGreaterThan(16);
+    const odtRaster = await odtContent(src, { "odt.rasterizeMath": true });
+    expect(odtColumnWidth(odtRaster, 1)).toBeGreaterThan(16);
+    expect(odtFrameWidths(odtRaster)[0]).toBeCloseTo(32, 0);
+
+    const docxVector = await docxContent(src);
+    expect(docxGridCol(docxVector, 1)).toBeGreaterThan(240);
+    const docxRaster = await docxContent(src, {
+      "docx.rasterizeMath": true,
+      "docx.rasterizeSvg": false,
+    });
+    expect(docxGridCol(docxRaster, 1)).toBeGreaterThan(240);
+    expect(docxFrameWidths(docxRaster)[0]).toBeCloseTo(32, 0);
+  });
+
+  it("measures inline math in a cols=auto cell", async () => {
+    const src = "::: {cols=auto}\n$+$\n:::";
+    const odt = await odtContent(src, { "odt.rasterizeMath": true });
+    const col = odt.match(
+      /style:name="LayoutCol_0_0"[^>]*>.*?style:column-width="([\d.]+)in"/,
+    );
+    expect(parseFloat(col![1]) * 96).toBeGreaterThan(16);
+    expect(odtFrameWidths(odt)[0]).toBeCloseTo(32, 0);
+  });
+
   it("shrink-wraps a text cols=auto ODT table with fixed columns", async () => {
     const xml = await odtContent(
       "::: {cols=auto align=center}\nshort\n|||\nmore\n:::",

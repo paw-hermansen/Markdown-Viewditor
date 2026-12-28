@@ -469,21 +469,41 @@ async function renderLayoutTable(
     measures,
     ODT_PAGE_CONTENT_WIDTH_PX,
   );
+  const shrinkWrap = grid.columns.every((column) => column.weight === null);
+  const borderlessShrink = shrinkWrap && !grid.hasBorders;
+  if (borderlessShrink && widths.length > 0) {
+    // Gap is spacing between cells, not outer padding: trim the half-gap
+    // that only the first/last cell would have carried on the outside.
+    const trim = widths.length === 1 ? grid.gap : grid.gap / 2;
+    widths[0] = Math.max(1, widths[0] - trim);
+    widths[widths.length - 1] = Math.max(
+      1,
+      widths[widths.length - 1] - trim,
+    );
+  }
   const totalPx = widths.reduce((a, b) => a + b, 0);
+  const tableAlign = shrinkWrap
+    ? grid.align === "center"
+      ? "center"
+      : grid.align === "right"
+        ? "right"
+        : "left"
+    : "margins";
 
   // Table + column styles (plan §7.3). `table:border-model="collapsing"`
-  // renders shared cell edges as single lines (the array grid).
+  // renders shared cell edges as single lines (the array grid). Natural
+  // tables emit absolute widths only: relative columns would spread over
+  // the available width and defeat shrink-wrapping.
   ensureAutoStyle(
     ctx,
     `LayoutTable_${n}`,
-    `<style:style style:name="LayoutTable_${n}" style:family="table"><style:table-properties table:border-model="collapsing" style:width="${(totalPx / 96).toFixed(4)}in" fo:margin-top="0.1in" fo:margin-bottom="0.1in" table:align="margins"/></style:style>`,
+    `<style:style style:name="LayoutTable_${n}" style:family="table"><style:table-properties table:border-model="collapsing" style:width="${(totalPx / 96).toFixed(4)}in" fo:margin-top="0.1in" fo:margin-bottom="0.1in" table:align="${tableAlign}"/></style:style>`,
   );
   for (let c = 0; c < grid.colCount; c++) {
-    const rel = totalPx > 0 ? Math.round((widths[c] / totalPx) * 1000) : 0;
     ensureAutoStyle(
       ctx,
       `LayoutCol_${n}_${c}`,
-      `<style:style style:name="LayoutCol_${n}_${c}" style:family="table-column"><style:table-column-properties style:column-width="${(widths[c] / 96).toFixed(4)}in" style:rel-column-width="${rel}*"/></style:style>`,
+      `<style:style style:name="LayoutCol_${n}_${c}" style:family="table-column"><style:table-column-properties style:column-width="${(widths[c] / 96).toFixed(4)}in"/></style:style>`,
     );
   }
 
@@ -501,6 +521,7 @@ async function renderLayoutTable(
           r,
           cell,
           cellRanges[cell.index],
+          shrinkWrap,
         ),
       );
       for (let covered = 1; covered < cell.span; covered++) {
@@ -535,6 +556,7 @@ async function renderLayoutCellXml(
   r: number,
   cell: ResolvedLayoutCell,
   range: LayoutCellRange | undefined,
+  shrinkWrap: boolean,
 ): Promise<string> {
   const spannedPx = widths
     .slice(cell.colIndex, cell.colIndex + cell.span)
@@ -544,14 +566,23 @@ async function renderLayoutCellXml(
   const border = cell.border
     ? 'fo:border="0.5pt solid #d1d9e0"'
     : 'fo:border="none"';
+  const borderlessShrink = shrinkWrap && !grid.hasBorders;
+  const atLeftEdge = cell.colIndex === 0;
+  const atRightEdge = cell.colIndex + cell.span >= grid.colCount;
+  const leftPad = borderlessShrink && atLeftEdge ? 0 : grid.gap / 2;
+  const rightPad = borderlessShrink && atRightEdge ? 0 : grid.gap / 2;
+  const paddingAttr =
+    borderlessShrink && (atLeftEdge || atRightEdge)
+      ? `fo:padding-top="${(grid.gap / 2 / 96).toFixed(4)}in" fo:padding-bottom="${(grid.gap / 2 / 96).toFixed(4)}in" fo:padding-left="${(leftPad / 96).toFixed(4)}in" fo:padding-right="${(rightPad / 96).toFixed(4)}in"`
+      : `fo:padding="${(grid.gap / 2 / 96).toFixed(4)}in"`;
   ensureAutoStyle(
     ctx,
     styleName,
-    `<style:style style:name="${styleName}" style:family="table-cell"><style:table-cell-properties ${border} fo:padding="${(grid.gap / 2 / 96).toFixed(4)}in" style:vertical-align="${cell.valign === "top" ? "top" : cell.valign === "bottom" ? "bottom" : "middle"}"/></style:style>`,
+    `<style:style style:name="${styleName}" style:family="table-cell"><style:table-cell-properties ${border} ${paddingAttr} style:vertical-align="${cell.valign === "top" ? "top" : cell.valign === "bottom" ? "bottom" : "middle"}"/></style:style>`,
   );
 
   const previous = { width: ctx.cellContentWidthPx, cell: ctx.cell };
-  ctx.cellContentWidthPx = Math.max(1, spannedPx - grid.gap);
+  ctx.cellContentWidthPx = Math.max(1, spannedPx - leftPad - rightPad);
   ctx.cell = { align: cell.align, scale: cell.scale, overflow: cell.overflow };
   let content = "";
   try {

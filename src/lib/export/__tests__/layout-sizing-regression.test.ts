@@ -227,13 +227,29 @@ describe("layout export sizing regressions", () => {
   });
 
   it("shrink-wraps a text cols=auto ODT table with fixed columns", async () => {
-    const xml = await odtContent("::: {cols=auto}\nshort\n|||\nmore\n:::");
+    const xml = await odtContent(
+      "::: {cols=auto align=center}\nshort\n|||\nmore\n:::",
+    );
     expect(xml).not.toContain('table:align="margins"');
+    expect(xml).toContain('table:align="center"');
     expect(xml).not.toContain("style:rel-column-width");
     const tableStyle = xml.match(
       /style:name="LayoutTable_0"[^>]*>.*?style:width="([\d.]+)in"/,
     );
     expect(tableStyle).not.toBeNull();
     expect(parseFloat(tableStyle![1])).toBeLessThan(600 / 96);
+    // Borderless auto rows use the gap only between cells, not outside.
+    expect(xml).toContain('fo:padding-left="0.0000in"');
+    expect(xml).toContain('fo:padding-right="0.0000in"');
+  });
+
+  it("removes outer cell margins from borderless auto DOCX tables", async () => {
+    const xml = await docxContent("::: {cols=auto}\nshort\n|||\nmore\n:::");
+    expect(xml).toContain(
+      '<w:tcMar><w:top w:w="120" w:type="dxa"/><w:left w:w="0" w:type="dxa"/><w:bottom w:w="120" w:type="dxa"/><w:right w:w="120" w:type="dxa"/></w:tcMar>',
+    );
+    expect(xml).toContain(
+      '<w:tcMar><w:top w:w="120" w:type="dxa"/><w:left w:w="120" w:type="dxa"/><w:bottom w:w="120" w:type="dxa"/><w:right w:w="0" w:type="dxa"/></w:tcMar>',
+    );
   });
 });

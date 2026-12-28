@@ -724,6 +724,16 @@ async function renderLayoutTable(
     measures,
     CONTENT_WIDTH_PX,
   );
+  const shrinkWrap = grid.columns.every((column) => column.weight === null);
+  const borderlessShrink = shrinkWrap && !grid.hasBorders;
+  if (borderlessShrink && widthsPx.length > 0) {
+    const trim = widthsPx.length === 1 ? grid.gap : grid.gap / 2;
+    widthsPx[0] = Math.max(1, widthsPx[0] - trim);
+    widthsPx[widthsPx.length - 1] = Math.max(
+      1,
+      widthsPx[widthsPx.length - 1] - trim,
+    );
+  }
   const { tableTwips, colTwips } = layoutColumnTwips(grid, widthsPx);
   const halfGapTwips = pxToTwips(grid.gap / 2);
 
@@ -764,10 +774,16 @@ async function renderLayoutTable(
       const cellWidthTwips = colTwips
         .slice(cell.colIndex, cell.colIndex + cell.span)
         .reduce((a, b) => a + b, 0);
+      const atLeftEdge = cell.colIndex === 0;
+      const atRightEdge = cell.colIndex + cell.span >= grid.colCount;
+      const leftMarTwips =
+        borderlessShrink && atLeftEdge ? 0 : halfGapTwips;
+      const rightMarTwips =
+        borderlessShrink && atRightEdge ? 0 : halfGapTwips;
       const previous = { width: ctx.cellContentWidthPx, cell: ctx.cell };
       ctx.cellContentWidthPx = Math.max(
         1,
-        ((cellWidthTwips - 2 * halfGapTwips) / 1440) * 96,
+        ((cellWidthTwips - leftMarTwips - rightMarTwips) / 1440) * 96,
       );
       ctx.cell = {
         align: cell.align,
@@ -806,12 +822,19 @@ async function renderLayoutTable(
         cell.border !== grid.border
           ? `<w:tcBorders>${borderSide(cell.border ? "single" : "none")}</w:tcBorders>`
           : "";
+      const tcMar =
+        borderlessShrink && (atLeftEdge || atRightEdge)
+          ? `<w:tcMar><w:top w:w="${halfGapTwips}" w:type="dxa"/>` +
+            `<w:left w:w="${leftMarTwips}" w:type="dxa"/>` +
+            `<w:bottom w:w="${halfGapTwips}" w:type="dxa"/>` +
+            `<w:right w:w="${rightMarTwips}" w:type="dxa"/></w:tcMar>`
+          : "";
       const vAlign =
         cell.valign !== "top"
           ? `<w:vAlign w:val="${cell.valign === "center" ? "center" : "bottom"}"/>`
           : "";
       cellsXml.push(
-        `<w:tc><w:tcPr><w:tcW w:w="${cellWidthTwips}" w:type="dxa"/>${gridSpan}${tcBorders}${vAlign}</w:tcPr>${bodyXml}</w:tc>`,
+        `<w:tc><w:tcPr><w:tcW w:w="${cellWidthTwips}" w:type="dxa"/>${gridSpan}${tcBorders}${tcMar}${vAlign}</w:tcPr>${bodyXml}</w:tc>`,
       );
       spanSum += cell.span;
     }

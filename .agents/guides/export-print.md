@@ -367,8 +367,19 @@ The load-bearing ones:
 - **Math**: OMML (`docx/omml.ts`, KaTeX MathML → OMML) or PNG per
   `docx.rasterizeMath`; converter gaps degrade to escaped TeX + warning —
   never a silent mode switch. OMML runs always carry `m:sty` (a run without
-  it renders italic in Word). Two rules keep raster math looking like the
-  ODT export (both born from an ODT/DOCX A-B comparison):
+  it renders italic in Word).
+  - **Display large operators are `m:nary`.** Root `<math display="block">`
+    only: display large operators (`∑`, `∫`, `∏`, `⋃`, …) map to `m:nary`
+    with `m:chr`, `m:limLoc`, always-present `m:sub`/`m:sup` (empty + hide
+    flag when absent), and the following siblings as `m:e`. Under/over
+    scripts map to `undOvr`; side scripts map to `subSup` (preserving
+    `\limits` / `\nolimits`). Inline math and `largeop="false"` (`\smallint`)
+    stay non-nary.
+  - **Delimiters grow.** `m:d` / `m:dPr` includes `<m:grow m:val="1"/>` after
+    `m:endChr` so fences grow around fractions and matrices.
+
+  Two rules keep raster math looking like the ODT export (both born from an
+  ODT/DOCX A-B comparison):
   - **Size calibration:** `mathTargetFontSize = bodyPt × 4/3 ÷ 1.21`
     (KaTeX's 1.21em factor) — `12` for the 11pt body. The bitmap is
     supersampled and never affected by this; only the frame size is.
@@ -379,6 +390,7 @@ The load-bearing ones:
     is the tunable) plus `trimToInk` on the raster so viewers that ignore
     character position fall back to a natural baseline placement. Inline
     math only — display math, images, and OMML are unshifted.
+
 - **No `\n` inside `w:t`**; text is escaped and control-stripped
   (`docx/utils.ts`). Part/relationship/media names are ASCII-generated.
 - **Integrity invariants are tested** (`docx.test.ts`): every `r:id`

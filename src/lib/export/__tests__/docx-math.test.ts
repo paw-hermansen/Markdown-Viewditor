@@ -85,6 +85,17 @@ describe("docx math: OMML by default", () => {
     expect(xml).toContain("<m:oMathPara>");
     expect(xml).toContain("<m:f>");
   });
+
+  it("display sums use m:nary while inline sums stay scripted", async () => {
+    const display = await getMathDocumentXml("$$\\sum_{i=1}^n x_i$$");
+    expect(display).toContain("<m:oMathPara>");
+    expect(display).toContain("<m:nary>");
+    expect(display).toContain('<m:chr m:val="∑"/>');
+
+    const inline = await getMathDocumentXml("value $\\sum_{i=1}^n x_i$ here");
+    expect(inline).toContain("<m:oMath>");
+    expect(inline).not.toContain("<m:nary>");
+  });
 });
 
 describe("docx math: raster mode", () => {

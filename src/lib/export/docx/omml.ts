@@ -94,6 +94,8 @@ export function parseMathml(xml: string): MathmlNode | null {
 interface State {
   /** `menclose notation="…strike…"` — runs carry `w:strike`. */
   strike?: boolean;
+  /** Display style — eligible display n-ary operators become `m:nary`. */
+  display?: boolean;
 }
 
 function isNode(x: MathmlNode | string): x is MathmlNode {
@@ -163,12 +165,18 @@ const CLOSE_TO_OPEN: Record<string, string> = {
   "‖": "‖",
 };
 
-function mDelimiter(open: string, close: string, inner: string): string {
+function mDelimiterPr(open: string, close: string): string {
   return (
-    `<m:d><m:dPr><m:begChr m:val="${escape(open)}"/>` +
-    `<m:endChr m:val="${escape(close)}"/></m:dPr>` +
-    `<m:e>${inner}</m:e></m:d>`
+    "<m:dPr>" +
+    `<m:begChr m:val="${escape(open)}"/>` +
+    `<m:endChr m:val="${escape(close)}"/>` +
+    '<m:grow m:val="1"/>' +
+    "</m:dPr>"
   );
+}
+
+function mDelimiter(open: string, close: string, inner: string): string {
+  return `<m:d>${mDelimiterPr(open, close)}<m:e>${inner}</m:e></m:d>`;
 }
 
 function compact(
@@ -177,17 +185,171 @@ function compact(
   return children.filter((c) => isNode(c) || c.trim() !== "");
 }
 
+/** Unicode large operators KaTeX emits for \sum, \int, \prod, \bigcup, … */
+const LARGE_OPERATORS = new Set([
+  "∏",
+  "∐",
+  "∑",
+  "∫",
+  "∬",
+  "∭",
+  "∮",
+  "∯",
+  "∰",
+  "⋀",
+  "⋁",
+  "⋂",
+  "⋃",
+  "⨀",
+  "⨁",
+  "⨂",
+  "⨄",
+  "⨆",
+]);
+
+/** Integrands default to side limits; sums/products stack them. */
+const INTEGRAL_OPERATORS = new Set(["∫", "∬", "∭", "∮", "∯", "∰"]);
+
+type NaryLimLoc = "undOvr" | "subSup";
+
+interface NaryParts {
+  operator: string;
+  sub: MathmlNode | null;
+  sup: MathmlNode | null;
+  limLoc: NaryLimLoc;
+}
+
+function largeOperatorChar(node: MathmlNode): string | null {
+  if (node.name !== "mo" || node.attrs.largeop === "false") return null;
+  const text = textOf(node).trim();
+  return LARGE_OPERATORS.has(text) ? text : null;
+}
+
+function naryParts(node: MathmlNode): NaryParts | null {
+  let base: MathmlNode | null = null;
+  let sub: MathmlNode | null = null;
+  let sup: MathmlNode | null = null;
+  let limLoc: NaryLimLoc;
+  const kids = compact(node.children).filter(isNode);
+  switch (node.name) {
+    case "munderover":
+      if (
+        node.attrs.accent === "true" ||
+        node.attrs.accentunder === "true" ||
+        kids.length < 3
+      ) {
+        return null;
+      }
+      base = kids[0];
+      sub = kids[1];
+      sup = kids[2];
+      limLoc = "undOvr";
+      break;
+    case "msubsup":
+      if (kids.length < 3) return null;
+      base = kids[0];
+      sub = kids[1];
+      sup = kids[2];
+      limLoc = "subSup";
+      break;
+    case "munder":
+      if (node.attrs.accentunder === "true" || kids.length < 2) return null;
+      base = kids[0];
+      sub = kids[1];
+      limLoc = "undOvr";
+      break;
+    case "mover":
+      if (node.attrs.accent === "true" || kids.length < 2) return null;
+      base = kids[0];
+      sup = kids[1];
+      limLoc = "undOvr";
+      break;
+    case "msub":
+      if (kids.length < 2) return null;
+      base = kids[0];
+      sub = kids[1];
+      limLoc = "subSup";
+      break;
+    case "msup":
+      if (kids.length < 2) return null;
+      base = kids[0];
+      sup = kids[1];
+      limLoc = "subSup";
+      break;
+    default:
+      return null;
+  }
+  const operator = largeOperatorChar(base);
+  if (!operator) return null;
+  return { operator, sub, sup, limLoc };
+}
+
+function defaultNaryLimLoc(operator: string): NaryLimLoc {
+  return INTEGRAL_OPERATORS.has(operator) ? "subSup" : "undOvr";
+}
+
+function convertNary(
+  parts: NaryParts,
+  operandChildren: Array<MathmlNode | string>,
+  state: State,
+): string | null {
+  const sub = parts.sub ? convertNode(parts.sub, state) : null;
+  if (parts.sub && sub === null) return null;
+  const sup = parts.sup ? convertNode(parts.sup, state) : null;
+  if (parts.sup && sup === null) return null;
+  const operand = convertSeq(operandChildren, state);
+  if (operand === null) return null;
+  const subHidden = !sub;
+  const supHidden = !sup;
+  const arg = (tag: string, inner: string): string =>
+    inner ? `<m:${tag}>${inner}</m:${tag}>` : `<m:${tag}/>`;
+  return (
+    "<m:nary><m:naryPr>" +
+    `<m:chr m:val="${escape(parts.operator)}"/>` +
+    `<m:limLoc m:val="${parts.limLoc}"/>` +
+    (subHidden ? '<m:subHide m:val="1"/>' : "") +
+    (supHidden ? '<m:supHide m:val="1"/>' : "") +
+    "</m:naryPr>" +
+    arg("sub", sub ?? "") +
+    arg("sup", sup ?? "") +
+    arg("e", operand) +
+    "</m:nary>"
+  );
+}
+
 function convertSeq(
   children: Array<MathmlNode | string>,
   state: State,
 ): string | null {
   let out = "";
-  for (const c of children) {
+  for (let i = 0; i < children.length; i++) {
+    const c = children[i];
     if (typeof c === "string") {
       if (c.trim() === "") continue;
       // Stray text at sequence level becomes a plain run.
       out += mRun(c, state, { name: "mtext", attrs: {}, children: [c] });
       continue;
+    }
+    if (state.display) {
+      const nary = naryParts(c);
+      if (nary) {
+        const xml = convertNary(nary, children.slice(i + 1), state);
+        return xml === null ? null : out + xml;
+      }
+      const operator = largeOperatorChar(c);
+      if (operator) {
+        const xml = convertNary(
+          {
+            operator,
+            sub: null,
+            sup: null,
+            limLoc: defaultNaryLimLoc(operator),
+          },
+          children.slice(i + 1),
+          state,
+        );
+        return xml === null ? null : out + xml;
+      }
     }
     const xml = convertNode(c, state);
     if (xml === null) return null;
@@ -197,14 +359,31 @@ function convertSeq(
 }
 
 function convertNode(node: MathmlNode, state: State): string | null {
+  if (state.display) {
+    const nary = naryParts(node);
+    if (nary) return convertNary(nary, [], state);
+    const operator = largeOperatorChar(node);
+    if (operator) {
+      return convertNary(
+        {
+          operator,
+          sub: null,
+          sup: null,
+          limLoc: defaultNaryLimLoc(operator),
+        },
+        [],
+        state,
+      );
+    }
+  }
   switch (node.name) {
     case "math":
       return convertSeq(node.children, state);
 
     case "mrow": {
       // `mstyle`, `merror`, `mpadded`, `mphantom` are transparent wrappers
-      // too — KaTeX only uses mstyle for fontsize, which OMML sizes from the
-      // document anyway.
+      // too — KaTeX uses mstyle for fontsize, which OMML sizes from the
+      // document.
     }
     // fallthrough to the shared wrapper logic below
     case "mstyle":
@@ -406,9 +585,7 @@ function convertNode(node: MathmlNode, state: State): string | null {
       const close = node.attrs.close ?? ")";
       const seps = (node.attrs.separator ?? ",").trim();
       const kids = compact(node.children);
-      let out =
-        `<m:d><m:dPr><m:begChr m:val="${escape(open)}"/>` +
-        `<m:endChr m:val="${escape(close)}"/></m:dPr>`;
+      let out = `<m:d>${mDelimiterPr(open, close)}`;
       if (seps === "" || kids.length <= 1) {
         const inner = convertSeq(node.children, state);
         if (inner === null) return null;
@@ -464,7 +641,9 @@ export function mathmlToOmml(mathml: string): string | null {
   try {
     const root = parseMathml(mathml);
     if (!root) return null;
-    return convertSeq(root.children, {});
+    return convertSeq(root.children, {
+      display: root.attrs.display === "block",
+    });
   } catch {
     return null;
   }

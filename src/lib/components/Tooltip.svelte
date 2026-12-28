@@ -24,6 +24,9 @@
     // Only a parenthetical made purely of key tokens is a shortcut block;
     // prose like "(last 24 hours)" stays part of the text.
     if (groups.some((g) => /\s/.test(g))) return { main: text, groups: null };
+    // A path (e.g. a tab's full-path hint) is never a shortcut, even when its
+    // filename ends in a bare parenthetical like "/docs/notes (1)".
+    if (/[\\/]/.test(m[1])) return { main: text, groups: null };
     return {
       main: m[1].trim(),
       groups: groups.map((group) => {

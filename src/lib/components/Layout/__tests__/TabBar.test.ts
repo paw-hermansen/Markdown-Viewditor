@@ -145,12 +145,12 @@ describe("TabBar", () => {
     vi.useRealTimers();
   });
 
-  it("renders disambiguated labels with tooltips and marks the active tab", () => {
+  it("renders disambiguated labels with full-path tooltips and marks the active tab", () => {
     const { getAllByRole } = setup();
     const tabs = getAllByRole("tab");
     expect(tabs.map((t) => t.getAttribute("title"))).toEqual([
-      "a/readme.md",
-      "b/readme.md",
+      "/a/readme.md",
+      "/b/readme.md",
       "Untitled",
     ]);
     expect(tabs[1].getAttribute("aria-selected")).toBe("true");

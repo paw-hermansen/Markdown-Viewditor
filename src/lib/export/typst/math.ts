@@ -243,6 +243,7 @@ function rasterKey(
     png.align ?? null,
     png.leqno ?? null,
     png.fleqn ?? null,
+    png.hugTag === true,
   ]);
 }
 

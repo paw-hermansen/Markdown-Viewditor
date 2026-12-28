@@ -2135,6 +2135,101 @@ describe("computeDomMatchScale", () => {
   });
 });
 
+describe("capture-host tag placement (pair / hug)", () => {
+  function mockRects(opts: {
+    containerW: number;
+    formulaW: number;
+    tagW: number;
+  }): () => void {
+    const origRect = Element.prototype.getBoundingClientRect;
+    const rect = (w: number) =>
+      ({
+        x: 0,
+        y: 0,
+        top: 0,
+        left: 0,
+        bottom: 24,
+        right: w,
+        width: w,
+        height: 24,
+        toJSON: () => ({}),
+      }) as DOMRect;
+    Element.prototype.getBoundingClientRect = function (this: Element) {
+      const className =
+        typeof (this as HTMLElement).className === "string"
+          ? (this as HTMLElement).className
+          : "";
+      const classes = className.split(/\s+/);
+      if (classes.includes("tag")) return rect(opts.tagW);
+      if (classes.includes("base")) return rect(opts.formulaW);
+      return rect(opts.containerW);
+    };
+    return () => {
+      Element.prototype.getBoundingClientRect = origRect;
+    };
+  }
+
+  /** Render once and report the wrapper markup as html2canvas sees it. */
+  async function captureWrapper(opts: MathPngOptions): Promise<HTMLElement> {
+    const impl = vi.mocked(html2canvas).getMockImplementation();
+    let wrapper: HTMLElement | null = null;
+    vi.mocked(html2canvas).mockImplementationOnce(async (el, canvasOpts) => {
+      wrapper = (el as HTMLElement).querySelector<HTMLElement>("[data-tag]");
+      return impl!(el, canvasOpts);
+    });
+    await renderMathToPng(opts);
+    if (!wrapper) throw new Error("capture wrapper was not mounted");
+    return wrapper;
+  }
+
+  it("switches snug centered tagged display math to pair mode", async () => {
+    // formula + 2 × tag = 160 > 100 container width: stock margin placement
+    // would paint the tag under the formula, so the wrapper gets katex-pair.
+    const restore = mockRects({ containerW: 100, formulaW: 100, tagW: 30 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+      });
+      expect(wrapper.classList.contains("katex-pair")).toBe(true);
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps stock margin placement for roomy centered tagged display math", async () => {
+    const restore = mockRects({ containerW: 400, formulaW: 100, tagW: 20 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+        layoutWidthPx: 400,
+      });
+      expect(wrapper.classList.contains("katex-pair")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("marks hug-width captures with data-hug-tag instead of pair mode", async () => {
+    const restore = mockRects({ containerW: 100, formulaW: 100, tagW: 30 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+        hugTag: true,
+      });
+      expect(wrapper.hasAttribute("data-hug-tag")).toBe(true);
+      expect(wrapper.classList.contains("katex-pair")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+});
+
 describe("renderMathToPngBatch and the warm cache", () => {
   let origRect: typeof Element.prototype.getBoundingClientRect;
   let origGetContext: typeof HTMLCanvasElement.prototype.getContext;
@@ -2205,6 +2300,7 @@ describe("renderMathToPngBatch and the warm cache", () => {
       { ...base, fleqn: true },
       { ...base, align: "right" },
       { ...base, fontsize: 2 },
+      { ...base, hugTag: true },
     ];
     const keys = new Set(variants.map((v) => mathPngCacheKey(v)));
     expect(keys.size).toBe(variants.length);
@@ -2231,6 +2327,16 @@ describe("renderMathToPngBatch and the warm cache", () => {
       // Integer offsets keep batch slicing translation-identical.
       expect(Number.isInteger(parseFloat(root.style.top))).toBe(true);
     }
+  });
+
+  it("applies pair mode to tagged display wrappers before measuring", async () => {
+    await renderMathToPngBatch([
+      { tex: "x\\tag{1}", displayMode: true, resolution: 2 },
+      { tex: "y", displayMode: false, resolution: 2 },
+    ]);
+    const batchRoot = vi.mocked(html2canvas).mock.calls[0][0] as HTMLElement;
+    // The fixed 80px mocks make formulaWidth + 2 × tagWidth > container.
+    expect(batchRoot.querySelectorAll(".katex-pair")).toHaveLength(1);
   });
 
   it("a one-item batch goes through the single path", async () => {

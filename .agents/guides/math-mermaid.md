@@ -97,8 +97,11 @@ exactly):
 
 1. **Absolute at the container edge** (KaTeX stock) — centered math in roomy
    containers: the formula keeps its true center and the number sits at the
-   margin, the LaTeX look. Exports keep this placement too (no JS runs in
-   the capture host), so tagged bitmaps still put the number at the page edge.
+   margin, the LaTeX look. Exports keep this placement too when the tagged
+   bitmap's container is roomy; the capture host runs the same pair decision
+   as the viewer after mount (single and batch paths), so snug centered math
+   switches to pair mode and hug-width cells use `[data-hug-tag]` static
+   placement.
 2. **Static in the formula's line box** — `align=right` (unchanged), the
    `align=left`+`leqno` gutter (number + 1em before the formula, adaptive),
    and pair mode below. Over-wide formulas overflow right and scroll with
@@ -114,9 +117,13 @@ mode that needs it (its formula position is the one that depends on the
 number's width). When a container cannot hold `formula + 2 × tag box` the
 number would paint over the formula (shrink-wrapped cells, over-wide
 formulas), so the switch adds `katex-pair` and the number joins the line.
-Hug-width layout cells (`md-layout-auto`, `data-col-width="auto"`) are
-covered **by CSS selector**, so the common tight-cell case works before/without
-JS; the JS covers fixed containers and is a plain comparison of widths in one
+The raster capture host shares the same `shouldPairMathTag` decision: it
+toggles `katex-pair` on the capture wrapper after fonts/layout settle and
+before measureCaptureGeometry, in both single and batch captures
+(`CAPTURE_HOST_STYLE` mirrors the viewer's pair rule). Hug-width layout
+cells (`md-layout-auto`, `data-col-width="auto"`) are covered **by CSS
+selector**, so the common tight-cell case works before/without JS; the JS
+covers fixed containers and is a plain comparison of widths in one
 coordinate space (page zoom and DPR scale both sides equally — no zoom
 division, no snapping). It re-evaluates per render, on container resize
 (ResizeObserver on each numbered block) and on zoom (the WebKit zoom floor

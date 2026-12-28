@@ -141,6 +141,12 @@ export interface MathPngOptions {
   leqno?: boolean;
   fleqn?: boolean;
   fontsize?: number;
+  /** Force a display equation number to join the formula's line box as in
+   * hug-width layout cells (the viewer's `.md-layout-auto` /
+   * `[data-col-width="auto"]` CSS rule). Pair mode is decided automatically
+   * for centered tagged math in snug containers; this flag covers the
+   * layout-cell hug rule regardless of alignment or measured width. */
+  hugTag?: boolean;
 }
 
 /** Whether a computed CSS color is fully transparent. */
@@ -632,6 +638,8 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
   // text). The tag side and the multi-line marker mirror the viewer's
   // math-tags.ts stamp (the capture host has no <p class="katex-block"> to
   // annotate, so the wrapper div carries the attributes itself).
+  // `data-hug-tag` mirrors the viewer's hug-width layout-cell CSS rule
+  // (static tag placement regardless of alignment).
   const tagSide = opts.displayMode ? mathTagSide(katexHtml) : null;
   const alignAttr = opts.displayMode ? ` data-align="${align}"` : "";
   const tagAttr =
@@ -640,6 +648,7 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
       : ` data-tag="${tagSide}"${
           hasMathNewline(katexHtml) ? " data-tag-multiline" : ""
         }`;
+  const hugAttr = opts.displayMode && opts.hugTag ? " data-hug-tag" : "";
   const colorStyle = opts.color ? `color:${opts.color};` : "";
   const inlineBaselineProbe = opts.displayMode
     ? ""
@@ -655,7 +664,7 @@ export function prepareMathPng(opts: MathPngOptions): PreparedMathPng {
     // wrapper a stable baseline even when KaTeX's positioned descendants
     // have no useful line-box rectangle. It is hidden and has no area, so
     // it cannot affect visual-bounds scanning.
-    wrapperHtml: `<div${alignAttr}${tagAttr} style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
+    wrapperHtml: `<div${alignAttr}${tagAttr}${hugAttr} style="${colorStyle}${wrapperStyle}">${inlineBaselineProbe}${katexHtml}</div>`,
     katexRenderMs,
   };
 }

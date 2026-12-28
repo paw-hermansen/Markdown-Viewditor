@@ -178,6 +178,18 @@ describe("CAPTURE_HOST_STYLE mirror (raster/math-png.ts)", () => {
     }
   });
 
+  it("mirrors pair-mode and hug-cell static tag rules", () => {
+    const rules = rulesOf(CAPTURE_HOST_STYLE);
+    expect(rules).toContainEqual({
+      selector: ".katex-pair .katex-display > .katex > .katex-html > .tag",
+      body: "position: static;",
+    });
+    expect(rules).toContainEqual({
+      selector: "[data-hug-tag] .katex-display > .katex > .katex-html > .tag",
+      body: "position: static;",
+    });
+  });
+
   it("keys its rules on the data-align/data-tag wrapper attributes", () => {
     expect(CAPTURE_HOST_STYLE).toContain(
       '[data-align="right"] .katex-display > .katex { text-align: right; }',

@@ -332,7 +332,7 @@
           role="tab"
           aria-selected={tab.id === tabsState.activeId}
           use:tooltip
-          title={labels[i]}
+          title={tabPath(tab) ?? labels[i]}
           onclick={() => handleSelect(tab.id)}
           onkeydown={(e) => handleLabelKeydown(e, tab.id)}
         >{labels[i]}{#if tabDirty(tab)}<span class="dirty"> ●</span>{/if}</button>

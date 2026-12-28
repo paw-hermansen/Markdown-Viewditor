@@ -68,6 +68,13 @@ describe("Tooltip", () => {
     expect(screen.queryAllByRole("tooltip").length).toBe(1);
   });
 
+  it('never reads a path as a shortcut, even ending in "(1)"', async () => {
+    render(Tooltip);
+    await show("/home/u/docs/notes (1)");
+    expect(screen.getByText("/home/u/docs/notes (1)")).toBeTruthy();
+    expect(screen.queryByText("1")).toBeNull();
+  });
+
   it("renders update notices as plain text", async () => {
     render(Tooltip);
     await show("Update available: v1.2.0");

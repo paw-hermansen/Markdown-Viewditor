@@ -94,6 +94,39 @@ describe("docx math: raster mode", () => {
     );
   });
 
+  it("uses intrinsic/compact display rasters without changing DOCX calibration", async () => {
+    await getMathDocumentXml("$$x^2$$", {
+      "docx.rasterizeMath": true,
+    });
+    const opts = mockRenderMathToPng.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(opts).toMatchObject({
+      displayMode: true,
+      targetFontSize: 12,
+      trimToInk: true,
+      intrinsicDisplay: "auto",
+      compactDisplay: true,
+    });
+    expect(opts.matchDomInk).toBeFalsy();
+  });
+
+  it("keeps inline rasters on the inline framing (no display options)", async () => {
+    await getMathDocumentXml("value $x^2$ here", {
+      "docx.rasterizeMath": true,
+    });
+    const opts = mockRenderMathToPng.mock.calls[0][0] as Record<
+      string,
+      unknown
+    >;
+    expect(opts.displayMode).toBe(false);
+    expect(opts).not.toHaveProperty("intrinsicDisplay");
+    expect(opts).not.toHaveProperty("compactDisplay");
+    expect(opts).toMatchObject({ targetFontSize: 12, trimToInk: true });
+    expect(opts.matchDomInk).toBeFalsy();
+  });
+
   it("lowers inline math drawings to line-center via w:position", async () => {
     // Mocked raster: heightPx 16 → shift = 16/2 − 5 = 3px → −round(3×1.5)
     // half-points = -5 (negative = lowered; the ODT Formula-style look).

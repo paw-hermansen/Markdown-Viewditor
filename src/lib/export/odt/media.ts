@@ -213,7 +213,15 @@ export async function renderMathObject(
         // *unscaled* cell width.
         targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
         ...(display
-          ? { layoutWidthPx: ctx.cellContentWidthPx ?? undefined }
+          ? {
+              layoutWidthPx: ctx.cellContentWidthPx ?? undefined,
+              // Untagged display math shrink-wraps to its formula (the
+              // paragraph style owns alignment); tagged math stays in the
+              // layout box so its number sits at the content edge. Compact
+              // vertical framing keeps the frame to the formula's line box.
+              intrinsicDisplay: "auto" as const,
+              compactDisplay: true,
+            }
           : {}),
         ...renderOpts,
       });

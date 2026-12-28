@@ -36,8 +36,18 @@ import {
   renderVegaLiteSvgForExport,
 } from "$lib/extensions/vega-lite/renderer";
 import { inlineSvgImageHrefs } from "../svg-images";
-import { sniffSvgDimensions } from "./images";
-import { fenceAttrs, renderDiagramFence, roundedFrame } from "../diagram-fence";
+import { cssLengthToInches, resolveImage, sniffSvgDimensions } from "./images";
+import {
+  fenceAttrs,
+  prepareDiagramFence,
+  renderDiagramFence,
+  roundedFrame,
+  type DiagramPrepared,
+} from "../diagram-fence";
+import { measureCodeBlockWidth, measureLayoutCell } from "../layout-measure";
+import type { MermaidExportOptions } from "../resolve-options";
+import type { SmilesRenderOptions } from "$lib/extensions/smiles/renderer";
+import type { VegaLiteRenderOptions } from "$lib/extensions/vega-lite/schema";
 import {
   isSourceOnlyFence,
   sourceHighlightLanguage,
@@ -50,6 +60,7 @@ import {
   buildSmilesOptions,
   buildVegaLiteOptions,
   ensureAutoStyle,
+  measureMathObjectWidth,
   tryRasterizeSvg,
   addSvgImage,
 } from "./media";
@@ -262,6 +273,151 @@ function collectLayoutCellRanges(body: Token[]): LayoutCellRange[] {
 }
 
 /**
+ * Natural page-space width of one block token in a layout cell. Only
+ * diagram, math and code fences need special handling; text is covered by
+ * `measureLayoutCell`.
+ */
+async function measureOdtCellBlockWidth(
+  ctx: OdtBuildContext,
+  token: Token,
+): Promise<number | null> {
+  if (token.type === "image") {
+    const src = token.attrGet("src") ?? "";
+    const widthAttr = token.attrGet("width");
+    const widthIn = widthAttr ? cssLengthToInches(widthAttr) : null;
+    if (widthIn !== null) return widthIn * 96;
+    const resolved = await resolveImage(
+      src,
+      ctx.invokeImpl,
+      ctx.images,
+      ctx.imageCounter,
+      ctx.warnings,
+      "Pictures/",
+      ctx.filePath ?? null,
+    );
+    if (resolved !== src) {
+      const img = ctx.images.get(src);
+      if (img && img.widthPx > 0) return img.widthPx;
+    }
+    return null;
+  }
+  if (token.type === "math_block" || token.type === "math_inline") {
+    return measureMathObjectWidth(
+      ctx,
+      token.content,
+      buildMathRenderOpts(ctx, token.map?.[0] ?? 0),
+      token.type === "math_block" ? "block" : "inline",
+    );
+  }
+  if (token.type !== "fence") return null;
+  const language = token.info.trim();
+  const fenceLang = language.split(/\s+/)[0].toLowerCase();
+  const sourceOnly = isSourceOnlyFence(language);
+  const sourceLine = token.map?.[0] ?? 0;
+
+  if (!sourceOnly && fenceLang === "math") {
+    const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);
+    return measureMathObjectWidth(
+      ctx,
+      token.content,
+      buildMathRenderOpts(ctx, sourceLine, fenceOpts),
+    );
+  }
+
+  if (!sourceOnly && fenceLang === "mermaid") {
+    const prepared =
+      (ctx.diagramCache.get(token) as
+        DiagramPrepared<MermaidExportOptions> | undefined) ??
+      (await prepareDiagramFence({
+        content: token.content,
+        fenceInfo: language,
+        schema: MERMAID_OPTIONS_SCHEMA,
+        sourceLine,
+        hooks: {
+          resolveOptions: (line, opts) => buildMermaidOptions(ctx, line, opts),
+          render: (content, opts) => renderMermaidSvgForExport(content, opts),
+        },
+      }));
+    if (!prepared) return null;
+    ctx.diagramCache.set(token, prepared);
+    return computeMermaidFrameDims({
+      naturalWidthPx: prepared.dims.width,
+      naturalHeightPx: prepared.dims.height,
+      maxWidth: prepared.opts.maxWidth,
+      fitToWidth: prepared.opts.fitToWidth,
+      availableWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
+    }).frameWidthPx;
+  }
+
+  if (!sourceOnly && (fenceLang === "smiles" || fenceLang === "smi")) {
+    const prepared =
+      (ctx.diagramCache.get(token) as
+        DiagramPrepared<SmilesRenderOptions> | undefined) ??
+      (await prepareDiagramFence({
+        content: token.content,
+        fenceInfo: language,
+        schema: SMILES_OPTIONS_SCHEMA,
+        sourceLine,
+        hooks: {
+          resolveOptions: (line, opts) => buildSmilesOptions(ctx, line, opts),
+          render: async (content, opts) => {
+            await ensureSmilesLoaded();
+            return renderSmilesSvg(content, opts);
+          },
+        },
+      }));
+    if (!prepared) return null;
+    ctx.diagramCache.set(token, prepared);
+    return fitFrameToPage(
+      prepared.dims.width,
+      prepared.dims.height,
+      ODT_PAGE_CONTENT_WIDTH_PX,
+    ).frameWidthPx;
+  }
+
+  if (!sourceOnly && (fenceLang === "vega-lite" || fenceLang === "vegalite")) {
+    const prepared =
+      (ctx.diagramCache.get(token) as
+        DiagramPrepared<VegaLiteRenderOptions> | undefined) ??
+      (await prepareDiagramFence({
+        content: token.content,
+        fenceInfo: language,
+        schema: VEGA_LITE_OPTIONS_SCHEMA,
+        sourceLine,
+        hooks: {
+          resolveOptions: (line, opts) => buildVegaLiteOptions(ctx, line, opts),
+          render: async (content, opts) => {
+            await ensureVegaLoaded();
+            const rendered = await renderVegaLiteSvgForExport(
+              content,
+              opts,
+              ctx.filePath,
+            );
+            const inlined = await inlineSvgImageHrefs(
+              rendered.svg,
+              ctx.invokeImpl,
+            );
+            return inlined.svg;
+          },
+        },
+      }));
+    if (!prepared) return null;
+    ctx.diagramCache.set(token, prepared);
+    return computeVegaLiteFrameDims({
+      naturalWidthPx: prepared.dims.width,
+      naturalHeightPx: prepared.dims.height,
+      fitToWidth: prepared.opts.fitToWidth,
+      availableWidthPx: ODT_PAGE_CONTENT_WIDTH_PX,
+    }).frameWidthPx;
+  }
+
+  if (!sourceOnly) {
+    return measureCodeBlockWidth(token.content, 12);
+  }
+  return null;
+}
+
+/**
  * One `::: … ||| …` grid as an ODF table (plan §7.3): proportional column
  * styles from the resolver's track widths (natural `auto` tracks measured
  * via the shared width model), gap as cell padding, optional borders,
@@ -289,18 +445,34 @@ async function renderLayoutTable(
   const n = ctx.layoutTableCounter.n++;
   const metrics: WidthMetrics = {
     textPx: 13.333, // ODT body is 10pt
-    chromePx: grid.gap + 8, // half-gap padding per side + slack
+    chromePx: grid.gap, // half-gap cell padding on both sides
   };
+  const hasNaturalTrack = grid.columns.some((column) => column.weight === null);
   const measures: CellMeasure[] = Array.from({ length: grid.colCount }, () => ({
     min: 0,
     pref: 0,
   }));
   for (const row of grid.rows) {
     for (const cell of row) {
-      const measure = measureCell(
-        textRunsFromTokens(cellRanges[cell.index]?.inner ?? []),
-        metrics,
-      );
+      const inner = cellRanges[cell.index]?.inner ?? [];
+      let measure: CellMeasure;
+      if (hasNaturalTrack) {
+        const previousCell = ctx.cell;
+        ctx.cell = {
+          align: cell.align,
+          scale: cell.scale,
+          overflow: cell.overflow,
+        };
+        try {
+          measure = await measureLayoutCell(inner, metrics, (token) =>
+            measureOdtCellBlockWidth(ctx, token),
+          );
+        } finally {
+          ctx.cell = previousCell;
+        }
+      } else {
+        measure = measureCell(textRunsFromTokens(inner), metrics);
+      }
       for (let c = cell.colIndex; c < cell.colIndex + cell.span; c++) {
         measures[c] = {
           min: Math.max(measures[c].min, measure.min),
@@ -314,21 +486,44 @@ async function renderLayoutTable(
     measures,
     ODT_PAGE_CONTENT_WIDTH_PX,
   );
+  const shrinkWrap = grid.columns.every((column) => column.weight === null);
+  const borderlessShrink = shrinkWrap && !grid.hasBorders;
+  if (borderlessShrink && widths.length > 0) {
+    // Gap is spacing between cells, not outer padding: trim the half-gap
+    // that only the first/last cell would have carried on the outside.
+    if (widths.length === 1) {
+      widths[0] = Math.max(1, widths[0] - grid.gap);
+    } else {
+      widths[0] = Math.max(1, widths[0] - grid.gap / 2);
+      widths[widths.length - 1] = Math.max(
+        1,
+        widths[widths.length - 1] - grid.gap / 2,
+      );
+    }
+  }
   const totalPx = widths.reduce((a, b) => a + b, 0);
+  const tableAlign = shrinkWrap
+    ? grid.align === "center"
+      ? "center"
+      : grid.align === "right"
+        ? "right"
+        : "left"
+    : "margins";
 
   // Table + column styles (plan §7.3). `table:border-model="collapsing"`
-  // renders shared cell edges as single lines (the array grid).
+  // renders shared cell edges as single lines (the array grid). Natural
+  // tables emit absolute widths only: relative columns would spread over
+  // the available width and defeat shrink-wrapping.
   ensureAutoStyle(
     ctx,
     `LayoutTable_${n}`,
-    `<style:style style:name="LayoutTable_${n}" style:family="table"><style:table-properties table:border-model="collapsing" style:width="${(totalPx / 96).toFixed(4)}in" fo:margin-top="0.1in" fo:margin-bottom="0.1in" table:align="margins"/></style:style>`,
+    `<style:style style:name="LayoutTable_${n}" style:family="table"><style:table-properties table:border-model="collapsing" style:width="${(totalPx / 96).toFixed(4)}in" fo:margin-top="0.1in" fo:margin-bottom="0.1in" table:align="${tableAlign}"/></style:style>`,
   );
   for (let c = 0; c < grid.colCount; c++) {
-    const rel = totalPx > 0 ? Math.round((widths[c] / totalPx) * 1000) : 0;
     ensureAutoStyle(
       ctx,
       `LayoutCol_${n}_${c}`,
-      `<style:style style:name="LayoutCol_${n}_${c}" style:family="table-column"><style:table-column-properties style:column-width="${(widths[c] / 96).toFixed(4)}in" style:rel-column-width="${rel}*"/></style:style>`,
+      `<style:style style:name="LayoutCol_${n}_${c}" style:family="table-column"><style:table-column-properties style:column-width="${(widths[c] / 96).toFixed(4)}in"/></style:style>`,
     );
   }
 
@@ -346,6 +541,7 @@ async function renderLayoutTable(
           r,
           cell,
           cellRanges[cell.index],
+          shrinkWrap,
         ),
       );
       for (let covered = 1; covered < cell.span; covered++) {
@@ -380,6 +576,7 @@ async function renderLayoutCellXml(
   r: number,
   cell: ResolvedLayoutCell,
   range: LayoutCellRange | undefined,
+  shrinkWrap: boolean,
 ): Promise<string> {
   const spannedPx = widths
     .slice(cell.colIndex, cell.colIndex + cell.span)
@@ -389,14 +586,23 @@ async function renderLayoutCellXml(
   const border = cell.border
     ? 'fo:border="0.5pt solid #d1d9e0"'
     : 'fo:border="none"';
+  const borderlessShrink = shrinkWrap && !grid.hasBorders;
+  const atLeftEdge = cell.colIndex === 0;
+  const atRightEdge = cell.colIndex + cell.span >= grid.colCount;
+  const leftPad = borderlessShrink && atLeftEdge ? 0 : grid.gap / 2;
+  const rightPad = borderlessShrink && atRightEdge ? 0 : grid.gap / 2;
+  const paddingAttr =
+    borderlessShrink && (atLeftEdge || atRightEdge)
+      ? `fo:padding-top="${(grid.gap / 2 / 96).toFixed(4)}in" fo:padding-bottom="${(grid.gap / 2 / 96).toFixed(4)}in" fo:padding-left="${(leftPad / 96).toFixed(4)}in" fo:padding-right="${(rightPad / 96).toFixed(4)}in"`
+      : `fo:padding="${(grid.gap / 2 / 96).toFixed(4)}in"`;
   ensureAutoStyle(
     ctx,
     styleName,
-    `<style:style style:name="${styleName}" style:family="table-cell"><style:table-cell-properties ${border} fo:padding="${(grid.gap / 2 / 96).toFixed(4)}in" style:vertical-align="${cell.valign === "top" ? "top" : cell.valign === "bottom" ? "bottom" : "middle"}"/></style:style>`,
+    `<style:style style:name="${styleName}" style:family="table-cell"><style:table-cell-properties ${border} ${paddingAttr} style:vertical-align="${cell.valign === "top" ? "top" : cell.valign === "bottom" ? "bottom" : "middle"}"/></style:style>`,
   );
 
   const previous = { width: ctx.cellContentWidthPx, cell: ctx.cell };
-  ctx.cellContentWidthPx = Math.max(0, spannedPx - grid.gap);
+  ctx.cellContentWidthPx = Math.max(1, spannedPx - leftPad - rightPad);
   ctx.cell = { align: cell.align, scale: cell.scale, overflow: cell.overflow };
   let content = "";
   try {
@@ -683,6 +889,8 @@ export async function renderTokens(
             warnings: ctx.warnings,
             failureNote: "exported as source code",
             onFailure: () => null,
+            prepared: ctx.diagramCache.get(token) as
+              DiagramPrepared<MermaidExportOptions> | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildMermaidOptions(ctx, line, fenceOpts),
@@ -693,12 +901,13 @@ export async function renderTokens(
                 renderMermaidSvgForExport(content, opts),
               frame: (dims, opts) =>
                 roundedFrame(
-                  computeMermaidFrameDims(
-                    dims.width,
-                    dims.height,
-                    opts,
-                    ctx.cellContentWidthPx ?? undefined,
-                  ),
+                  computeMermaidFrameDims({
+                    naturalWidthPx: dims.width,
+                    naturalHeightPx: dims.height,
+                    maxWidth: opts.maxWidth,
+                    fitToWidth: opts.fitToWidth,
+                    availableWidthPx: ctx.cellContentWidthPx ?? undefined,
+                  }),
                 ),
               embed: async (svgXml, frameDims, _dims, opts, label) => {
                 const rasterized = await tryRasterizeSvg(
@@ -732,6 +941,8 @@ export async function renderTokens(
             warnings: ctx.warnings,
             failureNote: "exported as source code",
             onFailure: () => null,
+            prepared: ctx.diagramCache.get(token) as
+              DiagramPrepared<SmilesRenderOptions> | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildSmilesOptions(ctx, line, fenceOpts),
@@ -785,6 +996,8 @@ export async function renderTokens(
             warnings: ctx.warnings,
             failureNote: "exported as source code",
             onFailure: () => null,
+            prepared: ctx.diagramCache.get(token) as
+              DiagramPrepared<VegaLiteRenderOptions> | undefined,
             hooks: {
               resolveOptions: (line, fenceOpts) =>
                 buildVegaLiteOptions(ctx, line, fenceOpts),
@@ -807,12 +1020,12 @@ export async function renderTokens(
               },
               frame: (dims, opts) =>
                 roundedFrame(
-                  computeVegaLiteFrameDims(
-                    dims.width,
-                    dims.height,
-                    opts,
-                    ctx.cellContentWidthPx ?? undefined,
-                  ),
+                  computeVegaLiteFrameDims({
+                    naturalWidthPx: dims.width,
+                    naturalHeightPx: dims.height,
+                    fitToWidth: opts.fitToWidth,
+                    availableWidthPx: ctx.cellContentWidthPx ?? undefined,
+                  }),
                 ),
               embed: async (svgXml, frameDims, _dims, opts, label) => {
                 const rasterized = await tryRasterizeSvg(

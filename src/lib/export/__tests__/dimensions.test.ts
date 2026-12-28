@@ -26,7 +26,10 @@ describe("fitFrameToPage", () => {
 
 describe("computeMermaidFrameDims", () => {
   it("scales the natural size by the viewer-to-page ratio when fitting", () => {
-    const frame = computeMermaidFrameDims(600, 800, 400, {
+    const frame = computeMermaidFrameDims({
+      pageContentWidthPx: 600,
+      naturalWidthPx: 800,
+      naturalHeightPx: 400,
       maxWidth: Number.POSITIVE_INFINITY,
       fitToWidth: true,
     });
@@ -37,7 +40,10 @@ describe("computeMermaidFrameDims", () => {
   });
 
   it("honors maxWidth when smaller than the viewer column", () => {
-    const frame = computeMermaidFrameDims(600, 800, 400, {
+    const frame = computeMermaidFrameDims({
+      pageContentWidthPx: 600,
+      naturalWidthPx: 800,
+      naturalHeightPx: 400,
       maxWidth: 400,
       fitToWidth: true,
     });
@@ -46,7 +52,10 @@ describe("computeMermaidFrameDims", () => {
   });
 
   it("maps natural size to the page scale for fitToWidth:false, clamping to the page", () => {
-    const wide = computeMermaidFrameDims(600, 1200, 300, {
+    const wide = computeMermaidFrameDims({
+      pageContentWidthPx: 600,
+      naturalWidthPx: 1200,
+      naturalHeightPx: 300,
       maxWidth: 400,
       fitToWidth: false,
     });
@@ -54,16 +63,49 @@ describe("computeMermaidFrameDims", () => {
     expect(wide.frameHeightPx).toBe(150);
 
     // Even the non-fit path is mapped onto the page scale (600/800 = 0.75).
-    const narrow = computeMermaidFrameDims(600, 100, 50, {
+    const narrow = computeMermaidFrameDims({
+      pageContentWidthPx: 600,
+      naturalWidthPx: 100,
+      naturalHeightPx: 50,
       maxWidth: 400,
       fitToWidth: false,
     });
     expect(narrow).toEqual({ frameWidthPx: 75, frameHeightPx: 37.5 });
   });
 
+  it("scales by the page width, then clamps to a narrow cell", () => {
+    const frame = computeMermaidFrameDims({
+      pageContentWidthPx: 600,
+      availableWidthPx: 224,
+      naturalWidthPx: 320,
+      naturalHeightPx: 160,
+      maxWidth: Number.POSITIVE_INFINITY,
+      fitToWidth: true,
+    });
+    // 320 · 600/800 = 240px page-space content; clamp to the 224px cell.
+    expect(frame.frameWidthPx).toBe(224);
+    expect(frame.frameHeightPx).toBe(112);
+  });
+
+  it("keeps the natural page-space size when it fits the cell", () => {
+    const frame = computeMermaidFrameDims({
+      pageContentWidthPx: 600,
+      availableWidthPx: 300,
+      naturalWidthPx: 320,
+      naturalHeightPx: 160,
+      maxWidth: Number.POSITIVE_INFINITY,
+      fitToWidth: true,
+    });
+    expect(frame.frameWidthPx).toBe(240);
+    expect(frame.frameHeightPx).toBe(120);
+  });
+
   it("returns invalid natural sizes unchanged", () => {
     expect(
-      computeMermaidFrameDims(600, 0, 400, {
+      computeMermaidFrameDims({
+        pageContentWidthPx: 600,
+        naturalWidthPx: 0,
+        naturalHeightPx: 400,
         maxWidth: 400,
         fitToWidth: true,
       }),
@@ -74,17 +116,36 @@ describe("computeMermaidFrameDims", () => {
 describe("computeVegaLiteFrameDims", () => {
   it("ignores maxWidth (charts size from their spec)", () => {
     expect(
-      computeVegaLiteFrameDims(600, 800, 400, { fitToWidth: true }),
+      computeVegaLiteFrameDims({
+        pageContentWidthPx: 600,
+        naturalWidthPx: 800,
+        naturalHeightPx: 400,
+        fitToWidth: true,
+      }),
     ).toEqual(
-      computeMermaidFrameDims(600, 800, 400, {
+      computeMermaidFrameDims({
+        pageContentWidthPx: 600,
+        naturalWidthPx: 800,
+        naturalHeightPx: 400,
         maxWidth: Number.POSITIVE_INFINITY,
         fitToWidth: true,
       }),
     );
     expect(
-      computeVegaLiteFrameDims(600, 800, 400, { fitToWidth: true }),
+      computeVegaLiteFrameDims({
+        pageContentWidthPx: 600,
+        naturalWidthPx: 800,
+        naturalHeightPx: 400,
+        fitToWidth: true,
+      }),
     ).not.toEqual(
-      computeMermaidFrameDims(600, 800, 400, { maxWidth: 1, fitToWidth: true }),
+      computeMermaidFrameDims({
+        pageContentWidthPx: 600,
+        naturalWidthPx: 800,
+        naturalHeightPx: 400,
+        maxWidth: 1,
+        fitToWidth: true,
+      }),
     );
   });
 });

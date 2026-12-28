@@ -25,7 +25,7 @@ import { buildDirectiveMaps } from "$lib/extensions/directives";
 
 import {
   OPTION_DOCX_RASTERIZE_MATH,
-  OPTION_DOCX_RASTERIZE_SVG,
+  OPTION_DOCX_VECTOR_SVG,
   OPTION_DOCX_RASTER_RESOLUTION,
   OPTION_DOCX_INCLUDE_FRONTMATTER,
   OPTION_DOCX_DIAGRAM_THEMES,
@@ -59,7 +59,7 @@ export function docxOptionGroups(ctx: ExportContext): OptionGroup[] {
     ids: {
       includeFrontmatter: OPTION_DOCX_INCLUDE_FRONTMATTER,
       rasterizeMath: OPTION_DOCX_RASTERIZE_MATH,
-      rasterizeSvg: OPTION_DOCX_RASTERIZE_SVG,
+      svgOption: OPTION_DOCX_VECTOR_SVG,
       diagramThemes: OPTION_DOCX_DIAGRAM_THEMES,
       rasterResolution: OPTION_DOCX_RASTER_RESOLUTION,
     },
@@ -67,9 +67,10 @@ export function docxOptionGroups(ctx: ExportContext): OptionGroup[] {
       svgGroupLabel: "SVG images, Mermaid diagrams, SMILES",
       mathHint:
         "On: PNG images, not editable. Off (default): native Word equations, editable and scalable.",
+      svgLabel: "Keep vector SVG (PNG fallback for older viewers)",
       svgHint:
-        "On (default): PNG only. Off: SVG with a PNG fallback — sharper zoom in Word 2016+, older viewers show the PNG.",
-      svgDefault: true,
+        "Off (default): PNG only. On: SVG with a PNG fallback — sharper zoom in Word 2016+, older viewers show the PNG.",
+      svgDefault: false,
       resolutionHint:
         "Sets PNG sharpness for rasterized math, diagrams, and the SVG compatibility fallback (always rasterized, even when both toggles are off). Higher = sharper print, larger file.",
       // Unlike ODT, this option is never disabled: the SVG dual embed

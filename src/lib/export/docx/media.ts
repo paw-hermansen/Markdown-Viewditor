@@ -2,11 +2,12 @@
  * Drawings, math, and diagrams for the DOCX exporter (EXPORT-PLAN 8.7/8.8).
  *
  * Everything visual becomes an inline `w:drawing` (rule 6 — never floating).
- * SVG-derived content is PNG-only by default (`docx.rasterizeSvg` on); the
+ * SVG-derived content is PNG-only by default (`docx.vectorSvg` off); the
  * opt-in vector mode embeds `asvg:svgBlip` **with its mandatory PNG fallback**
  * (rule 14 — a dual embed is the only SVG form OOXML has).
  */
 import {
+  measureMathIntrinsicWidth,
   renderMathToMathml,
   renderMathToPng,
   type MathmlRenderOptions,
@@ -36,6 +37,7 @@ import {
   fitDrawingToPage,
   inlineMathShiftPx,
   pxToHalfPoints,
+  CONTENT_WIDTH_PX,
 } from "./dimensions";
 
 export const REL_IMAGE =
@@ -272,10 +274,10 @@ async function dualEmbedDrawing(
 
 /**
  * Embed an SVG graphic (diagram fence, inline `<svg>`, `.svg` image) per the
- * `docx.rasterizeSvg` toggle:
+ * `docx.vectorSvg` toggle:
  *
- * - ON (default): PNG-only. Rasterization failure degrades to dual embed.
- * - OFF: SVG + PNG fallback (vector in Word 2016+, PNG everywhere else).
+ * - OFF (default): PNG-only. Rasterization failure degrades to dual embed.
+ * - ON: SVG + PNG fallback (vector in Word 2016+, PNG everywhere else).
  */
 export async function embedSvgGraphic(
   ctx: DocxBuildContext,
@@ -286,7 +288,7 @@ export async function embedSvgGraphic(
   cacheKey?: string,
   existingSvg?: ResolvedImage,
 ): Promise<string> {
-  if (ctx.rasterizeSvgFlag) {
+  if (!ctx.vectorSvgFlag) {
     const raster = await rasterizedDrawing(
       ctx,
       svgXml,
@@ -394,6 +396,42 @@ function texFallbackXml(tex: string, display: boolean): string {
  * - on: PNG images; failure falls back to the OMML path (as ODT's raster
  *   path falls back to MathML), then TeX + warning.
  */
+/**
+ * Natural page-space width of a display math block for layout measurement.
+ */
+export async function measureMathWidth(
+  ctx: DocxBuildContext,
+  tex: string,
+  renderOpts: MathmlRenderOptions,
+  kind: "inline" | "block" = "block",
+): Promise<number> {
+  const display = kind === "block";
+  const pngOpts = {
+    tex,
+    displayMode: display,
+    resolution: ctx.rasterScale,
+    targetFontSize: ctx.mathTargetFontSize * (ctx.cell?.scale ?? 1),
+    ...(display
+      ? {
+          layoutWidthPx: CONTENT_WIDTH_PX,
+          intrinsicDisplay: true as const,
+          compactDisplay: true,
+        }
+      : {}),
+    trimToInk: true,
+    ...renderOpts,
+  };
+  if (ctx.rasterizeMath) {
+    try {
+      const { widthPx } = await renderMathToPng(pngOpts);
+      if (widthPx > 0) return widthPx;
+    } catch {
+      // Fall through to the layout measurement below.
+    }
+  }
+  return measureMathIntrinsicWidth(pngOpts);
+}
+
 export async function renderMath(
   ctx: DocxBuildContext,
   kind: "inline" | "block",

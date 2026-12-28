@@ -8,13 +8,14 @@ import type { InvokeImpl } from "../assets";
 import type { CellFallback } from "$lib/extensions/cell-fallback";
 import {
   OPTION_DOCX_RASTERIZE_MATH,
-  OPTION_DOCX_RASTERIZE_SVG,
+  OPTION_DOCX_VECTOR_SVG,
   OPTION_DOCX_RASTER_RESOLUTION,
   type ExportOptions,
 } from "./options";
 import type { ResolvedImage } from "../images";
 import type { RunProps } from "./runs";
 import type { NumEntry } from "./styles";
+import type { DiagramPrepared } from "../diagram-fence";
 
 export type ContextType =
   "blockquote" | "bullet_list" | "ordered_list" | "task_list";
@@ -103,7 +104,8 @@ export interface DocxBuildContext {
 
   // Derived from `options`, hoisted for direct renderer access.
   rasterizeMath: boolean;
-  rasterizeSvgFlag: boolean;
+  /** Opt-in vector mode: SVG + PNG fallback (false = PNG-only, the default). */
+  vectorSvgFlag: boolean;
   rasterScale: number;
   mathTargetFontSize: number;
 
@@ -122,6 +124,8 @@ export interface DocxBuildContext {
   cellContentWidthPx?: number | null;
   /** The enclosing layout cell's fallbacks (§6.3) — one transport. */
   cell?: CellFallback;
+  /** Prepared diagram SVGs reused between measurement and final render. */
+  diagramCache: Map<object, DiagramPrepared<unknown>>;
 
   addRel(type: string, target: string, external: boolean): string;
 }
@@ -161,7 +165,7 @@ export function createBuildContext(input: {
     vegaLiteDirectiveStateMap: input.vegaLiteDirectiveStateMap ?? [],
     filePath: input.filePath ?? null,
     rasterizeMath: !!options[OPTION_DOCX_RASTERIZE_MATH],
-    rasterizeSvgFlag: !!options[OPTION_DOCX_RASTERIZE_SVG],
+    vectorSvgFlag: !!options[OPTION_DOCX_VECTOR_SVG],
     rasterScale: options[OPTION_DOCX_RASTER_RESOLUTION] ?? 2,
     // Target font size for rasterized math. Calibration (validated against
     // the ODT exporter's 11px for its 10pt body): KaTeX renders at
@@ -171,6 +175,7 @@ export function createBuildContext(input: {
     // formulas ~24% too large against the body text.)
     mathTargetFontSize: 12,
     styleVariants: new Map(),
+    diagramCache: new Map(),
     addRel(type, target, external) {
       const key = `${type}|${target}|${external ? "x" : ""}`;
       const existing = ctx.relByKey.get(key);

@@ -84,7 +84,7 @@ describe("docx SVG: PNG-only by default (rule 14)", () => {
 });
 
 describe("docx SVG: vector mode dual-embeds (opt-in)", () => {
-  const opts = { "docx.rasterizeSvg": false };
+  const opts = { "docx.vectorSvg": true };
 
   it("embeds SVG + PNG fallback with a resolving svgBlip relationship", async () => {
     const zip = await exportToZip(MD, { invokeStubs: STUBS, options: opts });

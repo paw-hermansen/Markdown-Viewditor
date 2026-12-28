@@ -212,7 +212,7 @@ export const EXPORTS = [
     fixture: "mathchem",
     exporter: "docx",
     theme: "atom-one-light",
-    options: { "docx.rasterizeSvg": false },
+    options: { "docx.vectorSvg": true },
   },
   {
     id: "7.11-docx-rendering",

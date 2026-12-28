@@ -137,9 +137,11 @@ export interface Settings {
   /** Render math formulas as PNG images instead of native OMML equations. */
   docxRasterizeMath: boolean;
   /**
-   * Render diagrams/SVG images as PNG-only. Default true — the
-   * compatibility-safe default. Off = SVG + PNG fallback (svgBlip dual
-   * embed) for sharper zoom in Word 2016+.
+   * Persisted meaning: render diagrams/SVG images as PNG-only. Default true
+   * — the compatibility-safe default. Off = SVG + PNG fallback (svgBlip dual
+   * embed) for sharper zoom in Word 2016+. The export dialog presents the
+   * inverse as "Keep vector SVG" (`docx.vectorSvg`, see option-settings.ts)
+   * so existing saved choices keep their meaning.
    */
   docxRasterizeSvg: boolean;
   /** Pixel-scale multiplier for rasterized DOCX images. */

@@ -210,12 +210,15 @@ export async function renderDiagramFence(
             ? renderMermaidSvgForExport(src, opts)
             : renderMermaidSvgForTypst(src, opts),
         frame: (dims, opts) =>
-          computeMermaidFrameDims(
-            ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
-            dims.width,
-            dims.height,
-            opts,
-          ),
+          computeMermaidFrameDims({
+            pageContentWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX,
+            availableWidthPx:
+              ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
+            naturalWidthPx: dims.width,
+            naturalHeightPx: dims.height,
+            maxWidth: opts.maxWidth,
+            fitToWidth: opts.fitToWidth,
+          }),
         embed: (svgXml, frame, dims, opts) =>
           embedSvgDiagram(
             ctx,
@@ -330,12 +333,14 @@ export async function renderDiagramFence(
         // `renderVegaLiteSvgForTypst` — a viewBox-fitted vector resize — so
         // the sniffed dims here are the scaled logical dims (§7.5).
         frame: (dims, opts) =>
-          computeVegaLiteFrameDims(
-            ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
-            dims.width,
-            dims.height,
-            opts,
-          ),
+          computeVegaLiteFrameDims({
+            pageContentWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX,
+            availableWidthPx:
+              ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
+            naturalWidthPx: dims.width,
+            naturalHeightPx: dims.height,
+            fitToWidth: opts.fitToWidth,
+          }),
         embed: (svgXml, frame, dims, opts) =>
           embedSvgDiagram(
             ctx,

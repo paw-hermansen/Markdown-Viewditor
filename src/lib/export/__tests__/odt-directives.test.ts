@@ -78,12 +78,15 @@ describe("ODT math directives and fence attributes", () => {
     expect(mathXml).toContain("</math>");
   });
 
-  it("passes fontsize directive to renderMathToMathml", async () => {
+  it("keeps <math> as the formula root when fontsize scales it", async () => {
     const src = "<!-- math: fontsize=2.0 -->\n\n$$\nx^2\n$$";
     const zip = await exportMathZip(src);
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
-    expect(mathXml).toContain("<math");
-    expect(mathXml).toContain("mathsize");
+    // The embedded formula document must stay a MathML document; a root
+    // <mstyle> is invalid and makes LibreOffice open an empty formula.
+    expect(mathXml).toMatch(/^<\?xml[^>]*\?>\s*<math\b/);
+    expect(mathXml).toContain('<mstyle mathsize="200%">');
+    expect(mathXml).not.toContain('mathsize="2em"');
   });
 
   it("passes fence {leqno} to renderMathToMathml", async () => {
@@ -99,7 +102,7 @@ describe("ODT math directives and fence attributes", () => {
     const zip = await exportMathZip(src);
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
     expect(mathXml).toContain("<math");
-    expect(mathXml).toContain('mathsize="2em"');
+    expect(mathXml).toContain('mathsize="200%"');
   });
 
   it("fence attrs override HTML comment directives", async () => {
@@ -107,8 +110,8 @@ describe("ODT math directives and fence attributes", () => {
       "<!-- math: fontsize=1.5 -->\n\n```math {fontsize=3.0}\nx^2\n```";
     const zip = await exportMathZip(src);
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
-    expect(mathXml).toContain('mathsize="3em"');
-    expect(mathXml).not.toContain('mathsize="1.5em"');
+    expect(mathXml).toContain('mathsize="300%"');
+    expect(mathXml).not.toContain('mathsize="150%"');
   });
 
   it("changing directives mid-document produce different states", async () => {
@@ -129,7 +132,7 @@ describe("ODT math directives and fence attributes", () => {
     const obj1Xml = await zip.file("Object 1/content.xml")!.async("text");
     const obj2Xml = await zip.file("Object 2/content.xml")!.async("text");
     // First formula should have fontsize=2.0
-    expect(obj1Xml).toContain('mathsize="2em"');
+    expect(obj1Xml).toContain('mathsize="200%"');
     // Second formula should NOT have mathsize (back to default 1.0)
     expect(obj2Xml).not.toContain("mathsize");
   });
@@ -188,7 +191,7 @@ describe("ODT math directives and fence attributes", () => {
     const zip = await exportMathZip(src);
     const mathXml = await zip.file("Object 1/content.xml")!.async("text");
     expect(mathXml).toContain("<math");
-    expect(mathXml).toContain('mathsize="2em"');
+    expect(mathXml).toContain('mathsize="200%"');
   });
 
   it("inline math $x^2$ with leqno directive in ODT", async () => {

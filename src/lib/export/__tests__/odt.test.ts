@@ -1112,6 +1112,28 @@ After list`;
     expect(mathXml).toContain("msup");
   });
 
+  it("marks \\left/\\right fences stretchy in exported formula MathML", async () => {
+    const zip = await exportToZip("$\\left(\\frac{1}{2}\\right)$", {
+      plugins: ["math"],
+    });
+    const mathXml = await zip.file("Object 1/content.xml")!.async("text");
+    expect(mathXml).toContain('<mo fence="true" stretchy="true">(</mo>');
+    expect(mathXml).toContain('<mo fence="true" stretchy="true">)</mo>');
+  });
+
+  it("keeps mid-paragraph $$...$$ math inline inside the paragraph", async () => {
+    const zip = await exportToZip("Before $$x^2$$ after", {
+      plugins: ["math"],
+    });
+    const content = await zip.file("content.xml")!.async("text");
+    const paragraphs = content.match(/<text:p\b[\s\S]*?<\/text:p>/g) ?? [];
+    expect(paragraphs).toHaveLength(1);
+    expect(paragraphs[0]).toContain("Before");
+    expect(paragraphs[0]).toContain("<draw:object");
+    expect(paragraphs[0]).toContain("after");
+    expect(content).not.toContain('text:style-name="Math_20_Display"');
+  });
+
   it("registers formula sub-packages in manifest", async () => {
     const ctx: ExportContext = {
       markdown: "$x^2$",

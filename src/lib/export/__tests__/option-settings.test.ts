@@ -93,6 +93,18 @@ describe("OPTION_SETTING", () => {
     expect(settingsState.odtRasterizeMath).toBe(false);
   });
 
+  it("inverts the persisted docxRasterizeSvg setting for the vector-SVG toggle", () => {
+    // The dialog checkbox is "Keep vector SVG"; the persisted setting keeps
+    // its historical PNG-only meaning, so returning users keep their choice.
+    settingsState.docxRasterizeSvg = true;
+    expect(OPTION_SETTING["docx.vectorSvg"].get()).toBe(false);
+    OPTION_SETTING["docx.vectorSvg"].set(true);
+    expect(settingsState.docxRasterizeSvg).toBe(false);
+    expect(OPTION_SETTING["docx.vectorSvg"].get()).toBe(true);
+    OPTION_SETTING["docx.vectorSvg"].set(false);
+    expect(settingsState.docxRasterizeSvg).toBe(true);
+  });
+
   it("keeps the previous resolution when the value is not a usable one", () => {
     OPTION_SETTING["odt.rasterResolution"].set(2);
     expect(settingsState.odtRasterResolution).toBe(2);

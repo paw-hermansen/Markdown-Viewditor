@@ -51,12 +51,13 @@ export function odtOptionGroups(ctx: ExportContext): OptionGroup[] {
     ids: {
       includeFrontmatter: OPTION_ODT_INCLUDE_FRONTMATTER,
       rasterizeMath: OPTION_RASTERIZE_MATH,
-      rasterizeSvg: OPTION_RASTERIZE_SVG,
+      svgOption: OPTION_RASTERIZE_SVG,
       diagramThemes: OPTION_ODT_DIAGRAM_THEMES,
       rasterResolution: OPTION_RASTER_RESOLUTION,
     },
     copy: {
       svgGroupLabel: "SVG images & Mermaid diagrams",
+      svgLabel: "Rasterize as PNG images",
       mathHint:
         "Off (default): native MathML, editable in LibreOffice but may not render in all viewers. On: PNG images — smaller file, renders everywhere.",
       svgHint:

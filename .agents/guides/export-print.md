@@ -139,6 +139,81 @@ this guide used to document retired in Phase 2 of that migration.
     exact-match gate. Regression: `__tests__/math-render.test.ts`
     ("stabilizeSvgForRaster"), TEST-PLAN S7.5.
 
+## Layout Export Geometry
+
+Layout grids use the same fixed-width output model as markdown tables, but
+natural (`cols=auto`, `width=auto`) tracks need one measurement pass before
+those fixed widths can be emitted.
+
+- **Two independent bounds for diagrams.** `computeMermaidFrameDims` and
+  `computeVegaLiteFrameDims` take `pageContentWidthPx` and
+  `availableWidthPx`. The page width is the global viewer→page scale base
+  (`viewerToPageScale(pageContentWidthPx)`, applied exactly once); the
+  available width clamps the resulting frame (cell content width inside a
+  layout, page width otherwise). Never pass a cell width as the page width —
+  that multiplies the diagram by `cellWidth / viewerWidth` instead of
+  clamping it. ODT, DOCX, and Typst all pass both values.
+- **Natural tracks measure real blocks.** `layoutColumnWidthsPx` alone sees
+  the text model; graphic fences, math and images have no text width. When a
+  grid has any natural track, ODT and DOCX run `measureLayoutCell`
+  (`export/layout-measure.ts`) with exporter block measurers before computing
+  tracks. Diagram measurement prepares the SVG once (no embed/raster), caches
+  it on the build context (`diagramCache`), and final rendering reuses that
+  artifact with the final cell frame. Math measures its intrinsic width
+  through the capture host (with a deterministic headless fallback), or the
+  same raster result when raster math is enabled — this covers `math_block`
+  (`$$…$$`), `math_inline`, and ` ```math ` fences; missing the bare
+  `math_block`/`math_inline` tokens leaves a plus-only auto cell at 1px. Code
+  uses the widest line; images use explicit dimensions or resolved intrinsic
+  pixels.
+- **Track allocation.** All-natural grids shrink-wrap their content but cap
+  the total at the page width (proportional shrink on overflow). Mixed grids
+  reserve positive width for weighted tracks before splitting the remainder.
+  Every track/cell content width is floored at 1px so frame/math helpers never
+  receive zero.
+- **ODT natural tables.** A grid whose columns are all natural emits
+  absolute `style:column-width` values only (no `style:rel-column-width`) and
+  uses the resolved `table:align` (`left`/`center`/`right`), never
+  `table:align="margins"` — `margins` forces margin-to-margin width and
+  defeats shrink-wrapping. Fill-width grids keep `margins`. For borderless
+  all-natural grids, the gap is internal spacing only: first/last outer cell
+  padding is zero (ODT padding sides and DOCX `w:tcMar`) so the table box
+  hugs its content; bordered grids keep the full `gap/2` box model.
+
+## Native Formula MathML
+
+`renderMathToMathml()` (`src/lib/export/math-ml.ts`) returns a standalone
+`<math>` document. ODT writes it into `Object N/content.xml`, so the root
+invariant is part of the ODF formula-subdocument contract (ODF 1.3 Part 3
+§2.2.9/§4.B.4):
+
+- **Never wrap `<math>` itself.** `fontsize` and layout-cell scale go in
+  `<mstyle mathsize="N%">` inside `<semantics>`, around the presentation
+  subtree only. Source `<annotation>` elements stay siblings inside
+  `<semantics>`. Putting `<mstyle>` outside `<math>` breaks the MathML
+  document root and LibreOffice opens the formula empty.
+- **Use percentages, not `em`.** `fontsize` and cell scale are base-size
+  multipliers; LibreOffice's MathML importer recognises `pt` and `%`
+  `mathsize` values and ignores `em`. Relative percentages also keep working
+  when the viewer's formula base size changes.
+- The same builder feeds DOCX's MathML → OMML conversion; OMML treats the
+  `mstyle` as transparent (the equation size comes from document styling).
+- **Stretch explicit fences for LibreOffice.** LibreOffice ignores MathML's
+  implicit fence stretching on `\left…\right`, and `largeop` / `displaystyle`
+  / `mathsize` workarounds don't restore it (or break limits). The sanitizer
+  therefore adds `stretchy="true"` to KaTeX's `<mo fence="true">` operators
+  only; plain `<mo stretchy="false">` parentheses stay unchanged.
+- **Mid-paragraph `$$…$$` stays inline.** Markdown-it's inline math rule emits
+  `$$…$$` inside an inline token as a `math_block` child. ODT and DOCX inline
+  renderers route `math_block` children through inline math at that position
+  (a block render would nest a paragraph); top-level `math_block` stays display.
+
+Regressions: `renderMathToMathml` ("applies fontsize via mstyle mathsize
+inside the math document", "marks `\left/\right` fences as stretchy for
+LibreOffice") and ODT ("keeps `<math>` as the formula root when fontsize scales
+it", "marks `\left/\right` fences stretchy in exported formula MathML",
+"keeps mid-paragraph `$$...$$` math inline inside the paragraph").
+
 ## IPC & File-Write Contracts
 
 What crosses the Tauri IPC during export/print, and where it is pinned:
@@ -283,16 +358,35 @@ The load-bearing ones:
   reason `auto` is banned on code paragraphs: line height must not depend
   on which font the viewer ends up with. Regression: "styles code with a
   cross-viewer font and pinned line spacing" in `docx.test.ts`.
+- **Adjacent tables need a paragraph between them** — Word merges
+  consecutive `<w:tbl>` siblings that have no intervening paragraph, which
+  combines their grids and scrambles widths (two consecutive `:::` layout
+  grids are the common case). `renderTokens` inserts `<w:p/>` between any
+  two adjacent table blocks before joining. ODT tables are separate elements
+  and do not need this separator.
 - **Inline drawings only** (`wp:inline`); images PNG/JPEG/GIF. SVG is
-  PNG-only by default (`docx.rasterizeSvg`, the safe default); its opt-in
+  PNG-only by default (`docx.vectorSvg` off, the safe default); its opt-in
   vector mode embeds `asvg:svgBlip` **with a mandatory PNG fallback blip**
   (the `|png` cache-key suffix in `media.ts` keeps that pairing from
   evicting the vector part — see `docx-svg.test.ts`).
 - **Math**: OMML (`docx/omml.ts`, KaTeX MathML → OMML) or PNG per
   `docx.rasterizeMath`; converter gaps degrade to escaped TeX + warning —
   never a silent mode switch. OMML runs always carry `m:sty` (a run without
-  it renders italic in Word). Two rules keep raster math looking like the
-  ODT export (both born from an ODT/DOCX A-B comparison):
+  it renders italic in Word).
+  - **Display large operators are `m:nary`.** Root `<math display="block">`
+    only: display large operators (`∑`, `∫`, `∏`, `⋃`, …) map to `m:nary`
+    with `m:chr`, `m:limLoc`, always-present `m:sub`/`m:sup` (empty + hide
+    flag when absent), and the following siblings as `m:e`. Under/over
+    scripts map to `undOvr`; side scripts map to `subSup` (preserving
+    `\limits` / `\nolimits`). Inline math and `largeop="false"` (`\smallint`)
+    stay non-nary.
+  - **Delimiters grow.** `m:d` / `m:dPr` includes `<m:grow m:val="1"/>` after
+    `m:endChr` so fences grow around fractions and matrices.
+  - **Mid-paragraph `$$…$$`** is a `math_block` child of an inline token and
+    is rendered inline (see Native Formula MathML).
+
+  Two rules keep raster math looking like the ODT export (both born from an
+  ODT/DOCX A-B comparison):
   - **Size calibration:** `mathTargetFontSize = bodyPt × 4/3 ÷ 1.21`
     (KaTeX's 1.21em factor) — `12` for the 11pt body. The bitmap is
     supersampled and never affected by this; only the frame size is.
@@ -303,6 +397,7 @@ The load-bearing ones:
     is the tunable) plus `trimToInk` on the raster so viewers that ignore
     character position fall back to a natural baseline placement. Inline
     math only — display math, images, and OMML are unshifted.
+
 - **No `\n` inside `w:t`**; text is escaped and control-stripped
   (`docx/utils.ts`). Part/relationship/media names are ASCII-generated.
 - **Integrity invariants are tested** (`docx.test.ts`): every `r:id`

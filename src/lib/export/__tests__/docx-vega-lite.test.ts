@@ -112,7 +112,7 @@ describe("DOCX Vega-Lite export", () => {
 
   it("dual-embeds with a PNG fallback blip when vector mode is opted in", async () => {
     const zip = await exportToZip(`\`\`\`vega-lite\n${SPEC_SRC}\n\`\`\``, {
-      options: { "docx.rasterizeSvg": false },
+      options: { "docx.vectorSvg": true },
     });
     const xml = await zipText(zip, "word/document.xml");
     expect(xml).toContain("asvg:svgBlip");

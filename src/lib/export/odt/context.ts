@@ -18,6 +18,7 @@ import {
 } from "./options";
 import type { ResolvedImage } from "./images";
 import type { MathObject } from "./odf-styles";
+import type { DiagramPrepared } from "../diagram-fence";
 
 export type ContextType =
   "blockquote" | "bullet_list" | "ordered_list" | "task_list";
@@ -86,6 +87,11 @@ export interface OdtBuildContext {
   /** Layout table counter (style-name uniqueness for `:::` grids). */
   layoutTableCounter: { n: number };
   /**
+   * Prepared diagram SVGs keyed by fence token. The natural-track
+   * measurement pass fills this and final cell rendering reuses the result.
+   */
+  diagramCache: Map<object, DiagramPrepared<unknown>>;
+  /**
    * Scoped layout-cell overrides (plan §7.3/§7.5) set while rendering one
    * `|||` cell's inner tokens: the width every dimension helper clamps to
    * (instead of `ODT_PAGE_CONTENT_WIDTH_PX`), the align fallback below
@@ -133,5 +139,6 @@ export function createBuildContext(input: {
     // pass 11px so the returned dimensions match 10pt (supersampling).
     mathTargetFontSize: 11,
     layoutTableCounter: { n: 0 },
+    diagramCache: new Map(),
   };
 }

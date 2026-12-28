@@ -13,6 +13,12 @@ function omml(inner: string): string | null {
   );
 }
 
+function ommlDisplay(inner: string): string | null {
+  return mathmlToOmml(
+    `<math xmlns="http://www.w3.org/1998/Math/MathML" display="block">${inner}</math>`,
+  );
+}
+
 describe("parseMathml", () => {
   it("parses elements, attributes, text, and entities", () => {
     const root = parseMathml(
@@ -83,13 +89,24 @@ describe("mathmlToOmml structure mapping", () => {
     expect(root).not.toContain("degHide");
   });
 
-  it("fenced mrow → m:d with begChr/endChr", () => {
+  it("fenced mrow → m:d with begChr/endChr and grow", () => {
     const out = omml(
       '<mrow><mo fence="true" stretchy="true">(</mo><mi>x</mi><mo fence="true" stretchy="true">)</mo></mrow>',
     )!;
     expect(out).toContain("<m:d>");
-    expect(out).toContain('<m:begChr m:val="("/>');
-    expect(out).toContain('<m:endChr m:val=")"/>');
+    expect(out).toContain(
+      '<m:dPr><m:begChr m:val="("/><m:endChr m:val=")"/><m:grow m:val="1"/></m:dPr>',
+    );
+  });
+
+  it("mfenced → m:d with grow and separator cells", () => {
+    const out = omml(
+      '<mfenced open="[" close="]"><mi>a</mi><mi>b</mi></mfenced>',
+    )!;
+    expect(out).toContain(
+      '<m:dPr><m:begChr m:val="["/><m:endChr m:val="]"/><m:grow m:val="1"/></m:dPr>',
+    );
+    expect(out.split("<m:e>").length - 1).toBe(2);
   });
 
   it("leaves unbalanced fences as plain sequence", () => {
@@ -104,10 +121,18 @@ describe("mathmlToOmml structure mapping", () => {
     const over = omml("<mover><mi>x</mi><mi>i</mi></mover>")!;
     expect(over).toContain("<m:limUpp>");
     const both = omml(
-      "<munderover><mo>∑</mo><mi>i</mi><mi>n</mi></munderover>",
+      "<munderover><mi>x</mi><mi>i</mi><mi>n</mi></munderover>",
     )!;
     expect(both).toContain("<m:limUpp>");
     expect(both).toContain("<m:limLow>");
+  });
+
+  it("keeps non-large display operators as limit placement", () => {
+    const out = ommlDisplay(
+      "<munder><mrow><mi>lim</mi><mo>⁡</mo></mrow><mrow><mi>x</mi><mo>→</mo><mn>0</mn></mrow></munder>",
+    )!;
+    expect(out).toContain("<m:limLow>");
+    expect(out).not.toContain("<m:nary>");
   });
 
   it("accent over → m:acc with the accent char", () => {
@@ -142,15 +167,130 @@ describe("mathmlToOmml structure mapping", () => {
   });
 
   it("mstyle is transparent (fontsize wrapper from renderMathToMathml)", () => {
-    const out = omml('<mstyle mathsize="2em"><mi>x</mi></mstyle>')!;
+    const out = omml('<mstyle mathsize="200%"><mi>x</mi></mstyle>')!;
     expect(out).toContain("<m:r>");
     expect(out).not.toContain("mstyle");
+    expect(
+      mathmlToOmml(renderMathToMathml("x^2", true, { fontsize: 2 })),
+    ).toContain("<m:r>");
   });
 
   it("unknown constructs return null (caller degrades to TeX)", () => {
     expect(omml("<mweird>x</mweird>")).toBeNull();
     expect(mathmlToOmml("not xml at all")).toBeNull();
     expect(mathmlToOmml("")).toBeNull();
+  });
+});
+
+describe("mathmlToOmml display n-ary operators", () => {
+  it("converts display sum limits to m:nary with the following operand", () => {
+    const out = mathmlToOmml(renderMathToMathml("\\sum_{i=1}^n x_i", true))!;
+    expect(out).toContain("<m:nary>");
+    expect(out).toContain('<m:chr m:val="∑"/>');
+    expect(out).toContain('<m:limLoc m:val="undOvr"/>');
+    expect(out).not.toContain("<m:limUpp>");
+    const nary = out.slice(out.indexOf("<m:nary>"));
+    expect(nary.indexOf("</m:naryPr>")).toBeLessThan(nary.indexOf("<m:sub>"));
+    expect(nary.indexOf("<m:sub>")).toBeLessThan(nary.indexOf("<m:sup>"));
+    expect(nary.indexOf("<m:sup>")).toBeLessThan(nary.indexOf("<m:e>"));
+    expect(
+      nary.slice(nary.indexOf("<m:sub>"), nary.indexOf("</m:sub>")),
+    ).toContain("i");
+    expect(
+      nary.slice(nary.indexOf("<m:sup>"), nary.indexOf("</m:sup>")),
+    ).toContain("n");
+    expect(nary.slice(nary.indexOf("<m:e>"))).toContain("x");
+  });
+
+  it("maps display integrals to subSup limits by default", () => {
+    const out = mathmlToOmml(renderMathToMathml("\\int_0^1 f(x)\\,dx", true))!;
+    expect(out).toContain('<m:chr m:val="∫"/>');
+    expect(out).toContain('<m:limLoc m:val="subSup"/>');
+    const nary = out.slice(out.indexOf("<m:nary>"));
+    expect(nary.slice(nary.indexOf("<m:e>"))).toContain("f");
+    expect(out).not.toContain("<m:sSubSup>");
+  });
+
+  it("honors explicit limits and nolimits placement", () => {
+    const limits = mathmlToOmml(
+      renderMathToMathml("\\int\\limits_0^1 f(x)\\,dx", true),
+    )!;
+    expect(limits).toContain('<m:chr m:val="∫"/>');
+    expect(limits).toContain('<m:limLoc m:val="undOvr"/>');
+
+    const nolimits = mathmlToOmml(
+      renderMathToMathml("\\sum\\nolimits_{i=1}^n x_i", true),
+    )!;
+    expect(nolimits).toContain('<m:chr m:val="∑"/>');
+    expect(nolimits).toContain('<m:limLoc m:val="subSup"/>');
+  });
+
+  it("fills required sub/sup arguments and hides missing limits", () => {
+    const subOnly = mathmlToOmml(renderMathToMathml("\\sum_{i=1} x_i", true))!;
+    expect(subOnly).toContain("<m:sub>");
+    expect(subOnly).toContain("<m:sup/>");
+    expect(subOnly).toContain('<m:supHide m:val="1"/>');
+    expect(subOnly).not.toContain("m:subHide");
+
+    const supOnly = mathmlToOmml(renderMathToMathml("\\sum^{n} x_i", true))!;
+    expect(supOnly).toContain("<m:sub/>");
+    expect(supOnly).toContain("<m:sup>");
+    expect(supOnly).toContain('<m:subHide m:val="1"/>');
+    expect(supOnly).not.toContain("m:supHide");
+
+    const bareSum = mathmlToOmml(renderMathToMathml("\\sum x_i", true))!;
+    expect(bareSum).toContain('<m:chr m:val="∑"/>');
+    expect(bareSum).toContain('<m:limLoc m:val="undOvr"/>');
+    expect(bareSum).toContain("<m:sub/>");
+    expect(bareSum).toContain("<m:sup/>");
+    expect(bareSum).toContain('<m:subHide m:val="1"/>');
+    expect(bareSum).toContain('<m:supHide m:val="1"/>');
+    const pr = bareSum.slice(
+      bareSum.indexOf("<m:naryPr>"),
+      bareSum.indexOf("</m:naryPr>"),
+    );
+    expect(pr.indexOf("<m:chr")).toBeLessThan(pr.indexOf("<m:limLoc"));
+    expect(pr.indexOf("<m:limLoc")).toBeLessThan(pr.indexOf("<m:subHide"));
+    expect(pr.indexOf("<m:subHide")).toBeLessThan(pr.indexOf("<m:supHide"));
+
+    const bareInt = mathmlToOmml(renderMathToMathml("\\int x\\,dx", true))!;
+    expect(bareInt).toContain('<m:chr m:val="∫"/>');
+    expect(bareInt).toContain('<m:limLoc m:val="subSup"/>');
+    expect(bareInt).toContain('<m:subHide m:val="1"/>');
+    expect(bareInt).toContain('<m:supHide m:val="1"/>');
+  });
+
+  it("keeps display n-ary conversion inside delimiters and fractions", () => {
+    const delimited = mathmlToOmml(
+      renderMathToMathml("\\left(\\sum_{i=1}^n x_i\\right)+y", true),
+    )!;
+    expect(delimited).toContain("<m:d>");
+    expect(delimited).toContain("<m:nary>");
+    const fraction = mathmlToOmml(
+      renderMathToMathml("\\frac{\\sum_i x_i}{n}", true),
+    )!;
+    expect(fraction).toContain("<m:f>");
+    expect(fraction).toContain("<m:nary>");
+  });
+
+  it("does not convert inline large operators to m:nary", () => {
+    for (const tex of [
+      "\\sum_{i=1}^n x_i",
+      "\\int_0^1 f\\,dx",
+      "\\sum x_i",
+      "\\displaystyle \\sum_{i=1}^n x_i",
+    ]) {
+      const out = mathmlToOmml(renderMathToMathml(tex, false))!;
+      expect(out, tex).not.toContain("<m:nary>");
+    }
+    const sum = mathmlToOmml(renderMathToMathml("\\sum_{i=1}^n x_i", false))!;
+    expect(sum).toContain("<m:sSubSup>");
+  });
+
+  it("leaves largeop=false operators as plain runs in display math", () => {
+    const out = mathmlToOmml(renderMathToMathml("\\smallint x\\,dx", true))!;
+    expect(out).not.toContain("<m:nary>");
+    expect(out).toContain("∫");
   });
 });
 

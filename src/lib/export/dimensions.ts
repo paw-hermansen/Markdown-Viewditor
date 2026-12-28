@@ -61,51 +61,76 @@ export function fitFrameToPage(
   };
 }
 
+export interface DiagramFrameInput {
+  /** The exporter's page content width — the viewer→page scale base. */
+  pageContentWidthPx: number;
+  /**
+   * Width the drawing may occupy (the cell content width inside a layout
+   * grid). Defaults to the page content width.
+   */
+  availableWidthPx?: number;
+  naturalWidthPx: number;
+  naturalHeightPx: number;
+  /** Mermaid's logical viewer-column cap; omitted/Infinity for Vega-Lite. */
+  maxWidth?: number;
+  fitToWidth: boolean;
+}
+
 /**
- * Display size for a Mermaid diagram, matching the viewer's layout logic:
- * `maxWidth`/`fitToWidth` fence options cap the display width at the viewer
- * column, `fitToWidth: false` keeps the natural width (clamped to the page).
+ * Display size for a Mermaid/Vega-Lite diagram, matching the viewer's layout
+ * logic while keeping the two page-space bounds separate:
+ *
+ * 1. Resolve the viewer display width (`fitToWidth`/`maxWidth`).
+ * 2. Apply the global viewer→page scale exactly once.
+ * 3. Clamp to the available page/cell content width.
+ *
+ * Passing a cell width as `pageContentWidthPx` would multiply the diagram by
+ * `cellWidth / viewerWidth`; that is not a clamp. Layout cells pass their
+ * width as `availableWidthPx` only.
  */
-export function computeMermaidFrameDims(
-  pageContentWidthPx: number,
-  naturalWidthPx: number,
-  naturalHeightPx: number,
-  opts: { maxWidth: number; fitToWidth: boolean },
-): FrameDims {
+export function computeDiagramFrameDims(input: DiagramFrameInput): FrameDims {
+  const {
+    pageContentWidthPx,
+    availableWidthPx = pageContentWidthPx,
+    naturalWidthPx,
+    naturalHeightPx,
+    maxWidth = Number.POSITIVE_INFINITY,
+    fitToWidth,
+  } = input;
   if (naturalWidthPx <= 0 || naturalHeightPx <= 0) {
     return { frameWidthPx: naturalWidthPx, frameHeightPx: naturalHeightPx };
   }
   const displayWidthPx =
-    opts.fitToWidth === false
+    fitToWidth === false
       ? naturalWidthPx
-      : Math.min(naturalWidthPx, opts.maxWidth, VIEWER_CONTENT_MAX_WIDTH_PX);
-  const scale =
-    (displayWidthPx / naturalWidthPx) * viewerToPageScale(pageContentWidthPx);
-  const frameWidthPx = naturalWidthPx * scale;
-  const frameHeightPx = naturalHeightPx * scale;
-  return opts.fitToWidth === false
-    ? fitFrameToPage(pageContentWidthPx, frameWidthPx, frameHeightPx)
-    : { frameWidthPx, frameHeightPx };
+      : Math.min(naturalWidthPx, maxWidth, VIEWER_CONTENT_MAX_WIDTH_PX);
+  const pageScale = viewerToPageScale(pageContentWidthPx);
+  const aspect = naturalHeightPx / naturalWidthPx;
+  return fitFrameToPage(
+    availableWidthPx,
+    displayWidthPx * pageScale,
+    displayWidthPx * aspect * pageScale,
+  );
 }
 
 /**
- * Vega-Lite frames: the mermaid model minus `maxWidth` (charts size
+ * Mermaid display size: the shared diagram frame model with `maxWidth` and
+ * `fitToWidth` fence options.
+ */
+export function computeMermaidFrameDims(input: DiagramFrameInput): FrameDims {
+  return computeDiagramFrameDims(input);
+}
+
+/**
+ * Vega-Lite frames: the Mermaid model minus `maxWidth` (charts size
  * themselves from the spec; `fitToWidth` caps the viewer column the same
  * way).
  */
 export function computeVegaLiteFrameDims(
-  pageContentWidthPx: number,
-  naturalWidthPx: number,
-  naturalHeightPx: number,
-  opts: { fitToWidth: boolean },
+  input: Omit<DiagramFrameInput, "maxWidth">,
 ): FrameDims {
-  return computeMermaidFrameDims(
-    pageContentWidthPx,
-    naturalWidthPx,
-    naturalHeightPx,
-    {
-      maxWidth: Number.POSITIVE_INFINITY,
-      fitToWidth: opts.fitToWidth,
-    },
-  );
+  return computeDiagramFrameDims({
+    ...input,
+    maxWidth: Number.POSITIVE_INFINITY,
+  });
 }

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   columnWidths,
+  layoutColumnWidthsPx,
   measureCell,
   type CellMeasure,
   type TextRun,
@@ -128,5 +129,49 @@ describe("columnWidths", () => {
     // External check: `explicitHydrogens` (17 chars) at the real
     // DejaVu Sans Mono advance (0.602em) of a 16px body.
     expect(widths[0]).toBeGreaterThanOrEqual(17 * 0.602 * 16);
+  });
+});
+
+describe("layoutColumnWidthsPx", () => {
+  it("caps an all-natural grid to the page width proportionally", () => {
+    const widths = layoutColumnWidthsPx(
+      [{ weight: null }, { weight: null }, { weight: null }],
+      [
+        { min: 100, pref: 400 },
+        { min: 100, pref: 400 },
+        { min: 100, pref: 100 },
+      ],
+      600,
+    );
+    expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(600);
+    expect(widths[0]).toBeCloseTo(widths[1]);
+    expect(widths[2]).toBeLessThan(widths[0]);
+  });
+
+  it("keeps every weighted column positive when natural tracks are wide", () => {
+    const widths = layoutColumnWidthsPx(
+      [{ weight: 30 }, { weight: null }, { weight: 70 }],
+      [
+        { min: 0, pref: 0 },
+        { min: 0, pref: 590 },
+        { min: 0, pref: 0 },
+      ],
+      600,
+    );
+    expect(widths.reduce((a, b) => a + b, 0)).toBeCloseTo(600);
+    expect(widths[0]).toBeGreaterThan(0);
+    expect(widths[2]).toBeGreaterThan(0);
+  });
+
+  it("never returns a zero-width natural column", () => {
+    const widths = layoutColumnWidthsPx(
+      [{ weight: null }, { weight: null }],
+      [
+        { min: 0, pref: 0 },
+        { min: 0, pref: 0 },
+      ],
+      600,
+    );
+    widths.forEach((w) => expect(w).toBeGreaterThanOrEqual(1));
   });
 });

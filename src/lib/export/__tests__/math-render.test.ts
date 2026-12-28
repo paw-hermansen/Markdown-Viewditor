@@ -2170,11 +2170,14 @@ describe("capture-host tag placement (pair / hug)", () => {
   }
 
   /** Render once and report the wrapper markup as html2canvas sees it. */
-  async function captureWrapper(opts: MathPngOptions): Promise<HTMLElement> {
+  async function captureWrapper(
+    opts: MathPngOptions,
+    selector = "[data-align]",
+  ): Promise<HTMLElement> {
     const impl = vi.mocked(html2canvas).getMockImplementation();
     let wrapper: HTMLElement | null = null;
     vi.mocked(html2canvas).mockImplementationOnce(async (el, canvasOpts) => {
-      wrapper = (el as HTMLElement).querySelector<HTMLElement>("[data-tag]");
+      wrapper = (el as HTMLElement).querySelector<HTMLElement>(selector);
       return impl!(el, canvasOpts);
     });
     await renderMathToPng(opts);
@@ -2222,6 +2225,60 @@ describe("capture-host tag placement (pair / hug)", () => {
         resolution: 1,
         hugTag: true,
       });
+      expect(wrapper.hasAttribute("data-hug-tag")).toBe(true);
+      expect(wrapper.classList.contains("katex-pair")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("shrink-wraps untagged display math in auto mode with compact framing", async () => {
+    const restore = mockRects({ containerW: 400, formulaW: 100, tagW: 20 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "E = mc^2",
+        displayMode: true,
+        resolution: 1,
+        intrinsicDisplay: "auto",
+        compactDisplay: true,
+      });
+      expect(wrapper.style.display).toBe("inline-block");
+      expect(wrapper.style.padding).toBe("0px");
+      expect(wrapper.hasAttribute("data-compact-display")).toBe(true);
+      expect(wrapper.hasAttribute("data-hug-tag")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("keeps tagged display math in the layout box in auto mode", async () => {
+    const restore = mockRects({ containerW: 400, formulaW: 100, tagW: 20 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+        layoutWidthPx: 400,
+        intrinsicDisplay: "auto",
+        compactDisplay: true,
+      });
+      expect(wrapper.style.display).toBe("block");
+      expect(wrapper.hasAttribute("data-hug-tag")).toBe(false);
+    } finally {
+      restore();
+    }
+  });
+
+  it("forces a static tag when intrinsic display math carries a tag", async () => {
+    const restore = mockRects({ containerW: 100, formulaW: 100, tagW: 30 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "x\\tag{1}",
+        displayMode: true,
+        resolution: 1,
+        intrinsicDisplay: true,
+      });
+      expect(wrapper.style.display).toBe("inline-block");
       expect(wrapper.hasAttribute("data-hug-tag")).toBe(true);
       expect(wrapper.classList.contains("katex-pair")).toBe(false);
     } finally {
@@ -2301,6 +2358,9 @@ describe("renderMathToPngBatch and the warm cache", () => {
       { ...base, align: "right" },
       { ...base, fontsize: 2 },
       { ...base, hugTag: true },
+      { ...base, intrinsicDisplay: "auto" },
+      { ...base, intrinsicDisplay: true },
+      { ...base, compactDisplay: true },
     ];
     const keys = new Set(variants.map((v) => mathPngCacheKey(v)));
     expect(keys.size).toBe(variants.length);
@@ -2676,6 +2736,17 @@ describe("analyzeCapture (merged alpha pass)", () => {
     const f = fixtures()[0];
     const analysis = analyzeCapture(fakeCanvas(f.bitmap), f.opts, f.scale);
     expect(analysis!.region).toEqual(f.region);
+  });
+
+  it("crops intrinsic display math horizontally like inline math", () => {
+    const bitmap = makeBitmap(40, 30);
+    fillRect(bitmap, 10, 10, 29, 15, RED);
+    const analysis = analyzeCapture(
+      fakeCanvas(bitmap),
+      { displayMode: true, intrinsicDisplay: true },
+      2,
+    );
+    expect(analysis!.region).toEqual({ x: 6, y: 10, w: 28, h: 10 });
   });
 
   it("reports content against the top-left pixel with tolerance 4", () => {

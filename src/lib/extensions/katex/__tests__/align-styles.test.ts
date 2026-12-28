@@ -164,11 +164,19 @@ describe("CAPTURE_HOST_STYLE mirror (raster/math-png.ts)", () => {
   // host style is all-math, so its rules are a subset of markdown.css's.
   it("declares the same rule bodies as markdown.css", () => {
     const viewerBodies = new Set(rulesOf(flat).map((r) => r.body));
+    // Capture-only layout rules (not viewer tag-space rules) are explicit.
+    const captureOnly: Record<string, string> = {
+      "[data-compact-display] .katex-display": "margin: 0;",
+    };
     for (const rule of rulesOf(CAPTURE_HOST_STYLE)) {
       // The font-size rule is injected by extensions/katex/styles.ts, not
       // markdown.css — everything else must match a viewer rule body.
       if (rule.selector === ".katex") {
         expect(rule.body).toContain("var(--katex-font-scale, 1)");
+        continue;
+      }
+      if (rule.selector in captureOnly) {
+        expect(rule.body).toBe(captureOnly[rule.selector]);
         continue;
       }
       expect(

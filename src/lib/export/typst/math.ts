@@ -17,9 +17,11 @@
  *   the line-box center: the same placement the ODT `Formula` style makes.
  *   (The `inlineBaselineProbe` measurement in math-render.ts would be an
  *   exact per-formula refinement — reserved for the W0 spike comparison.)
- * - **Display layout** at the page content width (718px) so `\tag{}`
- *   lands at the 10mm right margin; formulas wider than the page clamp
- *   through the shared `fitFrameToPage`.
+ * - **Display layout**: tagged display math captures in the page/cell
+ *   layout box so `\tag{}` lands at the container margin; untagged display
+ *   math shrink-wraps to its formula width (and natural-width cells use
+ *   the same intrinsic capture), with compact vertical framing. Formulas
+ *   wider than the page clamp through the shared `fitFrameToPage`.
  * - Repeated formulas cost one capture: a small LRU keyed by the formula
  *   and every option that affects the bitmap.
  */
@@ -121,6 +123,12 @@ export function toMathPngOptions(
     ...(displayMode
       ? {
           layoutWidthPx: ctx.cellContentWidthPx ?? TYPST_PAGE_CONTENT_WIDTH_PX,
+          // Untagged display math shrink-wraps to its formula; tagged math
+          // keeps the layout box so the number sits at the container edge
+          // (natural-width cells pass intrinsicDisplay/hugTag once the
+          // layout geometry exposes them).
+          intrinsicDisplay: "auto" as const,
+          compactDisplay: true,
         }
       : {}),
   };
@@ -244,6 +252,8 @@ function rasterKey(
     png.leqno ?? null,
     png.fleqn ?? null,
     png.hugTag === true,
+    png.intrinsicDisplay ?? null,
+    png.compactDisplay === true,
   ]);
 }
 

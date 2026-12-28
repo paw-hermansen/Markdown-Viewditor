@@ -71,6 +71,7 @@ export const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex
 [data-tag-multiline] .katex-display > .katex > .katex-html > .tag { position: static; }
 .katex-pair .katex-display > .katex > .katex-html > .tag { position: static; }
 [data-hug-tag] .katex-display > .katex > .katex-html > .tag { position: static; }
+[data-compact-display] .katex-display { margin: 0; }
 .katex-display > .katex { position: relative; }
 .katex-display > .katex > .katex-mathml { left: 0; }`;
 
@@ -84,6 +85,7 @@ export const CAPTURE_HOST_STYLE = `.katex { font-size: calc(1.21em * var(--katex
 function applyCaptureTagFit(wrapper: HTMLElement, opts: MathPngOptions): void {
   if (!opts.displayMode || opts.hugTag) return;
   if (!wrapper.hasAttribute("data-tag")) return;
+  if (wrapper.hasAttribute("data-hug-tag")) return;
   wrapper.classList.toggle(MATH_TAG_PAIR_CLASS, shouldPairMathTag(wrapper));
 }
 
@@ -621,6 +623,8 @@ export function mathPngCacheKey(opts: MathPngOptions): string {
     opts.align ?? null,
     opts.fontsize ?? null,
     opts.hugTag === true,
+    opts.intrinsicDisplay ?? null,
+    opts.compactDisplay === true,
   ]);
 }
 

@@ -81,14 +81,18 @@ describe("math rasterization contract", () => {
       expect.objectContaining({
         displayMode: true,
         layoutWidthPx: TYPST_PAGE_CONTENT_WIDTH_PX,
+        intrinsicDisplay: "auto",
+        compactDisplay: true,
       }),
     );
   });
 
-  it("does not pass layoutWidthPx for inline math", async () => {
+  it("does not pass display-only options for inline math", async () => {
     await generateTypst(md.parse("$x$", {}));
     const [opts] = mockRenderMathToPng.mock.calls[0];
     expect(opts).not.toHaveProperty("layoutWidthPx");
+    expect(opts).not.toHaveProperty("intrinsicDisplay");
+    expect(opts).not.toHaveProperty("compactDisplay");
   });
 
   it("passes fontsize/leqno/fleqn from fence attributes", async () => {

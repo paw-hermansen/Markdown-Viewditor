@@ -106,6 +106,13 @@ const STRUCTURE_EXPECT = {
     errorBlocks: 0,
     imagesBroken: 0,
   },
+  mathlayout: {
+    // Example 1 is a cols=auto flex row; Examples 2, 4 and 5 are grids.
+    min: { h2: 6, katex: 15, smilesSvg: 5, layoutGrids: 3, layoutCells: 16 },
+    errorBlocks: 0,
+    imagesBroken: 0,
+    katexWithDollar: 0,
+  },
   skill: {
     min: { skillCard: 1 },
     errorBlocks: 0,

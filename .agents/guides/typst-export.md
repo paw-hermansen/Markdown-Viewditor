@@ -150,19 +150,33 @@ viewer-style red error block (`typst/error.ts`), never a silent hole.
 Inline and block math are KaTeX renders rasterized to PNG with the theme's ink
 (color math for dark themes), `targetFontSize = bodyTextSizePx` so formulas sit
 at the size the viewer shows them, `trimToInk: false` (trimmed ink shifts
-baselines), `matchDomInk: true`, and `layoutWidthPx: 718` for block-math line
-breaking. `matchDomInk` rescales the capture uniformly so its ink matches the
-live `.katex` DOM box — WebKit's real layout is the size oracle (the viewer),
-because `html2canvas-pro` draws text from canvas metrics whose advances drift
-from the DOM layout and inflate KaTeX's tight spans (the typeset PDF's math
-measured ~15%+ over the viewer without it). The ODT/DOCX raster paths leave
-`matchDomInk` **off** on purpose: their size calibration
-(`bodyPt × 4/3 ÷ 1.21`) was tuned against the drifting capture and the two
-errors cancel — flipping it there would shift every formula (retune to
-`bodyPt × 4/3` if it is ever enabled). A PNG LRU is keyed by all render
-options (source, size, ink, theme). Math fonts are KaTeX's (the viewer uses
-the same), so glyph shapes match; body-font differences around them are
-expected.
+baselines), and `matchDomInk: true`. `matchDomInk` rescales the capture
+uniformly so its ink matches the live `.katex` DOM box — WebKit's real layout
+is the size oracle (the viewer), because `html2canvas-pro` draws text from
+canvas metrics whose advances drift from the DOM layout and inflate KaTeX's
+tight spans (the typeset PDF's math measured ~15%+ over the viewer without
+it). For display math the DOM width is the union of the `.katex-html > .base`
+formula boxes and `.tag` number (the `.katex` block itself is the full layout
+width). The ODT/DOCX raster paths leave `matchDomInk` **off** on purpose:
+their size calibration (`bodyPt × 4/3 ÷ 1.21`) was tuned against the drifting
+capture and the two errors cancel — flipping it there would shift every
+formula (retune to `bodyPt × 4/3` if it is ever enabled). A PNG LRU is keyed
+by all render options (source, size, ink, theme, display sizing, tag
+placement). Math fonts are KaTeX's (the viewer uses the same), so glyph shapes
+match; body-font differences around them are expected.
+
+**Display-math sizing.** Display math passes `compactDisplay: true` (drops
+the page-like block margins and vertical capture padding, leaving a tight
+line-box bitmap) and `intrinsicDisplay: "auto"`: untagged formulas shrink-wrap
+to their content width and are positioned by `#align(align, image(…))`, while
+tagged formulas keep the layout box (`layoutWidthPx`, the page content width
+718.1 or the layout cell's content width) so `\tag{}` lands at the container
+edge and pair mode (`katex-pair`, matched to the viewer's
+`math-tag-fit.ts`) takes over when the formula + two tag boxes do not fit. A
+tagged formula inside a natural/auto-width layout cell instead captures with
+`intrinsicDisplay: true, hugTag: true` (static/hugging tag, like the viewer's
+hug-cell CSS). Formulas wider than the page/cell clamp through the shared
+`fitFrameToPage`.
 
 Before the sequential walk starts, `generateTypst` batch-renders every
 formula the token tree contains through `warmMathRasterCache` (one
@@ -177,6 +191,23 @@ PNG cache (Phase 5 of the raster path plan): a session LRU keyed on the
 options AND a capture-environment fingerprint (zoom, devicePixelRatio,
 document stylesheet hash), so captures safely survive export runs —
 zoom/theme drift produces different keys instead of stale hits.
+
+### 5.1 Layout cells and `cols=auto` geometry
+
+`layoutCellContent` (`typst/blocks.ts`) gives each layout cell its real content
+width: for fully numeric grid tracks the spanned share of the page column
+minus the table cell inset (`pageContent × spannedWeight / totalWeight − gap`,
+with `gap` = the `gap/2` inset on both sides). Baked alignment and equation-tag
+margins therefore line up with the cell's content edges. If any track is
+natural (`cols=auto`, `width=auto`, or a mixed `1fr, auto, 1fr` grid where the
+fr shares depend on the auto content) the cell is marked
+`ctx.cellNaturalWidth` with the page width kept only as a clamp upper bound;
+display math in those cells captures intrinsically (tagged math hugs its
+number). `cols=auto` rows are fit-content rows — `#align(rowAlign,
+block(width: auto, table(…)))` — with `column-gutter` / `row-gutter` equal to
+the gap and `inset: 0` for non-border rows (bordered rows keep the half-gap
+cell padding box model). Cell align/valign/colspan and per-cell strokes still
+come from the shared resolved grid; container `align` positions the whole row.
 
 ### 6. Determinism
 

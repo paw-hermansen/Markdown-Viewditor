@@ -157,19 +157,41 @@ tests only pin API shape.
 - Each formula's capture root carries `counter-reset: katexEqnNo
 mmlEqnNo` — equation numbers restart per formula exactly as in single
   captures (a shared batch canvas cannot inherit the host reset).
-- **Alignment is baked into the capture.** Display bitmaps span the layout
-  width so `\tag{}` lands at the page edge; the formula's flush direction
-  is part of the pixels. `prepareMathPng` stamps `data-align`/`data-tag` on
-  the wrapper (the `math-tags.ts` pass — see "Display-Math Equation
-  Numbers") and `CAPTURE_HOST_STYLE` mirrors the viewer's markdown.css
-  rules (the capture host is outside `.viewer-content`) — keep the two in
-  sync (pinned by `katex/__tests__/align-styles.test.ts`). The right-side
-  tag joins the line box (`position: static`, `:not(.leqno)`) so the
-  right-flush formula ends before it, and `align=left`'s number is flex-
-  pinned to the page edge exactly as in the viewer. The pair-mode JS switch
-  is deliberately absent from the host: no JS runs there, so tagged captures
-  keep the stock margin placement the export engines place bitmaps for.
-  `mathPngCacheKey` keys on `align` for exactly this reason.
+- **Alignment is baked into the capture, with boxed and intrinsic display
+  sizing.** Boxed display bitmaps (default; `intrinsicDisplay` false/unset)
+  span the layout width so `\tag{}` lands at the page edge; the formula's
+  flush direction is part of the pixels. `intrinsicDisplay: true`
+  shrink-wraps the wrapper to its content width (a tagged intrinsic formula
+  gets `data-hug-tag` static placement); `"auto"` shrink-wraps untagged
+  formulas while keeping tagged formulas boxed. `compactDisplay: true` drops
+  display block margins/padding (`data-compact-display`) for a tight line-box
+  bitmap. `prepareMathPng` stamps `data-align`/`data-tag` on the wrapper (the
+  `math-tags.ts` pass — see "Display-Math Equation Numbers").
+  `CAPTURE_HOST_STYLE` mirrors the viewer's markdown.css rules (the capture
+  host is outside `.viewer-content`) — keep the two in sync (pinned by
+  `katex/__tests__/align-styles.test.ts`). The right-side tag joins the line
+  box (`position: static`, `:not(.leqno)`) so the right-flush formula ends
+  before it, and `align=left`'s number is flex-pinned to the page edge exactly
+  as in the viewer. The **pair-mode JS switch now runs in the host too**:
+  after fonts/layout settle (and before `measureCaptureGeometry`) the single
+  and batch paths call `shouldPairMathTag` and toggle `katex-pair`, matching
+  the viewer when a centered formula + two tag boxes will not fit.
+  `mathPngCacheKey` lists `align`, `hugTag`, `intrinsicDisplay` and
+  `compactDisplay` for exactly these reasons.
+- **Visual bounds skip non-paint geometry.** `measureMathVisualBounds`
+  ignores `display:none` / `visibility:hidden` / `opacity:0` / fully
+  transparent (`color: transparent`) content and layout-only wrapper boxes;
+  only painted boxes (background/border/SVG/replaced) and elements with
+  direct visible text contribute element rects. This keeps mhchem's
+  transparent `\rlap` phantom `X` (`.rlap > .inner`) and KaTeX's `.vlist-s`
+  spacer column out of the capture bounds; inline horizontal cropping stays
+  symmetric so the KaTeX box advance (spacing before following punctuation)
+  is preserved. Intrinsic display captures also strip their horizontal safety
+  buffer. Regression: `math-render.test.ts` (`measureMathVisualBounds`,
+  `analyzeCapture`). ODT/DOCX display math passes the same
+  `intrinsicDisplay: "auto"` + `compactDisplay: true` options (untagged tight,
+  tagged boxed; paragraph alignment positions frames), while inline raster
+  framing/calibration and `matchDomInk: false` stay unchanged.
 - **`warmMathRasterCache(items)`** pre-renders a formula set (batched) so
   sequential per-formula calls hit the cache; entries land in the
   **cross-export PNG cache** (Phase 5): a session LRU keyed on the

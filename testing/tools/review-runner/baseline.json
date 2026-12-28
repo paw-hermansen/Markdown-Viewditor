@@ -123,6 +123,18 @@
     "7.16-pdf-layout": {
       "digest": "sha256:7d725f9b893808a1e4cad9d86e5d7a4a40bffe71041bb94b73d8f501e0c00e5c",
       "file": "7.16-pdf-layout/Layout.pdf"
+    },
+    "7.16-pdf-mathlayout": {
+      "digest": "sha256:91de39f372fbbdd0f0699b59ab1ded020e8339a2b7fa7eeb8a79f2189719274f",
+      "file": "7.16-pdf-mathlayout/MathLayout-PdfRegressions.pdf"
+    },
+    "7.16-odt-mathlayout-raster": {
+      "digest": "sha256:3971a4b1c92eb209b53aafb1509157c1ae7673c899f256a495a1061d2056ac02",
+      "file": "7.16-odt-mathlayout-raster/MathLayout-PdfRegressions.odt"
+    },
+    "7.16-docx-mathlayout-raster": {
+      "digest": "sha256:520fce5449e2f26763007f0a72335c2a40620b854781722968b2151c0ece10a7",
+      "file": "7.16-docx-mathlayout-raster/MathLayout-PdfRegressions.docx"
     }
   }
 }

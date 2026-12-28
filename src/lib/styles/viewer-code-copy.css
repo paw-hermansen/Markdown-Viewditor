@@ -1,0 +1,127 @@
+/* Viewer-only Copy control for Markdown code blocks.
+   Kept out of markdown.css on purpose: that stylesheet is shared with the
+   exported HTML/HTML-bundle documents, which must never show app chrome. */
+.viewer-content .code-copy-block {
+  position: relative;
+  margin-bottom: 1em;
+}
+
+/* Margin ownership moves to the shell so wrapping does not change spacing. */
+.viewer-content .code-copy-block > pre {
+  margin-bottom: 0;
+}
+
+.viewer-content .code-copy-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1);
+  min-width: 28px;
+  min-height: 28px;
+  padding: var(--space-1) 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-sans);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  /* Hidden visually, still tabbable and in the accessibility tree. */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+
+.viewer-content .code-copy-btn:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.viewer-content .code-copy-btn.is-copied {
+  color: var(--accent-success);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.viewer-content .code-copy-btn.is-error {
+  color: var(--accent-danger);
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.viewer-content .code-copy-btn.is-pending {
+  cursor: progress;
+}
+
+.viewer-content .code-copy-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.viewer-content .code-copy-label:empty {
+  display: none;
+}
+
+.viewer-content .code-copy-label {
+  white-space: nowrap;
+}
+
+/* Keyboard focus reveals the control and its focus ring. */
+.viewer-content .code-copy-block:focus-within > .code-copy-btn,
+.viewer-content .code-copy-block.is-revealed > .code-copy-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Hover reveal only on devices that can actually hover. Tap-reveal below
+   handles touch screens and hybrid touch laptops without sticky :hover. */
+@media (hover: hover) {
+  .viewer-content .code-copy-block:hover > .code-copy-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Touch-only devices have no hover to discover the control: keep it visible
+   at rest, slightly quieter than the active state. */
+@media (hover: none) {
+  .viewer-content .code-copy-block > .code-copy-btn {
+    opacity: 0.72;
+    pointer-events: auto;
+  }
+
+  .viewer-content .code-copy-block > .code-copy-btn:hover,
+  .viewer-content .code-copy-block:focus-within > .code-copy-btn,
+  .viewer-content .code-copy-block.is-revealed > .code-copy-btn,
+  .viewer-content .code-copy-block > .code-copy-btn.is-copied,
+  .viewer-content .code-copy-block > .code-copy-btn.is-error {
+    opacity: 1;
+  }
+}
+
+/* Comfortable touch target, including hybrid laptops with a touch screen. */
+@media (any-pointer: coarse) {
+  .viewer-content .code-copy-btn {
+    top: var(--space-1);
+    right: var(--space-1);
+    min-width: 44px;
+    min-height: 44px;
+    padding: var(--space-2);
+  }
+}
+
+@media print {
+  .viewer-content .code-copy-btn {
+    display: none;
+  }
+}

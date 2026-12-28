@@ -179,7 +179,7 @@ describe("layout export sizing regressions", () => {
   it("sizes DOCX diagrams and raster math from their real content in cols=auto", async () => {
     const xml = await docxContent(USER_EXAMPLE, {
       "docx.rasterizeMath": true,
-      "docx.rasterizeSvg": false,
+      "docx.vectorSvg": true,
     });
     const widths = docxFrameWidths(xml);
     // Page-space natural widths at the 642.5px DOCX content width:
@@ -196,13 +196,13 @@ describe("layout export sizing regressions", () => {
     const vector = docxFrameWidths(
       await docxContent(USER_EXAMPLE, {
         "docx.rasterizeMath": true,
-        "docx.rasterizeSvg": false,
+        "docx.vectorSvg": true,
       }),
     );
     const raster = docxFrameWidths(
       await docxContent(USER_EXAMPLE, {
         "docx.rasterizeMath": true,
-        "docx.rasterizeSvg": true,
+        "docx.vectorSvg": false,
       }),
     );
     expect(raster).toHaveLength(vector.length);
@@ -252,7 +252,7 @@ describe("layout export sizing regressions", () => {
     expect(docxGridCol(docxVector, 1)).toBeGreaterThan(240);
     const docxRaster = await docxContent(src, {
       "docx.rasterizeMath": true,
-      "docx.rasterizeSvg": false,
+      "docx.vectorSvg": true,
     });
     expect(docxGridCol(docxRaster, 1)).toBeGreaterThan(240);
     expect(docxFrameWidths(docxRaster)[0]).toBeCloseTo(32, 0);

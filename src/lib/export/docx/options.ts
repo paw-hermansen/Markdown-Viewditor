@@ -6,18 +6,19 @@ import { OPTION_INCLUDE_FRONTMATTER } from "../frontmatter-card";
  *
  * - `docx.rasterizeMath` selects PNG math vs **OMML** (not MathML — DOCX has
  *   no native MathML form).
- * - `docx.rasterizeSvg` defaults to **true** (PNG-only diagrams/images — the
- *   safe default). Turning it off embeds SVG + PNG fallback (svgBlip).
+ * - `docx.vectorSvg` is the dialog's "Keep vector SVG" toggle: it defaults
+ *   to **false** (PNG-only diagrams/images — the safe default). Turning it
+ *   on embeds SVG + PNG fallback (svgBlip).
  */
 export const OPTION_DOCX_RASTERIZE_MATH = "docx.rasterizeMath";
-export const OPTION_DOCX_RASTERIZE_SVG = "docx.rasterizeSvg";
+export const OPTION_DOCX_VECTOR_SVG = "docx.vectorSvg";
 export const OPTION_DOCX_RASTER_RESOLUTION = "docx.rasterResolution";
 export const OPTION_DOCX_INCLUDE_FRONTMATTER = `docx.${OPTION_INCLUDE_FRONTMATTER}`;
 export const OPTION_DOCX_DIAGRAM_THEMES = "docx.diagramThemes";
 
 export interface ExportOptions {
   [OPTION_DOCX_RASTERIZE_MATH]?: boolean;
-  [OPTION_DOCX_RASTERIZE_SVG]?: boolean;
+  [OPTION_DOCX_VECTOR_SVG]?: boolean;
   [OPTION_DOCX_RASTER_RESOLUTION]?: 1 | 2 | 3 | 4;
   [OPTION_DOCX_INCLUDE_FRONTMATTER]?: boolean;
   [OPTION_DOCX_DIAGRAM_THEMES]?: boolean;
@@ -38,11 +39,9 @@ export function readOptions(
       opts?.[OPTION_DOCX_RASTERIZE_MATH],
       false,
     ),
-    // PNG-only is the compatibility-safe default (EXPORT-PLAN 8.3 rule 14).
-    [OPTION_DOCX_RASTERIZE_SVG]: asBool(
-      opts?.[OPTION_DOCX_RASTERIZE_SVG],
-      true,
-    ),
+    // PNG-only is the compatibility-safe default (EXPORT-PLAN 8.3 rule 14);
+    // the opt-in vector mode adds SVG + PNG fallback on top.
+    [OPTION_DOCX_VECTOR_SVG]: asBool(opts?.[OPTION_DOCX_VECTOR_SVG], false),
     [OPTION_DOCX_RASTER_RESOLUTION]: asRes(
       opts?.[OPTION_DOCX_RASTER_RESOLUTION],
       2,

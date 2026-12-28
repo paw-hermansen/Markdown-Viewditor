@@ -15,7 +15,8 @@ import type { ExportContext, OptionDef, OptionGroup } from "./types";
 export interface NeutralDocumentOptionIds {
   includeFrontmatter: string;
   rasterizeMath: string;
-  rasterizeSvg: string;
+  /** The engine's SVG toggle (ODT: rasterize; DOCX: keep vector SVG). */
+  svgOption: string;
   diagramThemes: string;
   rasterResolution: string;
 }
@@ -30,9 +31,15 @@ export interface NeutralDocumentOptionCopy {
   svgGroupLabel: string;
   /** What rasterizing math means for this engine (MathML vs OMML). */
   mathHint: string;
-  /** What rasterizing SVG/diagrams means for this engine. */
+  /**
+   * The SVG toggle's label. The toggle's polarity is per engine: ODT's
+   * "Rasterize as PNG images" is checked to rasterize; DOCX's vector toggle
+   * is checked to keep SVG alongside the PNG fallback.
+   */
+  svgLabel: string;
+  /** What the SVG toggle means for this engine (on/off states). */
   svgHint: string;
-  /** Recommended default of the SVG rasterization toggle (DOCX: PNG-only, on). */
+  /** Default state of the SVG toggle. */
   svgDefault: boolean;
   /** What the raster resolution shapes in this engine. */
   resolutionHint: string;
@@ -98,8 +105,8 @@ export function neutralDocumentOptionGroups(args: {
       label: copy.svgGroupLabel,
       options: [
         {
-          id: ids.rasterizeSvg,
-          label: "Rasterize as PNG images",
+          id: ids.svgOption,
+          label: copy.svgLabel,
           hint: copy.svgHint,
           kind: "toggle",
           value: copy.svgDefault,

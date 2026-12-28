@@ -26,7 +26,7 @@ import {
   OPTION_DOCX_INCLUDE_FRONTMATTER,
   OPTION_DOCX_RASTER_RESOLUTION,
   OPTION_DOCX_RASTERIZE_MATH,
-  OPTION_DOCX_RASTERIZE_SVG,
+  OPTION_DOCX_VECTOR_SVG,
   OPTION_ODT_DIAGRAM_THEMES,
   OPTION_ODT_INCLUDE_FRONTMATTER,
   OPTION_RASTER_RESOLUTION,
@@ -82,7 +82,13 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
   [OPTION_ODT_INCLUDE_FRONTMATTER]: booleanSetting("odtIncludeFrontmatter"),
   [OPTION_ODT_DIAGRAM_THEMES]: booleanSetting("odtDiagramThemes"),
   [OPTION_DOCX_RASTERIZE_MATH]: booleanSetting("docxRasterizeMath"),
-  [OPTION_DOCX_RASTERIZE_SVG]: booleanSetting("docxRasterizeSvg"),
+  // The dialog toggle is "Keep vector SVG" (true = SVG + PNG fallback). The
+  // persisted setting keeps its historical meaning (`docxRasterizeSvg` true =
+  // PNG-only), so existing users' saved choices survive the checkbox flip.
+  [OPTION_DOCX_VECTOR_SVG]: {
+    get: () => !settingsState.docxRasterizeSvg,
+    set: (value) => updateSetting("docxRasterizeSvg", !value),
+  },
   [OPTION_DOCX_RASTER_RESOLUTION]: {
     get: () => settingsState.docxRasterResolution,
     set: (value) => {

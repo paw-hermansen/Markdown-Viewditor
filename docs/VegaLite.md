@@ -1465,7 +1465,7 @@ charts are embedded, so exported files have no external dependencies.
 | HTML   | Charts are inline vector SVG — fully self-contained                                                                         |
 | PDF    | Vector SVG — prints cleanly at any resolution. Charts wider than the page content width are scaled down to fit it; charts are never split across pages |
 | ODT    | Charts embedded as vector SVG; the shared "SVG images & Mermaid diagrams" → "Rasterize as PNG images" option converts them to PNG. On render failure the source is kept as a code block |
-| DOCX   | Charts embedded as PNG images by default (the safe Word-compatible mode); the opt-in `docx.rasterizeSvg=false` mode embeds vector SVG with a PNG fallback for older Word versions |
+| DOCX   | Charts embedded as PNG images by default (the safe Word-compatible mode); the opt-in "Keep vector SVG (PNG fallback for older viewers)" toggle embeds vector SVG with a PNG fallback for older Word versions |
 
 ## Reference
 

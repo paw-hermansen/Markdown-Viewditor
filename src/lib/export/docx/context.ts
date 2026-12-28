@@ -8,7 +8,7 @@ import type { InvokeImpl } from "../assets";
 import type { CellFallback } from "$lib/extensions/cell-fallback";
 import {
   OPTION_DOCX_RASTERIZE_MATH,
-  OPTION_DOCX_RASTERIZE_SVG,
+  OPTION_DOCX_VECTOR_SVG,
   OPTION_DOCX_RASTER_RESOLUTION,
   type ExportOptions,
 } from "./options";
@@ -104,7 +104,8 @@ export interface DocxBuildContext {
 
   // Derived from `options`, hoisted for direct renderer access.
   rasterizeMath: boolean;
-  rasterizeSvgFlag: boolean;
+  /** Opt-in vector mode: SVG + PNG fallback (false = PNG-only, the default). */
+  vectorSvgFlag: boolean;
   rasterScale: number;
   mathTargetFontSize: number;
 
@@ -164,7 +165,7 @@ export function createBuildContext(input: {
     vegaLiteDirectiveStateMap: input.vegaLiteDirectiveStateMap ?? [],
     filePath: input.filePath ?? null,
     rasterizeMath: !!options[OPTION_DOCX_RASTERIZE_MATH],
-    rasterizeSvgFlag: !!options[OPTION_DOCX_RASTERIZE_SVG],
+    vectorSvgFlag: !!options[OPTION_DOCX_VECTOR_SVG],
     rasterScale: options[OPTION_DOCX_RASTER_RESOLUTION] ?? 2,
     // Target font size for rasterized math. Calibration (validated against
     // the ODT exporter's 11px for its 10pt body): KaTeX renders at

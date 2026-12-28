@@ -612,7 +612,7 @@ nonsense
 | HTML   | Diagrams are inline SVG — fully self-contained                                                                                                                                             |
 | PDF    | Vector SVG — prints cleanly at any resolution. Diagrams wider than the page content width are scaled down to fit it, including `fitToWidth=false` ones                                     |
 | ODT    | Diagrams embedded as vector SVG; the shared "SVG images & Mermaid diagrams" → "Rasterize as PNG images" option converts them to PNG. On render failure the source is kept as a code block. |
-| DOCX   | Diagrams embedded as PNG by default ("Rasterize as PNG images" off: SVG with a PNG fallback).                                                                                              |
+| DOCX   | Diagrams embedded as PNG by default; the opt-in "Keep vector SVG (PNG fallback for older viewers)" toggle embeds SVG with a PNG fallback.                                                 |
 
 Diagram colors in each format are covered in
 [Themes in exports](#themes-in-exports).

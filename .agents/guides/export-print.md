@@ -354,7 +354,7 @@ The load-bearing ones:
   two adjacent table blocks before joining. ODT tables are separate elements
   and do not need this separator.
 - **Inline drawings only** (`wp:inline`); images PNG/JPEG/GIF. SVG is
-  PNG-only by default (`docx.rasterizeSvg`, the safe default); its opt-in
+  PNG-only by default (`docx.vectorSvg` off, the safe default); its opt-in
   vector mode embeds `asvg:svgBlip` **with a mandatory PNG fallback blip**
   (the `|png` cache-key suffix in `media.ts` keeps that pairing from
   evicting the vector part — see `docx-svg.test.ts`).

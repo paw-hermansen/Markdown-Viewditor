@@ -225,12 +225,13 @@ describe("docxExporter option groups", () => {
     const svgOpt = groups.find(
       (g) => g.label === "SVG images, Mermaid diagrams, SMILES",
     )?.options[0];
-    // Math defaults to native OMML (off); SVG defaults to PNG-only (on) —
-    // the hints must advertise the same states.
+    // Math defaults to native OMML (off); the vector-SVG toggle defaults to
+    // off (PNG-only) — the hints must advertise the same states.
     expect(mathOpt?.value).toBe(false);
     expect(mathOpt?.hint).toMatch(/Off \(default\)/);
-    expect(svgOpt?.value).toBe(true);
-    expect(svgOpt?.hint).toMatch(/On \(default\)/);
+    expect(svgOpt?.label).toMatch(/Keep vector SVG/);
+    expect(svgOpt?.value).toBe(false);
+    expect(svgOpt?.hint).toMatch(/Off \(default\)/);
   });
 
   it("marks the default resolution choice", () => {
@@ -251,7 +252,7 @@ describe("docxExporter option groups", () => {
     expect(
       resolutionOpt?.disabledWhen?.({
         "docx.rasterizeMath": false,
-        "docx.rasterizeSvg": false,
+        "docx.vectorSvg": true,
       }) ?? false,
     ).toBe(false);
   });

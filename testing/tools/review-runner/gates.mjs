@@ -310,7 +310,7 @@ export async function gateDocx(file, entry) {
     } else {
       gates.push(gate("math as native equations (7.9)", omml > 0, `${omml} OMML`));
     }
-    if (entry.fixture === "mathchem" && entry.options?.["docx.rasterizeSvg"] === false) {
+    if (entry.fixture === "mathchem" && entry.options?.["docx.vectorSvg"] === true) {
       gates.push(
         gate(
           "vector diagrams with PNG fallback (7.10b)",

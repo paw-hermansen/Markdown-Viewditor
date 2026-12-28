@@ -2,7 +2,7 @@
  * Drawings, math, and diagrams for the DOCX exporter (EXPORT-PLAN 8.7/8.8).
  *
  * Everything visual becomes an inline `w:drawing` (rule 6 — never floating).
- * SVG-derived content is PNG-only by default (`docx.rasterizeSvg` on); the
+ * SVG-derived content is PNG-only by default (`docx.vectorSvg` off); the
  * opt-in vector mode embeds `asvg:svgBlip` **with its mandatory PNG fallback**
  * (rule 14 — a dual embed is the only SVG form OOXML has).
  */
@@ -274,10 +274,10 @@ async function dualEmbedDrawing(
 
 /**
  * Embed an SVG graphic (diagram fence, inline `<svg>`, `.svg` image) per the
- * `docx.rasterizeSvg` toggle:
+ * `docx.vectorSvg` toggle:
  *
- * - ON (default): PNG-only. Rasterization failure degrades to dual embed.
- * - OFF: SVG + PNG fallback (vector in Word 2016+, PNG everywhere else).
+ * - OFF (default): PNG-only. Rasterization failure degrades to dual embed.
+ * - ON: SVG + PNG fallback (vector in Word 2016+, PNG everywhere else).
  */
 export async function embedSvgGraphic(
   ctx: DocxBuildContext,
@@ -288,7 +288,7 @@ export async function embedSvgGraphic(
   cacheKey?: string,
   existingSvg?: ResolvedImage,
 ): Promise<string> {
-  if (ctx.rasterizeSvgFlag) {
+  if (!ctx.vectorSvgFlag) {
     const raster = await rasterizedDrawing(
       ctx,
       svgXml,

@@ -38,10 +38,8 @@ import {
 import { renderDiagramFence } from "./diagrams";
 import { renderCodeBlock } from "./highlight";
 import { barStrokeTypst } from "./theme";
-import {
-  isSourceOnlyFence,
-  sourceHighlightLanguage,
-} from "$lib/extensions/fence-options";
+import { sourceHighlightLanguage } from "$lib/extensions/fence-options";
+import { isSourceOnlyFenceAt } from "../resolve-options";
 import {
   renderMathBlock,
   resolveTokenMathOptions,
@@ -833,7 +831,11 @@ export async function renderTokens(
         const language = token.info.trim();
         const fenceLang = language.split(/\s+/)[0].toLowerCase();
         const sourceLine = token.map?.[0] ?? 0;
-        const sourceOnly = isSourceOnlyFence(language);
+        const sourceOnly = isSourceOnlyFenceAt(
+          language,
+          sourceLine,
+          ctx.directiveMaps,
+        );
 
         // ```math fences stay fence tokens (the katex plugin overrides
         // only the HTML renderer) — route them to math rendering, like the

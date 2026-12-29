@@ -180,6 +180,23 @@ export function getExtensionSchemaForLanguage(
   return schemas.get(lang);
 }
 
+/**
+ * Directive namespace for a fence language: the schema key the fence's
+ * extension reads directives from (`smi` → `smiles`, `vegalite` → `vega-lite`,
+ * `math` → `math`), or undefined for ordinary fences.
+ */
+export function getDirectiveNamespaceForLanguage(
+  language: string,
+): string | undefined {
+  const lang = language.trim().split(/\s+/)[0]?.toLowerCase() ?? "";
+  if (!lang) return undefined;
+  if (schemas.has(lang)) return lang;
+  for (const ext of extensions.values()) {
+    if (ext.triggerLanguages?.includes(lang)) return ext.id;
+  }
+  return undefined;
+}
+
 /** Reset all state (for tests). */
 export function resetExtensions(): void {
   extensions.clear();

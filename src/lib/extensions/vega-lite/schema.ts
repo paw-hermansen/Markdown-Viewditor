@@ -1,5 +1,6 @@
 import type { FenceOptionSchema } from "../types";
 import { mergeOptions } from "../directive-merge";
+import { SOURCE_OPTION } from "../fence-options";
 import {
   FIXED_DIAGRAM_THEME_NAMES,
   isDiagramScheme,
@@ -28,6 +29,7 @@ export type { DiagramScheme, FixedDiagramTheme };
  * for `paper`/`charcoal`.
  */
 export const VEGA_LITE_OPTIONS_SCHEMA: FenceOptionSchema = {
+  source: SOURCE_OPTION,
   align: {
     type: "string",
     default: "center",

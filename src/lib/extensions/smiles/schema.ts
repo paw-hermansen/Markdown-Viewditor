@@ -1,4 +1,5 @@
 import type { FenceOptionSchema } from "../types";
+import { SOURCE_OPTION } from "../fence-options";
 
 /**
  * Fence/directive options for SMILES structure blocks. Lives in its own
@@ -11,6 +12,7 @@ import type { FenceOptionSchema } from "../types";
  * library defaults — see .opencode/plans/smiles-extension.md.
  */
 export const SMILES_OPTIONS_SCHEMA: FenceOptionSchema = {
+  source: SOURCE_OPTION,
   align: {
     type: "string",
     default: "center",

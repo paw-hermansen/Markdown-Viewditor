@@ -1,4 +1,5 @@
 import type { FenceOptionSchema } from "../types";
+import { SOURCE_OPTION } from "../fence-options";
 import { MERMAID_THEME_OPTION_VALUES } from "./theme";
 
 /**
@@ -7,6 +8,7 @@ import { MERMAID_THEME_OPTION_VALUES } from "./theme";
  * the renderer or its side effects.
  */
 export const MERMAID_OPTIONS_SCHEMA: FenceOptionSchema = {
+  source: SOURCE_OPTION,
   align: {
     type: "string",
     default: "center",

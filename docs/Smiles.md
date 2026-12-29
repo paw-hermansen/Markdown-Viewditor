@@ -433,16 +433,17 @@ theme background, so `theme=auto` keeps following the app there.
 
 ## Showing the Source
 
-Add the `{source}` attribute to show a structure's **SMILES string**
-instead of rendering it. There is no SMILES grammar, so the source shows as
-plain code:
+Add the `{source}` attribute (or `{source=true}`) to show a structure's
+**SMILES string** instead of rendering it. There is no SMILES grammar, so the
+source shows as plain code:
 
 ```smiles {source}
 CC(=O)OC1=CC=CC=C1C(=O)O
 ```
 
-Without the attribute the fence renders as usual; a four-backtick outer
-fence does the same thing.
+Set it for every following SMILES fence with `<!-- smiles: source=true -->`;
+`<!-- smiles: !source -->` turns it off again. Without the attribute the
+fence renders as usual; a four-backtick outer fence does the same thing.
 
 ## Invalid SMILES
 

@@ -21,13 +21,13 @@ import {
   type DiagramPrepared,
 } from "../diagram-fence";
 import { measureCodeBlockWidth, measureLayoutCell } from "../layout-measure";
-import type { MermaidExportOptions } from "../resolve-options";
+import {
+  isSourceOnlyFenceAt,
+  type MermaidExportOptions,
+} from "../resolve-options";
 import type { SmilesRenderOptions } from "$lib/extensions/smiles/renderer";
 import type { VegaLiteRenderOptions } from "$lib/extensions/vega-lite/schema";
-import {
-  isSourceOnlyFence,
-  sourceHighlightLanguage,
-} from "$lib/extensions/fence-options";
+import { sourceHighlightLanguage } from "$lib/extensions/fence-options";
 import { HLJS_COLORS, highlightToLines } from "../highlight";
 import { getPrettyMode } from "$lib/highlight/pretty/mode";
 import { KATEX_OPTIONS_SCHEMA } from "$lib/extensions/katex/renderer";
@@ -553,8 +553,12 @@ async function measureDocxCellBlockWidth(
   if (token.type !== "fence") return null;
   const language = token.info.trim();
   const fenceLang = language.split(/\s+/)[0].toLowerCase();
-  const sourceOnly = isSourceOnlyFence(language);
   const sourceLine = token.map?.[0] ?? 0;
+  const sourceOnly = isSourceOnlyFenceAt(
+    language,
+    sourceLine,
+    ctx.directiveMaps,
+  );
 
   if (!sourceOnly && fenceLang === "math") {
     const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);
@@ -1047,7 +1051,12 @@ export async function renderTokens(
       case "fence": {
         const language = token.info.trim();
         const fenceLang = language.split(/\s+/)[0].toLowerCase();
-        const sourceOnly = isSourceOnlyFence(language);
+        const sourceLine = token.map?.[0] ?? 0;
+        const sourceOnly = isSourceOnlyFenceAt(
+          language,
+          sourceLine,
+          ctx.directiveMaps,
+        );
         // Fenced math blocks route to math rendering (ODT parity).
         if (!sourceOnly && fenceLang === "math") {
           const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);

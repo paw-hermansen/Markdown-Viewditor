@@ -39,6 +39,10 @@ import {
   loadExtensionsForContent,
 } from "$lib/extensions/registry";
 import { isSourceOnlyFence } from "$lib/extensions/fence-options";
+import {
+  buildDirectiveMaps,
+  lookupFenceDirectiveState,
+} from "$lib/extensions/directives";
 import { applyPrettyToChars } from "$lib/highlight/pretty/apply";
 import type { PrettyMode } from "$lib/types";
 import {
@@ -498,6 +502,7 @@ function buildCodeSegment(
   starts: number[],
   state: ScanState,
   pretty: PrettyMode,
+  sourceOnly: boolean,
 ): SegmentData | null {
   const segStart = token.map
     ? Math.max(state.cursor, starts[token.map[0]] ?? state.cursor)
@@ -525,7 +530,7 @@ function buildCodeSegment(
   // to chars carrying the full source extent — so a source match for `Nat`
   // highlights the visible `ℕ` and Replace still rewrites the source.
   const chars =
-    pretty !== "off" && token.type === "fence" && !isSourceOnlyFence(token.info)
+    pretty !== "off" && token.type === "fence" && !sourceOnly
       ? applyPrettyToChars(
           scanned,
           token.info.trim().split(/\s+/)[0].toLowerCase(),
@@ -592,6 +597,12 @@ export function buildVisibleProjection(
   const isGeneratedFence = options.isGeneratedFence ?? defaultIsGeneratedFence;
   const pretty = options.pretty ?? "off";
   const starts = lineStarts(source);
+  // Directive-set source flags participate in the projection the same way
+  // fence-level `{source}` attrs do. Built once per projection, only when
+  // the source can actually contain a directive.
+  const directiveMaps = source.includes("<!--")
+    ? buildDirectiveMaps(source)
+    : null;
   const state: ScanState = { cursor: 0 };
   const text: string[] = [];
   const spans: SourceSpan[] = [];
@@ -669,16 +680,26 @@ export function buildVisibleProjection(
       appendSegment(buildInlineSegment(token, source, starts, state));
     } else if (token.type === "fence" || token.type === "code_block") {
       const lang = token.info.trim().split(/\s+/)[0].toLowerCase();
-      // `{source}` fences render their content as code — visible text, so
-      // never "generated".
+      const sourceOnly =
+        token.type === "fence" &&
+        isSourceOnlyFence(
+          token.info,
+          directiveMaps && token.map
+            ? lookupFenceDirectiveState(directiveMaps, token.info, token.map[0])
+            : undefined,
+        );
+      // `{source}` (or directive-set source) fences render their content as
+      // code — visible text, so never "generated".
       if (
         token.type === "fence" &&
         lang &&
-        !isSourceOnlyFence(token.info) &&
+        !sourceOnly &&
         isGeneratedFence(lang)
       )
         continue;
-      appendSegment(buildCodeSegment(token, source, starts, state, pretty));
+      appendSegment(
+        buildCodeSegment(token, source, starts, state, pretty, sourceOnly),
+      );
     }
   }
 

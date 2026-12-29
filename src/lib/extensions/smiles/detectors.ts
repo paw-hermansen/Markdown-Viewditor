@@ -9,7 +9,7 @@ registerFeatureDetectors({
   // GitHub does not render SMILES fences, so the feature belongs to the
   // app-specific `advanced` level only (same placement as chemical-formulas).
   presets: { advanced: true },
-  detect(tokens) {
-    return fenceLinesByLanguage(tokens, ["smiles", "smi"]);
+  detect(tokens, env) {
+    return fenceLinesByLanguage(tokens, ["smiles", "smi"], env);
   },
 });

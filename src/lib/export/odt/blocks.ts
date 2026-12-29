@@ -45,13 +45,13 @@ import {
   type DiagramPrepared,
 } from "../diagram-fence";
 import { measureCodeBlockWidth, measureLayoutCell } from "../layout-measure";
-import type { MermaidExportOptions } from "../resolve-options";
+import {
+  isSourceOnlyFenceAt,
+  type MermaidExportOptions,
+} from "../resolve-options";
 import type { SmilesRenderOptions } from "$lib/extensions/smiles/renderer";
 import type { VegaLiteRenderOptions } from "$lib/extensions/vega-lite/schema";
-import {
-  isSourceOnlyFence,
-  sourceHighlightLanguage,
-} from "$lib/extensions/fence-options";
+import { sourceHighlightLanguage } from "$lib/extensions/fence-options";
 import type { OdtBuildContext } from "./context";
 import {
   renderMathObject,
@@ -312,8 +312,12 @@ async function measureOdtCellBlockWidth(
   if (token.type !== "fence") return null;
   const language = token.info.trim();
   const fenceLang = language.split(/\s+/)[0].toLowerCase();
-  const sourceOnly = isSourceOnlyFence(language);
   const sourceLine = token.map?.[0] ?? 0;
+  const sourceOnly = isSourceOnlyFenceAt(
+    language,
+    sourceLine,
+    ctx.directiveMaps,
+  );
 
   if (!sourceOnly && fenceLang === "math") {
     const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);
@@ -852,14 +856,18 @@ export async function renderTokens(
       case "fence": {
         const language = token.info.trim();
         const fenceLang = language.split(/\s+/)[0].toLowerCase();
-        const sourceOnly = isSourceOnlyFence(language);
+        const sourceLine = token.map?.[0] ?? 0;
+        const sourceOnly = isSourceOnlyFenceAt(
+          language,
+          sourceLine,
+          ctx.directiveMaps,
+        );
         // Fenced math blocks (```math ... ```) stay as fence tokens
         // because @vscode/markdown-it-katex only overrides the HTML
         // renderer, not the token type. Route them to math rendering.
         if (!sourceOnly && fenceLang === "math") {
           // Fence attrs ({key=val}) merged with HTML comment directives.
           const fenceOpts = fenceAttrs(language, KATEX_OPTIONS_SCHEMA);
-          const sourceLine = token.map?.[0] ?? 0;
           parts.push(
             await renderMathObject(
               ctx,

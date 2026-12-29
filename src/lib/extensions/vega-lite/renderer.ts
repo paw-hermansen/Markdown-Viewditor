@@ -3,6 +3,7 @@ import { getAppTheme, type AppThemeInfo } from "$lib/utils/diagram-colors";
 
 import { resolveFenceTokenOptions } from "../fence-resolve";
 import { isSourceOnlyFence } from "../fence-options";
+import { getFenceDirectiveState } from "../directives";
 import { errorBlock } from "../fence-blocks";
 import {
   appThemeSnapshotFromEnv,
@@ -74,10 +75,15 @@ function cacheKey(
   ]);
 }
 
-function isVegaLiteFence(token: VegaLiteFenceToken): boolean {
+function isVegaLiteFence(
+  token: VegaLiteFenceToken,
+  env: Record<string, unknown>,
+  idx: number,
+): boolean {
   if (token.type !== "fence") return false;
   const info = token.info ?? "";
-  if (isSourceOnlyFence(info)) return false;
+  if (isSourceOnlyFence(info, getFenceDirectiveState(env, info, idx)))
+    return false;
   const language = info.trim().split(/\s+/)[0]?.toLowerCase();
   return language === "vega-lite" || language === "vegalite";
 }
@@ -268,7 +274,7 @@ async function preRenderPass(
   const queuedKeys = new Set<string>();
   for (let idx = 0; idx < tokens.length; idx++) {
     const token = tokens[idx];
-    if (!isVegaLiteFence(token)) continue;
+    if (!isVegaLiteFence(token, env, idx)) continue;
 
     const content = token.content ?? "";
     const options = narrowVegaLiteOptions(

@@ -121,7 +121,8 @@ than code. These IDs are reserved: the syntax highlighter never sees them.
 ### Showing the Source
 
 To display an extension block's source instead of rendering it, add the
-`{source}` attribute after the language:
+`{source}` attribute after the language (the explicit `{source=true}` form is
+equivalent):
 
 ````markdown
 ```math {source}
@@ -139,6 +140,10 @@ The source is highlighted wherever a grammar exists: `math` as LaTeX,
 `vega-lite` as JSON, and `mermaid` with the Mermaid source grammar. `smiles`
 has no source grammar and appears as plain code; `:::` layout blocks have no
 source form.
+
+Set it positionally for the following blocks with the block's directive, for
+example `<!-- mermaid: source=true -->`; `source=false` or `!source` turns it
+back off.
 
 A `{source}` fence behaves like an ordinary code block everywhere, including
 find and replace. As shortcuts, you can also tag the block with a plain

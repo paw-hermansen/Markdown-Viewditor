@@ -1,5 +1,10 @@
 import type { FenceOptionSchema } from "$lib/extensions/types";
-import { lookupDirectiveState } from "$lib/extensions/directives";
+import {
+  lookupDirectiveState,
+  lookupFenceDirectiveState,
+  type DirectiveStateMaps,
+} from "$lib/extensions/directives";
+import { isSourceOnlyFence } from "$lib/extensions/fence-options";
 import { mergeOptions } from "$lib/extensions/directive-merge";
 import {
   applyCellFallbacks,
@@ -35,6 +40,22 @@ export interface FenceOptionSource {
   directiveStateMap: Array<[number, Record<string, unknown>]>;
   /** The enclosing layout cell's fallbacks (§6.3) — the one transport. */
   cell?: CellFallback;
+}
+
+/**
+ * Whether a fence shows its source instead of rendering, resolving explicit
+ * `{source}` attrs over the namespace's positional directive state at the
+ * fence's source line (the export mirror of `isSourceOnlyFence` + env state).
+ */
+export function isSourceOnlyFenceAt(
+  info: string,
+  sourceLine: number,
+  directives: DirectiveStateMaps,
+): boolean {
+  return isSourceOnlyFence(
+    info,
+    lookupFenceDirectiveState(directives, info, sourceLine),
+  );
 }
 
 /**

@@ -374,16 +374,18 @@ Unrecognized commands render as a compact inline error message instead of crashi
 
 ## Showing the Source
 
-Add the `{source}` attribute to a math fence to show the formula **source**
-instead of typesetting it — highlighted as LaTeX:
+Add the `{source}` attribute (or `{source=true}`) to a math fence to show the
+formula **source** instead of typesetting it — highlighted as LaTeX:
 
 ```math {source}
 e^{i\pi} + 1 = 0
 ```
 
-Without the attribute the same fence typesets as usual. (The examples above
-use an older workaround — a four-backtick outer fence — which also still
-works, as does tagging the block ` ```latex ` directly.)
+Set it for every following math fence with `<!-- math: source=true -->`;
+`<!-- math: !source -->` turns it off again. Without the attribute the same
+fence typesets as usual. (The examples above use an older workaround — a
+four-backtick outer fence — which also still works, as does tagging the block
+` ```latex ` directly.)
 
 ## $\KaTeX$ Reference
 

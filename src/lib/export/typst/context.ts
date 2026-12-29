@@ -10,6 +10,7 @@
  */
 import type Token from "markdown-it/lib/token.mjs";
 import type { CellFallback } from "$lib/extensions/cell-fallback";
+import type { DirectiveStateMaps } from "$lib/extensions/directives";
 import type { InvokeImpl } from "../assets";
 import type { ResolvedImage } from "../images";
 import { HLJS_COLORS } from "../highlight";
@@ -95,6 +96,8 @@ export interface TypstBuildContext {
   mermaidDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   smilesDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   vegaLiteDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  /** Per-namespace directive line maps, keyed for language lookup. */
+  directiveMaps: DirectiveStateMaps;
   /** Document file path (Vega-Lite local image-href resolution). */
   filePath: string | null;
   /**
@@ -131,7 +134,7 @@ export function setCellFallback(
 export function createBuildContext(
   partial: Partial<TypstBuildContext> = {},
 ): TypstBuildContext {
-  return {
+  const ctx: TypstBuildContext = {
     warnings: [],
     assets: new Map(),
     images: new Map(),
@@ -183,8 +186,16 @@ export function createBuildContext(
     mermaidDirectiveStateMap: [],
     smilesDirectiveStateMap: [],
     vegaLiteDirectiveStateMap: [],
+    directiveMaps: { math: [], mermaid: [], smiles: [], "vega-lite": [] },
     filePath: null,
     cellNaturalWidth: false,
     ...partial,
   };
+  ctx.directiveMaps = {
+    math: ctx.mathDirectiveStateMap,
+    mermaid: ctx.mermaidDirectiveStateMap,
+    smiles: ctx.smilesDirectiveStateMap,
+    "vega-lite": ctx.vegaLiteDirectiveStateMap,
+  };
+  return ctx;
 }

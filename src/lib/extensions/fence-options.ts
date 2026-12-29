@@ -48,8 +48,8 @@ export function coerceValue(
   switch (def.type) {
     case "boolean": {
       if (typeof raw === "boolean") return { value: raw };
-      if (raw === "true" || raw === "1") return { value: true };
-      if (raw === "false" || raw === "0") return { value: false };
+      if (raw === "true" || raw === "1" || raw === 1) return { value: true };
+      if (raw === "false" || raw === "0" || raw === 0) return { value: false };
       return { value: def.default, fault: "invalid-boolean" };
     }
     case "number": {
@@ -137,15 +137,42 @@ export function extractBraceAttrs(info: string): string | null {
 }
 
 /**
- * Whether a fence carries the plugin-level `{source}` attribute: show the
- * fence's source instead of rendering it. Handled before extension dispatch
- * (`fence-plugin.ts`), so it never leaks into extension option schemas, and
- * consulted by the level warnings and the find/replace projection — a
- * source-shown fence is an ordinary code block everywhere.
+ * The plugin-level `source` flag. Declared in the extension schemas too so
+ * `<!-- mermaid: source=true -->` directives validate and accumulate it like
+ * any other option; `isSourceOnlyFence` resolves both layers.
  */
-export function isSourceOnlyFence(info: string): boolean {
+export const SOURCE_OPTION: FenceOptionSchema[string] = {
+  type: "boolean",
+  default: false,
+  description: "Show the fence source instead of rendering it",
+};
+
+/**
+ * Whether a fence shows its source instead of rendering. Explicit `{source}`
+ * fence attrs win; otherwise the extension namespace's positional directive
+ * state supplies the flag. Handled before extension dispatch
+ * (`fence-plugin.ts`) and consulted by pre-render passes, exports, level
+ * warnings and the find/replace projection — a source-shown fence is an
+ * ordinary code block everywhere.
+ */
+export function isSourceOnlyFence(
+  info: string,
+  directiveState?: Record<string, unknown>,
+): boolean {
   const raw = extractBraceAttrs(info);
-  return raw !== null && parseAttrString(raw).source === true;
+  if (raw !== null) {
+    const { source } = parseAttrString(raw);
+    if (source !== undefined) {
+      return coerceValue(source, SOURCE_OPTION).value === true;
+    }
+  }
+  if (!directiveState) return false;
+  const source = directiveState.source;
+  if (source === undefined || source === RESET) return false;
+  return (
+    coerceValue(source as string | number | boolean, SOURCE_OPTION).value ===
+    true
+  );
 }
 
 /**

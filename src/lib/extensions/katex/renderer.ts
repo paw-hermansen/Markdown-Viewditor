@@ -1,4 +1,5 @@
 import type { FenceOptionSchema } from "../types";
+import { SOURCE_OPTION } from "../fence-options";
 
 /**
  * KaTeX fence options schema. Defines the per-block attributes settable
@@ -6,6 +7,7 @@ import type { FenceOptionSchema } from "../types";
  * (<!-- math: key=val -->).
  */
 export const KATEX_OPTIONS_SCHEMA: FenceOptionSchema = {
+  source: SOURCE_OPTION,
   align: {
     type: "string",
     default: "center",

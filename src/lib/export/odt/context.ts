@@ -10,6 +10,7 @@
 
 import type { InvokeImpl } from "../assets";
 import type { CellFallback } from "$lib/extensions/cell-fallback";
+import type { DirectiveStateMaps } from "$lib/extensions/directives";
 import {
   OPTION_RASTERIZE_MATH,
   OPTION_RASTERIZE_SVG,
@@ -73,6 +74,8 @@ export interface OdtBuildContext {
   mermaidDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   smilesDirectiveStateMap: Array<[number, Record<string, unknown>]>;
   vegaLiteDirectiveStateMap: Array<[number, Record<string, unknown>]>;
+  /** Per-namespace directive line maps, keyed for language lookup. */
+  directiveMaps: DirectiveStateMaps;
   /** The open markdown file, for resolving relative image paths (may be null). */
   filePath: string | null;
   inlineState: InlineFormatState;
@@ -128,6 +131,12 @@ export function createBuildContext(input: {
     mermaidDirectiveStateMap: input.mermaidDirectiveStateMap,
     smilesDirectiveStateMap: input.smilesDirectiveStateMap ?? [],
     vegaLiteDirectiveStateMap: input.vegaLiteDirectiveStateMap ?? [],
+    directiveMaps: {
+      math: input.directiveStateMap,
+      mermaid: input.mermaidDirectiveStateMap,
+      smiles: input.smilesDirectiveStateMap ?? [],
+      "vega-lite": input.vegaLiteDirectiveStateMap ?? [],
+    },
     filePath: input.filePath ?? null,
     inlineState: new InlineFormatState(),
     contextStack: [],

@@ -55,11 +55,13 @@ export function sampleVisualTheme(
   const doc = block.ownerDocument;
   const view =
     doc?.defaultView ?? (typeof window !== "undefined" ? window : null);
+  const contentRoot = doc?.getElementById("viewer-content") ?? null;
   const inkColor =
-    (view ? view.getComputedStyle(block).color : "") || "#000000";
+    (view ? view.getComputedStyle(block).color : "") ||
+    (contentRoot && view ? view.getComputedStyle(contentRoot).color : "") ||
+    "#000000";
 
   let backgroundColor = "";
-  const contentRoot = doc?.getElementById("viewer-content") ?? null;
   for (const el of [contentRoot, backgroundFallback]) {
     if (!el || !view) continue;
     const candidate = view.getComputedStyle(el).backgroundColor;

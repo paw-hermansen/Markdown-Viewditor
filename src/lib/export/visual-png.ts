@@ -107,7 +107,7 @@ function assertMathResolutionHonored(
   if (heightPx > 0) ratios.push(dims.height / heightPx);
   if (ratios.length === 0) return;
   const effective = Math.min(...ratios);
-  if (effective < resolution * 0.95) {
+  if (effective < resolution * 0.9) {
     throw new Error(
       `This formula is too large to render at ${resolution}× (${dims.width}×${dims.height}px). Choose a lower resolution.`,
     );

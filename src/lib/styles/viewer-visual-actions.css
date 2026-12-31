@@ -1,0 +1,171 @@
+/* Viewer-only Download control for rendered block visuals (math, Mermaid,
+   Vega-Lite, SMILES). Kept out of markdown.css on purpose: that stylesheet
+   is shared with the exported HTML/HTML-bundle documents, which must never
+   show app chrome. Mirrors the code-block Copy control's reveal rules. */
+.viewer-content .visual-download-block {
+  position: relative;
+}
+
+/* Mermaid's host block has its own max-width and alignment; mirror it on
+   the shell so the chip sits on the diagram block, not at the far column
+   edge. The inner block then fills the shell. */
+.viewer-content .visual-download-block[data-visual-kind="mermaid"] {
+  width: min(var(--visual-mermaid-max-width, 800px), 100%);
+}
+.viewer-content
+  .visual-download-block[data-visual-kind="mermaid"][data-visual-align="left"] {
+  margin-left: 0;
+  margin-right: auto;
+}
+.viewer-content
+  .visual-download-block[data-visual-kind="mermaid"][data-visual-align="center"] {
+  margin-left: auto;
+  margin-right: auto;
+}
+.viewer-content
+  .visual-download-block[data-visual-kind="mermaid"][data-visual-align="right"] {
+  margin-left: auto;
+  margin-right: 0;
+}
+.viewer-content
+  .md-layout-auto
+  .visual-download-block[data-visual-kind="mermaid"],
+.viewer-content
+  .md-layout-cell[data-col-width="auto"]
+  .visual-download-block[data-visual-kind="mermaid"] {
+  width: auto;
+}
+
+/* Preserve the layout cell's first/last-child margin contract now that the
+   shell is the direct child (remove excess margins; leave valign auto
+   margins to the shell itself). */
+.viewer-content
+  .md-layout-cell
+  > .visual-download-block:first-child
+  > :first-child {
+  margin-top: 0;
+}
+.viewer-content
+  .md-layout-cell
+  > .visual-download-block:last-child
+  > :last-child {
+  margin-bottom: 0;
+}
+.viewer-content
+  .md-layout-grid
+  > .md-layout-cell[data-valign="center"]
+  > .visual-download-block:first-child
+  > :first-child,
+.viewer-content
+  .md-layout-grid
+  > .md-layout-cell[data-valign="bottom"]
+  > .visual-download-block:first-child
+  > :first-child {
+  margin-top: 0;
+}
+.viewer-content
+  .md-layout-grid
+  > .md-layout-cell[data-valign="center"]
+  > .visual-download-block:last-child
+  > :last-child,
+.viewer-content
+  .md-layout-grid
+  > .md-layout-cell[data-valign="bottom"]
+  > .visual-download-block:last-child
+  > :last-child {
+  margin-bottom: 0;
+}
+
+.viewer-content .visual-download-btn {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 28px;
+  min-height: 28px;
+  padding: var(--space-1) 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  color: var(--text-secondary);
+  box-shadow: var(--shadow-sm);
+  font-family: var(--font-sans);
+  line-height: 1;
+  cursor: pointer;
+  user-select: none;
+  /* Hidden visually, still tabbable and in the accessibility tree. */
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 120ms ease-out;
+}
+
+.viewer-content .visual-download-btn:hover {
+  background: var(--bg-tertiary);
+  color: var(--text-primary);
+}
+
+.viewer-content .visual-download-btn.is-pending {
+  cursor: progress;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.viewer-content .visual-download-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Keyboard focus reveals the control and its focus ring. */
+.viewer-content .visual-download-block:focus-within > .visual-download-btn,
+.viewer-content .visual-download-block.is-revealed > .visual-download-btn,
+.viewer-content .visual-download-block.is-dialog-open > .visual-download-btn {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* Hover reveal only on devices that can actually hover. Tap-reveal below
+   handles touch screens and hybrid touch laptops without sticky :hover. */
+@media (hover: hover) {
+  .viewer-content .visual-download-block:hover > .visual-download-btn {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+/* Touch-only devices have no hover to discover the control: keep it visible
+   at rest, slightly quieter than the active state. */
+@media (hover: none) {
+  .viewer-content .visual-download-block > .visual-download-btn {
+    opacity: 0.72;
+    pointer-events: auto;
+  }
+
+  .viewer-content .visual-download-block > .visual-download-btn:hover,
+  .viewer-content .visual-download-block:focus-within > .visual-download-btn,
+  .viewer-content .visual-download-block.is-revealed > .visual-download-btn,
+  .viewer-content .visual-download-block.is-dialog-open > .visual-download-btn {
+    opacity: 1;
+  }
+}
+
+/* Comfortable touch target, including hybrid laptops with a touch screen. */
+@media (any-pointer: coarse) {
+  .viewer-content .visual-download-btn {
+    top: var(--space-1);
+    right: var(--space-1);
+    min-width: 44px;
+    min-height: 44px;
+    padding: var(--space-2);
+  }
+}
+
+@media print {
+  .viewer-content .visual-download-btn {
+    display: none;
+  }
+}

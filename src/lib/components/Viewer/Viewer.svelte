@@ -25,11 +25,25 @@
   import { writeText } from '@tauri-apps/plugin-clipboard-manager';
   import type { Frontmatter } from '$lib/types';
   import type { CodeBlockSource } from '$lib/utils/code-block-copy';
+  import type { VisualSource } from '$lib/utils/visual-source';
   import { attachCodeCopy, type CodeCopyController } from './code-copy';
+  import {
+    attachVisualActions,
+    type VisualActionsController,
+    type VisualActionRequest
+  } from './visual-actions';
+  import VisualDownloadDialog from './VisualDownloadDialog.svelte';
+  import { imageOptionGroups } from '$lib/export/image-options';
+  import { OPTION_SETTING } from '$lib/export/option-settings';
+  import {
+    IMAGE_RESOLUTION_OPTION_ID,
+    IMAGE_TRANSPARENT_BG_OPTION_ID
+  } from '$lib/export/option-ids';
   import Spinner from '$lib/components/Spinner.svelte';
   import { toast } from '$lib/stores/toast.svelte';
   import '$lib/styles/markdown.css';
   import '$lib/styles/viewer-code-copy.css';
+  import '$lib/styles/viewer-visual-actions.css';
 
   function isMarkdownFile(path: string): boolean {
     const lower = path.toLowerCase();
@@ -66,6 +80,12 @@
   let html = $state('');
   let frontmatter: Frontmatter | null = $state(null);
   let codeBlocks = $state<CodeBlockSource[]>([]);
+  let visuals = $state<VisualSource[]>([]);
+  let downloadVisual = $state<VisualSource | null>(null);
+  let downloadInitialOptions = $state<Record<string, unknown>>({});
+  // Non-reactive download target + controller (DOM nodes must not be proxied).
+  let downloadRequest: VisualActionRequest | null = null;
+  let visualActions: VisualActionsController | null = null;
   let codeCopyStatus = $state('');
   let codeCopyAnnounceSeq = 0;
   let renderKey = $state(0);
@@ -120,6 +140,7 @@
       const result = await renderMarkdown(currentContent, fileState.currentFile, {
         onHeavyRenderWork: heavyWorkOverlay(raiseBusy),
         collectCodeBlocks: true,
+        collectVisuals: true,
       });
       if (!scheduler.isCurrent(generation)) return;
       // A pretty-symbols change re-renders to REBUILD the DOM: the previous
@@ -134,6 +155,7 @@
       html = result.html;
       frontmatter = result.frontmatter;
       codeBlocks = result.codeBlocks ?? [];
+      visuals = result.visuals ?? [];
       lastRenderedContent = currentContent;
       lastRenderedTheme = theme;
       hasRenderedOnce = true;
@@ -489,6 +511,101 @@
     };
   });
 
+  /** Current values of the persisted “Download as PNG” options. */
+  function currentImageOptions(): Record<string, unknown> {
+    const current: Record<string, unknown> = {};
+    for (const group of imageOptionGroups()) {
+      for (const opt of group.options) {
+        current[opt.id] = OPTION_SETTING[opt.id]?.get() ?? opt.value;
+      }
+    }
+    return current;
+  }
+
+  function persistImageOptions(options: Record<string, unknown>) {
+    for (const [id, value] of Object.entries(options)) {
+      OPTION_SETTING[id]?.set(value);
+    }
+  }
+
+  function openVisualDownload(request: VisualActionRequest) {
+    downloadRequest = request;
+    downloadVisual = request.visual;
+    downloadInitialOptions = currentImageOptions();
+    visualActions?.setDialogOpen(request.visual.id);
+  }
+
+  function closeVisualDownload(restoreFocus = true) {
+    const request = downloadRequest;
+    downloadVisual = null;
+    downloadRequest = null;
+    visualActions?.setDialogOpen(null);
+    if (restoreFocus) request?.button.focus({ preventScroll: true });
+  }
+
+  function selectedResolution(options: Record<string, unknown>): 1 | 2 | 3 | 4 {
+    const raw = options[IMAGE_RESOLUTION_OPTION_ID];
+    return raw === 1 || raw === 2 || raw === 3 || raw === 4 ? raw : 2;
+  }
+
+  async function confirmVisualDownload(options: Record<string, unknown>) {
+    const request = downloadRequest;
+    if (!request) return;
+    persistImageOptions(options);
+    const resolution = selectedResolution(options);
+    const transparent = Boolean(options[IMAGE_TRANSPARENT_BG_OPTION_ID]);
+    closeVisualDownload();
+
+    const id = request.visual.id;
+    visualActions?.setButtonState(id, 'pending');
+    try {
+      const { sampleVisualTheme, saveVisualPngFile } = await import(
+        '$lib/export/visual-download'
+      );
+      const colors = sampleVisualTheme(request.block, viewerElement ?? null);
+      const outcome = await saveVisualPngFile(
+        request.visual,
+        { resolution, transparent },
+        colors,
+      );
+      if (outcome) toast.info('PNG saved', outcome.savedPath);
+    } catch (error) {
+      toast.error(
+        'Failed to save PNG',
+        error instanceof Error ? error.message : String(error),
+      );
+    } finally {
+      visualActions?.setButtonState(id, 'idle');
+    }
+  }
+
+  // Decorate freshly rendered block visuals with Download controls. The DOM
+  // is rebuilt wholesale for each render, so the previous controller is
+  // destroyed before a new one attaches (same contract as code-copy).
+  $effect(() => {
+    const el = viewerContentElement;
+    void html;
+    void renderKey;
+    const records = visuals;
+    if (!el) return;
+    let cancelled = false;
+    let controller: VisualActionsController | null = null;
+    tick().then(() => {
+      if (cancelled || !viewerContentElement || !el.isConnected) return;
+      controller = attachVisualActions({
+        root: el,
+        visuals: records,
+        onDownloadRequest: (request) => openVisualDownload(request),
+      });
+      visualActions = controller;
+    });
+    return () => {
+      cancelled = true;
+      controller?.destroy();
+      if (visualActions === controller) visualActions = null;
+    };
+  });
+
   // The equation-number fit decision compares content widths in one
   // coordinate space, so page zoom cancels out — except through the WebKit
   // zoom floor (see .agents/guides/math-mermaid.md), which can widen
@@ -604,6 +721,7 @@
       const result = await renderMarkdown(currentContent, fileState.currentFile, {
         onHeavyRenderWork: heavyWorkOverlay(raiseBusy),
         collectCodeBlocks: true,
+        collectVisuals: true,
       });
       if (!scheduler.isCurrent(generation)) return;
 
@@ -615,6 +733,7 @@
       html = bustImageCache(result.html, renderKey);
       frontmatter = result.frontmatter;
       codeBlocks = result.codeBlocks ?? [];
+      visuals = result.visuals ?? [];
       lastRenderedContent = currentContent;
       lastRenderedTheme = viewerState.theme;
       hasRenderedOnce = true;
@@ -706,6 +825,14 @@
     </div>
   {/if}
   <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">{codeCopyStatus}</div>
+  {#if downloadVisual}
+    <VisualDownloadDialog
+      visual={downloadVisual}
+      initialOptions={downloadInitialOptions}
+      onCancel={() => closeVisualDownload()}
+      onConfirm={confirmVisualDownload}
+    />
+  {/if}
   <div class="cursor-tooltip" bind:this={tooltipEl}></div>
 </div>
 

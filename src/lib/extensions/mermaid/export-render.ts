@@ -114,6 +114,7 @@ export async function renderMermaidSvgForExport(
 export async function renderMermaidSvgForTypst(
   content: string,
   options: Record<string, unknown> = {},
+  renderWidthPx?: number,
 ): Promise<string> {
   return renderMermaidSvgForVariant(content, options, {
     appTheme: getAppTheme(),
@@ -123,6 +124,11 @@ export async function renderMermaidSvgForTypst(
     materializeFonts: true,
     materializePaint: true,
     bakeTextStyles: true,
+    ...(typeof renderWidthPx === "number" &&
+    Number.isFinite(renderWidthPx) &&
+    renderWidthPx > 0
+      ? { renderWidthPx }
+      : {}),
   });
 }
 
@@ -171,9 +177,12 @@ async function renderMermaidSvgForVariant(
      * before paint materialization. The typeset PDF sets this.
      */
     bakeTextStyles?: boolean;
+    /** Optional pinned layout width (Viewer PNG download matches the
+     * on-screen diagram even if the window resized since the render). */
+    renderWidthPx?: number;
   },
 ): Promise<string> {
-  const renderWidth = diagramRenderWidth(options);
+  const renderWidth = cfg.renderWidthPx ?? diagramRenderWidth(options);
   // Same resolution as the viewer paths (theme.ts) — stock themes and native
   // pins render unmodified here too; the schemes follow the app theme
   // (typeset) or the export pipeline's "keep the document's themes" option

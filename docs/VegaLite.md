@@ -1469,6 +1469,10 @@ charts are embedded, so exported files have no external dependencies.
 | ODT    | Charts embedded as vector SVG; the shared "SVG images & Mermaid diagrams" → "Rasterize as PNG images" option converts them to PNG. On render failure the source is kept as a code block |
 | DOCX   | Charts embedded as PNG images by default (the safe Word-compatible mode); the opt-in "Keep vector SVG (PNG fallback for older viewers)" toggle embeds vector SVG with a PNG fallback for older Word versions |
 
+### Download as PNG
+
+Hover over a rendered chart (or tap it on a touch screen) and click the download chip in its top-right corner to save a PNG. Choose a resolution (`1×`–`4×`) and whether to keep the background transparent; the default follows the selected app theme including its background, and the choices are remembered. Error blocks and `{source}` views have no download chip.
+
 ## Reference
 
 - [Vega-Lite documentation](https://vega.github.io/vega-lite/docs/)

@@ -473,3 +473,7 @@ frame is sized at the scaled dimensions (clamped to the page content width)
 and positioned with the same alignment as in the Viewer. Structures whose
 theme is `auto` render with the `light` palette (see Theme Behavior) so they
 read on the ODT page.
+
+### Download as PNG
+
+Hover over a rendered structure (or tap it on a touch screen) and click the download chip in its top-right corner to save a PNG. Choose a resolution (`1×`–`4×`) and whether to keep the background transparent; the default follows the selected app theme including its background, and the choices are remembered. Error blocks and `{source}` views have no download chip.

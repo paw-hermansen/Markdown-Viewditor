@@ -47,6 +47,8 @@ const DEFAULT_SETTINGS: Settings = {
   docxRasterResolution: 2,
   docxIncludeFrontmatter: true,
   docxDiagramThemes: true,
+  imageRasterResolution: 2,
+  imageTransparentBackground: false,
   zoomLevel: 1,
 };
 

@@ -11,6 +11,9 @@ export type OdtRasterResolution = 1 | 2 | 3 | 4;
 /** Image resolution multiplier for rasterized DOCX outputs (math/diagrams/SVG fallbacks). */
 export type DocxRasterResolution = 1 | 2 | 3 | 4;
 
+/** Image resolution multiplier for downloaded block-visual PNGs. */
+export type ImageRasterResolution = 1 | 2 | 3 | 4;
+
 /**
  * Visual style of PDF output (print + Export PDF, shared): the current
  * viewer theme, or the neutral Printer Friendly style — always, or only
@@ -150,6 +153,10 @@ export interface Settings {
   docxIncludeFrontmatter: boolean;
   /** Keep the document's diagram themes in DOCX exports (Mermaid) — see `odtDiagramThemes`. */
   docxDiagramThemes: boolean;
+  /** Pixel-scale multiplier for downloaded block-visual PNGs (Viewer “Download as PNG”). */
+  imageRasterResolution: ImageRasterResolution;
+  /** Download block-visual PNGs with a transparent background instead of the app theme background. */
+  imageTransparentBackground: boolean;
   /** App-wide zoom level (1 = 100%), applied via the webview's page zoom. */
   zoomLevel: number;
 }

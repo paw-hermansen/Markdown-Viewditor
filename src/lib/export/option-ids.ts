@@ -69,6 +69,17 @@ export const PRINT_ONLY_OPTION_IDS = [
  * choice separately.
  */
 export const TYPST_PDF_HEADER_FOOTER_OPTION_ID = "typst-pdf.headerFooter";
+/**
+ * The Viewer’s block-visual “Download as PNG” options. Not an exporter
+ * (per-block, no document context) but remembered through the same
+ * option ↔ setting map and completeness contract.
+ */
+export const IMAGE_RESOLUTION_OPTION_ID = "image.rasterResolution";
+export const IMAGE_TRANSPARENT_BG_OPTION_ID = "image.transparentBackground";
+export const IMAGE_OPTION_IDS = [
+  IMAGE_RESOLUTION_OPTION_ID,
+  IMAGE_TRANSPARENT_BG_OPTION_ID,
+] as const;
 
 // The rasterization options live with their exporters' `readOptions`
 // helpers; re-exported so every id can be imported from one place.

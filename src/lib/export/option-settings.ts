@@ -38,6 +38,8 @@ import {
   PRINT_FRONTMATTER_OPTION_ID,
   PRINT_HEADER_FOOTER_OPTION_ID,
   TYPST_PDF_HEADER_FOOTER_OPTION_ID,
+  IMAGE_RESOLUTION_OPTION_ID,
+  IMAGE_TRANSPARENT_BG_OPTION_ID,
 } from "./option-ids";
 import { isPdfStyleValue } from "./output-style";
 import { isPdfHeaderFooterValue } from "./header-footer";
@@ -101,6 +103,21 @@ export const OPTION_SETTING: Record<string, OptionSetting> = {
   },
   [OPTION_DOCX_INCLUDE_FRONTMATTER]: booleanSetting("docxIncludeFrontmatter"),
   [OPTION_DOCX_DIAGRAM_THEMES]: booleanSetting("docxDiagramThemes"),
+  // Viewer “Download as PNG” options: remembered like export choices,
+  // with their own ids/settings (no exporter declares them).
+  [IMAGE_RESOLUTION_OPTION_ID]: {
+    get: () => settingsState.imageRasterResolution,
+    set: (value) => {
+      if (
+        RESOLUTION_VALUES.includes(value as (typeof RESOLUTION_VALUES)[number])
+      ) {
+        updateSetting("imageRasterResolution", value as 1 | 2 | 3 | 4);
+      }
+    },
+  },
+  [IMAGE_TRANSPARENT_BG_OPTION_ID]: booleanSetting(
+    "imageTransparentBackground",
+  ),
   [HTML_OPTION_ID]: booleanSetting("htmlIncludeFrontmatter"),
   [HTML_BUNDLE_OPTION_ID]: booleanSetting("htmlBundleIncludeFrontmatter"),
   // Shared toggle setting, own option id (ids are unique per exporter).

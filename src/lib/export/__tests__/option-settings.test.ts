@@ -31,7 +31,7 @@ vi.mock("../math-render", async (importOriginal) => ({
 
 import type { ExportContext } from "../types";
 import { OPTION_SETTING } from "../option-settings";
-import { PRINT_ONLY_OPTION_IDS } from "../option-ids";
+import { IMAGE_OPTION_IDS, PRINT_ONLY_OPTION_IDS } from "../option-ids";
 import { listExporters, ensureExporters } from "../registry.svelte";
 import { settingsState } from "$lib/stores/settings.svelte";
 
@@ -52,6 +52,8 @@ async function declaredOptionIds(): Promise<string[]> {
     // The Print button's dialog declares options of its own (not through
     // an exporter) — same completeness contract.
     ...PRINT_ONLY_OPTION_IDS,
+    // Viewer “Download as PNG” options — remembered through the same map.
+    ...IMAGE_OPTION_IDS,
   ];
 }
 
@@ -112,6 +114,27 @@ describe("OPTION_SETTING", () => {
     expect(settingsState.odtRasterResolution).toBe(2);
     OPTION_SETTING["odt.rasterResolution"].set(4);
     expect(settingsState.odtRasterResolution).toBe(4);
+  });
+
+  it("remembers the Viewer PNG download resolution and defaults to 2×", () => {
+    OPTION_SETTING["image.rasterResolution"].set(2);
+    expect(settingsState.imageRasterResolution).toBe(2);
+    expect(OPTION_SETTING["image.rasterResolution"].get()).toBe(2);
+    OPTION_SETTING["image.rasterResolution"].set(4);
+    expect(settingsState.imageRasterResolution).toBe(4);
+    expect(OPTION_SETTING["image.rasterResolution"].get()).toBe(4);
+    OPTION_SETTING["image.rasterResolution"].set(9);
+    expect(settingsState.imageRasterResolution).toBe(4);
+  });
+
+  it("remembers the Viewer PNG transparent-background toggle as a boolean", () => {
+    OPTION_SETTING["image.transparentBackground"].set(false);
+    expect(settingsState.imageTransparentBackground).toBe(false);
+    OPTION_SETTING["image.transparentBackground"].set(1);
+    expect(settingsState.imageTransparentBackground).toBe(true);
+    expect(OPTION_SETTING["image.transparentBackground"].get()).toBe(true);
+    OPTION_SETTING["image.transparentBackground"].set(0);
+    expect(settingsState.imageTransparentBackground).toBe(false);
   });
 
   it("remembers the HTML Bundle frontmatter toggle", () => {

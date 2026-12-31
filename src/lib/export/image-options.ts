@@ -31,7 +31,6 @@ export function imageOptionGroups(): OptionGroup[] {
         {
           id: IMAGE_RESOLUTION_OPTION_ID,
           label: "Resolution",
-          hint: "PNG sharpness: 1× is 96 DPI; each step doubles the pixel dimensions.",
           kind: "select",
           value: 2,
           choices: [...RESOLUTION_CHOICES],

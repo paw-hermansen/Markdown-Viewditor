@@ -1,5 +1,6 @@
 import type { AppThemeInfo } from "$lib/utils/diagram-colors";
 import type { CodeBlockCollector } from "$lib/utils/code-block-copy";
+import type { VisualCollector } from "$lib/utils/visual-source";
 
 /**
  * The markdown-it render env shared by `parse`, the extension pre-render
@@ -37,6 +38,13 @@ export interface MarkdownRenderEnv {
    * blocks here and stamp their `<pre>` with a copy marker.
    */
   codeBlockCollector?: CodeBlockCollector;
+  /**
+   * Viewer-only collection of block-visual sources and resolved options
+   * (`RenderOptions.collectVisuals`): renderers record successful math /
+   * Mermaid / Vega-Lite / SMILES blocks here and stamp their wrapper with a
+   * `data-visual-id` marker for the Viewer’s PNG download controller.
+   */
+  visualCollector?: VisualCollector;
   /** Plugins write additional per-render state here. */
   [key: string]: unknown;
 }

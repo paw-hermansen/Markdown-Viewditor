@@ -188,4 +188,9 @@ export interface RenderResult {
    * Present only when renderMarkdown was called with `collectCodeBlocks`.
    */
   codeBlocks?: import("$lib/utils/code-block-copy").CodeBlockSource[];
+  /**
+   * Source and resolved options of every rendered block visual, in document
+   * order. Present only when renderMarkdown was called with `collectVisuals`.
+   */
+  visuals?: import("$lib/utils/visual-source").VisualSource[];
 }

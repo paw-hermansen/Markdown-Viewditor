@@ -1,4 +1,4 @@
-import type { MarkdownExtension } from "../types";
+import type { MarkdownExtension, MarkdownRenderEnv } from "../types";
 import { SMILES_PATTERNS } from "../pre-scan";
 import {
   ensureSmilesLoaded,
@@ -42,8 +42,9 @@ export const smilesExtension: MarkdownExtension = {
     content: string,
     _language: string,
     options: Record<string, unknown>,
+    env?: MarkdownRenderEnv,
   ): string | null {
-    return renderSmilesFence(content, resolveSmilesOptions(options));
+    return renderSmilesFence(content, resolveSmilesOptions(options), env);
   },
 };
 

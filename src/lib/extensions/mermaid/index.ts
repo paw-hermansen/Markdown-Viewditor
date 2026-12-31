@@ -55,6 +55,7 @@ export const mermaidExtension: MarkdownExtension = {
       content,
       resolveOptions(options),
       renderer.themeSnapshotFromEnv(env),
+      env,
     );
   },
 };

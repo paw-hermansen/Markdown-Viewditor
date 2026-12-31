@@ -12,6 +12,7 @@ import {
   type FenceRenderTask,
 } from "../fence-render-cache";
 import type { FenceOptionSchema, MarkdownRenderEnv } from "../types";
+import { recordVisualHtml } from "$lib/utils/visual-source";
 import {
   narrowVegaLiteOptions,
   resolveVegaLiteOptions,
@@ -311,7 +312,7 @@ async function preRenderPass(
   });
 }
 
-function baseFileFromEnv(env: MarkdownRenderEnv): string | null {
+function baseFileFromEnv(env: MarkdownRenderEnv | undefined): string | null {
   const filePath = env?.filePath;
   return typeof filePath === "string" && filePath.length > 0 ? filePath : null;
 }
@@ -363,7 +364,17 @@ export function renderVegaLiteFence(
       ? `<p class="vega-lite-warn-msg">${escapeHtml(entry.warnings.join("; "))}</p>`
       : "";
   const warnClass = warnHtml ? " vega-lite-has-warn" : "";
-  return `<div class="vega-lite-block${warnClass}" data-align="${typed.align}"${fitAttribute}>${body}${warnHtml}</div>`;
+  const html = `<div class="vega-lite-block${warnClass}" data-align="${typed.align}"${fitAttribute}>${body}${warnHtml}</div>`;
+  return recordVisualHtml(
+    html,
+    {
+      kind: "vega-lite",
+      source: content,
+      options: { ...typed },
+      filePath: baseFileFromEnv(env),
+    },
+    env,
+  );
 }
 
 /**

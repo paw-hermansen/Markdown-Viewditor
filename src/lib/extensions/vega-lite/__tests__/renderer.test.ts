@@ -15,6 +15,7 @@ import {
   renderVegaLiteFence,
 } from "../renderer";
 import { VEGA_LITE_OPTIONS_SCHEMA } from "../schema";
+import { createVisualCollector } from "$lib/utils/visual-source";
 
 const SPEC = JSON.stringify({
   data: {
@@ -203,6 +204,35 @@ describe("pre-render cache + renderVegaLiteFence", () => {
     const html = renderVegaLiteFence(SPEC, {}, {});
     expect(html).toContain("vega-lite-error-block");
     expect(html).toContain("cache miss");
+  });
+
+  it("collects visual metadata and marks only successful charts", async () => {
+    const collector = createVisualCollector();
+    const bad = "{oops";
+    const env: Record<string, unknown> = { visualCollector: collector };
+    await preRenderVegaLiteBlocks(
+      [fence(SPEC), fence(bad)],
+      env,
+      VEGA_LITE_OPTIONS_SCHEMA,
+    );
+
+    const okHtml = renderVegaLiteFence(
+      SPEC,
+      { align: "left", scale: 1.5 },
+      env,
+    );
+    expect(okHtml).toContain('data-visual-id="0"');
+    expect(collector.visuals).toHaveLength(1);
+    expect(collector.visuals[0]).toMatchObject({
+      kind: "vega-lite",
+      source: SPEC,
+      options: { align: "left", scale: 1.5 },
+    });
+
+    const badHtml = renderVegaLiteFence(bad, {}, env);
+    expect(badHtml).toContain("vega-lite-error-block");
+    expect(badHtml).not.toContain("data-visual-id");
+    expect(collector.visuals).toHaveLength(1);
   });
 
   it("is sensitive to the theme in the cache key", async () => {

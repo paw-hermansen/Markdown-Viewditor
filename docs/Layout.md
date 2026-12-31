@@ -408,3 +408,10 @@ Layouts export everywhere with the same grid geometry as the screen:
   come out scaled (ODT and DOCX round text sizes to half-points).
 - Diagrams and math clamp to their cell's width in every export, so a
   structure in a 40% column stays inside that column on the page.
+
+### Download as PNG
+
+Block visuals inside layout cells (math, Mermaid diagrams, Vega-Lite charts
+and SMILES structures) get the same hover/tap download chip as they do
+outside a layout, so each cell's visual can be saved as a PNG. The layout
+container itself has no download chip.

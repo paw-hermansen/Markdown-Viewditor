@@ -12,6 +12,7 @@ import { filterExportSkipped } from "$lib/export/skip";
 import { initMarkdownIt } from "./markdown-it-setup";
 import { normalizeFootnoteLineMaps } from "./markdown-it-setup";
 import { createCodeBlockCollector } from "./code-block-copy";
+import { createVisualCollector } from "./visual-source";
 
 export interface RenderOptions {
   /**
@@ -36,6 +37,12 @@ export interface RenderOptions {
    * with a copy marker. Off by default so exports/print HTML is unchanged.
    */
   collectCodeBlocks?: boolean;
+  /**
+   * Viewer-only: collect each block visual's source and resolved options
+   * and stamp its wrapper with a `data-visual-id` marker for the PNG
+   * download controller. Off by default so exports/print HTML is unchanged.
+   */
+  collectVisuals?: boolean;
 }
 
 export function extractFrontmatter(
@@ -90,6 +97,12 @@ export async function renderMarkdown(
     if (codeBlockCollector) {
       env.codeBlockCollector = codeBlockCollector;
     }
+    const visualCollector = options.collectVisuals
+      ? createVisualCollector()
+      : undefined;
+    if (visualCollector) {
+      env.visualCollector = visualCollector;
+    }
     let tokens = parser.parse(content, env);
     if (options.forExport) {
       tokens = filterExportSkipped(tokens, env);
@@ -108,6 +121,7 @@ export async function renderMarkdown(
       frontmatter,
       tokens,
       ...(codeBlockCollector ? { codeBlocks: codeBlockCollector.blocks } : {}),
+      ...(visualCollector ? { visuals: visualCollector.visuals } : {}),
     };
   } catch (error) {
     console.error("Markdown parse error:", error);

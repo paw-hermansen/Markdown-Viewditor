@@ -9,6 +9,8 @@ import { cellAlignFallback } from "../cell-fallback";
 import { KATEX_OPTIONS_SCHEMA, resolveMathAlign } from "./renderer";
 import { finalizeMathHtml } from "./math-tags";
 import { injectDataLine } from "$lib/utils/data-line";
+import { recordVisualHtml } from "$lib/utils/visual-source";
+import type { MarkdownRenderEnv } from "../types";
 
 /**
  * Wrap `math_block` and `math_inline` renderers to inject `data-line` on math
@@ -31,6 +33,32 @@ function hasNonDefaultDirectives(state: Record<string, unknown>): boolean {
     if (def && value !== RESET && value !== def.default) return true;
   }
   return false;
+}
+
+/**
+ * Record a block-math render for the Viewer’s PNG download controller
+ * (`collectVisuals` only): the renderer stamps `data-visual-id` and stores
+ * the TeX source + resolved options + enclosing layout-cell scale. Inline
+ * math is deliberately never recorded.
+ */
+function recordMathVisual(
+  html: string,
+  token: { content: string; meta?: unknown },
+  options: Record<string, unknown>,
+  env: MarkdownRenderEnv,
+): string {
+  const cellScale = (token.meta as { _cellScale?: unknown } | undefined)
+    ?._cellScale;
+  return recordVisualHtml(
+    html,
+    {
+      kind: "math",
+      source: token.content,
+      options: { ...options },
+      ...(typeof cellScale === "number" ? { cellScale } : {}),
+    },
+    env,
+  );
 }
 
 export function wrapMathAnchorRenderers(md: MarkdownIt): void {
@@ -77,6 +105,7 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
       // Equation-number contract (math-tags.ts): leqno numbers move before
       // the formula and numbered blocks get their data-tag stamp.
       html = finalizeMathHtml(html);
+      html = recordMathVisual(html, token, resolution.options, env);
 
       if (token.map) {
         return injectDataLine(html, token.map[0] + 1);
@@ -163,9 +192,10 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
         const bareMath = token.info.trim().toLowerCase() === "math";
 
         if (hasDirectives || hasCellAlignFallback || !bareMath) {
-          const html = finalizeMathHtml(
+          let html = finalizeMathHtml(
             renderMathBlockWithOptions(token.content, true, resolution.options),
           );
+          html = recordMathVisual(html, token, resolution.options, env);
           if (token.map) {
             return injectDataLine(html, token.map[0] + 1);
           }
@@ -175,9 +205,10 @@ export function wrapMathAnchorRenderers(md: MarkdownIt): void {
         // here too — the formula source itself may carry \tag{…}, and one
         // choke point for "math block output" keeps the contract easy to
         // hold (both passes are idempotent no-ops on untagged math).
-        const bareHtml = finalizeMathHtml(
+        let bareHtml = finalizeMathHtml(
           fenceRule(tokens, idx, options, env, self),
         );
+        bareHtml = recordMathVisual(bareHtml, token, resolution.options, env);
         if (token.map) {
           return injectDataLine(bareHtml, token.map[0] + 1);
         }

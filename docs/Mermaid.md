@@ -630,6 +630,10 @@ layout as in the Viewer (e.g. `maxWidth=300` → at most 300/800 of the page
 width). `fitToWidth=false` keeps the diagram at its natural size, but is
 still clamped to the page width since ODF has no scroll container.
 
+### Download as PNG
+
+Hover over a rendered diagram (or tap it on a touch screen) and click the download chip in its top-right corner to save a PNG. Choose a resolution (`1×`–`4×`) and whether to keep the background transparent; the default follows the selected app theme including its background, and the choices are remembered. Error blocks and `{source}` views have no download chip.
+
 ## Custom Themes
 
 Diagram labels are measured before a [custom theme's](CustomThemes.md) styles apply and painted afterwards, so theme rules that change text metrics (font family, line height, font sizes) can cut off label text. See [Mermaid Diagrams: Cut-Off Text](CustomThemes.md#mermaid-diagrams-cut-off-text) for the details and a safe reset pattern.

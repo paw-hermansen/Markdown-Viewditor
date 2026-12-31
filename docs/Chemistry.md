@@ -126,6 +126,10 @@ $$
 \ce{Zn^2+ <=>[+ 2OH-][+ 2H+] Zn(OH)2 v <=>[+ 2OH-][+ 2H+] [Zn(OH)4]^2-}
 $$
 
+### Download as PNG
+
+Block chemical equations rendered as math blocks (like the reaction above) get the same Viewer download chip as other block math: hover or tap the block and choose a resolution (`1×`–`4×`) and background to save a PNG. Inline chemistry has no download button. See [Math Formulas: Download as PNG](Math.html#download-as-png).
+
 ## Chemistry in Different Delimiters
 
 Bracket form: `\(\ce{2H2 + O2 -> 2H2O}\)` renders inline like \(\ce{2H2 + O2 -> 2H2O}\), for example.

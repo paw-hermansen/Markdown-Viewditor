@@ -2332,6 +2332,30 @@ describe("capture-host tag placement (pair / hug)", () => {
       restore();
     }
   });
+
+  it("renders a multi-row align environment as one display capture", async () => {
+    const restore = mockRects({ containerW: 400, formulaW: 200, tagW: 20 });
+    try {
+      const wrapper = await captureWrapper({
+        tex: "\\begin{align}\na &= 1 \\\\\nb &= 2\n\\end{align}",
+        displayMode: true,
+        resolution: 2,
+        compactDisplay: true,
+        intrinsicDisplay: true,
+        hugTag: true,
+      });
+      // KaTeX lays the whole environment out as one display formula: the
+      // capture wrapper holds both aligned rows, not just one line.
+      expect(wrapper.querySelector(".katex-display")).toBeTruthy();
+      expect(wrapper.querySelectorAll(".mtable").length).toBeGreaterThan(0);
+      expect(
+        wrapper.querySelectorAll('[class*="col-align"]').length,
+      ).toBeGreaterThan(0);
+      expect(wrapper.style.display).toBe("inline-block");
+    } finally {
+      restore();
+    }
+  });
 });
 
 describe("renderMathToPngBatch and the warm cache", () => {

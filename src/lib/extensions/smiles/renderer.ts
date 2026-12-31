@@ -1,4 +1,8 @@
 import { getAppTheme } from "$lib/utils/diagram-colors";
+import {
+  recordVisualHtml,
+  type VisualRenderEnv,
+} from "$lib/utils/visual-source";
 import { mergeOptions } from "../directive-merge";
 import { errorBlock } from "../fence-blocks";
 import { SMILES_OPTIONS_SCHEMA } from "./schema";
@@ -403,6 +407,7 @@ export function renderSmilesSvg(
 export function renderSmilesFence(
   content: string,
   options: SmilesRenderOptions,
+  env?: VisualRenderEnv,
 ): string {
   try {
     const svg = renderSmilesSvg(content, options);
@@ -410,7 +415,12 @@ export function renderSmilesFence(
     const body = options.fitToWidth
       ? svg
       : `<div class="smiles-scroll-content">${svg}</div>`;
-    return `<div class="smiles-block" data-align="${options.align}"${fitAttribute}>${body}</div>`;
+    const html = `<div class="smiles-block" data-align="${options.align}"${fitAttribute}>${body}</div>`;
+    return recordVisualHtml(
+      html,
+      { kind: "smiles", source: content, options: { ...options } },
+      env,
+    );
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return errorBlock(

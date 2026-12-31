@@ -10,6 +10,7 @@ import {
 } from "../fence-render-cache";
 import { errorBlock } from "../fence-blocks";
 import type { FenceOptionSchema, MarkdownRenderEnv } from "../types";
+import { recordVisualHtml } from "$lib/utils/visual-source";
 import { ensureConstructableStylesheet } from "./css-stylesheet-shim";
 import { withZoomNormalizedLabelMeasurement } from "./fo-measure";
 import { getAppTheme } from "$lib/utils/diagram-colors";
@@ -620,6 +621,7 @@ export function renderMermaid(
   content: string,
   options: Record<string, unknown>,
   appTheme?: AppThemeInfo,
+  env?: MarkdownRenderEnv,
 ): string {
   // The same resolution as the pre-render pass (theme.ts): the `theme`
   // fence/directive option plus any native config.theme pin in `content`,
@@ -653,7 +655,17 @@ export function renderMermaid(
     ? namespacedSvg
     : `<div class="mermaid-scroll-content">${namespacedSvg}</div>`;
 
-  return `<div class="mermaid-block"${wrapperAttributes(options)}>${body}</div>`;
+  const html = `<div class="mermaid-block"${wrapperAttributes(options)}>${body}</div>`;
+  return recordVisualHtml(
+    html,
+    {
+      kind: "mermaid",
+      source: content,
+      options: { ...options },
+      renderWidthPx: diagramRenderWidth(options),
+    },
+    env,
+  );
 }
 
 export function clearMermaidCache(): void {

@@ -64,4 +64,33 @@ describe("Mermaid Markdown integration", () => {
     expect(wrappers[2]).toContain('data-fit-to-width="false"');
     expect(mermaidMock.render).toHaveBeenCalledTimes(3);
   });
+
+  it("collects visual metadata and marks only successful diagrams", async () => {
+    const source = [
+      "```mermaid {align=left maxWidth=600}",
+      "graph LR",
+      "    A-->B",
+      "```",
+      "",
+      "```mermaid",
+      "not a diagram",
+      "```",
+    ].join("\n");
+    mermaidMock.render
+      .mockResolvedValueOnce({
+        svg: '<svg viewBox="0 0 120 60"><g /></svg>',
+      })
+      .mockRejectedValueOnce(new Error("bad diagram"));
+
+    const result = await renderMarkdown(source, null, { collectVisuals: true });
+    expect(result.visuals).toHaveLength(1);
+    const visual = result.visuals![0];
+    expect(visual.kind).toBe("mermaid");
+    expect(visual.source).toContain("graph LR");
+    expect(visual.options).toMatchObject({ align: "left", maxWidth: 600 });
+    expect(visual.renderWidthPx).toBeGreaterThan(0);
+    expect(result.html).toContain('data-visual-id="0"');
+    expect(result.html.match(/data-visual-id=/g)).toHaveLength(1);
+    expect(result.html).toContain("mermaid-error-block");
+  });
 });

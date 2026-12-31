@@ -183,6 +183,51 @@ the engine.
 - Styles live in `styles/viewer-code-copy.css` — never in shared
   `markdown.css`, which is imported by HTML exports.
 
+### Block Visual PNG Download (Viewer only)
+
+- **Source + resolved options come from render time, never the DOM.**
+  `renderMarkdown(..., { collectVisuals: true })` records each rendered
+  block visual (`kind`, `source`, final resolved `options`, plus Vega-Lite
+  `filePath`, Mermaid `renderWidthPx`, math `cellScale`) and stamps its
+  wrapper with `data-visual-id="<id>"` (`utils/visual-source.ts`). Opt-in
+  only: default renders and every exporter stay byte-for-byte unchanged.
+  Inline math and error blocks are never recorded.
+- Recording happens in the success branches: `math_block` + `math` fence
+  in `katex/math-anchors.ts` (bare `\begin{align}` environments are ordinary
+  `math_block` tokens), `renderMermaid` (success cache hit only),
+  `renderVegaLiteFence` (success cache hit only), and `renderSmilesFence`
+  (`try` branch only). Future block extensions call `recordVisualHtml` in
+  their success branch and add a `renderVisualPng` dispatch case.
+- `components/Viewer/visual-actions.ts` wraps each marked block in
+  `.visual-download-block`, appends the download button outside the visual
+  subtree, and owns the same hover / focus / tap-to-reveal rules as code-copy.
+  It restores the original DOM on `destroy()` (Svelte `{@html}` ownership).
+  `VisualDownloadDialog.svelte` is a small modal (not `ExportConfirmDialog`,
+  not suppressed by `exportConfirmDismissed`) using the shared option groups
+  from `export/image-options.ts`.
+- Image options are persisted like export options through `OPTION_SETTING`:
+  `image.rasterResolution` (`1`–`4`, default `2`) and
+  `image.transparentBackground` (default `false`). Resolution labels/default
+  are shared with the ODT/DOCX export dialogs; `IMAGE_OPTION_IDS` joins the
+  completeness contract in `option-settings.test.ts`.
+- `export/visual-png.ts` (lazily imported on confirm) re-renders from the
+  collected source/options with the theme-aware standalone pipelines:
+  `renderMathToPng` for math (tight display framing, ink sampled from the
+  live block, cell scale folded into the font multiplier, explicit rejection
+  when the 4096 px cap lowers the effective scale), Mermaid via
+  `renderMermaidSvgForTypst` with the pinned render width, Vega-Lite via
+  `renderVegaLiteSvgForTypst` (+ stored `baseFile`), SMILES via
+  `renderSmilesSvg` — then `sniffSvgDimensions` + `rasterizeSvg`. The default
+  composites the sampled Viewer background behind the PNG; the transparent
+  option skips that step.
+- `export/visual-download.ts` samples theme ink/background from the live DOM,
+  opens the native Save dialog (`<document>-<kind>.png` in the document
+  folder), and writes with `writeExportFile` (base64 binary IPC). The Viewer
+  handles pending/error toasts and restores button state.
+- Styles live in `styles/viewer-visual-actions.css` — never in shared
+  `markdown.css`. The shell mirrors Mermaid's width/alignment and preserves
+  layout cells' first/last-child margin and valign rules.
+
 ### CodeMirror Lint Pattern
 
 ```ts

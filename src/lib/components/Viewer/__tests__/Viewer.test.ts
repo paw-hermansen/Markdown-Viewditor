@@ -3,6 +3,7 @@ import { render, screen, waitFor, fireEvent } from "@testing-library/svelte";
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import Viewer from "../Viewer.svelte";
 import { viewerState } from "$lib/stores/viewer.svelte";
+import { settingsState } from "$lib/stores/settings.svelte";
 import { toastState, dismissAll } from "$lib/stores/toast.svelte";
 import { checkA11y } from "$lib/utils/__tests__/a11y-helper";
 
@@ -13,6 +14,8 @@ const {
   mockOpenPath,
   mockSyncViewerBackground,
   mockWriteText,
+  mockSampleVisualTheme,
+  mockSaveVisualPngFile,
 } = vi.hoisted(() => ({
   mockFileState: { currentFile: "/home/user/test.md" },
   mockRenderMarkdown: vi.fn().mockResolvedValue({
@@ -23,6 +26,11 @@ const {
   mockOpenPath: vi.fn().mockResolvedValue(undefined),
   mockSyncViewerBackground: vi.fn(),
   mockWriteText: vi.fn().mockResolvedValue(undefined),
+  mockSampleVisualTheme: vi.fn(() => ({
+    inkColor: "rgb(1, 2, 3)",
+    backgroundColor: "rgb(4, 5, 6)",
+  })),
+  mockSaveVisualPngFile: vi.fn(),
 }));
 
 vi.mock("@tauri-apps/plugin-clipboard-manager", () => ({
@@ -41,6 +49,11 @@ vi.mock("$lib/stores/file.svelte", () => ({
 vi.mock("$lib/utils/markdown", () => ({
   renderMarkdown: mockRenderMarkdown,
   syncViewerBackground: mockSyncViewerBackground,
+}));
+
+vi.mock("$lib/export/visual-download", () => ({
+  sampleVisualTheme: mockSampleVisualTheme,
+  saveVisualPngFile: mockSaveVisualPngFile,
 }));
 
 vi.mock("@tauri-apps/plugin-opener", () => ({
@@ -114,6 +127,7 @@ describe("Viewer", () => {
       {
         onHeavyRenderWork: expect.any(Function),
         collectCodeBlocks: true,
+        collectVisuals: true,
       },
     );
   });
@@ -434,6 +448,7 @@ describe("Viewer", () => {
       {
         onHeavyRenderWork: expect.any(Function),
         collectCodeBlocks: true,
+        collectVisuals: true,
       },
     );
   });
@@ -988,6 +1003,193 @@ describe("Viewer", () => {
         toastState.items.some((t) => t.message === "Failed to copy code"),
       ).toBe(true);
       expect(toastState.items.at(-1)?.detail).toBe("Error: no clipboard");
+    });
+  });
+
+  describe("block visual download controls", () => {
+    const mathHtml =
+      '<p class="katex-block" data-align="center" data-visual-id="0">' +
+      '<span class="katex">x²</span></p>';
+    const visuals = [
+      {
+        id: 0,
+        kind: "math" as const,
+        source: "x^2",
+        options: { align: "center", leqno: false, fleqn: false, fontsize: 1 },
+      },
+    ];
+
+    it("enhances rendered visuals, opens the dialog and saves the PNG", async () => {
+      settingsState.imageRasterResolution = 2;
+      settingsState.imageTransparentBackground = false;
+      mockRenderMarkdown.mockResolvedValue({
+        html: mathHtml,
+        frontmatter: null,
+        tokens: [],
+        visuals,
+      });
+      mockSaveVisualPngFile.mockResolvedValue({
+        savedPath: "/home/user/test-math.png",
+      });
+
+      render(Viewer, { props: { content: "$$x^2$$" } });
+      await vi.advanceTimersByTimeAsync(0);
+      const button = await waitFor(() => {
+        const el = document.querySelector<HTMLButtonElement>(
+          ".visual-download-btn",
+        );
+        expect(el).toBeTruthy();
+        return el!;
+      });
+      expect(button.getAttribute("aria-label")).toBe(
+        "Download math formula as PNG",
+      );
+      expect(
+        button
+          .closest(".visual-download-block")
+          ?.querySelector('p[data-visual-id="0"]'),
+      ).toBeTruthy();
+
+      await fireEvent.click(button);
+      const title = await screen.findByRole("heading", {
+        name: "Download math formula as PNG",
+      });
+      expect(title).toBeTruthy();
+      expect(button.getAttribute("aria-expanded")).toBe("true");
+
+      // Change the resolution in the dialog; confirming persists it.
+      await fireEvent.click(screen.getByRole("button", { name: "Resolution" }));
+      await fireEvent.click(
+        screen.getByRole("option", { name: "3× (288 DPI)" }),
+      );
+      await fireEvent.click(screen.getByRole("button", { name: "Save PNG…" }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(settingsState.imageRasterResolution).toBe(3);
+      expect(mockSampleVisualTheme).toHaveBeenCalled();
+      expect(mockSaveVisualPngFile).toHaveBeenCalledWith(
+        visuals[0],
+        { resolution: 3, transparent: false },
+        { inkColor: "rgb(1, 2, 3)", backgroundColor: "rgb(4, 5, 6)" },
+      );
+      expect(
+        toastState.items.some(
+          (t) =>
+            t.message === "PNG saved" &&
+            t.detail === "/home/user/test-math.png",
+        ),
+      ).toBe(true);
+      expect(
+        document.querySelector(".visual-download-block.is-dialog-open"),
+      ).toBeNull();
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      expect(button.classList.contains("is-pending")).toBe(false);
+    });
+
+    it("cancels without saving and closes the dialog", async () => {
+      mockRenderMarkdown.mockResolvedValue({
+        html: mathHtml,
+        frontmatter: null,
+        tokens: [],
+        visuals,
+      });
+      render(Viewer, { props: { content: "$$x^2$$" } });
+      await vi.advanceTimersByTimeAsync(0);
+      const button = await waitFor(() => {
+        const el = document.querySelector<HTMLButtonElement>(
+          ".visual-download-btn",
+        );
+        expect(el).toBeTruthy();
+        return el!;
+      });
+      await fireEvent.click(button);
+      await screen.findByRole("heading", {
+        name: "Download math formula as PNG",
+      });
+      await fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(mockSaveVisualPngFile).not.toHaveBeenCalled();
+      expect(
+        screen.queryByRole("heading", {
+          name: "Download math formula as PNG",
+        }),
+      ).toBeNull();
+      expect(button.getAttribute("aria-expanded")).toBe("false");
+      expect(button.classList.contains("is-pending")).toBe(false);
+    });
+
+    it("reports save failures through an error toast and resets the button", async () => {
+      mockRenderMarkdown.mockResolvedValue({
+        html: mathHtml,
+        frontmatter: null,
+        tokens: [],
+        visuals,
+      });
+      mockSaveVisualPngFile.mockRejectedValue(new Error("too large"));
+      render(Viewer, { props: { content: "$$x^2$$" } });
+      await vi.advanceTimersByTimeAsync(0);
+      const button = await waitFor(() => {
+        const el = document.querySelector<HTMLButtonElement>(
+          ".visual-download-btn",
+        );
+        expect(el).toBeTruthy();
+        return el!;
+      });
+      await fireEvent.click(button);
+      await screen.findByRole("heading", {
+        name: "Download math formula as PNG",
+      });
+      await fireEvent.click(screen.getByRole("button", { name: "Save PNG…" }));
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(
+        toastState.items.some((t) => t.message === "Failed to save PNG"),
+      ).toBe(true);
+      expect(toastState.items.at(-1)?.detail).toBe("too large");
+      expect(button.classList.contains("is-pending")).toBe(false);
+      expect(button.getAttribute("aria-busy")).toBeNull();
+    });
+
+    it("replaces controls after a re-render and on forceRender", async () => {
+      mockRenderMarkdown
+        .mockResolvedValueOnce({
+          html: mathHtml,
+          frontmatter: null,
+          tokens: [],
+          visuals,
+        })
+        .mockResolvedValueOnce({
+          html: mathHtml,
+          frontmatter: null,
+          tokens: [],
+          visuals,
+        });
+      const view = render(Viewer, { props: { content: "$$x^2$$" } });
+      await vi.advanceTimersByTimeAsync(0);
+      const first = await waitFor(() => {
+        const el = document.querySelector<HTMLButtonElement>(
+          ".visual-download-btn",
+        );
+        expect(el).toBeTruthy();
+        return el!;
+      });
+
+      await view.component.forceRender();
+      await vi.advanceTimersByTimeAsync(0);
+      const second = await waitFor(() => {
+        const el = document.querySelector<HTMLButtonElement>(
+          ".visual-download-btn",
+        );
+        expect(el).toBeTruthy();
+        expect(el).not.toBe(first);
+        return el!;
+      });
+      expect(document.querySelectorAll(".visual-download-block")).toHaveLength(
+        1,
+      );
+      expect(document.querySelectorAll(".visual-download-btn")).toHaveLength(1);
+      expect(second.isConnected).toBe(true);
     });
   });
 });

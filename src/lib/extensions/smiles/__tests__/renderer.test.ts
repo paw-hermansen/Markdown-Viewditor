@@ -7,6 +7,7 @@ import {
   resolveSmilesOptions,
   type SmilesRenderOptions,
 } from "../renderer";
+import { createVisualCollector } from "$lib/utils/visual-source";
 
 /** Aspirin — enough structure to give the drawing non-trivial bounds. */
 const ASPIRIN = "CC(=O)Oc1ccccc1C(=O)O";
@@ -241,6 +242,28 @@ describe("renderSmilesFence", () => {
     const html = renderSmilesFence("<b>&bad", defaults());
     expect(html).toContain("&lt;b&gt;&amp;bad");
     expect(html).not.toContain("<b>");
+  });
+
+  it("records visual metadata and marks only successful structures", () => {
+    const collector = createVisualCollector();
+    const env = { visualCollector: collector };
+    const html = renderSmilesFence(
+      ASPIRIN,
+      defaults({ align: "left", scale: 1.5 }),
+      env,
+    );
+    expect(html).toContain('data-visual-id="0"');
+    expect(collector.visuals).toHaveLength(1);
+    expect(collector.visuals[0]).toMatchObject({
+      kind: "smiles",
+      source: ASPIRIN,
+      options: { align: "left", scale: 1.5 },
+    });
+
+    const badHtml = renderSmilesFence("not a smiles !!!", defaults(), env);
+    expect(badHtml).toContain("smiles-error-block");
+    expect(badHtml).not.toContain("data-visual-id");
+    expect(collector.visuals).toHaveLength(1);
   });
 });
 

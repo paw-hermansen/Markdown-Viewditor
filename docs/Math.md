@@ -387,6 +387,10 @@ fence typesets as usual. (The examples above use an older workaround — a
 four-backtick outer fence — which also still works, as does tagging the block
 ` ```latex ` directly.)
 
+### Download as PNG
+
+Hover over a rendered block formula (or tap it on a touch screen) and use the download chip in its top-right corner to save a PNG. Choose a resolution (`1×`–`4×`) and whether to keep the background transparent; the default follows the selected app theme including its background, and the choices are remembered. This works for display math (`$$…$$`, `\[…\]`, bare `\begin{align}` environments and ` ```math ` fences) — inline math has no download button.
+
 ## $\KaTeX$ Reference
 
 $\KaTeX$ supports most of $\LaTeX$'s math mode. For the full list of supported commands and symbols:

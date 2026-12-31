@@ -9,7 +9,8 @@
  * Keep this module a leaf (types only, no exporter imports): like
  * `option-ids.ts` it must not pull exporter code into the entry bundle.
  */
-import type { ExportContext, OptionDef, OptionGroup } from "./types";
+import type { ExportContext, OptionGroup } from "./types";
+import { RESOLUTION_CHOICES } from "./image-options";
 
 /** The five option ids of one neutral-document exporter. */
 export interface NeutralDocumentOptionIds {
@@ -57,13 +58,6 @@ const FRONTMATTER_HINT =
 /** Engine-independent hint shared by both dialogs. */
 const DIAGRAM_THEMES_HINT =
   "On (default): diagrams export as the document resolves them — pinned themes as pinned, the quiet/tinted schemes in the theme's light form. Off: fully neutral document — Mermaid diagrams render in Mermaid's light default theme, Vega-Lite charts in a neutral light palette.";
-
-const RESOLUTION_CHOICES: NonNullable<OptionDef["choices"]> = [
-  { value: 1, label: "1× (96 DPI)" },
-  { value: 2, label: "2× (192 DPI) (default)" },
-  { value: 3, label: "3× (288 DPI)" },
-  { value: 4, label: "4× (384 DPI)" },
-];
 
 /** Build the five shared option groups for one neutral-document exporter. */
 export function neutralDocumentOptionGroups(args: {

@@ -143,6 +143,24 @@ describe("renderMermaidSvgForTypst", () => {
     expect(svg).toContain("mmd-typst-");
   });
 
+  it("pins an explicit render width for standalone downloads", async () => {
+    const gantt =
+      "gantt\n    title Plan\n    section S\n    Task :a1, 2024-01-01, 2d";
+    await renderMermaidSvgForTypst(gantt, {}, 512);
+    expect(mermaidMock.initialize).toHaveBeenCalledWith(
+      expect.objectContaining({
+        gantt: expect.objectContaining({ useWidth: 512 }),
+      }),
+    );
+    // A different pinned width must reinitialize (the cache key includes it).
+    await renderMermaidSvgForTypst(gantt, {}, 640);
+    expect(mermaidMock.initialize).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        gantt: expect.objectContaining({ useWidth: 640 }),
+      }),
+    );
+  });
+
   it("keeps the export variant in the theme's light form (contract of the shared config)", async () => {
     setAppTheme("dark");
     await renderMermaidSvgForExport("graph LR; A-->B");

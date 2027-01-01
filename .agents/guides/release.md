@@ -18,7 +18,7 @@ The `release` environment restricts who can trigger version bumps.
 
 The release process spans these workflows:
 
-1. **version-bump.yml** — Runs `scripts/version-bump.sh --files-only` to update version files, creates a `release/v{version}` branch, commits, and opens a PR to `main`.
+1. **version-bump.yml** — Runs `scripts/version-bump.sh --files-only` to update version files, creates a `release/v{version}` branch, commits, and opens a PR to `main`. The changelog update is delegated to `scripts/changelog-release.mjs`: curated `## [Unreleased]` notes are promoted into `## [X.Y.Z] - date` (with a fresh empty `## [Unreleased]` left above), falling back to the commit log since the previous tag when `Unreleased` is empty.
 2. **release-gate.yml** — Runs the full test suite on that PR. The branch protection rule on `main` must require this check for `release/v*` PRs, so failures are fixed on the release branch before merge and a tag never points at unvalidated code.
 3. **tag-release.yml** — Triggered when the `release/v*` PR is merged to `main`. Creates and pushes a lightweight `v{version}` tag.
 4. **release.yml** — Triggered by the tag push. Builds platform binaries (Linux, Windows, macOS) and creates a GitHub Release.

@@ -86,7 +86,10 @@ if [ -f "$ROOT/snap/snapcraft.yaml" ]; then
   echo "  Updated snap/snapcraft.yaml"
 fi
 
-# Generate changelog entry
+# Update CHANGELOG.md: promote curated [Unreleased] notes into the new
+# release heading, or fall back to the commit log when [Unreleased] is empty
+# or missing. scripts/changelog-release.mjs leaves a fresh empty [Unreleased]
+# heading above the release entry.
 TAG_DATE=$(date +%Y-%m-%d)
 CHANGELOG_FILE="$ROOT/CHANGELOG.md"
 
@@ -101,35 +104,7 @@ fi
 
 COMMIT_LOG=$(git -C "$ROOT" log "$LOG_RANGE" --pretty=format:"- %s (%h)" --no-merges 2>/dev/null || echo "- Initial release")
 
-# Build the new changelog entry (no trailing newline; echo supplies it)
-NEW_ENTRY="## [$NEW_VERSION] - $TAG_DATE
-
-$COMMIT_LOG"
-
-# Create or update CHANGELOG.md
-if [ -f "$CHANGELOG_FILE" ]; then
-  # Insert new entry before the first release heading ("## [...]"), keeping
-  # the title and Keep a Changelog preamble above it verbatim.
-  NEW_ENTRY="$NEW_ENTRY" awk '
-    !inserted && /^## \[/ {
-      print ENVIRON["NEW_ENTRY"]
-      print ""
-      inserted=1
-    }
-    { print }
-  ' "$CHANGELOG_FILE" > "$CHANGELOG_FILE.tmp"
-  mv "$CHANGELOG_FILE.tmp" "$CHANGELOG_FILE"
-else
-  {
-    echo "# Changelog"
-    echo ""
-    echo "All notable changes to this project will be documented in this file."
-    echo ""
-    echo "The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)."
-    echo ""
-    echo "$NEW_ENTRY"
-  } > "$CHANGELOG_FILE"
-fi
+RELEASE_COMMIT_LOG="$COMMIT_LOG" node "$ROOT/scripts/changelog-release.mjs" "$CHANGELOG_FILE" "$NEW_VERSION" "$TAG_DATE"
 echo "  Updated CHANGELOG.md"
 
 if [ "$FILES_ONLY" = true ]; then

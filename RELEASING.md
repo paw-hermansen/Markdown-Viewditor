@@ -41,7 +41,10 @@ flowchart TD
 1. **On GitHub, run workflow `Version Bump` and select the bump type**
    (patch / minor / major). → branch `release/vX.Y.Z` and a PR to `main`
    containing the version bumps and the new `CHANGELOG.md` entry.
-2. **Check the PR diff** — versions and changelog entry are right.
+2. **Check the PR diff** — versions and changelog entry are right. The bump
+   promotes the curated `## [Unreleased]` notes into the new version's section
+   (leaving a fresh empty `## [Unreleased]` above it); if `Unreleased` was
+   empty, the section is generated from the commit log since the previous tag.
 3. **Wait for the PR checks** — frontend/backend tests and **Review
    Runner Gates** (the export matrix), and the **Release Gate**, which
    runs the Full Test Suite across every OS/arch: dual-engine review,

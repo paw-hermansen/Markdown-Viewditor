@@ -895,6 +895,29 @@ server {
 {% endfor %}
 ```
 
+### `bnf`
+
+```bnf
+<expr> ::= <term> | "x" // note
+<term> ::= "number"
+```
+
+### `ebnf`
+
+```ebnf
+(* note *)
+Program = { ImportStatement } , ? special ? , "end" ;
+DottedIdentifier = IDENTIFIER , { "." , IDENTIFIER } ;
+```
+
+### `abnf`
+
+```abnf
+; note
+rule = 1*DIGIT [ "-" 2*DIGIT ] %x41-5A
+ALPHA = %x41-5A / %x61-7A
+```
+
 ## AI, statistics and proof
 
 ### `julia`

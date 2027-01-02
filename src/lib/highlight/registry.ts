@@ -122,6 +122,9 @@ const BUNDLED_HLJS_LANGUAGES: Record<string, LanguageLoader> = {
   handlebars: () => import("highlight.js/lib/languages/handlebars"),
   twig: () => import("highlight.js/lib/languages/twig"),
   django: () => import("highlight.js/lib/languages/django"),
+  bnf: () => import("highlight.js/lib/languages/bnf"),
+  ebnf: () => import("highlight.js/lib/languages/ebnf"),
+  abnf: () => import("highlight.js/lib/languages/abnf"),
 
   // [ai-stats]
   julia: () => import("highlight.js/lib/languages/julia"),

@@ -125,7 +125,7 @@ const STRUCTURE_EXPECT = {
   },
   languages: {
     // One block per registered language (grows with the registry).
-    min: { h2: 5, codeBlocks: 104, hljs: 104 },
+    min: { h2: 5, codeBlocks: 107, hljs: 107 },
     errorBlocks: 0,
     imagesBroken: 0,
     // Nothing renders here: the corpus is source display. The mermaid block

@@ -8,8 +8,8 @@
 # Highlighted Languages
 
 Fenced code blocks are syntax-highlighted with
-[highlight.js](https://highlightjs.org). The app includes **109 languages
-under 255 fence IDs** — the full list is in the
+[highlight.js](https://highlightjs.org). The app includes **112 languages
+under 258 fence IDs** — the full list is in the
 [Language Reference](#language-reference).
 
 ## Writing Highlighted Code
@@ -188,6 +188,7 @@ the language name; the second lists every accepted fence ID, aliases included.
 
 | Language | Fence IDs |
 | -------- | --------- |
+| `abnf` | `abnf` (for syntax diagrams see [Mermaid - Railroad Diagrams](Mermaid.md)) |
 | `ada` | `ada` |
 | `agda` | `agda` |
 | `apache` | `apache`, `apacheconf` |
@@ -198,6 +199,7 @@ the language name; the second lists every accepted fence ID, aliases included.
 | `awk` | `awk` |
 | `baml` | `baml` |
 | `bash` | `bash`, `sh`, `shell`, `shellscript`, `zsh` |
+| `bnf` | `bnf` (to show visually see ) |
 | `c` | `c`, `h` |
 | `clingo` | `asp`, `clingo`, `dlv` |
 | `clojure` | `clj`, `clojure`, `edn` |
@@ -216,6 +218,7 @@ the language name; the second lists every accepted fence ID, aliases included.
 | `django` | `django`, `jinja`, `jinja2` |
 | `dockerfile` | `docker`, `dockerfile` |
 | `dos` | `bat`, `batch`, `cmd`, `dos` |
+| `ebnf` | `ebnf` (for syntax diagrams see [Mermaid - Railroad Diagrams](Mermaid.md)) |
 | `elixir` | `elixir`, `ex`, `exs` |
 | `erlang` | `erl`, `erlang` |
 | `fortran` | `f90`, `f95`, `fortran` |

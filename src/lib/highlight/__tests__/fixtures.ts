@@ -103,6 +103,9 @@ export const FIXTURES: Record<string, string> = {
   handlebars: `{{! note }}\n{{#each items}}\n  <li>{{name}}</li>\n{{/each}}`,
   twig: `{# note #}\n{% for item in items %}\n  <li>{{ item.name }}</li>\n{% endfor %}`,
   django: `{# note #}\n{% for item in items %}\n  <li>{{ item.name }}</li>\n{% endfor %}`,
+  bnf: `<expr> ::= <term> | "x" // note\n<term> ::= "number"`,
+  ebnf: `(* note *)\nProgram = { ImportStatement } , ? special ? , "end" ;\nDottedIdentifier = IDENTIFIER , { "." , IDENTIFIER } ;`,
+  abnf: `; note\nrule = 1*DIGIT [ "-" 2*DIGIT ] %x41-5A\nALPHA = %x41-5A / %x61-7A`,
 
   // [ai-stats]
   julia: `# note\nfunction greet(name::String)\n  return "hi $name"\nend\nresult = 42`,

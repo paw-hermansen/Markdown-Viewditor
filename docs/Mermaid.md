@@ -170,6 +170,28 @@ pie title Languages
 
 For the full list of diagram types and their syntax, see the [Mermaid documentation](https://mermaid.ai/open-source/intro/).
 
+## Railroad Diagrams
+
+Railroad diagrams, or syntax diagrams, grammar diagrams, shows context-free grammars. The available Mermaid diagrams are `railroad-ebnf-beta`, `railroad-abnf-beta`, and `railroad-peg-beta`.
+
+````
+```mermaid
+railroad-ebnf-beta
+    title "Simple Arithmetic"
+    expression = term { ( "+" | "-" ) term } ;
+    term = digit { ( "*" | "/" ) digit } ;
+    digit = "0" | "1" | "2" | "3" ;
+````
+
+```mermaid
+railroad-ebnf-beta
+    title "Simple Arithmetic"
+    expression = term { ( "+" | "-" ) term } ;
+    term = digit { ( "*" | "/" ) digit } ;
+    digit = "0" | "1" | "2" | "3" ;
+```
+
+
 ## Mathematical Notation
 
 Node and edge labels can contain $\KaTeX$ formulas wrapped in **double dollars** (`$$…$$`) — Mermaid's own math delimiter. Single dollars are ordinary text, and the label must be quoted so the formula is not read as diagram syntax:

@@ -96,6 +96,16 @@ Checklist:
 - [ ] `cargo clippy` passes (no warnings)
 - [ ] `cargo test` passes
 - [ ] Changes are described in the PR
+- [ ] User-visible changes are noted under `## [Unreleased]` in `CHANGELOG.md`
+
+## Changelog
+
+Add a short bullet under `## [Unreleased]` in `CHANGELOG.md` for user-visible
+changes (features, fixes, behavior changes). The Version Bump workflow
+promotes those notes into the new version's `## [X.Y.Z] - date` section at
+release time and leaves a fresh empty `## [Unreleased]` above it. If
+`## [Unreleased]` is empty, the release section is generated from the commit
+log since the previous tag, so a missing note never blocks a release.
 
 ## Reporting Issues
 

@@ -172,8 +172,11 @@ the engine.
   `.code-copy-block`, appends a real button outside the scrolling `<pre>`, and
   owns copy feedback, tooltip hookup, and tap-to-reveal. On `destroy()` it
   restores the `<pre>` to its original parent before removing the shell:
-  Svelte's `{@html}` block owns the rendered nodes, so leaving wrappers behind
-  would duplicate controls on the next render.
+  Svelte's `{@html}` block owns the rendered nodes, and the Viewer must destroy
+  these wrapping controllers **before** changing `html`/`renderKey`
+  (`restoreRenderedDecorations`) — `@html` removes old nodes by walking the
+  original sibling range, so wrappers still present at that moment make the
+  walk stop early and leave stale blocks from the previous document behind.
 - Visibility contract: hidden at rest for mouse, revealed by hover only under
   `@media (hover: hover)`, by keyboard focus (`:focus-within`), and by
   tap-to-reveal on hybrid touch screens. Touch-only devices
@@ -201,7 +204,9 @@ the engine.
 - `components/Viewer/visual-actions.ts` wraps each marked block in
   `.visual-download-block`, appends the download button outside the visual
   subtree, and owns the same hover / focus / tap-to-reveal rules as code-copy.
-  It restores the original DOM on `destroy()` (Svelte `{@html}` ownership).
+  It restores the original DOM on `destroy()` (Svelte `{@html}` ownership) and
+  is unwound alongside code-copy before each `@html` update — see the code-copy
+  note above for why the ordering matters.
   `VisualDownloadDialog.svelte` is a small modal (not `ExportConfirmDialog`,
   not suppressed by `exportConfirmDismissed`) using the shared option groups
   from `export/image-options.ts`.

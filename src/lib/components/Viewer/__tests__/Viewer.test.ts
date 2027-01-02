@@ -672,6 +672,103 @@ describe("Viewer", () => {
     await checkA11y(container);
   });
 
+  describe("re-render DOM ownership", () => {
+    // Regression: code-copy/visual-actions wrap @html-owned blocks in shells,
+    // moving them out of the sibling range Svelte removes on the next @html
+    // update. The shells must be unwound BEFORE html changes, or old blocks
+    // survive beside the new document and the Viewer appears stuck on a
+    // previous tab.
+    it("removes stale wrapped code and visual blocks on re-render", async () => {
+      const firstHtml =
+        '<pre data-code-copy="0"><code>old code 0</code></pre>' +
+        '<pre data-code-copy="1"><code>old code 1</code></pre>' +
+        '<div class="mermaid-block" data-visual-id="0"><span>old diagram</span></div>' +
+        "<p>Tail</p>";
+      mockRenderMarkdown
+        .mockResolvedValueOnce({
+          html: firstHtml,
+          frontmatter: null,
+          tokens: [],
+          codeBlocks: [
+            { id: 0, source: "old code 0", language: "" },
+            { id: 1, source: "old code 1", language: "" },
+          ],
+          visuals: [
+            {
+              id: 0,
+              kind: "mermaid" as const,
+              source: "old diagram",
+              options: {},
+            },
+          ],
+        })
+        .mockResolvedValueOnce({
+          html: "<p>Current content</p>",
+          frontmatter: null,
+          tokens: [],
+          codeBlocks: [],
+          visuals: [],
+        });
+
+      const view = render(Viewer, { props: { content: "first" } });
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.querySelectorAll(".code-copy-block")).toHaveLength(2);
+      expect(document.querySelectorAll(".visual-download-block")).toHaveLength(
+        1,
+      );
+
+      view.rerender({ content: "second" });
+      await vi.advanceTimersByTimeAsync(200);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(screen.getByText("Current content")).toBeInTheDocument();
+      expect(screen.queryByText("old code 0")).not.toBeInTheDocument();
+      expect(screen.queryByText("old code 1")).not.toBeInTheDocument();
+      expect(screen.queryByText("old diagram")).not.toBeInTheDocument();
+      expect(screen.queryByText("Tail")).not.toBeInTheDocument();
+      expect(document.querySelectorAll(".code-copy-block")).toHaveLength(0);
+      expect(document.querySelectorAll(".visual-download-block")).toHaveLength(
+        0,
+      );
+      expect(document.querySelectorAll("#viewer-content pre")).toHaveLength(0);
+      expect(
+        document.querySelectorAll("#viewer-content .mermaid-block"),
+      ).toHaveLength(0);
+    });
+
+    it("removes stale wrapped blocks on forceRender (Reload)", async () => {
+      mockRenderMarkdown.mockResolvedValue({
+        html:
+          '<pre data-code-copy="0"><code>block 0</code></pre>' +
+          '<pre data-code-copy="1"><code>block 1</code></pre>',
+        frontmatter: null,
+        tokens: [],
+        codeBlocks: [
+          { id: 0, source: "block 0", language: "" },
+          { id: 1, source: "block 1", language: "" },
+        ],
+        visuals: [],
+      });
+
+      const view = render(Viewer, { props: { content: "doc" } });
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(document.querySelectorAll("pre")).toHaveLength(2);
+      expect(document.querySelectorAll(".code-copy-block")).toHaveLength(2);
+
+      await view.component.forceRender();
+      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(document.querySelectorAll("#viewer-content pre")).toHaveLength(2);
+      expect(document.querySelectorAll(".code-copy-block")).toHaveLength(2);
+      expect(document.querySelectorAll(".code-copy-btn")).toHaveLength(2);
+      expect(screen.getAllByText("block 0")).toHaveLength(1);
+      expect(screen.getAllByText("block 1")).toHaveLength(1);
+    });
+  });
+
   describe("link clicks", () => {
     async function renderLink(
       href: string,

@@ -86,6 +86,7 @@
   // Non-reactive download target + controller (DOM nodes must not be proxied).
   let downloadRequest: VisualActionRequest | null = null;
   let visualActions: VisualActionsController | null = null;
+  let codeCopy: CodeCopyController | null = null;
   let codeCopyStatus = $state('');
   let codeCopyAnnounceSeq = 0;
   let renderKey = $state(0);
@@ -113,6 +114,25 @@
   // the render scheduler (see $lib/stores/render-scheduler.svelte.ts and
   // .agents/guides/zoom-theme-ui.md "Render busy overlay").
   const scheduler = createRenderScheduler();
+
+  // The code-copy and visual-actions controllers wrap rendered blocks in
+  // temporary shells, moving nodes owned by Svelte's {@html} block out of
+  // its sibling range. Svelte removes the old content by walking siblings
+  // from the block's first to its last node; if those wrappers are still
+  // present when {@html} updates, the walk stops at the first wrapper
+  // boundary and leaves the rest of the old document in place (new content
+  // then lands after stale blocks). Restore the original DOM BEFORE changing
+  // html/renderKey so Svelte always removes a clean, unwrapped range.
+  let decorationEpoch = 0;
+  function restoreRenderedDecorations() {
+    // Invalidate a pending attach scheduled by the previous render's effect
+    // (tick().then(...)) so it cannot re-wrap the old DOM after the restore.
+    decorationEpoch += 1;
+    codeCopy?.destroy();
+    codeCopy = null;
+    visualActions?.destroy();
+    visualActions = null;
+  }
 
   /**
    * The heavy-work reporter for a render task: the Mermaid pre-render pass
@@ -143,6 +163,8 @@
         collectVisuals: true,
       });
       if (!scheduler.isCurrent(generation)) return;
+      // Detach DOM-wrapping decorations before Svelte replaces {@html}.
+      restoreRenderedDecorations();
       // A pretty-symbols change re-renders to REBUILD the DOM: the previous
       // substitution is display sugar over the rendered spans, and turning
       // it off needs the original text back (the render effect tracks the
@@ -492,9 +514,16 @@
     const blocks = codeBlocks;
     if (!el) return;
     let cancelled = false;
+    const epoch = decorationEpoch;
     let controller: CodeCopyController | null = null;
     tick().then(() => {
-      if (cancelled || !viewerContentElement || !el.isConnected) return;
+      if (
+        cancelled ||
+        epoch !== decorationEpoch ||
+        !viewerContentElement ||
+        !el.isConnected
+      )
+        return;
       controller = attachCodeCopy({
         root: el,
         blocks,
@@ -504,10 +533,12 @@
           toast.error('Failed to copy code', String(error));
         },
       });
+      codeCopy = controller;
     });
     return () => {
       cancelled = true;
       controller?.destroy();
+      if (codeCopy === controller) codeCopy = null;
     };
   });
 
@@ -589,9 +620,16 @@
     const records = visuals;
     if (!el) return;
     let cancelled = false;
+    const epoch = decorationEpoch;
     let controller: VisualActionsController | null = null;
     tick().then(() => {
-      if (cancelled || !viewerContentElement || !el.isConnected) return;
+      if (
+        cancelled ||
+        epoch !== decorationEpoch ||
+        !viewerContentElement ||
+        !el.isConnected
+      )
+        return;
       controller = attachVisualActions({
         root: el,
         visuals: records,
@@ -724,6 +762,8 @@
         collectVisuals: true,
       });
       if (!scheduler.isCurrent(generation)) return;
+      // Detach DOM-wrapping decorations before Svelte replaces {@html}.
+      restoreRenderedDecorations();
 
       // Bumping the key forces the {#key} block around {@html} to destroy and
       // recreate the DOM even when the rendered HTML is identical (Svelte
